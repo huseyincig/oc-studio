@@ -17,7 +17,7 @@ interface Target {
     absPath: string;
     path: string;
 }
-/** Workspace-relative POSIX form of a contained path; throws on escapes. */
+/** Native absolute and workspace-relative POSIX forms of a contained path; throws on escapes. */
 export declare function workspaceTarget(workspaceRoot: string, input: string): Target;
 export declare function runQaCheck(input: QaCheckInput, deps: QaRunnerDeps): Promise<QaResult>;
 export {};

@@ -1,5 +1,6 @@
 /** Compares the proofs stored in qa-report.json rows with the files on disk now. */
 import { lstatSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { resolveWorkspacePath } from "../path-containment.js";
 import { hashFile } from "./qa-hash.js";
 import { MAX_QA_REPORT_BYTES, QA_REPORT_NAME, checkedOf, isRecord, proofsOf } from "./qa-report.js";
@@ -7,7 +8,8 @@ const MAX_CACHE_ENTRIES = 128;
 const MAX_LISTING_BYTES = 512 * 1024 * 1024;
 const cache = new Map();
 const inFlight = new Map();
-const cacheKey = (absPath, stat) => JSON.stringify([absPath, stat.size, stat.mtimeMs, stat.ctimeMs, stat.ino]);
+// Windows callers pass both separator styles for the same file.
+const cacheKey = (absPath, stat) => JSON.stringify([resolve(absPath.replace(/\\/g, "/")), stat.size, stat.mtimeMs, stat.ctimeMs, stat.ino]);
 function remember(key, sha256) {
     cache.delete(key);
     cache.set(key, sha256);

@@ -1,4 +1,4 @@
-import { closeSync, constants, fstatSync, openSync, readSync, statSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, statSync } from "node:fs";
 import type { BrandSummary } from "./rpc.js";
 import { resolveWorkspacePath } from "./workspace-assets.js";
 
@@ -30,6 +30,8 @@ function workspaceFile(workspaceDir: string, relativePath: string): string | und
 export function readCappedText(filePath: string, maxBytes: number): string | undefined {
   let fd: number | undefined;
   try {
+    // Windows has no O_NOFOLLOW, so refuse a symlinked leaf before opening.
+    if (!lstatSync(filePath).isFile()) return undefined;
     const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
     fd = openSync(filePath, flags);
     const stat = fstatSync(fd);

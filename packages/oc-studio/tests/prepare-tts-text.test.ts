@@ -305,7 +305,8 @@ describe("prepare-tts-text", () => {
 
 describe("prepare-tts-text with CMUdict", () => {
   const DICT = "workflow W ER1 K F L OW2\nopen OW1 P AH0 N\ncode K OW1 D\n";
-  const cached = (): string => join(root, ".local", "share", "oc-studio", "cache", "cmudict", "cmudict.dict");
+  // runWith points both HOME and LOCALAPPDATA at root.
+  const cached = (): string => join(root, ...(POSIX ? [".local", "share"] : []), "oc-studio", "cache", "cmudict", "cmudict.dict");
   const putCache = (content: string): void => {
     mkdirSync(dirname(cached()), { recursive: true });
     writeFileSync(cached(), content);

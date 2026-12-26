@@ -9,12 +9,13 @@ const PROBE_LIMITS = { timeoutMs: 30_000, maxBytes: 1024 * 1024 };
 const DECODE_LIMITS = { timeoutMs: 600_000, maxBytes: 2 * 1024 * 1024 };
 const TOTAL_TIMEOUT_MS = 600_000;
 const MAX_HASH_BYTES = 2 * 1024 * 1024 * 1024;
-/** Workspace-relative POSIX form of a contained path; throws on escapes. */
+/** Native absolute and workspace-relative POSIX forms of a contained path; throws on escapes. */
 export function workspaceTarget(workspaceRoot, input) {
-    const absPath = resolveWorkspacePath(workspaceRoot, input);
-    if (absPath === undefined)
+    const contained = resolveWorkspacePath(workspaceRoot, input);
+    if (contained === undefined)
         throw new Error(`Path is outside the workspace: ${input}`);
-    return { absPath, path: relative(resolve(workspaceRoot), resolve(absPath)).split(sep).join("/") };
+    const absPath = resolve(contained);
+    return { absPath, path: relative(resolve(workspaceRoot), absPath).split(sep).join("/") };
 }
 function resolveTarget(workspaceRoot, input) {
     if (input.includes("%"))

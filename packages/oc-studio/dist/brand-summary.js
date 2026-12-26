@@ -1,4 +1,4 @@
-import { closeSync, constants, fstatSync, openSync, readSync, statSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, statSync } from "node:fs";
 import { resolveWorkspacePath } from "./workspace-assets.js";
 const MAX_BRAND_KIT_BYTES = 64 * 1024;
 const BRAND_KIT_PATH = "brand/brand-kit.json";
@@ -24,6 +24,9 @@ function workspaceFile(workspaceDir, relativePath) {
 export function readCappedText(filePath, maxBytes) {
     let fd;
     try {
+        // Windows has no O_NOFOLLOW, so refuse a symlinked leaf before opening.
+        if (!lstatSync(filePath).isFile())
+            return undefined;
         const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
         fd = openSync(filePath, flags);
         const stat = fstatSync(fd);

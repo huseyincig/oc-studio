@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,7 +11,8 @@ import { runQaCheck } from "../src/qa/qa-runner.js";
 let root: string;
 let outside: string;
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "qa-run-"));
+  // macOS tmpdir() is a symlink; the runner hands tools the canonical path.
+  root = realpathSync(mkdtempSync(join(tmpdir(), "qa-run-")));
   outside = mkdtempSync(join(tmpdir(), "qa-out-"));
 });
 afterEach(() => {

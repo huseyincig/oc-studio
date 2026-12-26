@@ -131,6 +131,16 @@ describe("annotateQaStatus", () => {
     expect((await annotate({ hash, maxBytes: 0 })).hashStatus).toBe("unavailable");
   });
 
+  it.each(["\\", "/"])("finds a proof seeded with %s separators", async (separator) => {
+    put(HERO, "one");
+    report({ checked: [HERO], fileHashes: [proof(HERO, "one")] });
+    const seeded = join(root, HERO).replace(/[\\/]/g, separator);
+    seedHashCache(seeded, statSync(join(root, HERO)), proof(HERO, "one").sha256);
+    const hash = vi.fn(hashFile);
+    expect((await annotate({ hash, maxBytes: 0 })).hashStatus).toBe("verified");
+    expect(hash).not.toHaveBeenCalled();
+  });
+
   it("passes the abort signal through toAssetRows", async () => {
     report({ checked: [] });
     const controller = new AbortController();

@@ -33,11 +33,12 @@ export interface QaRunnerDeps {
 interface Target { absPath: string; path: string; }
 interface Checked { file: QaFileResult; findings: QaFinding[]; incomplete: boolean; }
 
-/** Workspace-relative POSIX form of a contained path; throws on escapes. */
+/** Native absolute and workspace-relative POSIX forms of a contained path; throws on escapes. */
 export function workspaceTarget(workspaceRoot: string, input: string): Target {
-  const absPath = resolveWorkspacePath(workspaceRoot, input);
-  if (absPath === undefined) throw new Error(`Path is outside the workspace: ${input}`);
-  return { absPath, path: relative(resolve(workspaceRoot), resolve(absPath)).split(sep).join("/") };
+  const contained = resolveWorkspacePath(workspaceRoot, input);
+  if (contained === undefined) throw new Error(`Path is outside the workspace: ${input}`);
+  const absPath = resolve(contained);
+  return { absPath, path: relative(resolve(workspaceRoot), absPath).split(sep).join("/") };
 }
 
 function resolveTarget(workspaceRoot: string, input: string): Target {
