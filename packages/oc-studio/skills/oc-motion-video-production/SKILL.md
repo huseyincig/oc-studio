@@ -72,7 +72,10 @@ renderer framework required):
   FFmpeg-synthesized cues when no library file exists. `oc-pixabay` has images and videos only.
 - **Intentional pacing and camera choreography:** match tempo and easing to the brand character
   (measured for calm identities, brisk for energetic launches); vary scale, angle, and framing
-  across establish -> kinetic callout -> product zoom/detail -> CTA; give every cut a story reason.
+  across establish -> kinetic callout -> product zoom/detail -> CTA; give every cut a story
+  reason. Match pacing, transitions, and camera language to genre, brand, and story beat — never
+  repeat identical zooms or transitions beat after beat, and never pile on gratuitous effects
+  that fight the message.
 - **Readability:** animate type in, settle, and hold long enough to be absorbed; use transitions
   sparingly and consistently; design the final frame deliberately, especially when the clip loops.
 - **First-choice motion workflow (before hand-coding):** 1) inspect `hyperframes catalog` and
@@ -111,9 +114,12 @@ Read `references/shotcraft-motion-recipes.md` for the full craft rules behind th
 
 ## 4. HyperFrames built-in local commands (no cloud upload)
 
-HyperFrames is used directly upstream, never forked. Its CLI already ships the local
-analysis, audio, registry, and verification commands below — use them instead of hand-rolling
-equivalents or uploading media to a paid cloud service.
+HyperFrames is used directly upstream, never forked. The installed CLI is `0.10.72`
+(`upstream-manifest.json`); confirm every flag with `--help` before use. Its CLI already ships
+the local analysis, audio, registry, and verification commands below — use them instead of
+hand-rolling equivalents or uploading media to a paid cloud service. Discover live catalogs
+(`hyperframes catalog --json`, `hyperframes media-treatment --capabilities --json`) instead of
+copying static block/effect lists into briefs.
 
 ### Three operational tiers
 
@@ -143,12 +149,13 @@ equivalents or uploading media to a paid cloud service.
 | `hyperframes audio <file> --place-at <timestamp>` | Analyze audio as if placed at that offset; does **not** add it to a composition |
 | `hyperframes tts "<text or file>" --voice <id> --lang <code>` | Optional offline Kokoro-82M voiceover (e.g. `--voice af_heart`); needs Python `kokoro-onnx` + `soundfile` or `HYPERFRAMES_PYTHON`; check `--help` |
 | `hyperframes normalize-audio --target <audio-element-id> --write` | Adjust one audio clip's volume inside a composition (dry run without `--write`); not final-mix loudness |
-| `hyperframes catalog` / `hyperframes add` | Browse and add from ~450 editable registry blocks before hand-building a scene from scratch (first choice; see §3) |
+| `hyperframes catalog --type block\|component --tag <tag> --json` / `hyperframes add` | Discover (~452 searchable moves) and add editable registry blocks before hand-building a scene from scratch (first choice; see §3); never paste a static catalog into the brief |
+| `hyperframes media-treatment --capabilities --json` / `--capability <name>` / `--analyze` / `--apply` | Discover capabilities, inspect one treatment, analyze a media file, then apply it locally (SDR whole-media only; prove grades with before/after contact sheets) |
 | `hyperframes check` | Structural/technical verification of a HyperFrames composition |
 | `hyperframes audio --export-mix review.m4a` | Export the composition mix for audio-only review |
-| `hyperframes measure <probe\|cuts\|events\|...>` | Local reference/render measurement (see `oc-scene-analysis`) |
+| `hyperframes measure <probe\|cuts\|events --map\|frames --events\|extract\|curve\|energy\|ink\|look\|face\|hands\|sync>` | Local reference/render measurement (see `oc-scene-analysis`); use `measure face` for face bounding boxes instead of ad-hoc Python/PIL |
 | `hyperframes diff` | Frame comparison for revision and reference QA (see `oc-brand-guardian-qa`) |
-| `hyperframes capture <url> --skip-vision` | Pull production assets, sections, fonts, tokens, and Lottie from a site |
+| `hyperframes capture <url> --skip-vision --json` | Pull production assets, sections, fonts, tokens, and Lottie from a site (SaaS/website demos); `--json` for machine-readable asset inventory |
 | `hyperframes compare` | Compare two or more composition variants |
 | `hyperframes grade-compare --for <target>` with `--grades` or `--luts` | Compare color grades or LUTs |
 | `hyperframes keyframes` | Inspect animation keyframes of authored compositions (`--selector`, `--runtime gsap\|css\|anime`); does not extract video frames |
@@ -227,7 +234,7 @@ Pick exactly one primary production path per job, then verify with the owning QA
 | Job | Sole owner / tool | Output location |
 | --- | --- | --- |
 | Pre-edit scene detection, shot rhythm, reference keyframes for raw/competitor footage | **`oc-scene-analysis` (PySceneDetect, `scenedetect-headless`)** — CPU-only, isolated Python env via `/oc-doctor`; `detect-adaptive`, `detect-content`, `detect-threshold`, `list-scenes`, `save-images -n 1`/`-n 3`, optional `split-video`; `hyperframes keyframes` only inspects animation keyframes of authored compositions | `research/scenes/<video-slug>/` (competitor/reference) or `assets/scenes/<video-slug>/` (raw client footage) |
-| Talking-head and multi-source editing, transcript edits, silence/retake removal, J/L-cuts, word-highlighted captions, 9:16/1:1/4:5 reframe, -14 LUFS loudness, NLE XML | **MakeMyClip Editor** (upstream `editor` skill / `makemyclip-editor` MCP, `@makemyclip/editor`, Node >= 24) — interactive browser timeline via `clip ui` (previewable in the OpenCode Desktop right Browser pane); DaVinci Resolve / Premiere Pro / Final Cut Pro XML export | Timelines and NLE XML in `sources/`, drafts in `exports/`, approved finals in `deliverables/` |
+| Talking-head and multi-source editing, transcript edits, silence/retake removal, J/L-cuts, word-highlighted captions, 9:16/1:1/4:5 reframe, -14 LUFS loudness, NLE XML | **MakeMyClip Editor** (upstream `editor` skill / `makemyclip-editor` MCP, `@makemyclip/editor`, Node >= 24) — interactive browser timeline via `clip ui` (previewable in the OpenCode Desktop right Browser pane) or the `clip timeline` CLI (see below); DaVinci Resolve / Premiere Pro / Final Cut Pro XML export | Timelines and NLE XML in `sources/`, drafts in `exports/`, approved finals in `deliverables/` |
 | From-scratch HTML/CSS/SVG motion graphics, product commercials, kinetic typography, local beat/audio analysis, local TTS, registry blocks | **HyperFrames** (upstream CLI + upstream skills, never forked) — commands in §4; inspect live HTML previews in the side Browser | Projects in `sources/`, renders in `exports/`, approved finals in `deliverables/` |
 | Ready-made data, process, or comparison infographics (still, or timed HyperFrames composition holding a static frame) | **`oc_infographic`** (AntV, offline), rendered by HyperFrames; any GSAP motion timeline is authored separately in HyperFrames Studio | Compositions in `sources/`, renders in `exports/`, approved finals in `deliverables/` |
 | Hand-drawn frame-by-frame animation (12 fps PNG sequences) | **Krita 5+ (`oc-krita`, `oc-krita-animation-color`)** — `configure_timeline`, `set_current_frame`, `add_blank_frame`, `duplicate_frame`, `export_frame_sequence`; encode numbered PNG frames with FFmpeg | `.kra` master in `sources/`, frame sequences/drafts in `exports/`, approved finals in `deliverables/` |
@@ -245,7 +252,45 @@ safe zones, ducking, and loudness ownership.
 with the central `whisper-cli` or MakeMyClip's shared model, never both, then reuse the cached
 `.srt` and JSON word timestamps. Normalize final-mix loudness **once**: MakeMyClip (-14 LUFS) for
 its timelines, otherwise (including HyperFrames renders) `oc-ffmpeg-production` two-pass
-`loudnorm`; never double `loudnorm` passes or redundant H.264/AAC re-encodes.
+`loudnorm`; never double `loudnorm` passes or redundant H.264/AAC re-encodes. Enforce the same
+single-owner discipline on the video path: no double transcode unless a step truly needs new
+pixels — mux with stream copy (`-c copy`) when the stream is unchanged, and never re-encode an
+already-mastered export (MakeMyClip MP4, or a file that already passed the delivery loudness
+pass) just to re-wrap it. A fresh HyperFrames render is not already mastered: it still needs
+ONE two-pass `loudnorm` pass — never run `loudnorm` twice on the same file.
+
+### MakeMyClip `clip timeline` CLI (installed 0.7.7)
+
+Discover live before use — `clip timeline --help`, `clip timeline presets`, `clip timeline
+targets` — and never copy a frozen preset list into the brief:
+
+```bash
+clip timeline new
+clip timeline add-media <file…>
+clip timeline transcribe
+clip timeline silence
+clip timeline remove-retakes
+clip timeline cut-words
+clip timeline split-edit <L|J>
+clip timeline transition <type>
+clip timeline reframe <9:16|1:1|4:5|16:9>
+clip timeline captions --style <bold-yellow|clean-box|word-highlight|sentence-highlight|word-box|one-word>
+clip timeline preset <punch-in|push-in|pull-back|name-tag|end-card|hook-title|hook-card>
+clip timeline recipe <talking-head|explainer|word-pop>
+clip timeline target <tiktok|reels|shorts|youtube>
+clip timeline short
+clip timeline check --sheet
+clip timeline export --format <mp4|fcpxml|xmeml>
+clip stabilize   # standalone
+clip chroma_key  # standalone
+```
+
+- **MakeMyClip is primary when:** the job is multi-cut footage assembly, talking-head/transcript
+  editing, silence/retake removal, J/L-cuts, reframing with word captions, or NLE XML handoff.
+- **Standalone FFmpeg is simpler when:** the job is a one-off quick trim, a custom filter (face
+  blur/mask, bespoke grade/denoise), sidechain ducking, subtitle burn-in, or the final H.264/AAC
+  encode — see `oc-ffmpeg-production`. Hand the mastered export over with stream copy; do not
+  re-encode or re-normalize it a second time.
 
 ### MakeMyClip real boundaries (0.7.7)
 

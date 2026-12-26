@@ -232,6 +232,12 @@ finish." / on-screen "Stop ruining the finish."
 Keep audio mastered to -14 LUFS integrated and <= -1.0 dBTP final true peak; see
 `oc-voiceover-captions` and `oc-ffmpeg-production` for stems, UTF-8 captions, and encoding.
 
+The table is one common arc, not a universal formula. Choose the storytelling arc that fits the
+brief and the source — story-led, demonstration, contrast, proof-first, or visual-hook — and let
+the beats follow that arc: some shorts open on proof or pure visual surprise and land value/CTA
+differently. Keep the 0-3 s spoken/on-screen hook separation and the 2-4 s visual resets either
+way.
+
 ## 4. 6-10 Slide Carousel Architecture (1080x1350)
 
 Design for feed occupation and the tap decision, not for a slide deck read on a monitor.
@@ -313,11 +319,14 @@ final slide at thumbnail size in the Desktop Browser before export.
    `makemyclip-editor` MCP) can perform transcript editing, silence/retake removal, J/L-cuts,
    9:16 reframe, and word-highlighted captions in a browser timeline, reusing system FFmpeg via
    `MAKEMYCLIP_FFMPEG_PATH` and the same `MAKEMYCLIP_WHISPER_MODEL`.
-4. **Reframe to 9:16:** FFmpeg crop/reframe to `1080x1920`, keeping the speaker, product, and any
-   on-screen evidence inside the safe zones; pad only when cropping destroys essential content.
-   When deriving a 1080px-wide vertical crop from landscape footage, pull the source at up to
-   `2160p` (`height<=2160`, Section 1) so the crop keeps 1080px of real width rather than upscaling
-   a 1080p landscape frame.
+4. **Reframe to 9:16 (MakeMyClip first when installed):** use MakeMyClip (`editor` /
+   `clip timeline short` / `clip timeline target <tiktok|reels|shorts>` / `reframe 9:16`) for
+   multi-cut reframing with word captions, keeping the speaker, product, and any on-screen
+   evidence inside the safe zones; pad only when cropping destroys essential content. Use FFmpeg
+   crop/reframe only when MakeMyClip is unavailable or custom filtering is required. When deriving
+   a 1080px-wide vertical crop from landscape footage, pull the source at up to `2160p`
+   (`height<=2160`, Section 1) so the crop keeps 1080px of real width rather than upscaling a
+   1080p landscape frame.
 5. **Captions and audio:** add safe-zone UTF-8 captions aligned to word timestamps; master to
    -14 LUFS with final true peak <= -1.0 dBTP, following `oc-ffmpeg-production`.
 6. **Optional overlays:** use upstream HyperFrames title/hook overlays or kinetic emphasis, then

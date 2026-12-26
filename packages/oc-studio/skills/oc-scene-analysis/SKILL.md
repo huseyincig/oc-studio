@@ -45,6 +45,8 @@ coordinator/primary session; a subagent reports the missing tool back instead.
 - On Windows, allow any UAC or PATH refresh notice, then re-check `scenedetect version` in a new
   session before running detection.
 - Reuse the extracted CSV and keyframes; do not re-run detection on the same unchanged video.
+  Single owner per video: run one PySceneDetect pass per unchanged video and never duplicate it
+  (or a second `hyperframes measure` sweep for the same boundaries) — reuse the cached CSV.
 
 ## 3. Choose the detector
 
@@ -146,8 +148,10 @@ authored audio, and `hyperframes keyframes` applies only to the resulting compos
 For a deeper read of a reference video (no HyperFrames Pro, no upload):
 
 1. **Boundaries and keyframes:** PySceneDetect, as in §3.
-2. **Picture:** `hyperframes measure` with `probe` (format), `cuts` (cut rhythm), `events --map`,
-   `frames`, `curve` and `energy` (pacing curve), `look` (color), and `sync` (picture/audio timing).
+2. **Picture (complementary, not duplicate):** PySceneDetect owns boundaries/keyframes above;
+   `hyperframes measure` adds `probe` (format), `cuts` (cut rhythm), `events --map`,
+   `frames --events`, `curve` and `energy` (pacing curve), `look` (color), `face` (face bounding
+   boxes — use instead of ad-hoc Python/PIL), and `sync` (picture/audio timing).
 3. **Sound:** `hyperframes audio <file> --quality=local --json` for the audio-hit map, saved as
    `research/audio-analysis.json`.
 4. **Summarize** into `projects/YYYY-MM-DD-slug/research/scenes.json` (`scenes` and `cuts` arrays,

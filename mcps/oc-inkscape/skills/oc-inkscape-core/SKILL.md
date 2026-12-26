@@ -12,6 +12,10 @@ social formats, logos, multilingual typography, or surface polish.
 **Naming convention:** Tool names below are the bare MCP names exposed by `oc-inkscape`. In an
 OpenCode session they are prefixed with `oc-inkscape_` (for example `oc-inkscape_doc_inspect`).
 
+**Code Mode discovery:** under OpenCode V2 Code Mode (`execute`), discover tool schemas via
+`search("oc-inkscape")` and call `tools.<ns>.<tool>(input)`; when Code Mode is disabled, call
+`oc-inkscape_<tool>` directly.
+
 **Language rule:** All skill instructions are in English. Design copy is written in the client's
 target language (German, English, Turkish, or as briefed); never translate approved client copy.
 

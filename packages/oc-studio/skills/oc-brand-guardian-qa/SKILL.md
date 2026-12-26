@@ -70,6 +70,12 @@ GUI preview is unavailable, fall back to `open_file`, the side Browser (`tools.b
 10. **Live viewport verification:** use the OpenCode Desktop Browser (`tools.browser.*`) to inspect
     live HTML/SVG or motion previews at the real viewport (`1080x1920`, `1080x1350`, `1280x720`)
     alongside `ffprobe` and frame checks for rendered files.
+11. **Concept/storyboard fidelity:** when `concepts.md` / `storyboard.md` exist, verify the
+    deliverable still follows the approved concept, mechanism, and beat/slide plan; flag drift
+    (swapped hook, dropped proof beat, changed CTA) as a finding against the brief.
+12. **Single-owner technical passes:** flag double-encode/re-wrap, double loudness normalization,
+    and caption leaks (phonetic respellings or engine markers burned into cues) on
+    already-mastered exports; confirm exactly one encode and one loudness owner ran.
 
 ### Static, carousel, and infographic checks
 
@@ -91,6 +97,11 @@ human specificity, mobile legibility, and batch originality, then ask:
 4. Can every number and quote be traced to a source?
 5. Was the layout chosen for the content's relationship, or for decoration?
 6. Next to the rest of the batch, is this the same template with the words swapped?
+7. Across the set/batch, do layouts, zooms, transitions, or camera moves repeat identically
+   (monotony) instead of varying with the beat and brand?
+8. Does every effect, transition, and sound hit have a story reason, or is it gratuitous
+   pile-on? Report monotony/gratuitous-effects findings as Improvement, naming the repeating
+   element or the unmotivated effect and the beat where it lands.
 
 ### Video and motion delivery checks
 
@@ -102,7 +113,9 @@ For rendered video, verify the technical container before visual sign-off (see
 - Audio loudness around -14 LUFS with final-container true peak at or below -1.0 dBTP (and
   -1.5 dBTP stem headroom before final AAC encode), normalized once by a single owner (MakeMyClip
   for its timelines, otherwise `oc-ffmpeg-production` two-pass `loudnorm`; `hyperframes
-  normalize-audio` is only a per-clip volume adjustment); captions still carry the message when muted.
+  normalize-audio` is only a per-clip volume adjustment); flag any second loudnorm/re-encode pass
+  on an already-mastered export; captions still carry the message when muted, with no
+  pronunciation respellings or engine markers leaked into burned-in cues.
 - **Spoken-video deliverables must not be accidentally silent:** when the brief asked for narration,
   voiceover Reels/Shorts, or talking captions (and silent video was not explicitly requested),
   confirm an audible voice stream via `ffprobe` + loudness/ear check, plus the complete

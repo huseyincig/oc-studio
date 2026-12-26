@@ -24,13 +24,23 @@ standalone muxing, sidechain ducking, ASS/SRT burn-in, and `ffprobe` QC — with
   captions, 9:16/1:1/4:5 reframe, its own -14 LUFS loudness pass, and NLE XML export. It reuses
   this same **system FFmpeg** via `MAKEMYCLIP_FFMPEG_PATH` (plus central `whisper.cpp` via
   `MAKEMYCLIP_WHISPER_PATH` and `MAKEMYCLIP_WHISPER_MODEL`) — do not install a second FFmpeg.
-- **FFmpeg (this skill):** standalone muxing, sidechain ducking (`sidechaincompress`), two-pass
-  `loudnorm` for final mixes not already normalized,
-  `blackdetect`/`freezedetect`, final assembly of rendered scenes or numbered frames, 9:16
-  reframing, UTF-8 ASS/SRT subtitle burn-in, platform re-encoding, and `ffprobe` QC.
+- **FFmpeg (this skill):** bespoke video/audio filters (face blur/masks, color/denoise, custom
+  compositing), standalone muxing, sidechain ducking (`sidechaincompress`), two-pass `loudnorm`
+  for final mixes not already normalized, `blackdetect`/`freezedetect`, final assembly of
+  rendered scenes or numbered frames, simple single-clip trims and reframes, UTF-8 ASS/SRT
+  subtitle burn-in, final H.264/AAC encoding, and `ffprobe` QA.
 - **`oc-scene-analysis`:** PySceneDetect owns raw client footage and competitor-video scene
   detection and reference keyframes; `hyperframes keyframes` only inspects animation keyframes of
   authored HyperFrames compositions.
+
+**MakeMyClip-first rule:** when MakeMyClip is installed, multi-cut footage assembly,
+talking-head/transcript editing, silence/retake removal, J/L-cuts, and 9:16/4:5/1:1 reframing
+with word captions belong to MakeMyClip (`editor` / `clip timeline`) first; use FFmpeg reframing
+only when MakeMyClip is unavailable or a custom filter is required. Avoid double re-encoding or
+double loudness normalization. Reserve "already mastered" for MakeMyClip MP4 exports and files
+that already passed this method's §4 loudness pass; a fresh HyperFrames render still needs ONE
+two-pass `loudnorm` (with `-c:v copy` when the picture is unchanged) — never run `loudnorm`
+twice on the same file; let the single loudness owner (§4) stand.
 
 Treat HyperFrames renders and MakeMyClip exports as high-quality master inputs, not automatically
 finished social uploads. Pass them through the delivery profile, loudness, subtitle, and

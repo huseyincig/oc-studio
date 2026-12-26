@@ -26,13 +26,13 @@ const COLOR_GRADE_OPS = [
     "desaturate", "auto_white_balance", "stretch_contrast", "invert",
 ];
 const FILTER_OPS = ["add_filter", "list_filters", "edit_filter", "remove_filter", "merge_filters", "smart_sharpen"];
-const FILTER_OP_ALLOWLIST = new Set([
+export const ALLOWED_FILTERS = [
     "gegl:gaussian-blur", "gegl:unsharp-mask", "gegl:dropshadow", "gegl:vignette", "gegl:noise-reduction",
     "gegl:high-pass", "gegl:bloom", "gegl:emboss", "gegl:lens-blur", "gegl:color-to-alpha", "gegl:median-blur",
     "gegl:motion-blur-linear", "gegl:pixelize", "gegl:oilify", "gegl:ripple", "gegl:exposure", "gegl:levels",
     "gegl:color-temperature", "gegl:stretch-contrast", "gegl:invert-gamma", "gimp:levels", "gimp:curves",
     "gimp:brightness-contrast", "gimp:hue-saturation", "gimp:color-balance", "gimp:desaturate",
-]);
+];
 const FORBIDDEN_FILTER_PROP_RE = /(?:path|file|uri|url|output|input|dir|folder)/i;
 const BLOCKED_SINGLE_OP_KEYS = new Set(["docId", "ops", "operations", "actions", "steps"]);
 const MAX_PIXELS = 64_000_000;
@@ -312,13 +312,13 @@ export function createEditTools(runtime) {
     const filterOps = {
         name: "doc_filter_ops",
         description: "Manage non-destructive GEGL DrawableFilter stacks and run luminosity-focused smart_sharpen using validated gegl:* or gimp:* operation names only. list_filters is read-only; edit_filter changes props/opacity/visible in place, selected by index or a unique filterName.",
-        inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: FILTER_OPS }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, filter: { type: "string" }, filterName: { type: "string" }, index: { type: "integer", minimum: 0 }, opacity: { type: "number", minimum: 0, maximum: 1 }, visible: { type: "boolean" }, props: { type: "object" }, radius: { type: "number" }, amount: { type: "number" }, threshold: { type: "number" }, label: { type: "string" } }, required: ["docId", "op"] },
+        inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: FILTER_OPS }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, filter: { type: "string", enum: [...ALLOWED_FILTERS] }, filterName: { type: "string" }, index: { type: "integer", minimum: 0 }, opacity: { type: "number", minimum: 0, maximum: 1 }, visible: { type: "boolean" }, props: { type: "object" }, radius: { type: "number" }, amount: { type: "number" }, threshold: { type: "number" }, label: { type: "string" } }, required: ["docId", "op"] },
         async handler(args, context) {
             const docId = reqString(args, "docId"), op = requireOp(reqString(args, "op"), FILTER_OPS, "filter operation");
             if (args.filter !== undefined && typeof args.filter !== "string")
                 throw new Error("`filter` must be an allowlisted gegl:* or gimp:* operation name.");
             const filterName = argString(args, "filter") ?? argString(args, "operation");
-            if (filterName !== undefined && !FILTER_OP_ALLOWLIST.has(filterName)) {
+            if (filterName !== undefined && !ALLOWED_FILTERS.includes(filterName)) {
                 throw new Error(`Unsupported filter operation "${filterName}". Use an allowlisted operation name (for example gegl:unsharp-mask).`);
             }
             if (op === "add_filter" && !filterName)

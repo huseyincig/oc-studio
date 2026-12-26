@@ -9,6 +9,8 @@ import {
   createOcGimpServer, detectGimp, LATIN_EXT_REQUIRED_CHARS, PNG_SIGNATURE,
   type GimpBinary, type GimpCommandExecutor, type GimpCommandInvocation, type McpServer, type TextContent, type ToolResult,
 } from "../src/index";
+import { ALLOWED_FILTERS } from "../src/tools-edit";
+import { GIMP_PYTHON_OPS } from "../src/gimp-python-ops";
 const tempDirs: string[] = [];
 function makeTempDir(): string {
   const dir = mkdtempSync(path.join(tmpdir(), "oc-gimp-mcp-"));
@@ -349,6 +351,18 @@ describe("oc-gimp MCP tools", () => {
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.every((call) => call.shell === false && call.windowsHide === true)).toBe(true);
     expect(calls[0].input).toContain('gi.require_version("Gimp", "3.0")');
+  });
+
+  it("publishes the allowlisted filters as the doc_filter_ops enum", async () => {
+    const { server } = createHarness();
+    const listed = await request(server, "tools/list");
+    const tool = listed.tools.find((entry: { name: string }) => entry.name === "doc_filter_ops");
+    expect(ALLOWED_FILTERS).toHaveLength(26);
+    expect(new Set(ALLOWED_FILTERS).size).toBe(26);
+    expect(tool.inputSchema.properties.filter).toEqual({ type: "string", enum: [...ALLOWED_FILTERS] });
+    const literal = /_FILTER_ALLOWLIST = frozenset\(\{([^}]*)\}\)/.exec(GIMP_PYTHON_OPS)?.[1];
+    const python: string[] = JSON.parse(`[${literal}]`);
+    expect([...tool.inputSchema.properties.filter.enum].sort()).toEqual(python.sort());
   });
 
   it("reports install guidance when GIMP is missing and fails raster tools with actionable approval guidance", async () => {

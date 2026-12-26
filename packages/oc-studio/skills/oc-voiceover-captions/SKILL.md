@@ -86,6 +86,15 @@ Exact supported `seslen-tts 0.3.18` CLI flags:
 - `--denetimsiz` — skip that recognizer check; use on compact or low-RAM machines (see §2).
 - `--paragraf-ezgisiz` — disable paragraph melody where a flatter read is wanted.
 
+**Live discovery (never hardcode the catalog):** run `"<seslen-tts path from oc_doctor>" --sesler`
+to list the installed voices before choosing — 16 Turkish voices × 9 emotional tones
+(`notr`/`neseli`/`heyecan`/`uyari`/`merak`/`ozur`/`uzgun`/`kizgin`/`fisilti`) × 7 styles
+(`haber`/`bilgi`/`talimat`/`deneme`/`anlati`/`masal`/`sohbet`), confirmed live on the installed
+build instead of copied from prose. Routing stays single-owner: TR via `seslen-tts` +
+`prepare-tts-text.mjs` + CMUdict (§2), DE/EN via `edge-tts` (honestly, there is no guaranteed
+offline German TTS — report DE offline as unavailable unless doctor/`--help` confirm coverage),
+one central `whisper-cli` (`ggml-small.bin`) transcription, and one loudness owner (§4).
+
 ```bash
 "<seslen-tts path from oc_doctor>" --sesler
 "<seslen-tts path from oc_doctor>" --help  # confirm flags on the installed build before use

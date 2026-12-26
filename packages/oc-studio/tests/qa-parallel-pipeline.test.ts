@@ -128,6 +128,18 @@ describe("pipelined per-deliverable QA", () => {
     expect(read(reportPath).technical).toMatchObject({ status: "pass", files: { [C1]: "pass", [R1]: "pass" } });
   });
 
+  it("merges separate tool instances that spell one report path differently", async () => {
+    const reportPath = `${PROJECT}/qa/qa-report.json`;
+    const hold = barrier([C1, C2]);
+    const results = await Promise.all([
+      qaTool(runner(hold)).execute({ files: [C1], reportPath }),
+      qaTool(runner(hold)).execute({ files: [C2], reportPath: `./${reportPath}` }),
+    ]);
+
+    for (const { output } of results) expect(output).toMatchObject({ reportPath });
+    expect(proofs(reportPath).sort()).toEqual([[C1, sha256(C1)], [C2, sha256(C2)]]);
+  });
+
   it("admits QA and lightweight checks while a render holds the only heavy slot", async () => {
     const gate = createResourceGate({
       hardware: { limits: async () => ({ maxHeavyConcurrentJobs: 1, maxParallelStaticJobs: 3 }) },

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { CampaignContinuity, verifyBackgroundClaimReceipt } from "../src/campaign-continuity.js";
 import type { SessionProbe } from "../src/campaign-continuity.js";
 import {
-  CAMPAIGN_ENTRY_KEY, CAMPAIGN_NOTE_MAX_BYTES,
+  CAMPAIGN_ENTRY_KEY, CAMPAIGN_NOTE_MAX_BYTES, buildCampaignNote, emptyRecord,
 } from "../src/campaign-continuity-entry.js";
 
 const ROOT = "ses_root";
@@ -295,6 +295,28 @@ describe("campaign instructions entry", () => {
     const before = JSON.stringify(note);
     await host.create().reconcileRoot(ROOT, async (id) => ({ id, status: "running" }));
     expect(JSON.stringify(host.note())).toBe(before);
+  });
+
+  it("keeps the newest worker notices beside recent verified deliverables", () => {
+    const notices = (prefix: string) => Array.from({ length: 8 }, (_, i) => ({
+      childSessionID: `${prefix}-${i}`, agent: "art-director", reason: "r".repeat(80),
+      producedFiles: [`projects/a/sources/${prefix}-${i}.svg`], recordedAt: "",
+    }));
+    const paths = Array.from({ length: 24 }, (_, i) =>
+      `projects/2026-12-27-spring-campaign/deliverables/story-artwork-final-${String(i).padStart(2, "0")}.png`);
+    const note = buildCampaignNote({
+      ...emptyRecord(ROOT),
+      verifiedDeliverables: paths.map((path) => ({ path, agent: "art-director", verifiedAt: "" })),
+      interruptedWorkers: notices("interrupted"),
+      completedWorkers: notices("completed"),
+    })!;
+    const ids = (key: string) => (note[key] as { childSessionID: string }[]).map((item) => item.childSessionID);
+    const verified = note.verifiedDeliverables as string[];
+    expect(Buffer.byteLength(JSON.stringify(note), "utf8")).toBeLessThanOrEqual(CAMPAIGN_NOTE_MAX_BYTES);
+    expect(ids("interruptedWorkers")).toEqual(["interrupted-6", "interrupted-7"]);
+    expect(ids("completedWorkers")).toEqual(["completed-6", "completed-7"]);
+    expect(verified.length).toBeGreaterThanOrEqual(12);
+    expect(verified).toEqual(paths.slice(-verified.length));
   });
 
   it("keeps running children when the Director fails terminally", async () => {

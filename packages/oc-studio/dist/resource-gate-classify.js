@@ -5,6 +5,12 @@ const KRITA_TOOL = /^(?:mcp_+)?oc[-_]krita(?:_+|[.:/])(doc_[a-z_]+)$/;
 const HELP_FLAGS = ["-h", "--help", "--version", "-version"];
 const KEYWORDS = new Set(["then", "do", "else", "elif", "if", "while", "until", "!", "{"]);
 const ASSIGNMENT = /^[A-Za-z_]\w*\+?=/;
+/** MakeMyClip subcommands that encode or analyse media; every other one is a quick read or a UI/server. */
+const CLIP_HEAVY = new Set([
+    "render", "stabilize", "chroma_key", "silence_remove", "highlight_reel", "transition", "concat", "zoom_pan", "speed",
+]);
+const CLIP_TIMELINE_HEAVY = new Set(["export", "short", "transcribe", "silence", "remove-retakes", "check"]);
+const CLIP_VALUE_FLAGS = ["-p", "--project", "-o", "--output"];
 /** Wrapper name to the options that consume the following word. */
 const WRAPPERS = {
     env: ["-u", "--unset", "-C", "--chdir"],
@@ -57,14 +63,25 @@ function unwrap(words) {
     }
     return { name, args };
 }
+function isHeavyClip(args) {
+    const operands = [];
+    for (let at = skipOptions(args, 0, CLIP_VALUE_FLAGS); at < args.length; at = skipOptions(args, at + 1, CLIP_VALUE_FLAGS)) {
+        operands.push(args[at]);
+    }
+    const [command = "", action = ""] = operands;
+    return command === "timeline" ? CLIP_TIMELINE_HEAVY.has(action) : CLIP_HEAVY.has(command);
+}
 function isHeavy(name, args) {
     if (args.some((arg) => HELP_FLAGS.includes(arg)))
         return false;
-    // `-v` is a log level or verbosity switch for these three, not a version request.
-    if (!["ffmpeg", "realesrgan-ncnn-vulkan", "scenedetect"].includes(name) && args.includes("-v"))
+    // `-v` is a log level or verbosity switch for these, not a version request.
+    const verbose = ["ffmpeg", "realesrgan-ncnn-vulkan", "scenedetect", "scenedetect-headless"];
+    if (!verbose.includes(name) && args.includes("-v"))
         return false;
     const operand = args.find((arg) => !arg.startsWith("-"));
     switch (name) {
+        case "clip":
+            return isHeavyClip(args);
         case "hyperframes":
             return operand === "render";
         case "ffmpeg":
@@ -79,6 +96,7 @@ function isHeavy(name, args) {
         case "rembg":
             return operand === "i" || operand === "p" || operand === "b";
         case "scenedetect":
+        case "scenedetect-headless":
             return args.includes("-i") || args.includes("--input");
         default:
             return false;

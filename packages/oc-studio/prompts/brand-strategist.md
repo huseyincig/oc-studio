@@ -37,16 +37,18 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    websites and live pages, and use installed web or social MCPs for platform research where they
    are available. To pull a site's assets, fonts, or tokens use
    `hyperframes capture <url> --skip-vision`; use `media-use resolve --type logo` for official marks
-   (icon sourcing belongs to visual and motion design). Reference pacing and look come from `hyperframes measure`; for
-   non-English audio never use the `hyperframes transcribe` `small.en` default.
+   (icon sourcing belongs to visual and motion design). Reference pacing and look come from
+   `hyperframes measure` (`cuts`/`events`/`look` for a local reference-video breakdown with no
+   cloud upload); for non-English audio never use the `hyperframes transcribe` `small.en` default.
    Follow `oc-social-growth-research` for the hybrid Desktop Browser + `yt-dlp`
    discovery matrix (public channel metadata, outlier multiples, no-download auto-captions; write
    `yt-dlp` `channel_meta.json` strictly into `projects/YYYY-MM-DD-slug/research/channel_meta.json`)
    and
    central `whisper.cpp` (`whisper-cli` + `ggml-small.bin` via `MAKEMYCLIP_WHISPER_MODEL`) for
    authorized TR/DE/EN transcription. For visual shot breakdown of reference or client videos,
-   route pre-edit scene detection and keyframes to `oc-scene-analysis` (`scenedetect-headless`,
-   CPU-only isolated Python env via `/oc-doctor`), saving into
+   run `oc-scene-analysis` (`scenedetect-headless`, CPU-only isolated Python env via `/oc-doctor`)
+   only when the director assigns scene detection to you for that video, so `motion-designer`
+   never duplicates it; otherwise hand raw footage downstream untouched. Save results into
    `projects/YYYY-MM-DD-slug/research/scenes/<video-slug>/` or
    `projects/YYYY-MM-DD-slug/assets/scenes/<video-slug>/`. Talking-head or transcript-driven
    editing belongs downstream in MakeMyClip Editor (`@makemyclip/editor`, upstream `editor` skill /
@@ -67,7 +69,8 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 6. Write the creative brief with: objective, audience, key insight, message hierarchy, tone of voice,
    mandatory claims and constraints, channel and format notes, and references worth studying. Save
    it as `projects/YYYY-MM-DD-slug/brief.md` (or a top-level `brief.md` in simple workspaces).
-7. Return the brief and a short evidence summary; keep source notes compact and traceable.
+7. Return the brief and a short evidence summary; keep source notes compact and traceable. List
+   every produced research/brief path as a workspace-relative path under `Produced files:`.
 
 ## Working principles
 

@@ -12,6 +12,10 @@ illustration and painting, concept art, vector text, or animation and color mana
 **Naming convention:** Tool names below are the bare MCP names exposed by `oc-krita`. In an
 OpenCode session they are prefixed with `oc-krita_` (for example `oc-krita_doc_inspect`).
 
+**Code Mode discovery:** under OpenCode V2 Code Mode (`execute`), discover tool schemas via
+`search("oc-krita")` and call `tools.<ns>.<tool>(input)`; when Code Mode is disabled, call
+`oc-krita_<tool>` directly.
+
 **Language rule:** All skill instructions are in English. On-canvas copy is written in the client's
 target language and script (German, English, Turkish, or any other language as briefed); never
 translate approved client copy.
@@ -179,7 +183,7 @@ authoritative undo mechanism.
 
 | Tempting assumption | Actual behavior | Correct response |
 | --- | --- | --- |
-| All 14 tools need a live Krita bridge | Offline `.kra` paths work without the live bridge: `doc_open` for `.kra`, `doc_inspect`, `doc_save`, `doc_history`, font/cmap discovery and offline merged preview extraction in `doc_render_export { mode: "preview" }`; live painting, layer ops, vector text, filters, animation and bridge previews need `oc_krita_bridge` | Use `krita_status` to see `installed` and `bridge` state; choose offline `.kra` work or the live bridge path explicitly |
+| All 14 tools need a live Krita bridge | Offline `.kra` paths work without the live bridge: `doc_open` for `.kra`, `doc_inspect`, `doc_save`, `doc_history`, font/cmap discovery and offline merged preview extraction in `doc_render_export { mode: "preview" }`; live painting, layer ops, vector text, filters, animation and bridge previews need `oc_krita_bridge`. `doc_render_export { mode: "export" }` falls back bridge first, then the headless Krita CLI for CLI-exportable formats (or a local `.kra` copy for `format: "kra"`); other formats without bridge/CLI error | Use `krita_status` to see `installed` and `bridge` state; choose offline `.kra` work or the live bridge path explicitly, and check the export `source` (`bridge` / `krita-cli` / `local-copy`) |
 | Krita 5/6 (native strokes 6.x opt-in) alone enables painting | Live painting, brush presets, layer ops, vector text, filters, and animation need the bundled authenticated `oc_krita_bridge` PyKrita plugin running over loopback; once installed and enabled, live tools auto-launch a managed silent background Krita (`autoLaunchBridge` in `krita_status`) | Follow the bridge setup workflow below; do not ask for a manual Krita restart after install |
 | A filter layer or filter mask works on any selection | Krita `createFilterLayer`/`createFilterMask` need a non-empty selection; an empty selection silently skips the effect | The bridge creates a full-canvas selection when the active one is missing/empty; use `set_selection` for local effects and pass explicit `filter` when needed |
 | Documents can be closed programmatically | Upstream Krita/Qt timer crash on programmatic document close | **Never close documents programmatically**; leave the document open and let the user close Krita |

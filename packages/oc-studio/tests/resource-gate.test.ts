@@ -101,6 +101,15 @@ describe("shell command classifier", () => {
     "rembg b",
     "scenedetect -i video.mp4 detect-content",
     "scenedetect -v info -i video.mp4 detect-content",
+    "scenedetect-headless -i video.mp4 detect-content",
+    "scenedetect-headless -v info --input video.mp4 detect-content",
+    "python -m scenedetect_headless -i video.mp4 detect-content",
+    ...["render", "stabilize", "chroma_key", "silence_remove", "highlight_reel", "transition", "concat", "zoom_pan", "speed"]
+      .map((sub) => `clip ${sub} in.mp4`),
+    ...["export", "short", "transcribe", "silence", "remove-retakes", "check"].map((sub) => `clip timeline ${sub}`),
+    "cd projects && /usr/local/bin/clip render timeline.json",
+    "clip timeline --project proj.json export",
+    "clip timeline -p foo.json short",
   ])("treats %j as heavy", (command) => {
     expect(classifyShellCommand(command)).toBe(true);
   });
@@ -130,6 +139,15 @@ describe("shell command classifier", () => {
     "rembg s",
     "rembg --version",
     "scenedetect version",
+    "scenedetect-headless version",
+    "scenedetect-headless --help",
+    ...["doctor", "fonts", "inspect render", "ui", "mcp", "--help", "render --help"].map((sub) => `clip ${sub}`),
+    ...["new", "show", "list", "presets", "targets", "log", "undo", "redo", "--help", "export --help"]
+      .map((sub) => `clip timeline ${sub}`),
+    "clip timeline",
+    "clip timeline --project proj.json info",
+    "clip timeline --project export info",
+    "clip",
     "timeout 5",
     "env",
     "",

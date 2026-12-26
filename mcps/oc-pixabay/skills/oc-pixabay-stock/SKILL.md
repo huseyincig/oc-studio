@@ -10,6 +10,10 @@ Use this skill whenever you find, evaluate, or download stock imagery and B-roll
 Tool names below are the bare MCP names; in a session they are prefixed with `oc-pixabay_`
 (for example `oc-pixabay_pixabay_status`).
 
+**Code Mode discovery:** under OpenCode V2 Code Mode (`execute`), discover tool schemas via
+`search("oc-pixabay")` and call `tools.<ns>.<tool>(input)`; when Code Mode is disabled, call
+`oc-pixabay_<tool>` directly.
+
 **Language rule:** Skill instructions stay in English. Search terms and campaign notes follow
 the client's target language (`de`, `tr`, `en`, or as briefed); never translate approved copy.
 
@@ -122,7 +126,7 @@ Start narrow, shortlist from slim hits, and spend detail calls only on candidate
 | Photos needing upscaling or cutout | `oc-local-image-prep` (`realesrgan` -> `rembg`, output `projects/YYYY-MM-DD-slug/assets/clean/*.png`), then GIMP (`oc-gimp`) for retouching and compositing |
 | Photos ready for layout | GIMP (`oc-gimp`) for masks, grading, and raster compositing; or direct placement in the target canvas |
 | Vectors | Inkscape (`oc-inkscape`) for editable SVG masters, recoloring, typography, and PNG/PDF export |
-| B-roll videos | FFmpeg via `oc-ffmpeg-production` for cuts, 9:16 reframe, audio mix, subtitles, and encoding; HyperFrames for motion scenes |
+| B-roll videos | MakeMyClip (`clip timeline`) first for multi-cut assembly, 9:16 reframe, and word captions; HyperFrames for motion scenes; FFmpeg via `oc-ffmpeg-production` for custom filters, audio mix, subtitles, and final encoding |
 
 Keep the original downloaded stock file untouched (under `assets/stock/` or
 `projects/YYYY-MM-DD-slug/assets/stock/`); work on copies in the same project's `assets/work/` or

@@ -13,6 +13,10 @@ critique.
 **Naming convention:** Tool names below are the bare MCP names exposed by `oc-gimp`. In an
 OpenCode session they are prefixed with `oc-gimp_` (for example `oc-gimp_doc_inspect`).
 
+**Code Mode discovery:** under OpenCode V2 Code Mode (`execute`), discover tool schemas via
+`search("oc-gimp")` and call `tools.<ns>.<tool>(input)`; when Code Mode is disabled, call
+`oc-gimp_<tool>` directly.
+
 **Language rule:** All skill instructions are in English. On-canvas copy is written in the client's
 target language (German, English, Turkish, or as briefed); never translate approved client copy.
 
@@ -40,7 +44,7 @@ Apache-2.0).
 | `gimp_status` | Preflight: binary/version, `installed`/`supported`, `installGuidance`; `includeFonts: true` (with optional `glyphSet`) lists fonts and cmap coverage; `refresh: true` re-detects after install |
 | `doc_create` | Create a new GIMP image from a canvas preset or explicit dimensions/DPI |
 | `doc_open` | Open an existing image as the working document |
-| `doc_inspect` | Read dimensions, DPI, precision, `colorProfile`, layer tree, masks, text layers, NDE filters, selection; `samples` picks sRGB pixel colors (max 16); `checkFonts: true` + `glyphSet` verify glyph coverage |
+| `doc_inspect` | Read dimensions, DPI, precision, `colorProfile`, layer tree, masks, text layers, NDE filters, selection; `samples` picks sRGB pixel colors (max 16); `checkFonts: true` + `glyphSet` verify glyph coverage; `includeHistogram: true` adds histogram diagnostics for tone decisions |
 | `doc_save` | Persist the editable `.xcf` master (does not create a history checkpoint) |
 | `doc_history` | List, compare, and restore document history snapshots |
 | `doc_open_in_gimp` | Open the working document in the desktop GIMP application |
@@ -49,7 +53,7 @@ Apache-2.0).
 | `doc_selection_ops` | Geometric/color selections, `select_polygon`, grow/shrink/feather/sharpen, fill, `mask_from_selection` |
 | `doc_color_grade` | Levels, curves, exposure, balance, temperature, saturation, desaturate, auto white balance |
 | `doc_filter_ops` | Manage GEGL non-destructive `DrawableFilter` stacks; `smart_sharpen` |
-| `doc_render_preview` | Render PNG previews with full canvas, region zoom, and clipping/luma diagnostics |
+| `doc_render_preview` | Render PNG previews with full canvas, region zoom, and clipping/luma diagnostics; `grid`, `safeZone`, and `preset` draw grid/safe-zone overlays (`preset`/`safeZone` also resolve by canvas preset) |
 | `doc_export` | Export PNG/JPG/WebP/TIFF/PDF/XCF via named delivery profiles |
 
 ## The 5-Stage Human Raster Design Loop

@@ -116,6 +116,10 @@ council syntheses remain visible in Creative Lab history.
 **Pause for user selection (or blend)** unless the user asked to proceed straight through. Then
 expand the chosen concept into `projects/YYYY-MM-DD-slug/storyboard.md` — beat-by-beat for video,
 slide-by-slide for a carousel, or part-by-part for a series, always with a format-appropriate
-opening — and hand off to production without duplicating production steps.
+opening — and hand off to production without duplicating production steps. Give every
+storyboard beat/row an `Owner` (specialist function — e.g. coordinator, researcher, visual
+specialist, video specialist, reviewer) so the approved concept transfers into concrete
+scene/design/edit instructions without losing its mechanism or visual intent; `Owner` names a
+function, never a person or a tool.
 
 Copy-pasteable templates: `references/council-templates.md` (load on demand).

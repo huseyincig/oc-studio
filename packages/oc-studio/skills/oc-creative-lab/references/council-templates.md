@@ -132,24 +132,23 @@ Echo collapse: <n> same-family echoes collapsed into <m> roots (<pct>% echo).
 Source: `concepts.md` -> <Concept label> | Format: <static / carousel / short-form video / intro / series>
 
 ## Beat-by-beat short-form video (when video is the chosen format)
-| Beat | Time | Range | Spoken | On-screen | Action / Demo | Captions/Safe-Zones | Sound Design | Local Tool Route | Source master | Derivative |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Opening beat (format-appropriate) | <format timing> | <start-end s> | <spoken hook> | <short on-screen hook, distinct from spoken> | <hook frame> | <9:16 safe zone> | <music hit / SFX> | <tool> | <`sources/` path> | <export path> |
-| Development | <timing> | <start-end s> | <one spoken idea> | <on-screen keyword or none> | <visual reset> | <short captions/beat> | <ducked bed> | <tool> | <master> | <export> |
-| Proof | <timing> | <start-end s> | <spoken claim> | <proof detail on screen> | <concrete detail shown> | <UTF-8, readable at phone size> | <beat-locked SFX> | <tool> | <master> | <export> |
-| Close / CTA | <timing> | <start-end s> | <spoken call to action> | <held CTA wording> | <held closing frame> | <clear of UI bands> | <resolve> | <tool> | <master> | <export> |
+| Beat | Owner | Time | Range | Spoken | On-screen | Action / Demo | Captions/Safe-Zones | Sound Design | Local Tool Route | Source master | Derivative |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Opening beat (format-appropriate) | <specialist function> | <format timing> | <start-end s> | <spoken hook> | <short on-screen hook, distinct from spoken> | <hook frame> | <9:16 safe zone> | <music hit / SFX> | <tool> | <`sources/` path> | <export path> |
+| Development | <specialist function> | <timing> | <start-end s> | <one spoken idea> | <on-screen keyword or none> | <visual reset> | <short captions/beat> | <ducked bed> | <tool> | <master> | <export> |
+| Proof | <specialist function> | <timing> | <start-end s> | <spoken claim> | <proof detail on screen> | <concrete detail shown> | <UTF-8, readable at phone size> | <beat-locked SFX> | <tool> | <master> | <export> |
+| Close / CTA | <specialist function> | <timing> | <start-end s> | <spoken call to action> | <held CTA wording> | <held closing frame> | <clear of UI bands> | <resolve> | <tool> | <master> | <export> |
 
-Spoken word budget / real TTS check: count spoken words per beat, measure real TTS duration against
-Range before locking timings, and keep spoken VO and on-screen display copy as separate non-competing tracks.
+`Owner` is the beat's specialist function (coordinator, researcher, visual specialist, video specialist, reviewer) — never a person or tool.
+Spoken word budget / real TTS check: count spoken words per beat, measure real TTS duration against Range before locking timings, and keep spoken VO and on-screen display copy as separate non-competing tracks.
 
 ## Static / carousel / intro variant (when selected)
-| Slide / frame | Range | Visual/Motion | Copy | Captions/Safe-Zones | Local Tool Route | Source master | Derivative |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Opening (glance / cover / intro clarity) | <slide or frame range> | <focal hierarchy or cover frame> | <promise the viewer gets at once> | <title safe area> | <tool> | <`sources/` path> | <export path> |
-| 2..N | <slide or frame range> | <progression, one idea per slide> | <supporting point or payoff> | <margins, ratio> | <tool> | <master> | <export> |
+| Slide / frame | Owner | Range | Visual/Motion | Copy | Captions/Safe-Zones | Local Tool Route | Source master | Derivative |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Opening (glance / cover / intro clarity) | <specialist function> | <slide or frame range> | <focal hierarchy or cover frame> | <promise the viewer gets at once> | <title safe area> | <tool> | <`sources/` path> | <export path> |
+| 2..N | <specialist function> | <slide or frame range> | <progression, one idea per slide> | <supporting point or payoff> | <margins, ratio> | <tool> | <master> | <export> |
 
-For a thumbnail deliverable, specify the single focal subject and fewest words that stay
-legible at small size instead of a timed opening.
+For a thumbnail deliverable, specify the single focal subject and fewest words legible at small size instead of a timed opening.
 
 ## Local Tool Handoff
 - Sources: `projects/YYYY-MM-DD-slug/sources/` | Drafts: `exports/` | Finals: `deliverables/`

@@ -281,14 +281,14 @@ export function buildCampaignNote(record) {
         ...(Object.values(omitted).some(Boolean) ? { omitted } : {}),
     });
     const tooBig = () => Buffer.byteLength(JSON.stringify(compose()), "utf8") > CAMPAIGN_NOTE_MAX_BYTES;
-    // Least useful detail goes first; lists lose their oldest items.
+    // Least useful detail goes first; lists lose their oldest items. The newest worker notices
+    // and verified paths each keep a floor, because forgetting either gets work redone.
     const drop = (items, key, keep) => {
         while (items.length > keep && tooBig()) {
             items.shift();
             omitted[key] += 1;
         }
     };
-    drop(verified, "verified", 6);
     for (const item of [...interrupted, ...completed])
         if (tooBig())
             item.producedFiles = [];
@@ -297,9 +297,10 @@ export function buildCampaignNote(record) {
             delete item.task;
     drop(interrupted, "interrupted", 2);
     drop(completed, "completed", 2);
-    drop(verified, "verified", 0);
+    drop(verified, "verified", 12);
     drop(completed, "completed", 0);
     drop(interrupted, "interrupted", 0);
+    drop(verified, "verified", 0);
     drop(active, "active", 0);
     return compose();
 }
