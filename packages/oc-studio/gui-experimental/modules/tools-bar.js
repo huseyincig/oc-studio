@@ -9,7 +9,11 @@ var redact = require("../shell/studio-registry-redact.js");
 var teamCards = require("./team-cards.js");
 var safeT = redact.safeT;
 
-var TITLE_MIN_WIDTH = 420;
+// The short pill labels matter more than the strip title, so they appear first.
+var PILL_STATUS_MIN_WIDTH = 380;
+var TITLE_MIN_WIDTH = 520;
+var EXTRAS_WIDTH = 34;
+var STALE_WIDTH = 19;
 var BUILT_INS = ["hyperframes", "makemyclip"];
 
 /** @param {string} status @returns {string} */
@@ -20,24 +24,35 @@ function statusFallback(status) {
   return "Unavailable";
 }
 
-/** @param {string} status @returns {"status-success" | "text-weak" | "border-base"} */
-function dotFill(status) {
-  if (status === "running") return "status-success";
-  if (status === "available" || status === "stopped") return "text-weak";
-  return "border-base";
+/** One look per state, shared by the collapsed pill and the expanded row. */
+var LOOKS = /** @type {const} */ ({
+  running: { dot: "status-success", fill: "status-success-bg", border: "status-success", opacity: 1, badge: "success", text: "text-strong", note: "status-success" },
+  available: { dot: "status-info", fill: "surface-2", border: "status-info", opacity: 1, badge: "accent", text: "text-strong", note: "status-info" },
+  stopped: { dot: "text-weak", fill: "surface-2", border: "border-weak", opacity: 0.78, badge: "subtle", text: "text-weak", note: "text-weak" },
+  unavailable: { dot: "status-warning", fill: "surface-2", border: "border-weak", opacity: 0.62, badge: "warning", text: "text-weak", note: "text-weak" }
+});
+
+/** @param {string} status @param {boolean} notLaunchable @returns {"running" | "available" | "stopped" | "unavailable"} */
+function visualState(status, notLaunchable) {
+  if (status === "running") return "running";
+  if (status === "available") return notLaunchable ? "stopped" : "available";
+  if (status === "stopped") return "stopped";
+  return "unavailable";
 }
 
-/** @param {string} status @returns {"success" | "subtle" | "warning"} */
-function badgeVariant(status) {
-  if (status === "running") return "success";
-  if (status === "available" || status === "stopped") return "subtle";
-  return "warning";
+/** @param {any} host @param {string} status @param {boolean} noComposition @returns {string} */
+function statusLabel(host, status, noComposition) {
+  if (noComposition) return safeT(host, "tools.status.noComposition", "No composition");
+  return safeT(host, "tools.status." + status, statusFallback(status));
 }
-/** @param {string} status @returns {number} */
-function rowOpacity(status) {
-  if (status === "unavailable") return 0.55;
-  if (status === "stopped") return 0.8;
-  return 1;
+
+/** @param {any} host @param {string} look @param {boolean} noComposition @returns {string} */
+function pillLabel(host, look, noComposition) {
+  if (noComposition) return safeT(host, "tools.pill.noComposition", "Idle");
+  if (look === "running") return safeT(host, "tools.pill.running", "Live");
+  if (look === "available") return safeT(host, "tools.pill.available", "Ready");
+  if (look === "stopped") return safeT(host, "tools.pill.stopped", "Idle");
+  return safeT(host, "tools.pill.unavailable", "Off");
 }
 
 /** @param {any} surface @returns {string} */
@@ -77,21 +92,32 @@ function toggleButton(host, state, expanded) {
   });
 }
 
-/** @param {any} host @param {any} state @param {any} surface @returns {any} */
-function collapsedPill(host, state, surface) {
+/** @param {any} host @param {any} state @param {any} surface @param {boolean} showStatus @returns {any} */
+function collapsedPill(host, state, surface, showStatus) {
   var id = String(surface.id || "");
   var status = String(surface.status || "available");
-  var running = status === "running";
-  var dim = status === "unavailable" || status === "stopped";
   var notLaunchable = isNotLaunchable(state, surface);
+  var lookName = visualState(status, notLaunchable);
+  var look = LOOKS[lookName];
+  var noComposition = notLaunchable && lookName === "stopped";
+  var dim = lookName === "stopped" || lookName === "unavailable";
   var title = shortTitle(surface);
-  var label = title + " · " + (notLaunchable && status === "stopped"
-    ? safeT(host, "tools.status.noComposition", "No composition")
-    : safeT(host, "tools.status." + status, statusFallback(status)));
+  var label = title + " · " + statusLabel(host, status, noComposition);
+  var content = /** @type {any[]} */ ([
+    ui.box({ key: "studio-tools-pill-dot-" + id, w: 6, h: 6, radius: 3, shrink: false, fill: look.dot }),
+    teamCards.clippedText("studio-tools-pill-text-" + id, title, {
+      size: 11, weight: lookName === "running" ? "semibold" : "medium", color: look.text
+    })
+  ]);
+  if (showStatus) {
+    content.push(ui.text(pillLabel(host, lookName, noComposition), {
+      key: "studio-tools-pill-status-" + id, size: 10, color: look.note, shrink: false
+    }));
+  }
   return ui.row({
     key: "studio-tools-pill-" + id, gap: 4, align: "center", radius: 8, px: 6, h: 26,
-    grow: 1, shrink: true, minW: 0, clip: true, fill: running ? "status-success-bg" : "surface-2",
-    border: running ? "status-success" : "border-weak", opacity: dim ? 0.72 : 1,
+    grow: 1, shrink: true, minW: 0, clip: true, fill: look.fill,
+    border: look.border, opacity: look.opacity,
     focusable: true, role: "button", cursor: "pointer", hover: "surface-hover", label: label, help: label,
     onPress: async function () {
       state.toolsBarOpen = true;
@@ -105,12 +131,7 @@ function collapsedPill(host, state, surface) {
         }
       } catch (ignored) { /* surface open handled by host */ }
     }
-  }, [
-    ui.box({ key: "studio-tools-pill-dot-" + id, w: 6, h: 6, radius: 3, fill: dotFill(status) }),
-    teamCards.clippedText("studio-tools-pill-text-" + id, title, {
-      size: 11, weight: running ? "semibold" : "medium", color: dim ? "text-weak" : "text-strong"
-    })
-  ]);
+  }, content);
 }
 
 /**
@@ -124,7 +145,9 @@ function collapsedStrip(host, state, surfaces, layout) {
   var strip = /** @type {any[]} */ ([
     ui.icon("extensions", { key: "studio-tools-icon", size: 13, color: "text-weak" })
   ]);
-  if (Number(layout.width) >= TITLE_MIN_WIDTH) {
+  var reserved = (extras.length ? EXTRAS_WIDTH : 0) + (state.stale ? STALE_WIDTH : 0);
+  var room = Number(layout.width) - reserved;
+  if (room >= TITLE_MIN_WIDTH) {
     strip.push(ui.text(safeT(host, "tools.liveEditors", "Live Editors"), {
       key: "studio-tools-title", size: 12, weight: "semibold", color: "text-strong", shrink: false
     }));
@@ -134,7 +157,7 @@ function collapsedStrip(host, state, surfaces, layout) {
     strip.push(ui.icon("warning", { key: "studio-tools-stale", size: 13, color: "status-warning", label: stale, help: stale }));
   }
   strip.push(ui.row({ key: "studio-tools-pills", gap: 4, align: "center", grow: 1, shrink: true, minW: 0, clip: true }, pills.map(function (/** @type {any} */ surface) {
-    return collapsedPill(host, state, surface);
+    return collapsedPill(host, state, surface, room >= PILL_STATUS_MIN_WIDTH);
   })));
   if (extras.length) {
     var names = extras.map(function (/** @type {any} */ surface) { return String(surface.title || surface.id); }).join(", ");
@@ -201,25 +224,19 @@ function renderSurfaceRow(host, state, surface, activeId, layout) {
   var busy = Boolean(state.toolSurfaceBusy && state.toolSurfaceBusy[id]);
   var dim = status === "unavailable";
   var notLaunchable = isNotLaunchable(state, surface);
+  var lookName = visualState(status, notLaunchable);
+  var look = LOOKS[lookName];
+  var noComposition = notLaunchable && lookName === "stopped";
   var title = String(surface.title || id);
   var url = String(surface.url || "");
   var urlAllowed = embedSurface.isAllowedToolUrl(url);
   var children = /** @type {any[]} */ ([
-    ui.box({
-      key: "tool-dot-" + id, w: 7, h: 7, radius: 4,
-      fill: dotFill(status), opacity: dim ? 0.5 : 1
-    }),
+    ui.box({ key: "tool-dot-" + id, w: 7, h: 7, radius: 4, fill: look.dot }),
     ui.text(title, {
       key: "tool-title-" + id, size: 12, weight: "semibold",
-      color: dim ? "text-weak" : "text-strong", grow: 1, shrink: true, minW: 0
+      color: look.text, grow: 1, shrink: true, minW: 0
     }),
-    ui.badge({
-      key: "tool-status-" + id,
-      text: notLaunchable && status === "stopped"
-        ? safeT(host, "tools.status.noComposition", "No composition")
-        : safeT(host, "tools.status." + status, statusFallback(status)),
-      variant: badgeVariant(status)
-    })
+    ui.badge({ key: "tool-status-" + id, text: statusLabel(host, status, noComposition), variant: look.badge })
   ]);
   if (urlAllowed) {
     children.push(ui.badge({
@@ -285,9 +302,9 @@ function renderSurfaceRow(host, state, surface, activeId, layout) {
   body.push(ui.row({ key: "tool-row-actions-" + id, gap: 6, align: "center", wrap: true, minW: 0 }, actions));
   return ui.col({
     key: "tool-row-" + id,
-    opacity: rowOpacity(status),
+    opacity: look.opacity,
     fill: activeId === id ? "surface-selected" : "surface-2",
-    border: "border-weak", radius: 8, pad: 8, gap: 6, w: "full", minW: 0, clip: true
+    border: activeId === id ? "accent" : lookName === "running" ? "status-success" : "border-weak", radius: 8, pad: 8, gap: 6, w: "full", minW: 0, clip: true
   }, body);
 }
 

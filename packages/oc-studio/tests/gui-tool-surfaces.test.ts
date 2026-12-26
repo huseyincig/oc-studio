@@ -578,7 +578,7 @@ describe("host tool-surface actions and Live Editors tools bar", () => {
     expect(findNode(tree, (n: any) => n.kind === "text" && n.props.text === "Third Party")).toBeTruthy();
     const hfCard = byKey(tree, "tool-row-hyperframes");
     expect(hfCard.kind).toBe("col");
-    expect(hfCard.props).toMatchObject({ fill: "surface-2", border: "border-weak", radius: 8, pad: 8, gap: 6 });
+    expect(hfCard.props).toMatchObject({ fill: "surface-2", border: "status-success", radius: 8, pad: 8, gap: 6 });
     const hfHead = byKey(tree, "tool-row-head-hyperframes");
     expect(hfHead.kind).toBe("row");
     const hfTitle = byKey(tree, "tool-title-hyperframes");
@@ -589,7 +589,7 @@ describe("host tool-surface actions and Live Editors tools bar", () => {
     expect(hfActions.props).toMatchObject({ wrap: true, gap: 6 });
     expect(byKey(hfActions, "tool-stop-hyperframes")).toBeTruthy();
     expect(byKey(tree, "tool-dot-hyperframes").props.fill).toBe("status-success");
-    expect(byKey(tree, "tool-dot-makemyclip").props.fill).toBe("text-weak");
+    expect(byKey(tree, "tool-dot-makemyclip").props.fill).toBe("status-info");
     expect(byKey(tree, "tool-selection-makemyclip")).toBeUndefined();
     expect(byKey(tree, "tool-selection-hyperframes")).toBeTruthy();
 
@@ -627,7 +627,7 @@ describe("host tool-surface actions and Live Editors tools bar", () => {
     expect(strip.props).toMatchObject({ w: "full", minW: 0, clip: true, py: 4 });
     expect(strip.props.wrap).toBeUndefined();
     expect(byKey(collapsed, "studio-tools-title")).toBeUndefined();
-    expect(byKey(barMod.renderToolsBar({}, host, "s1", { width: 420 }), "studio-tools-title").props.text).toBe("Live Editors");
+    expect(byKey(barMod.renderToolsBar({}, host, "s1", { width: 520 }), "studio-tools-title").props.text).toBe("Live Editors");
     expect(byKey(collapsed, "studio-tools-pills").props.wrap).toBeUndefined();
     expect(byKey(collapsed, "tool-row-hyperframes")).toBeUndefined();
     const pill = byKey(collapsed, "studio-tools-pill-hyperframes");
@@ -635,7 +635,7 @@ describe("host tool-surface actions and Live Editors tools bar", () => {
     expect(byKey(collapsed, "studio-tools-pill-text-hyperframes").props).toMatchObject({ text: "HyperFrames", truncate: true });
     expect(byKey(collapsed, "studio-tools-pill-text-hyperframes-box").props).toMatchObject({ minW: 0, clip: true });
     expect(byKey(collapsed, "studio-tools-pill-text-makemyclip").props.text).toBe("MakeMyClip");
-    expect(byKey(collapsed, "studio-tools-pill-dot-hyperframes").props.fill).toBe("text-weak");
+    expect(byKey(collapsed, "studio-tools-pill-dot-hyperframes").props.fill).toBe("status-info");
     expect(byKey(collapsed, "tools-bar-toggle").props).toMatchObject({ label: "Expand", icon: "chevron-right" });
     byKey(collapsed, "tools-bar-toggle").props.onPress();
     expect(host.state.toolsBarOpen).toBe(true);
@@ -644,6 +644,58 @@ describe("host tool-surface actions and Live Editors tools bar", () => {
     expect(byKey(expanded, "studio-tools-head").props).toMatchObject({ justify: "between", wrap: true, minW: 0 });
     expect(byKey(expanded, "tool-row-hyperframes").props).toMatchObject({ w: "full", minW: 0, clip: true });
     expect(byKey(expanded, "tools-bar-toggle").props).toMatchObject({ label: "Collapse", icon: "chevron-down" });
+  });
+
+  const STATES = [
+    { name: "running", surface: { status: "running" }, dot: "status-success", fill: "status-success-bg", border: "status-success", opacity: 1, badge: "success", text: "text-strong", full: "Running", short: "Live" },
+    { name: "available", surface: { status: "available" }, dot: "status-info", fill: "surface-2", border: "status-info", opacity: 1, badge: "accent", text: "text-strong", full: "Available", short: "Ready" },
+    { name: "stopped", surface: { status: "stopped" }, dot: "text-weak", fill: "surface-2", border: "border-weak", opacity: 0.78, badge: "subtle", text: "text-weak", full: "Stopped", short: "Idle" },
+    { name: "no composition", surface: { status: "available", launchable: false }, dot: "text-weak", fill: "surface-2", border: "border-weak", opacity: 0.78, badge: "subtle", text: "text-weak", full: "No composition", short: "Idle" },
+    { name: "unavailable", surface: { status: "unavailable" }, dot: "status-warning", fill: "surface-2", border: "border-weak", opacity: 0.62, badge: "warning", text: "text-weak", full: "Unavailable", short: "Off" }
+  ];
+
+  it.each(STATES)("shows the $name state consistently in the pill and the row", (state) => {
+    const env = makeToolHost(), { host, load } = env;
+    host.state.toolSurfaces = [{ ...HF_SURFACE, ...state.surface }];
+    host.state.toolsBarOpen = false;
+    const barMod = load("modules/tools-bar.js");
+    for (const width of [320, 440, 620]) {
+      const tree = barMod.renderToolsBar({}, host, "s1", { width });
+      expect(byKey(tree, "studio-tools-pill-hyperframes").props).toMatchObject({
+        fill: state.fill, border: state.border, opacity: state.opacity, label: `HyperFrames · ${state.full}`, help: `HyperFrames · ${state.full}`
+      });
+      expect(byKey(tree, "studio-tools-pill-dot-hyperframes").props).toMatchObject({ w: 6, h: 6, radius: 3, fill: state.dot });
+      expect(byKey(tree, "studio-tools-pill-text-hyperframes").props).toMatchObject({ text: "HyperFrames", truncate: true, color: state.text });
+      expect(byKey(tree, "studio-tools-pill-status-hyperframes")?.props.text).toBe(width >= 380 ? state.short : undefined);
+    }
+
+    host.state.toolsBarOpen = true;
+    const expanded = barMod.renderToolsBar({}, host, "s1", { width: 440 });
+    expect(byKey(expanded, "tool-dot-hyperframes").props).toMatchObject({ w: 7, h: 7, radius: 4, fill: state.dot });
+    expect(byKey(expanded, "tool-status-hyperframes").props).toMatchObject({ text: state.full, variant: state.badge });
+    expect(byKey(expanded, "tool-title-hyperframes").props.color).toBe(state.text);
+    expect(byKey(expanded, "tool-row-hyperframes").props).toMatchObject({
+      opacity: state.opacity, border: state.name === "running" ? "status-success" : "border-weak"
+    });
+
+    host.state.activeToolSurface = "hyperframes";
+    expect(byKey(barMod.renderToolsBar({}, host, "s1", { width: 440 }), "tool-row-hyperframes").props)
+      .toMatchObject({ fill: "surface-selected", border: "accent" });
+  });
+
+  it("gives up pill status text when the stale icon or extra badge takes its room", () => {
+    const env = makeToolHost(), { host, load } = env;
+    host.state.toolSurfaces = [{ ...HF_SURFACE }, { ...CLIP_SURFACE }];
+    const barMod = load("modules/tools-bar.js");
+    const statusAt = (width: number) => byKey(barMod.renderToolsBar({}, host, "s1", { width }), "studio-tools-pill-status-makemyclip");
+    expect(statusAt(379)).toBeUndefined();
+    expect(statusAt(380)).toBeTruthy();
+    host.state.stale = true;
+    expect(statusAt(398)).toBeUndefined();
+    expect(statusAt(399)).toBeTruthy();
+    host.registry.registerToolSurface({ id: "third", title: "Third Party", order: 5, url: "https://third.example/live" });
+    expect(statusAt(432)).toBeUndefined();
+    expect(statusAt(433)).toBeTruthy();
   });
 
   it("launches from a collapsed pill in one press", async () => {
@@ -1009,7 +1061,8 @@ describe("EN/TR locale parity for tool surfaces", () => {
       "tools.launchFailed", "tools.stopFailed", "tools.browserFailed", "tools.unknown", "tools.staleBadge",
       "tools.surface.hyperframes", "tools.surface.makemyclip", "tools.status.running",
       "tools.status.available", "tools.status.stopped", "tools.status.unavailable",
-      "tools.status.noComposition", "tools.noCompositionDetail"
+      "tools.status.noComposition", "tools.noCompositionDetail", "tools.pill.running", "tools.pill.available",
+      "tools.pill.stopped", "tools.pill.noComposition", "tools.pill.unavailable"
     ];
     for (const key of required) {
       expect(en[key], `en.${key}`).toBeTypeOf("string");
