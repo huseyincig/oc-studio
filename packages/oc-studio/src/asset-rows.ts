@@ -1,4 +1,5 @@
 import { annotateQaStatus } from "./qa/qa-status.js";
+import { attachVideoPosters } from "./video-posters.js";
 import type { WorkspaceAsset } from "./workspace-assets.js";
 
 /** Shapes listed assets into the rows returned by the `listAssets` RPC. */
@@ -20,7 +21,7 @@ export async function toAssetRows(
     ...(asset.sourceMaster ? { sourceMaster: asset.sourceMaster } : {}),
     ...(asset.sourceNewer ? { sourceNewer: true } : {}),
   }));
-  return annotateQaStatus(workspaceRoot, rows, signal);
+  return attachVideoPosters(workspaceRoot, await annotateQaStatus(workspaceRoot, rows, signal), signal);
 }
 
 export interface AssetListing {

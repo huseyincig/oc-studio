@@ -8,7 +8,17 @@ import { maybePublishDetail } from "./telemetry.js";
 import { addProducedFiles, handleToolCalled, handleToolFailed, handleToolProgress, handleToolSuccess, } from "./tool-events.js";
 import { phaseAfterWork, touch } from "./turns.js";
 import { MAX_TOOL_NAMES, RETRY_GRACE_MAX_MS, TAIL_MAX_CHARS } from "./types.js";
-import { isRecord, nonEmpty } from "./util.js";
+import { iso, isRecord, nonEmpty, safeCall } from "./util.js";
+function recordTimeline(rt, state, entry, now) {
+    const workerId = state.workerKey ?? state.fallbackWorkerKey;
+    safeCall(() => rt.effortState?.recordActivity?.(state.rootSessionID, {
+        ...entry,
+        label: `${state.agent}: ${entry.label}`,
+        roleId: state.agent,
+        ...(workerId ? { workerId } : {}),
+        timestamp: iso(now),
+    }));
+}
 /** Host metadata reaches the GUI, so it is stripped and capped like seat model refs. */
 function servedSegment(value) {
     return nonEmpty(nonEmpty(value)?.replace(/[\p{Cc}\p{Cf}\s;]/gu, "").slice(0, 80));
@@ -184,6 +194,7 @@ export function dispatchChildEvent(rt, state, type, data, now) {
             state.phase = "compacting";
             touch(state, now, true);
             maybePublishDetail(rt, state, now);
+            recordTimeline(rt, state, { kind: "compaction", status: "running", label: "compaction started" }, now);
             return;
         }
         case "session.compaction.ended":
@@ -193,6 +204,9 @@ export function dispatchChildEvent(rt, state, type, data, now) {
             touch(state, now, true);
             healSilentAfterWork(rt, state, now);
             maybePublishDetail(rt, state, now);
+            const status = type === "session.compaction.ended" ? "completed" : "failed";
+            const label = status === "completed" ? "compaction completed" : "compaction failed";
+            recordTimeline(rt, state, { kind: "compaction", status, label }, now);
             return;
         }
         case "session.step.ended": {
@@ -206,11 +220,15 @@ export function dispatchChildEvent(rt, state, type, data, now) {
             if (state.phase === "starting")
                 state.phase = "thinking";
             const at = data.at;
+            let label = "provider retry scheduled";
             if (typeof at === "number" && Number.isFinite(at) && at > now) {
-                state.retryUntil = Math.max(state.retryUntil ?? 0, Math.min(at, now + RETRY_GRACE_MAX_MS));
+                const due = Math.min(at, now + RETRY_GRACE_MAX_MS);
+                state.retryUntil = Math.max(state.retryUntil ?? 0, due);
+                label = `provider retry in ${Math.ceil((due - now) / 1_000)}s`;
             }
             touch(state, now, true);
             maybePublishDetail(rt, state, now);
+            recordTimeline(rt, state, { kind: "retry", status: "waiting", label }, now);
             return;
         }
         default:

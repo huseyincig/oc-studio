@@ -85,6 +85,9 @@ describe("campaign ledger persistence", () => {
       activeProject: "projects/2026-12-26-launch/",
       verifiedCount: 1,
       interruptedCount: 0,
+      verifiedDeliverables: [
+        { path: "projects/a/x.png", agent: "art-director", sizeBytes: 3, verifiedAt: expect.any(String) },
+      ],
       fallbackState: { active: true, activeModel: "p/m" },
     });
   });
@@ -369,5 +372,73 @@ describe("background claim receipt", () => {
       .toEqual(["projects/a/empty.png", "projects/a/leak.png", "projects/a/nope.png"]);
     expect(await verifyBackgroundClaimReceipt({ finalText, workspaceDir, agent: "build", roles }))
       .toEqual({ verifiedPaths: [], missingPaths: [] });
+  });
+});
+
+describe("campaign detail arrays and resolved alerts", () => {
+  const clocked = () => {
+    let now = 1_000_000;
+    const ledger = new CampaignContinuity({ now: () => now });
+    return { ledger, tick: () => (now += 1_000), iso: () => new Date(now).toISOString() };
+  };
+
+  it("exposes copies of the bounded deliverable and worker lists", async () => {
+    const { ledger } = clocked();
+    await ledger.addVerifiedDeliverables(ROOT, [{ path: "a.png", agent: "art-director", sizeBytes: 3 }]);
+    await ledger.workerStarted(ROOT, worker("child-1"));
+    await ledger.workerInterrupted(ROOT, "child-1", "stalled", ["b.png"]);
+    const snapshot = (await ledger.getSnapshot(ROOT))!;
+    expect(snapshot.verifiedDeliverables).toEqual([
+      { path: "a.png", agent: "art-director", sizeBytes: 3, verifiedAt: expect.any(String) },
+    ]);
+    expect(snapshot.interruptedWorkers).toEqual([{
+      childSessionID: "child-1", agent: "art-director", reason: "stalled",
+      producedFiles: ["b.png"], recordedAt: expect.any(String),
+    }]);
+    expect(snapshot).not.toHaveProperty("completedWorkers");
+    snapshot.interruptedWorkers![0]!.producedFiles.push("mutated");
+    expect((await ledger.getRecord(ROOT))!.interruptedWorkers[0]!.producedFiles).toEqual(["b.png"]);
+  });
+
+  it("drops an agent's older alerts once a worker started after them succeeds", async () => {
+    const { ledger, tick, iso } = clocked();
+    await ledger.workerStarted(ROOT, worker("old"));
+    await ledger.workerStarted(ROOT, worker("other", "copywriter"));
+    await ledger.workerStarted(ROOT, { ...worker("parallel"), startedAt: iso() });
+    tick();
+    await ledger.workerInterrupted(ROOT, "old", "stalled");
+    await ledger.workerInterrupted(ROOT, "other", "stalled");
+
+    // A sibling that was already running says nothing about the interrupted work.
+    await ledger.workerSettled(ROOT, "parallel");
+    expect((await ledger.getSnapshot(ROOT))!.interruptedCount).toBe(2);
+
+    tick();
+    await ledger.workerStarted(ROOT, worker("retry"));
+    await ledger.workerSettled(ROOT, "retry");
+    expect((await ledger.getSnapshot(ROOT))!.interruptedWorkers!.map((item) => item.agent)).toEqual(["copywriter"]);
+  });
+
+  it("lets a successful Director turn supersede the interruptions that preceded it", async () => {
+    const { ledger, tick } = clocked();
+    await ledger.workerStarted(ROOT, worker("early"));
+    await ledger.workerStarted(ROOT, worker("late", "copywriter"));
+    await ledger.workerInterrupted(ROOT, "early", "stalled");
+    const turnStarted = tick();
+    tick();
+    await ledger.workerInterrupted(ROOT, "late", "stalled");
+    await ledger.clearDirectorFailure(ROOT, turnStarted);
+    expect((await ledger.getSnapshot(ROOT))!.interruptedWorkers!.map((item) => item.childSessionID)).toEqual(["late"]);
+  });
+
+  it("drops a resolved disconnected completion notice too", async () => {
+    const { ledger, tick } = clocked();
+    await ledger.workerStarted(ROOT, worker("gone"));
+    await ledger.reconcileRoot(ROOT, async () => ({ status: "completed" }));
+    expect((await ledger.getSnapshot(ROOT))!.completedWorkers).toHaveLength(1);
+    tick();
+    await ledger.workerStarted(ROOT, worker("fresh"));
+    await ledger.workerSettled(ROOT, "fresh");
+    expect(await ledger.getSnapshot(ROOT)).not.toHaveProperty("completedWorkers");
   });
 });

@@ -291,6 +291,7 @@ export interface WatchdogState {
   lastEmittedPhase?: string;
   lastEmittedHealth?: string;
   lastEmittedStatus?: string;
+  lastEmittedRetryUntil?: number | undefined;
   active: boolean;
   failureClass?: FailureClass;
   /** `session.created` title: the launching call's description. */

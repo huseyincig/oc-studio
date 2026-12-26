@@ -1,0 +1,253 @@
+"use strict";
+
+// Per model + variant telemetry from reported worker and session figures.
+// Unmeasured values stay null and read as "—"; nothing here ranks quality.
+
+var ui = require("@opencode/ui");
+var teamCards = require("./team-cards.js");
+
+var tr = teamCards.tr;
+var clippedText = teamCards.clippedText;
+var STACKED = { grow: 0, w: "full" };
+// The table columns need 448px plus padding and cell gaps.
+var NARROW = 540;
+var CHART_H = 180;
+var PAD = 16;
+var DASH = "—";
+
+/** @param {any} value @returns {number | null} */
+function measured(value) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** @param {any} row @param {string} name @param {number | null} value */
+function add(row, name, value) {
+  if (value !== null) row[name] = (row[name] === null ? 0 : row[name]) + value;
+}
+
+/** @param {number[]} values @returns {number | null} */
+function mean(values) {
+  return values.length ? values.reduce(function (sum, value) { return sum + value; }, 0) / values.length : null;
+}
+
+/** @param {any} state @returns {any[]} one entry per model + variant; empty until something is measured */
+function aggregate(state) {
+  /** @type {Record<string, any>} */
+  var groups = Object.create(null);
+  /** @type {any[]} */
+  var out = [];
+  /** @type {Record<string, boolean>} */
+  var workers = Object.create(null);
+  /** @type {Record<string, boolean>} */
+  var sessions = Object.create(null);
+  /** @param {string} id @param {string} model @param {string} variant @param {boolean} session @returns {any} */
+  function group(id, model, variant, session) {
+    if (!groups[id]) {
+      groups[id] = { id: id, model: model, variant: variant, session: session, runs: 0, running: 0, failed: 0, input: null, output: null, ttfts: [], speeds: [] };
+      out.push(groups[id]);
+    }
+    return groups[id];
+  }
+  [].concat(state.workerDetails || [], state.workerHistory || []).forEach(function (/** @type {any} */ worker) {
+    if (!worker || !worker.model || workers[worker.id] || String(worker.status).toLowerCase() === "superseded") return;
+    workers[worker.id] = true;
+    var row = group(worker.model + "|" + (worker.variant || ""), worker.model, worker.variant || "", false);
+    row.runs += 1;
+    if (/fail|error|interrupt/i.test(worker.status)) row.failed += 1;
+    else if (!worker.endedAt && /running|active|working/i.test(worker.status)) row.running += 1;
+    if (measured(worker.ttftMs) !== null) row.ttfts.push(worker.ttftMs);
+    if (measured(worker.tps) !== null) row.speeds.push(worker.tps);
+    // A reused child session reports cumulative tokens, so it counts once.
+    var child = worker.childSessionID || worker.id;
+    if (sessions[child]) return;
+    sessions[child] = true;
+    add(row, "input", measured(worker.inputTokens));
+    add(row, "output", measured(worker.outputTokens));
+  });
+  var usage = state.usage;
+  if (usage && usage.lastModel) {
+    // Session totals can span model switches, so they are never merged into a worker row.
+    var own = group("session|" + usage.lastModel, usage.lastModel, "", true);
+    add(own, "input", measured(usage.inputTokens));
+    add(own, "output", measured(usage.outputTokens));
+    var ttft = measured(usage.avgTtftMs) || measured(usage.lastTtftMs);
+    var tps = measured(usage.avgTps) || measured(usage.lastTps);
+    if (ttft !== null) own.ttfts.push(ttft);
+    if (tps !== null) own.speeds.push(tps);
+  }
+  out.forEach(function (row) {
+    row.ttft = mean(row.ttfts);
+    row.tps = mean(row.speeds);
+  });
+  var anything = out.some(function (row) {
+    return !row.session && (row.input !== null || row.output !== null || row.ttft !== null || row.tps !== null);
+  });
+  return anything ? out : [];
+}
+
+/** @param {any} host @param {any} row @returns {string} */
+function nameOf(host, row) {
+  var name = row.variant ? row.model + " · " + row.variant : row.model;
+  return row.session ? name + " · " + tr(host, "team.overview.thisSession", "This session") : name;
+}
+
+/** @param {any} host @param {any} row @returns {any} display strings */
+function cells(host, row) {
+  var status = [
+    row.running ? tr(host, "team.models.running", "{{count}} running", { count: row.running }) : "",
+    row.failed ? tr(host, "team.models.failed", "{{count}} failed", { count: row.failed }) : ""
+  ].filter(Boolean).join(" · ");
+  return {
+    id: row.id,
+    model: nameOf(host, row),
+    runs: row.session ? DASH : String(row.runs),
+    input: teamCards.formatCharCount(row.input) || DASH,
+    output: teamCards.formatCharCount(row.output) || DASH,
+    ttft: teamCards.formatLatency(host, row.ttft) || DASH,
+    tps: teamCards.formatTps(host, row.tps) || DASH,
+    status: status || (row.session ? DASH : tr(host, "team.models.settled", "Finished"))
+  };
+}
+
+/** @param {any[]} rows @param {string} name @param {number} direction 1 keeps the highest, -1 the lowest @returns {any} */
+function best(rows, name, direction) {
+  var known = rows.filter(function (row) { return row[name] !== null; });
+  if (known.length < 2) return null;
+  return known.reduce(function (found, row) { return (row[name] - found[name]) * direction > 0 ? row : found; });
+}
+
+/** @param {any} host @param {any[]} rows @returns {any[]} */
+function highlights(host, rows) {
+  /** @type {any[]} */
+  var out = [];
+  var fast = best(rows, "ttft", -1), quick = best(rows, "tps", 1);
+  /** @param {string} key @param {string} text */
+  function line(key, text) {
+    out.push(ui.text(text, { key: key, size: 11, color: "text-weak", wrap: true, w: "full", minW: 0 }));
+  }
+  if (fast) line("team-models-fastest", tr(host, "team.models.fastestTtft", "Latency measurement · fastest first token: {{model}} ({{value}})", { model: nameOf(host, fast), value: teamCards.formatLatency(host, fast.ttft) }));
+  if (quick) line("team-models-quickest", tr(host, "team.models.highestTps", "Speed measurement · highest output rate: {{model}} ({{value}})", { model: nameOf(host, quick), value: teamCards.formatTps(host, quick.tps) }));
+  return out;
+}
+
+/** @param {any} host @param {any} row @param {string} key @returns {any} */
+function modelCard(host, row, key) {
+  var shown = cells(host, row);
+  var lines = [
+    tr(host, "team.models.runs", "Runs") + " " + shown.runs + " · " + tr(host, "team.telemetry.input", "Input") + " " + shown.input +
+      " · " + tr(host, "team.telemetry.output", "Output") + " " + shown.output,
+    tr(host, "team.telemetry.ttft", "TTFT") + " " + shown.ttft + " · " + tr(host, "team.telemetry.tps", "TPS") + " " + shown.tps,
+    shown.status
+  ];
+  return teamCards.miniCard(key, [
+    clippedText(key + "-name", shown.model, { size: 12, weight: "semibold", color: "text-strong", help: shown.model }, STACKED)
+  ].concat(lines.map(function (text, index) {
+    return clippedText(key + "-line-" + index, text, { size: 11, mono: true, color: "text-weak", help: text }, STACKED);
+  })), { gap: 2 });
+}
+
+/** @param {any} host @param {any[]} rows @param {number} width @returns {any} */
+function table(host, rows, width) {
+  if (width < NARROW || typeof ui.table !== "function") {
+    return ui.col({ key: "team-models-list", gap: 6, w: "full", minW: 0, clip: true },
+      rows.map(function (row, index) { return modelCard(host, row, "team-models-card-" + index); }));
+  }
+  /** @param {string} key @param {string} title @param {number} minW @returns {any} */
+  function number(key, title, minW) { return { key: key, title: title, minW: minW, align: "end", mono: true }; }
+  return ui.table({
+    key: "team-models-table", w: "full", minW: 0, compact: true, stickyHeader: true,
+    label: tr(host, "team.models.title", "Per-model telemetry"),
+    columns: [
+      { key: "model", title: tr(host, "team.models.model", "Model / variant"), width: "full", minW: 120 },
+      number("runs", tr(host, "team.models.runs", "Runs"), 40),
+      number("input", tr(host, "team.telemetry.input", "Input"), 48),
+      number("output", tr(host, "team.telemetry.output", "Output"), 48),
+      number("ttft", tr(host, "team.telemetry.ttft", "TTFT"), 56),
+      number("tps", tr(host, "team.telemetry.tps", "TPS"), 64),
+      { key: "status", title: tr(host, "team.models.status", "Status"), minW: 72 }
+    ],
+    rows: rows.map(function (row) { return cells(host, row); })
+  });
+}
+
+/** @param {any[]} points @returns {any[]} points no other point beats on both speed and first token, by speed */
+function frontier(points) {
+  return points.filter(function (point) {
+    return !points.some(function (other) {
+      return other.tps >= point.tps && other.ttft <= point.ttft && (other.tps > point.tps || other.ttft < point.ttft);
+    });
+  }).sort(function (a, b) { return a.tps - b.tps; });
+}
+
+/** @param {any} host @param {any[]} points @param {number} width @returns {any} speed scatter with the picked model below */
+function chart(host, points, width) {
+  var state = host.state;
+  var w = Math.max(160, Math.min(560, Math.floor(width - 44))), h = CHART_H;
+  var maxTps = Math.max.apply(null, points.map(function (p) { return p.tps; })) * 1.1;
+  var maxTtft = Math.max.apply(null, points.map(function (p) { return p.ttft; })) * 1.1;
+  var picked = points.filter(function (p) { return p.id === state.teamModelPick; })[0] || points[0];
+  /** @param {any} p @returns {number[]} */
+  function at(p) { return [PAD + (p.tps / maxTps) * (w - 2 * PAD), h - PAD - (p.ttft / maxTtft) * (h - 2 * PAD)]; }
+  var front = frontier(points);
+  /** @type {any[]} */
+  var shapes = [
+    { kind: "line", from: [PAD, h - PAD], to: [w - PAD, h - PAD], color: "border-base", width: 1 },
+    { kind: "line", from: [PAD, PAD], to: [PAD, h - PAD], color: "border-base", width: 1 }
+  ];
+  for (var i = 1; i < front.length; i += 1) shapes.push({ kind: "line", from: at(front[i - 1]), to: at(front[i]), color: "accent", width: 1.5, dash: [4, 3] });
+  var markers = points.map(function (p, index) {
+    var spot = at(p), onFront = front.indexOf(p) >= 0;
+    var label = nameOf(host, p) + " · " + teamCards.formatLatency(host, p.ttft) + " · " + teamCards.formatTps(host, p.tps);
+    // Frontier markers are round and filled, the others square and hollow.
+    return ui.box({
+      key: "team-models-marker-" + index, pin: { left: spot[0] - 8, top: spot[1] - 8 }, w: 16, h: 16, radius: onFront ? 8 : 3,
+      fill: onFront ? "accent" : "surface-2", border: p === picked ? "text-strong" : "accent",
+      focusable: true, role: "button", cursor: "pointer", label: label, help: label,
+      onPress: function () { state.teamModelPick = p.id; teamCards.safeFire(host); }
+    });
+  });
+  var canvas = ui.canvas(/** @type {any} */ ({
+    key: "team-models-canvas", pin: { left: 0, top: 0 }, w: w, h: h, viewBox: [w, h], shapes: shapes,
+    label: tr(host, "team.models.chartLabel", "Speed scatter: output rate against first-token time")
+  }));
+  return ui.col({ key: "team-models-chart", gap: 4, w: "full", minW: 0, clip: true }, [
+    ui.text("↑ " + tr(host, "team.telemetry.ttft", "TTFT") + " · " + tr(host, "team.telemetry.tps", "TPS") + " →", { key: "team-models-axes", size: 10, color: "text-weak" }),
+    ui.box({ key: "team-models-plot", w: w, h: h, minW: 0, clip: true }, [canvas].concat(markers)),
+    ui.text(tr(host, "team.models.frontier", "Dashed line: speed frontier (lower first-token time, higher rate). Not a quality ranking."), { key: "team-models-frontier", size: 10, color: "text-weak", wrap: true, w: "full", minW: 0 }),
+    modelCard(host, picked, "team-models-picked")
+  ]);
+}
+
+/** @param {any} host @param {any[]} rows @param {number} width @returns {any[]} */
+function body(host, rows, width) {
+  var points = rows.filter(function (row) { return row.ttft !== null && row.tps !== null; });
+  var distinct = points.map(function (row) { return row.model; }).filter(function (model, index, all) { return all.indexOf(model) === index; });
+  var canChart = distinct.length >= 2 && typeof ui.canvas === "function";
+  var mode = canChart && host.state.teamModelView === "chart" ? "chart" : "table";
+  return [
+    canChart ? ui.segmented({
+      key: "team-models-view", value: mode, showLabels: true,
+      label: tr(host, "team.models.view", "Model view"),
+      items: [
+        { id: "table", label: tr(host, "team.models.table", "Table") },
+        { id: "chart", label: tr(host, "team.models.chart", "Chart") }
+      ],
+      onChange: function (/** @type {any} */ event) {
+        host.state.teamModelView = event && event.value === "chart" ? "chart" : "table";
+        teamCards.safeFire(host);
+      }
+    }) : null,
+    mode === "chart" ? chart(host, points, width) : table(host, rows, width)
+  ].concat(highlights(host, rows));
+}
+
+/** @param {any} host @param {any[]} rows from aggregate @param {number} width @returns {any} */
+function section(host, rows, width) {
+  if (!rows.length) return null;
+  return teamCards.drawer(host, {
+    key: "team-models", sectionId: "models", icon: "brain", title: tr(host, "team.models.title", "Per-model telemetry"),
+    badge: String(rows.length), body: function () { return body(host, rows, width); }
+  });
+}
+
+module.exports = { aggregate: aggregate, section: section };

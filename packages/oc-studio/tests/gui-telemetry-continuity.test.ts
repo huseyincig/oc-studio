@@ -109,8 +109,8 @@ describe("state normalization", () => {
       workerDetails: [{ id: "w", ttftMs: -5, tps: "fast" }]
     });
     const state = env.host.state;
-    expect(state.usage).toMatchObject({ inputTokens: 0, outputTokens: 0, stepCount: 0 });
-    expect(state.usage).not.toHaveProperty("lastTps");
+    expect(state.usage).toMatchObject({ stepCount: 0 });
+    for (const key of ["inputTokens", "outputTokens", "lastTps"]) expect(state.usage).not.toHaveProperty(key);
     expect(state.fallback).toBeNull();
     expect({ ...state.continuity }).toEqual({ verifiedCount: 0, interruptedCount: 0 });
     for (const key of ["ttftMs", "tps", "inputTokens"]) expect(state.workerDetails[0]).not.toHaveProperty(key);
@@ -138,7 +138,7 @@ describe("overview telemetry", () => {
     expect(textOf(tree, "team-fallback-primary")).toContain("openai/primary");
     expect(textOf(tree, "team-fallback-active")).toContain("anthropic/backup");
     expect(textOf(tree, "team-fallback-reason")).toContain("rate_limit");
-    expect(textOf(tree, "team-continuity-verified")).toBe("3 verified");
+    expect(textOf(tree, "team-continuity-verified")).toBe("3 delivered");
     expect(textOf(tree, "team-continuity-interrupted")).toBe("1 interrupted");
     expect(textOf(tree, "team-continuity-failure-summary")).toBe("Provider returned 529");
     expect(textOf(tree, "team-continuity-workers")).toContain("2");

@@ -288,6 +288,7 @@ describe("OC-Studio visual upgrade", () => {
     expect(findNode(compactTree, (n) => n.kind === "segmented" && n.props.key === "assets-view").props.value).toBe("list");
     expect(findAll(compactTree, (n) => n.props.key === "asset-row")).toHaveLength(3);
     host.state.assetView = "grid";
+    host.state.assetSeriesView = "all";
     host.state.assets = Array.from({ length: 30 }, (_, index) => ({ path: "exports/img-" + index + ".png", kind: "image", label: "Img " + index }));
     const bounded = render();
     expect(findNode(bounded, (n) => n.props.key === "assets-grid").children).toHaveLength(24);

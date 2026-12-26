@@ -88,11 +88,25 @@ export declare function parseFailure(value: unknown): DirectorFailure | undefine
 export declare function parseFallback(value: unknown): FallbackState | undefined;
 /** Tracks each session's switch; the displayed state stays the Director's while its own is active. */
 export declare function applyFallback(record: CampaignContinuityRecord, next: FallbackState | undefined): void;
+/** The inactive form of a child's saved switch, so a reload does not revive a finished session. */
+export declare function retiredFallback(record: CampaignContinuityRecord | undefined, sessionID: string): FallbackState | undefined;
+/** Only the root and children still running get their switch back after a reload. */
+export declare function restorableFallbacks(record: CampaignContinuityRecord): FallbackState[];
 export declare function emptyRecord(rootSessionID: string): CampaignContinuityRecord;
 /** Stored data is re-validated field by field. */
 export declare function parseRecord(rootSessionID: string, value: unknown): CampaignContinuityRecord;
 /** Moves a worker from active to one of the bounded notice lists. */
 export declare function interrupt(record: CampaignContinuityRecord, worker: CampaignWorker, reason: string, produced: string[], at: string, into?: "interruptedWorkers" | "completedWorkers"): void;
+/**
+ * A success supersedes the notice left when this worker's status could not be read, and
+ * the alerts its agent already had when it started. Later ones belong to other work.
+ */
+export declare function settleWorker(record: CampaignContinuityRecord, childSessionID: string, unknownReason: string): void;
+export type CampaignDetailLists = Partial<Pick<CampaignContinuityRecord, "verifiedDeliverables" | "interruptedWorkers" | "completedWorkers">>;
+/** Claimed paths are model text: never repeat a host directory layout in labels or logs. */
+export declare function displayPath(path: string, workspaceDir: string): string;
+/** Copies of the bounded lists for display, with every file path passed through `show`. */
+export declare function detailLists(lists: CampaignDetailLists, show?: (path: string) => string): CampaignDetailLists;
 /** File check for a background worker's reply, with the rules of the foreground receipt. */
 export declare function verifyBackgroundClaimReceipt(input: {
     finalText: string;

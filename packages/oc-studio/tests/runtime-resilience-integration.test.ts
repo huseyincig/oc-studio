@@ -2,6 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import plugin from "../src/index.js";
+import { OcStudioRpc } from "../src/rpc.js";
 import type { ModelInfoLike } from "../src/variants.js";
 import { makeHostMock } from "./host-mock.js";
 
@@ -294,6 +295,104 @@ describe("runtime resilience wiring", () => {
     expect((env.host.switchCalls[1] as State).model).toMatchObject({ providerID: "go", id: "primary" });
   });
 
+  it.each(["session.execution.succeeded", "session.execution.failed", "session.deleted"])(
+    "does not restore a child's fallback after %s and a reload",
+    async (terminal) => {
+      const env = createHost({ copywriter: { model: "go/primary", fallback: { model: "other/backup" } } });
+      const first = await env.setup();
+      await env.background(await env.before("c1", "copywriter"), "ses_child");
+      await startChild(env, "ses_child", "copywriter");
+      await env.sessionHooks.get("retry")!({
+        sessionID: "ses_child", agent: "copywriter", model: { providerID: "go", id: "primary" },
+        error: { status: 429, message: "Too Many Requests" }, attempt: 1, decision: { retry: false },
+      });
+      await settle();
+      expect((await env.state()).continuity.fallbackState.active).toBe(true);
+      await env.emit(terminal, { sessionID: "ses_child" });
+      expect((await env.state()).continuity.fallbackState.active).toBe(false);
+      cleanups.splice(0);
+      await first();
+      env.clearQueue();
+      await env.setup();
+      const state = await env.state();
+      expect(state.fallback?.fallbacks).toBeUndefined();
+      expect(state.continuity.fallbackState.active).toBe(false);
+    },
+  );
+
+  it("restores the fallback of a child that is still running after a reload", async () => {
+    const env = createHost({ copywriter: { model: "go/primary", fallback: { model: "other/backup" } } });
+    const first = await env.setup();
+    await env.background(await env.before("c1", "copywriter"), "ses_child");
+    await startChild(env, "ses_child", "copywriter");
+    await env.sessionHooks.get("retry")!({
+      sessionID: "ses_child", agent: "copywriter", model: { providerID: "go", id: "primary" },
+      error: { status: 429, message: "Too Many Requests" }, attempt: 1, decision: { retry: false },
+    });
+    await settle();
+    cleanups.splice(0);
+    await first();
+    env.clearQueue();
+    await env.setup();
+    expect((await env.state()).fallback.fallbacks).toMatchObject([{ sessionID: "ses_child" }]);
+  });
+
+  it("keeps the fallback of a reused child across a reload", async () => {
+    const env = createHost({ copywriter: { model: "go/primary", fallback: { model: "other/backup" } } });
+    const first = await env.setup();
+    await env.background(await env.before("c1", "copywriter"), "ses_child");
+    await startChild(env, "ses_child", "copywriter");
+    await env.sessionHooks.get("retry")!({
+      sessionID: "ses_child", agent: "copywriter", model: { providerID: "go", id: "primary" },
+      error: { status: 429, message: "Too Many Requests" }, attempt: 1, decision: { retry: false },
+    });
+    await settle();
+    await env.emit("session.execution.succeeded", { sessionID: "ses_child" });
+    await env.background(await env.before("c2", "copywriter", { sessionID: "ses_child" }), "ses_child");
+    await settle();
+    expect((await env.state()).continuity.fallbackState.active).toBe(true);
+    cleanups.splice(0);
+    await first();
+    env.clearQueue();
+    await env.setup();
+    expect((await env.state()).fallback.fallbacks).toMatchObject([{ sessionID: "ses_child" }]);
+  });
+
+  it("announces a taken and released file write to the GUI", async () => {
+    const env = createHost();
+    await env.setup();
+    const announced = () => env.host.emitted.filter(([name]) => name === "resourceGate.updated").length;
+    const call = { tool: "write", sessionID: "root", callID: "w", input: { path: "assets/a.md" } };
+    const start = announced();
+    await env.host.toolHookCallbacks.get("execute.before")!(call);
+    await settle();
+    expect(announced()).toBe(start + 1);
+    await env.host.toolHookCallbacks.get("execute.after")!({ ...call, status: "completed" });
+    await settle();
+    expect(announced()).toBe(start + 2);
+  });
+
+  it("clears the Director alert on retry and stale interruptions on success", async () => {
+    const env = createHost();
+    await env.setup();
+    await env.background(await env.before("c1", "copywriter"), "ses_child");
+    await startChild(env, "ses_child", "copywriter");
+    await env.emit("session.tool.progress", { sessionID: "root", id: "c1", metadata: { sessionID: "ses_child" } });
+    await env.emit("session.execution.interrupted", { sessionID: "ses_child" });
+    await env.emit("session.execution.failed", { sessionID: "root", error: { status: 401 } });
+    expect((await env.state()).continuity.directorFailure).toBeDefined();
+
+    await env.emit("session.execution.started", { sessionID: "root" });
+    const retrying = await env.state();
+    expect(retrying.continuity).not.toHaveProperty("directorFailure");
+    expect(retrying.continuity.interruptedCount).toBe(1);
+
+    await env.emit("session.execution.succeeded", { sessionID: "root" });
+    const done = await env.state();
+    expect(done.continuity?.interruptedCount ?? 0).toBe(0);
+    expect(done.continuity).not.toHaveProperty("interruptedWorkers");
+  });
+
   it("frees the Krita slot when the file lease refuses a call, and hides host paths", async () => {
     const env = createHost();
     await env.setup();
@@ -368,5 +467,114 @@ describe("runtime resilience wiring", () => {
     await env.emit("mcp.status.changed", { server: "oc-gimp" });
     expect((await env.before("c1", "art-director")).input.prompt).toContain("MCP server not connected: oc-gimp.");
     expect((await env.before("c2", "copywriter")).input.prompt).not.toContain("MCP server");
+  });
+});
+
+/** Violations of the closed output schema; the host mock does not validate it. */
+function violations(schema: any, value: any, path = "$"): string[] {
+  if (schema.enum && !schema.enum.includes(value)) return [`${path}: ${value}`];
+  if (schema.type === "array") {
+    if (!Array.isArray(value) || value.length > (schema.maxItems ?? Infinity)) return [path];
+    return value.flatMap((item, index) => violations(schema.items, item, `${path}[${index}]`));
+  }
+  if (schema.type !== "object") return schema.type && typeof value !== schema.type ? [path] : [];
+  const missing = (schema.required ?? []).filter((key: string) => value[key] === undefined);
+  return [
+    ...missing.map((key: string) => `${path}.${key} missing`),
+    ...Object.entries(value).flatMap(([key, item]) => {
+      if (item === undefined) return [];
+      const property = schema.properties?.[key];
+      if (property) return violations(property, item, `${path}.${key}`);
+      return schema.additionalProperties === false ? [`${path}.${key} unknown`] : [];
+    }),
+  ];
+}
+const stateSchema = (OcStudioRpc.methods.getState as any).output;
+
+/** A background child the host has bound to its parent call. */
+const boundChild = async (env: ReturnType<typeof createHost>, callID: string, childID: string) => {
+  await env.background(await env.before(callID, "copywriter"), childID);
+  await startChild(env, childID, "copywriter");
+  await env.emit("session.tool.progress", { sessionID: "root", id: callID, metadata: { sessionID: childID } });
+};
+
+describe("real-data telemetry surfaces", () => {
+  it("lists campaign detail and clears alerts that were since resolved", async () => {
+    const env = createHost();
+    await env.setup();
+    await boundChild(env, "c1", "ses_first");
+    await env.emit("session.execution.interrupted", { sessionID: "ses_first" });
+    await env.emit("session.execution.failed", { sessionID: "root", error: { status: 401 } });
+    const failed = await env.state();
+    expect(failed.continuity.interruptedWorkers).toMatchObject([{ childSessionID: "ses_first", agent: "copywriter" }]);
+    expect(failed.continuity.directorFailure).toBeDefined();
+    expect(violations(stateSchema, failed)).toEqual([]);
+
+    await env.emit("session.execution.succeeded", { sessionID: "root" });
+    await boundChild(env, "c2", "ses_second");
+    writeFileSync(join(env.host.workspaceDir, "assets", "copy.md"), "text", "utf8");
+    await env.emit("session.text.delta", { sessionID: "ses_second", delta: "Produced files:\n- assets/copy.md\n" });
+    await env.emit("session.execution.succeeded", { sessionID: "ses_second" });
+    const solved = await env.state();
+    expect(solved.continuity).not.toHaveProperty("directorFailure");
+    expect(solved.continuity).not.toHaveProperty("interruptedWorkers");
+    expect(solved.continuity.interruptedCount).toBe(0);
+    expect(solved.continuity.verifiedDeliverables).toMatchObject([{ path: "assets/copy.md", agent: "copywriter" }]);
+    expect(violations(stateSchema, solved)).toEqual([]);
+  });
+
+  it("never lists a host path among a worker's produced files", async () => {
+    const env = createHost();
+    await env.setup();
+    await boundChild(env, "c1", "ses_child");
+    await env.emit("session.step.ended", { sessionID: "ses_child", files: ["/home/someone/private/draft.md"] });
+    await env.emit("session.execution.interrupted", { sessionID: "ses_child" });
+    const [worker] = (await env.state()).continuity.interruptedWorkers;
+    expect(worker.producedFiles).toEqual(["draft.md"]);
+  });
+
+  it("reports fallbacks, cooldowns and the switch as activity", async () => {
+    const env = createHost({
+      "creative-director": { model: "go/primary", fallback: { model: "other/backup" } },
+    });
+    await env.setup();
+    await env.sessionHooks.get("retry")!({
+      sessionID: "root", agent: "creative-director", model: { providerID: "go", id: "primary" },
+      error: { status: 429, message: "Too Many Requests" }, attempt: 1, decision: { retry: false },
+    });
+    const state = await env.state();
+    expect(state.fallback.coolingModels).toMatchObject([{ model: "go/primary", trippedAtMs: expect.any(Number) }]);
+    expect(state.fallback.fallbacks).toEqual([{
+      sessionID: "root", agent: "creative-director", primaryModel: "go/primary",
+      activeModel: expect.stringContaining("other/backup"), reason: "rate-limit",
+      switchedAt: expect.any(Number), untilMs: expect.any(Number),
+    }]);
+    const rows = (state.activity as State[]).filter((item) => item.kind === "fallback");
+    expect(rows).toMatchObject([{ status: "fallback", roleId: "creative-director", timestamp: expect.any(String) }]);
+    expect(rows[0]!.label).toMatch(/^creative-director: go\/primary -> other\/backup/);
+    expect(violations(stateSchema, state)).toEqual([]);
+  });
+
+  it("drops an expired retry wait and lists active writes only while held", async () => {
+    const env = createHost();
+    const realNow = Date.now.bind(Date);
+    let offset = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => realNow() + offset);
+    await env.setup();
+    expect((await env.state()).resourceGate).not.toHaveProperty("activeWrites");
+    await boundChild(env, "c1", "ses_child");
+    await env.emit("session.retry.scheduled", { sessionID: "ses_child", at: Date.now() + 60_000 });
+    await env.host.toolHookCallbacks.get("execute.before")!({
+      tool: "write", sessionID: "root", callID: "w", input: { path: "assets/a.md" },
+    });
+    const waiting = await env.state();
+    expect(waiting.workerDetails[0].retryUntil).toBeGreaterThan(Date.now());
+    expect(waiting.resourceGate.activeWrites).toEqual([{ path: "assets/a.md", sessionID: "root", waitingCount: 0 }]);
+    expect(violations(stateSchema, waiting)).toEqual([]);
+
+    offset = 120_000;
+    const expired = await env.state();
+    expect(expired.workerDetails[0]).not.toHaveProperty("retryUntil");
+    expect(expired.workerHistory[0]).not.toHaveProperty("retryUntil");
   });
 });

@@ -570,6 +570,9 @@ export declare const OcStudioRpc: {
                                 readonly cacheReadTokens: {
                                     readonly type: "number";
                                 };
+                                readonly cacheWriteTokens: {
+                                    readonly type: "number";
+                                };
                                 readonly costUsd: {
                                     readonly type: "number";
                                 };
@@ -577,6 +580,9 @@ export declare const OcStudioRpc: {
                                     readonly type: "number";
                                 };
                                 readonly tps: {
+                                    readonly type: "number";
+                                };
+                                readonly retryUntil: {
                                     readonly type: "number";
                                 };
                             };
@@ -683,6 +689,9 @@ export declare const OcStudioRpc: {
                                 readonly cacheReadTokens: {
                                     readonly type: "number";
                                 };
+                                readonly cacheWriteTokens: {
+                                    readonly type: "number";
+                                };
                                 readonly costUsd: {
                                     readonly type: "number";
                                 };
@@ -690,6 +699,9 @@ export declare const OcStudioRpc: {
                                     readonly type: "number";
                                 };
                                 readonly tps: {
+                                    readonly type: "number";
+                                };
+                                readonly retryUntil: {
                                     readonly type: "number";
                                 };
                             };
@@ -707,7 +719,7 @@ export declare const OcStudioRpc: {
                                 };
                                 readonly kind: {
                                     readonly type: "string";
-                                    readonly enum: readonly ["delegation", "preview", "export", "effort", "tool", "qa"];
+                                    readonly enum: readonly ["delegation", "preview", "export", "effort", "tool", "qa", "fallback", "compaction", "retry"];
                                 };
                                 readonly label: {
                                     readonly type: "string";
@@ -1027,6 +1039,30 @@ export declare const OcStudioRpc: {
                                 readonly required: readonly ["active"];
                                 readonly additionalProperties: false;
                             };
+                            readonly activeWrites: {
+                                readonly type: "array";
+                                readonly maxItems: 8;
+                                readonly additionalProperties: false;
+                                readonly items: {
+                                    readonly type: "object";
+                                    readonly properties: {
+                                        readonly path: {
+                                            readonly type: "string";
+                                        };
+                                        readonly sessionID: {
+                                            readonly type: "string";
+                                        };
+                                        readonly agent: {
+                                            readonly type: "string";
+                                        };
+                                        readonly waitingCount: {
+                                            readonly type: "number";
+                                        };
+                                    };
+                                    readonly required: readonly ["path", "sessionID", "waitingCount"];
+                                    readonly additionalProperties: false;
+                                };
+                            };
                         };
                         readonly required: readonly ["heavy", "krita", "static"];
                         readonly additionalProperties: false;
@@ -1106,11 +1142,46 @@ export declare const OcStudioRpc: {
                                         readonly untilMs: {
                                             readonly type: "number";
                                         };
+                                        readonly trippedAtMs: {
+                                            readonly type: "number";
+                                        };
                                         readonly reason: {
                                             readonly type: "string";
                                         };
                                     };
                                     readonly required: readonly ["model", "untilMs"];
+                                    readonly additionalProperties: false;
+                                };
+                            };
+                            readonly fallbacks: {
+                                readonly type: "array";
+                                readonly maxItems: 8;
+                                readonly items: {
+                                    readonly type: "object";
+                                    readonly properties: {
+                                        readonly sessionID: {
+                                            readonly type: "string";
+                                        };
+                                        readonly agent: {
+                                            readonly type: "string";
+                                        };
+                                        readonly primaryModel: {
+                                            readonly type: "string";
+                                        };
+                                        readonly activeModel: {
+                                            readonly type: "string";
+                                        };
+                                        readonly reason: {
+                                            readonly type: "string";
+                                        };
+                                        readonly switchedAt: {
+                                            readonly type: "number";
+                                        };
+                                        readonly untilMs: {
+                                            readonly type: "number";
+                                        };
+                                    };
+                                    readonly required: readonly ["sessionID"];
                                     readonly additionalProperties: false;
                                 };
                             };
@@ -1176,6 +1247,87 @@ export declare const OcStudioRpc: {
                             };
                             readonly reconciledAt: {
                                 readonly type: "string";
+                            };
+                            readonly verifiedDeliverables: {
+                                readonly type: "array";
+                                readonly maxItems: 24;
+                                readonly items: {
+                                    readonly type: "object";
+                                    readonly properties: {
+                                        readonly path: {
+                                            readonly type: "string";
+                                        };
+                                        readonly agent: {
+                                            readonly type: "string";
+                                        };
+                                        readonly verifiedAt: {
+                                            readonly type: "string";
+                                        };
+                                        readonly sizeBytes: {
+                                            readonly type: "number";
+                                        };
+                                    };
+                                    readonly required: readonly ["path", "agent", "verifiedAt"];
+                                    readonly additionalProperties: false;
+                                };
+                            };
+                            readonly interruptedWorkers: {
+                                readonly type: "array";
+                                readonly maxItems: 8;
+                                readonly items: {
+                                    readonly type: "object";
+                                    readonly properties: {
+                                        readonly childSessionID: {
+                                            readonly type: "string";
+                                        };
+                                        readonly agent: {
+                                            readonly type: "string";
+                                        };
+                                        readonly reason: {
+                                            readonly type: "string";
+                                        };
+                                        readonly producedFiles: {
+                                            readonly type: "array";
+                                            readonly items: {
+                                                readonly type: "string";
+                                            };
+                                        };
+                                        readonly recordedAt: {
+                                            readonly type: "string";
+                                        };
+                                    };
+                                    readonly required: readonly ["childSessionID", "agent", "reason", "producedFiles", "recordedAt"];
+                                    readonly additionalProperties: false;
+                                };
+                            };
+                            readonly completedWorkers: {
+                                readonly type: "array";
+                                readonly maxItems: 8;
+                                readonly items: {
+                                    readonly type: "object";
+                                    readonly properties: {
+                                        readonly childSessionID: {
+                                            readonly type: "string";
+                                        };
+                                        readonly agent: {
+                                            readonly type: "string";
+                                        };
+                                        readonly reason: {
+                                            readonly type: "string";
+                                        };
+                                        readonly producedFiles: {
+                                            readonly type: "array";
+                                            readonly items: {
+                                                readonly type: "string";
+                                            };
+                                        };
+                                        readonly recordedAt: {
+                                            readonly type: "string";
+                                        };
+                                    };
+                                    readonly required: readonly ["childSessionID", "agent", "reason", "producedFiles", "recordedAt"];
+                                    readonly additionalProperties: false;
+                                };
                             };
                         };
                         readonly required: readonly ["verifiedCount", "interruptedCount"];
@@ -1293,6 +1445,22 @@ export declare const OcStudioRpc: {
                                 };
                                 readonly sourceNewer: {
                                     readonly type: "boolean";
+                                };
+                                readonly videoPosterDataUrl: {
+                                    readonly type: "string";
+                                    readonly maxLength: 70000;
+                                };
+                                readonly qa: {
+                                    readonly type: "object";
+                                    readonly properties: {
+                                        readonly verdict: {
+                                            readonly type: "string";
+                                        };
+                                        readonly reportPath: {
+                                            readonly type: "string";
+                                        };
+                                    };
+                                    readonly additionalProperties: true;
                                 };
                             };
                             readonly required: readonly ["path", "kind"];

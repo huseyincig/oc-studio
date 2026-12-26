@@ -1,4 +1,5 @@
 /** RPC schemas of worker details, session usage, model fallback and campaign continuity. */
+import type { CampaignDetailLists } from "./campaign-continuity-entry.js";
 import type { DirectorFailure, FallbackState } from "./campaign-continuity.js";
 import type { SessionUsage } from "./worker-watchdog.js";
 export type SessionUsageSnapshot = SessionUsage;
@@ -11,10 +12,21 @@ export interface FallbackStatus {
     coolingModels?: Array<{
         model: string;
         untilMs: number;
+        trippedAtMs?: number;
         reason?: string;
     }>;
+    /** Live switches of this session and its children, one per session. */
+    fallbacks?: Array<{
+        sessionID: string;
+        agent?: string;
+        primaryModel?: string;
+        activeModel?: string;
+        reason?: string;
+        switchedAt?: number;
+        untilMs?: number;
+    }>;
 }
-export interface CampaignContinuityStatus {
+export interface CampaignContinuityStatus extends CampaignDetailLists {
     activeProject?: string;
     councilId?: string;
     verifiedCount: number;
@@ -98,11 +110,46 @@ export declare const FallbackStatusSchema: {
                     readonly untilMs: {
                         readonly type: "number";
                     };
+                    readonly trippedAtMs: {
+                        readonly type: "number";
+                    };
                     readonly reason: {
                         readonly type: "string";
                     };
                 };
                 readonly required: readonly ["model", "untilMs"];
+                readonly additionalProperties: false;
+            };
+        };
+        readonly fallbacks: {
+            readonly type: "array";
+            readonly maxItems: 8;
+            readonly items: {
+                readonly type: "object";
+                readonly properties: {
+                    readonly sessionID: {
+                        readonly type: "string";
+                    };
+                    readonly agent: {
+                        readonly type: "string";
+                    };
+                    readonly primaryModel: {
+                        readonly type: "string";
+                    };
+                    readonly activeModel: {
+                        readonly type: "string";
+                    };
+                    readonly reason: {
+                        readonly type: "string";
+                    };
+                    readonly switchedAt: {
+                        readonly type: "number";
+                    };
+                    readonly untilMs: {
+                        readonly type: "number";
+                    };
+                };
+                readonly required: readonly ["sessionID"];
                 readonly additionalProperties: false;
             };
         };
@@ -168,6 +215,87 @@ export declare const CampaignContinuitySchema: {
         };
         readonly reconciledAt: {
             readonly type: "string";
+        };
+        readonly verifiedDeliverables: {
+            readonly type: "array";
+            readonly maxItems: 24;
+            readonly items: {
+                readonly type: "object";
+                readonly properties: {
+                    readonly path: {
+                        readonly type: "string";
+                    };
+                    readonly agent: {
+                        readonly type: "string";
+                    };
+                    readonly verifiedAt: {
+                        readonly type: "string";
+                    };
+                    readonly sizeBytes: {
+                        readonly type: "number";
+                    };
+                };
+                readonly required: readonly ["path", "agent", "verifiedAt"];
+                readonly additionalProperties: false;
+            };
+        };
+        readonly interruptedWorkers: {
+            readonly type: "array";
+            readonly maxItems: 8;
+            readonly items: {
+                readonly type: "object";
+                readonly properties: {
+                    readonly childSessionID: {
+                        readonly type: "string";
+                    };
+                    readonly agent: {
+                        readonly type: "string";
+                    };
+                    readonly reason: {
+                        readonly type: "string";
+                    };
+                    readonly producedFiles: {
+                        readonly type: "array";
+                        readonly items: {
+                            readonly type: "string";
+                        };
+                    };
+                    readonly recordedAt: {
+                        readonly type: "string";
+                    };
+                };
+                readonly required: readonly ["childSessionID", "agent", "reason", "producedFiles", "recordedAt"];
+                readonly additionalProperties: false;
+            };
+        };
+        readonly completedWorkers: {
+            readonly type: "array";
+            readonly maxItems: 8;
+            readonly items: {
+                readonly type: "object";
+                readonly properties: {
+                    readonly childSessionID: {
+                        readonly type: "string";
+                    };
+                    readonly agent: {
+                        readonly type: "string";
+                    };
+                    readonly reason: {
+                        readonly type: "string";
+                    };
+                    readonly producedFiles: {
+                        readonly type: "array";
+                        readonly items: {
+                            readonly type: "string";
+                        };
+                    };
+                    readonly recordedAt: {
+                        readonly type: "string";
+                    };
+                };
+                readonly required: readonly ["childSessionID", "agent", "reason", "producedFiles", "recordedAt"];
+                readonly additionalProperties: false;
+            };
         };
     };
     readonly required: readonly ["verifiedCount", "interruptedCount"];
@@ -270,6 +398,9 @@ export declare const workerDetailSchema: {
         readonly cacheReadTokens: {
             readonly type: "number";
         };
+        readonly cacheWriteTokens: {
+            readonly type: "number";
+        };
         readonly costUsd: {
             readonly type: "number";
         };
@@ -277,6 +408,9 @@ export declare const workerDetailSchema: {
             readonly type: "number";
         };
         readonly tps: {
+            readonly type: "number";
+        };
+        readonly retryUntil: {
             readonly type: "number";
         };
     };

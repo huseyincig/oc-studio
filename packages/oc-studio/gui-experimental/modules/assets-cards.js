@@ -9,6 +9,7 @@ var projectScope = require("../shell/project-scope.js");
 var brandColors = require("./brand-colors.js");
 var pager = require("./assets-pager.js");
 var media = require("./media-quick-actions.js");
+var groups = require("./assets-groups.js");
 
 var HEX_COLOR_RE = brandColors.HEX_COLOR_RE;
 /** @type {Record<string, [string, string]>} */
@@ -97,68 +98,33 @@ function clampedAspect(asset) {
   return Math.max(0.45, Math.min(1.5, w / h));
 }
 
-/** @param {any} host @param {any} asset @param {any} ops @returns {any} */
-function cardThumbnail(host, asset, ops) {
-  var path = ops.assetPath(asset);
-  var role = ops.roleOf(asset);
-  var isMaster = role === "master";
+/** Thumbnail with its pinned marks; `visual` selects the larger, uncropped Cards frame. @param {any} host @param {any} asset @param {any} ops @param {boolean} visual @returns {any} */
+function thumbnail(host, asset, ops, visual) {
+  var path = ops.assetPath(asset), isMaster = ops.roleOf(asset) === "master";
   var companion = ops.companionPathOf(asset);
   var source = isMaster ? (companion ? ops.relativize(host && host.state, companion) : "") : (ops.isImage(asset) ? path : "");
-  var handle = source ? ops.thumbHandle(host, source) : null;
-  if (handle) {
-    return ui.image({
-      key: "asset-card-image",
-      image: handle,
-      label: cardTitle(asset),
-      fit: "cover",
-      w: "full",
-      h: 108,
-      radius: 6
-    });
-  }
+  var handle = source ? ops.thumbHandle(host, source) : groups.posterHandle(host, asset);
   var kind = String((asset && asset.kind) || "");
-  var icon = assetIcon(kind);
-  var ext = ops.extensionOf(path);
-  var tag = ext ? ext.toUpperCase() : String(kind || "file").slice(0, 4).toUpperCase();
-  return ui.col({
-    key: "asset-card-thumb-fallback",
-    w: "full",
-    fill: "surface-2",
-    border: "border-weak",
-    radius: 6,
-    h: 72,
-    align: "center",
-    justify: "center",
-    gap: 4
-  }, [
-    ui.icon(icon, { key: "asset-card-icon", size: 22 }),
-    ui.badge({ key: "asset-card-ext", text: tag, variant: "subtle", mono: true })
-  ]);
-}
-
-/** @param {any} host @param {any} asset @param {any} ops @returns {any} */
-function visualThumbnail(host, asset, ops) {
-  var path = ops.assetPath(asset), role = ops.roleOf(asset), isMaster = role === "master";
-  var companion = ops.companionPathOf(asset);
-  var source = isMaster ? (companion ? ops.relativize(host && host.state, companion) : "") : (ops.isImage(asset) ? path : "");
-  var handle = source ? ops.thumbHandle(host, source) : null;
-  var kind = String((asset && asset.kind) || "");
-  var aspect = clampedAspect(asset);
   /** @type {any} */
-  var frameProps = {
-    w: "full", fill: "surface-2", border: "border-weak", radius: 8, h: 148, aspect: aspect, minW: 0, shrink: true, clip: true, align: "center", justify: "center", gap: 4
-  };
+  var frameProps = visual
+    ? { w: "full", fill: "surface-2", border: "border-weak", radius: 8, h: 148, aspect: clampedAspect(asset), minW: 0, shrink: true, clip: true, align: "center", justify: "center", gap: 4 }
+    : { w: "full", fill: "surface-2", border: "border-weak", radius: 6, h: 72, align: "center", justify: "center", gap: 4 };
+  /** @type {any} */
+  var content;
   if (handle) {
-    return ui.box(Object.assign({ key: "asset-visual-frame" }, frameProps), [
-      ui.image({ key: "asset-card-image", image: handle, label: cardTitle(asset), fit: "contain", w: "full", h: 148, radius: 6 })
+    content = ui.image({ key: "asset-card-image", image: handle, label: cardTitle(asset), fit: visual ? "contain" : "cover", w: "full", h: visual ? 148 : 108, radius: 6 });
+  } else {
+    var ext = ops.extensionOf(path);
+    var tag = ext ? ext.toUpperCase() : String(kind || "file").slice(0, 4).toUpperCase();
+    content = ui.col(Object.assign({ key: "asset-card-thumb-fallback" }, frameProps), [
+      ui.icon(assetIcon(kind), { key: "asset-card-icon", size: visual ? 28 : 22 }),
+      ui.badge({ key: "asset-card-ext", text: tag, variant: "subtle", mono: true })
     ]);
   }
-  var ext = ops.extensionOf(path);
-  var tag = ext ? ext.toUpperCase() : String(kind || "file").slice(0, 4).toUpperCase();
-  return ui.col(Object.assign({ key: "asset-card-thumb-fallback" }, frameProps), [
-    ui.icon(assetIcon(kind), { key: "asset-card-icon", size: 28 }),
-    ui.badge({ key: "asset-card-ext", text: tag, variant: "subtle", mono: true })
-  ]);
+  var state = (host && host.state) || {};
+  var marks = (handle ? [groups.kindChip(assetIcon(kind))] : []).concat(groups.pinnedMarks(host, groups.qaStatusOf(state, asset), [String((asset && asset.path) || "")]));
+  if (visual && handle) return ui.box(Object.assign({ key: "asset-visual-frame" }, frameProps), [content].concat(marks));
+  return ui.box({ key: "asset-card-thumb", w: "full", minW: 0, shrink: true, clip: true }, [content].concat(marks));
 }
 
 /** @param {any} host @param {any} state @param {any} asset @param {any} ops @returns {any} */
@@ -174,7 +140,7 @@ function cardBadges(host, state, asset, ops) {
   return badges.concat(markerBadges(host, state || {}, asset, ops));
 }
 
-/** Icon, project and compare-slot badges shared by rows and cards. @param {any} host @param {any} state @param {any} asset @param {any} ops @returns {any[]} */
+/** Icon, source and project badges shared by rows and cards. @param {any} host @param {any} state @param {any} asset @param {any} ops @returns {any[]} */
 function markerBadges(host, state, asset, ops) {
   /** @type {any[]} */
   var badges = [];
@@ -190,9 +156,6 @@ function markerBadges(host, state, asset, ops) {
       icon: projectId === "__brand__" ? "brain" : "workspace"
     }));
   }
-  var path = String((asset && asset.path) || "");
-  if (state.compareA === path) badges.push(ui.badge({ key: "asset-a-badge", text: "A", variant: "accent" }));
-  if (state.compareB === path) badges.push(ui.badge({ key: "asset-b-badge", text: "B", variant: "accent" }));
   return badges;
 }
 
@@ -251,7 +214,7 @@ function renderAssetCard(host, sessionId, asset, ops) {
     role: "group",
     label: title + (role ? " (" + role + ")" : "")
   }, [
-    cardThumbnail(host, asset, ops),
+    thumbnail(host, asset, ops, false),
     ui.text(title, {
       key: "asset-label",
       size: 12,
@@ -298,6 +261,10 @@ function renderAssetRow(host, sessionId, asset, ops) {
     badges.push(ui.badge({ key: "asset-role-badge", text: label(host, entry[0], entry[1]), variant: "subtle" }));
   }
   badges = badges.concat(markerBadges(host, state, asset, ops));
+  var proof = groups.statusBadge(host, groups.qaStatusOf(state, asset));
+  if (proof) badges.push(proof);
+  if (state.compareA === path) badges.push(ui.badge({ key: "asset-a-badge", text: "A", variant: "accent" }));
+  if (state.compareB === path) badges.push(ui.badge({ key: "asset-b-badge", text: "B", variant: "accent" }));
   /** @type {any[]} */
   var rowChildren = [
     ops.thumbnailNode(host, asset),
@@ -379,7 +346,7 @@ function renderAssetVisualCard(host, sessionId, asset, ops) {
   ];
   /** @type {any[]} */
   var children = [
-    visualThumbnail(host, asset, ops),
+    thumbnail(host, asset, ops, true),
     ui.text(title, { key: "asset-label", size: 13, weight: "medium", color: "text-strong", truncate: true, help: path }),
     ui.text(path || title, { key: "asset-card-path", size: 11, mono: true, color: "text-weak", truncate: true, selectable: true })
   ];
@@ -411,11 +378,11 @@ function renderAssetCards(host, sessionId, assets, layout, ops) {
   var width = layout && typeof layout.width === "number" ? layout.width : 0;
   var compact = Boolean(layout && layout.isCompact);
   var cols = compact ? 1 : (width >= 860 ? 2 : 1);
-  var view = pager.pageWindow(state, "cards", ops.query, list);
+  var view = pager.pageWindow(state, "cards", ops.query, ops.entries || list);
   /** @type {any[]} */
   var children = [
     assetRoving(host, sessionId, view.items, ops, false, ui.box({ key: "assets-cards-grid", w: "full", cols: cols, gap: 8, minW: 0 }, view.items.map(function (/** @type {any} */ asset) {
-      return renderAssetVisualCard(host, sessionId, asset, ops);
+      return asset.series ? groups.renderGroupCard(host, sessionId, asset, ops) : renderAssetVisualCard(host, sessionId, asset, ops);
     })))
   ];
   var footer = pager.renderPager(host, view, list.length, ops.assetTotal, label);
@@ -438,9 +405,9 @@ function renderAssetGrid(host, sessionId, assets, layout, ops) {
   var width = layout && typeof layout.width === "number" ? layout.width : 0;
   var compact = Boolean(layout && layout.isCompact);
   var collections = (compact || (width > 0 && width < 520)) ? 1 : (layout && layout.isWide && (width === 0 || width >= 860) ? 3 : 2);
-  var view = pager.pageWindow(state, "grid", ops.query, list);
+  var view = pager.pageWindow(state, "grid", ops.query, ops.entries || list);
   var cards = view.items.map(function (/** @type {any} */ asset) {
-    return renderAssetCard(host, sessionId, asset, ops);
+    return asset.series ? groups.renderGroupCard(host, sessionId, asset, ops) : renderAssetCard(host, sessionId, asset, ops);
   });
   /** @type {any[]} */
   var children = [assetRoving(host, sessionId, view.items, ops, false, ui.box({ key: "assets-grid", w: "full", minW: 0, cols: collections, gap: 8 }, cards))];
@@ -457,11 +424,11 @@ function renderAssetGrid(host, sessionId, assets, layout, ops) {
 /** Render one page of list rows directly during render(): Rune's ui.image throws inside ui.virtualList.renderRow. @param {any} host @param {string} sessionId @param {any[]} assets @param {any} ops @param {any} translate @returns {any} */
 function renderAssetList(host, sessionId, assets, ops, translate) {
   var state = host && host.state ? host.state : {};
-  var page = pager.pageWindow(state, "list", ops.query, assets);
+  var page = pager.pageWindow(state, "list", ops.query, ops.entries || assets);
   /** @type {any[]} */
   var children = [];
   page.items.forEach(function (/** @type {any} */ asset, /** @type {number} */ index) {
-    children.push(renderAssetRow(host, sessionId, asset, ops));
+    children.push(asset.series ? groups.renderGroupCard(host, sessionId, asset, ops) : renderAssetRow(host, sessionId, asset, ops));
     if (index < page.items.length - 1) children.push(ui.divider({ key: "asset-divider-" + index }));
   });
   var footer = pager.renderPager(host, page, assets.length, ops.assetTotal, translate);

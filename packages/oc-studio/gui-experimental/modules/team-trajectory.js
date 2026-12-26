@@ -101,7 +101,8 @@ function collectMilestones(state, spans) {
     events.push({
       id: uniqueEventId("activity-" + String(item.id || index), seen), source: "activity", ts: ts, kind: kind, label: text,
       detail: String(item.detail || item.description || ""), path: path, workerId: workerId,
-      phase: failedMilestone(kind, item, text) ? "failed" : "completed"
+      phase: failedMilestone(kind, item, text) ? "failed" : "completed",
+      interrupted: kind !== "fallback" && failedMilestone(kind, item, text) && /interrupt/i.test(String(item.status || "") + " " + text)
     });
   });
   return events.sort(function (a, b) { return a.ts - b.ts; });
@@ -121,18 +122,21 @@ function sequenceOf(spans, milestones) {
     .sort(function (a, b) { return a.ts - b.ts; });
 }
 
-/** @param {any} host @param {any} model @returns {any} one quiet line from real spans, or null */
-function concurrencyLine(host, model) {
+/** @param {any} host @param {any} model @returns {{ badge: any, line: any }} header badge and lone-tail sentence from real spans */
+function concurrency(host, model) {
   var known = model.items.filter(scale.hasExtent);
-  if (known.length < 2) return null;
-  var text = teamCards.tr(host, "team.timeline.peak", "Peak concurrency: {{count}}", { count: scale.peakConcurrency(known) });
+  if (known.length < 2) return { badge: null, line: null };
+  var peak = scale.peakConcurrency(known);
   var tail = scale.tailAlone(model.items);
-  if (tail) {
-    var role = teamSeat.isSeat(tail.span) ? teamSeat.seatMeta(host.t, tail.span).label
-      : teamSeat.roleLabel(host.t, tail.span.roleId) || tail.span.label;
-    text += " · " + teamCards.tr(host, "team.timeline.tailAlone", "{{role}} alone at the end: {{duration}}", { role: role, duration: teamCards.formatDuration(tail.durationMs) });
-  }
-  return ui.text(text, { key: "team-trajectory-concurrency", size: 11, color: "text-weak", wrap: true, w: "full", minW: 0 });
+  var short = teamCards.tr(host, "team.timeline.peakBadge", "Peak {{count}}×", { count: peak });
+  if (tail) short += " · " + teamCards.tr(host, "team.timeline.tailBadge", "tail {{duration}}", { duration: teamCards.formatDuration(tail.durationMs) });
+  var badge = ui.badge({ key: "team-trajectory-peak", text: short, variant: "subtle", mono: true });
+  if (!tail) return { badge: badge, line: null };
+  var role = teamSeat.isSeat(tail.span) ? teamSeat.seatMeta(host.t, tail.span).label
+    : teamSeat.roleLabel(host.t, tail.span.roleId) || tail.span.label;
+  var text = teamCards.tr(host, "team.timeline.peak", "Peak concurrency: {{count}}", { count: peak }) + " · " +
+    teamCards.tr(host, "team.timeline.tailAlone", "{{role}} alone at the end: {{duration}}", { role: role, duration: teamCards.formatDuration(tail.durationMs) });
+  return { badge: badge, line: ui.text(text, { key: "team-trajectory-concurrency", size: 11, color: "text-weak", wrap: true, w: "full", minW: 0 }) };
 }
 
 /** @param {any} state @returns {string} */
@@ -208,15 +212,16 @@ function renderTrajectory(host, sessionId, layout) {
   var events = collectMilestones(state, spans);
   var model = scale.buildTimeline(spans, events, Number(state.refreshedAt) || 0);
   var count = model.items.length + events.length;
+  var load = concurrency(host, model);
   /** @type {any[]} */
   var children = [ui.row({ key: "team-trajectory-head", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, [
     ui.icon("clock", { key: "team-trajectory-icon", size: 14 }),
     ui.text(teamCards.tr(host, "team.trajectory.title", "Production trajectory"), { key: "team-trajectory-title", size: 13, weight: "semibold", color: "text-strong" }),
     ui.badge({ key: "team-trajectory-count", text: teamCards.tr(host, "team.trajectory.events", "{{count}} events", { count: count }), variant: "subtle" }),
-    windowBadge(model, events)
+    windowBadge(model, events),
+    load.badge
   ])];
-  var concurrency = concurrencyLine(host, model);
-  if (concurrency) children.push(concurrency);
+  if (load.line) children.push(load.line);
   if (!count && !model.untimed.length) {
     children.push(ui.col({ key: "team-trajectory-empty", fill: "surface-2", border: "border-weak", radius: 8, pad: 8, gap: 4, w: "full", minW: 0 }, [
       ui.text(teamCards.tr(host, "team.trajectory.empty", "No timestamped production events yet."), { key: "team-trajectory-empty-text", size: 12, color: "text-strong", wrap: true }),

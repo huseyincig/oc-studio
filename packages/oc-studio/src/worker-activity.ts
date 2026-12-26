@@ -47,8 +47,11 @@ export interface WorkerDetail {
   reasoningTokens?: number;
   cacheReadTokens?: number;
   costUsd?: number;
+  cacheWriteTokens?: number;
   ttftMs?: number;
   tps?: number;
+  /** Epoch ms of a scheduled provider retry; only kept while the worker runs. */
+  retryUntil?: number;
 }
 
 /** Input accepted when upserting a worker detail; required fields default safely. */
@@ -85,12 +88,15 @@ export interface WorkerDetailInput {
   reasoningTokens?: number;
   cacheReadTokens?: number;
   costUsd?: number;
+  cacheWriteTokens?: number;
   ttftMs?: number;
   tps?: number;
+  retryUntil?: number;
 }
 
 const USAGE_FIELDS = [
-  "inputTokens", "outputTokens", "reasoningTokens", "cacheReadTokens", "costUsd", "ttftMs", "tps",
+  "inputTokens", "outputTokens", "reasoningTokens", "cacheReadTokens", "cacheWriteTokens",
+  "costUsd", "ttftMs", "tps",
 ] as const;
 
 /** Costs and rates are fractional, so these are not rounded like the counts. */
@@ -107,7 +113,8 @@ function usageFields(input: WorkerDetailInput): Partial<WorkerDetail> {
 export type WorkerDetailPatch = Partial<Omit<WorkerDetailInput, "id">>;
 
 /** Activity kinds shown in the Studio activity feed. */
-export type ActivityKind = "delegation" | "preview" | "export" | "effort" | "tool" | "qa";
+export type ActivityKind =
+  | "delegation" | "preview" | "export" | "effort" | "tool" | "qa" | "fallback" | "compaction" | "retry";
 
 /** One activity record for a session. */
 export interface ActivityEntry {
@@ -143,6 +150,9 @@ const ACTIVITY_KINDS: ReadonlySet<string> = new Set<ActivityKind>([
   "effort",
   "tool",
   "qa",
+  "fallback",
+  "compaction",
+  "retry",
 ]);
 
 function nonEmpty(value: unknown): string | undefined {
@@ -198,6 +208,8 @@ function normalizeWorkerDetail(input: WorkerDetailInput): WorkerDetail | undefin
   const councilId = nonEmpty(input.councilId);
   const status = nonEmpty(input.status) ?? "running";
   const resultExcerpt = status === "completed" ? nonEmpty(input.resultExcerpt) : undefined;
+  const waits = status === "running" || status === "stalled";
+  const retryUntil = waits ? normalizeCount(input.retryUntil) : undefined;
   return {
     id,
     roleId,
@@ -227,6 +239,7 @@ function normalizeWorkerDetail(input: WorkerDetailInput): WorkerDetail | undefin
     ...(councilId ? { councilId } : {}),
     ...(resultExcerpt ? { resultExcerpt } : {}),
     ...usageFields(input),
+    ...(retryUntil !== undefined ? { retryUntil } : {}),
   };
 }
 

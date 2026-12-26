@@ -4,6 +4,9 @@ export declare const MAX_QA_REPORT_BYTES: number;
 export declare const isRecord: (value: unknown) => value is Record<string, unknown>;
 export declare const checkedOf: (report: Record<string, unknown>) => string[];
 export declare const proofsOf: (report: Record<string, unknown>) => QaFileHash[];
+export declare const statusOf: (value: unknown) => QaReportStatus | undefined;
+/** Folders a legacy report entry may be relative to: workspace, project or report folder. */
+export declare const entryBases: (reportPath: string) => string[];
 /** Merges a technical check into a report without ever writing a reviewer verdict. */
 export declare function mergeQaReport(existing: unknown, result: QaResult, now: string): {
     merged: Record<string, unknown>;

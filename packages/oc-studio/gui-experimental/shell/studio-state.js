@@ -67,6 +67,24 @@ function companionValue(value) {
   return value;
 }
 
+// The server caps poster JPEGs at 48 KiB; base64 adds a third.
+var POSTER_MAX = 70000;
+var QA_VERDICTS = ["pass", "fail", "incomplete"];
+var ACTIVE_WRITES_MAX = 8;
+
+/** Keep the reviewer's written verdict and report path. @param {any} qa normalized @param {any} raw @returns {any} */
+function withVerdict(qa, raw) {
+  if (QA_VERDICTS.indexOf(raw.verdict) >= 0) qa.verdict = raw.verdict;
+  var report = typeof raw.reportPath === "string" ? raw.reportPath.replace(/\\/g, "/") : "";
+  if (report && report.split("/").indexOf("..") < 0) qa.reportPath = report;
+  (Array.isArray(raw.files) ? raw.files : []).forEach(function (/** @type {any} */ file) {
+    if (!file || QA_VERDICTS.indexOf(file.verdict) < 0) return;
+    var path = String(file.path || "").replace(/\\/g, "/");
+    qa.files.forEach(function (/** @type {any} */ entry) { if (entry.path === path) entry.verdict = file.verdict; });
+  });
+  return qa;
+}
+
 /**
  * Normalize server asset rows for the Assets tab. `project` is derived from
  * the normalized workspace-relative path, never trusted from a mismatched row.
@@ -95,7 +113,9 @@ function normalizeAssetRows(rows, roots) {
       project: helpers.assetProjectOf({ path: path }),
       raw: asset
     });
-    if (qa) row.qa = qa;
+    if (qa) row.qa = withVerdict(qa, r.qa);
+    var poster = r.videoPosterDataUrl;
+    if (typeof poster === "string" && poster.length <= POSTER_MAX && poster.indexOf("data:image/jpeg;base64,") === 0) row.videoPosterDataUrl = poster;
     return row;
   }).filter(function (/** @type {any} */ a) { return a.path; });
 }
@@ -354,7 +374,17 @@ function normalizeResourceGate(raw) {
     if (name !== "static") out[name].queued = queued;
     return true;
   });
-  return valid ? out : null;
+  if (!valid) return null;
+  var writes = (Array.isArray(raw.activeWrites) ? raw.activeWrites : []).filter(function (/** @type {any} */ row) {
+    return row && typeof row.path === "string" && row.path && typeof row.sessionID === "string";
+  }).slice(0, ACTIVE_WRITES_MAX).map(function (/** @type {any} */ row) {
+    return {
+      path: row.path.slice(0, 1024), sessionID: row.sessionID,
+      agent: typeof row.agent === "string" ? row.agent : "", waitingCount: gateCount(row.waitingCount) || 0
+    };
+  });
+  if (writes.length) out.activeWrites = writes;
+  return out;
 }
 
 /**

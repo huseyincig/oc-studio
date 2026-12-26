@@ -69,6 +69,45 @@ function registerChrome(ctx, host, callbacks) {
     return false;
   }
 
+  /** @returns {{ key: string, fallback: string, count?: number, danger?: boolean } | null} the worst live problem */
+  function attention() {
+    if (!(state.refreshedAt > 0)) return null;
+    var continuity = state.continuity;
+    if (continuity && continuity.directorFailure) return { key: "pill.attention.director", fallback: "Director stopped with an error", danger: true };
+    if (continuity && continuity.interruptedCount > 0) {
+      return { key: "pill.attention.interrupted", fallback: "{{count}} interrupted", count: continuity.interruptedCount };
+    }
+    return state.fallback && state.fallback.active === true ? { key: "pill.attention.fallback", fallback: "Fallback model in use" } : null;
+  }
+
+  // Registered first: the host orders pills by `order`, not by registration.
+  var attentionContribution = ctx.AddComposerPill({
+    id: "studio-attention",
+    order: 21,
+    show: function (/** @type {any} */ props) {
+      host.changed.Version();
+      var sessionId = routedMatchId(props);
+      var problem = sessionId ? attention() : null;
+      if (!problem) return null;
+      var label = tr(host, problem.key, problem.fallback, { count: problem.count || 0 });
+      return {
+        label: label,
+        icon: "warning",
+        tone: problem.danger ? "danger" : "warning",
+        // The title is the accessible name, so it has to carry the warning.
+        title: label + " · " + host.t("pill.openStudio")
+      };
+    },
+    run: function (/** @type {any} */ props) {
+      var sessionId = routedMatchId(props);
+      if (!sessionId) return;
+      state.tab = "team";
+      state.teamView = "overview";
+      openStudio(sessionId);
+      host.fire();
+    }
+  });
+
   var pillContribution = ctx.AddComposerPill({
     id: "effort",
     order: 20,
@@ -153,7 +192,7 @@ function registerChrome(ctx, host, callbacks) {
   /** Redraw pill and titlebar item whenever shared state or locale changes. */
   function refresh() {
     if (disposed) return;
-    [pillContribution, titlebarContribution].forEach(function (contribution) {
+    [pillContribution, attentionContribution, titlebarContribution].forEach(function (contribution) {
       try {
         if (contribution && typeof contribution.Refresh === "function") contribution.Refresh();
       } catch (ignored) { /* contribution withdrawn on dispose */ }
@@ -172,6 +211,7 @@ function registerChrome(ctx, host, callbacks) {
   /** Disconnect chrome signals so a hot reload leaves no stale listeners. */
   function dispose() {
     disposed = true;
+    try { if (attentionContribution && typeof attentionContribution.Withdraw === "function") attentionContribution.Withdraw(); } catch (ignored) { /* already withdrawn */ }
     connections.splice(0).forEach(function (/** @type {any} */ connection) {
       try { if (connection && typeof connection.Disconnect === "function") connection.Disconnect(); } catch (ignored) { /* disconnected */ }
     });

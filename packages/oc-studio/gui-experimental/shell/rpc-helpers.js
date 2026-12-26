@@ -19,6 +19,15 @@ function createInitialState() {
   });
 }
 
+// Server video posters only. Deliberately separate from isUrlLike so no path or browser check accepts data: URLs.
+var RASTER_DATA_URL_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
+var RASTER_DATA_URL_MAX = 70000;
+
+/** @param {any} value @returns {boolean} */
+function isRasterDataUrl(value) {
+  return typeof value === "string" && value.length <= RASTER_DATA_URL_MAX && RASTER_DATA_URL_RE.test(value);
+}
+
 /** @param {any} input @returns {any} */
 function sourceOf(input) {
   if (typeof input === "string") return { sessionID: input };
@@ -129,5 +138,6 @@ try {
 
 module.exports = Object.assign({}, base, {
   createInitialState: createInitialState,
-  createRpc: createRpc
+  createRpc: createRpc,
+  isRasterDataUrl: isRasterDataUrl
 });

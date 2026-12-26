@@ -63,6 +63,12 @@ const assetSchema = {
         project: stringSchema,
         sourceMaster: stringSchema,
         sourceNewer: { type: "boolean" },
+        videoPosterDataUrl: { ...stringSchema, maxLength: 70_000 },
+        qa: {
+            type: "object",
+            properties: { verdict: stringSchema, reportPath: stringSchema },
+            additionalProperties: true,
+        },
     },
     required: ["path", "kind"],
     additionalProperties: true,
@@ -85,7 +91,7 @@ const activitySchema = {
         id: stringSchema,
         kind: {
             type: "string",
-            enum: ["delegation", "preview", "export", "effort", "tool", "qa"],
+            enum: ["delegation", "preview", "export", "effort", "tool", "qa", "fallback", "compaction", "retry"],
         },
         label: stringSchema,
         path: stringSchema,

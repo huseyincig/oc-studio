@@ -10,6 +10,27 @@ export const proofsOf = (report) => Array.isArray(report.fileHashes)
     ? report.fileHashes.filter((entry) => isRecord(entry) && typeof entry.path === "string" && typeof entry.sha256 === "string")
     : [];
 const STATUSES = ["pass", "fail", "incomplete"];
+export const statusOf = (value) => STATUSES.includes(value) ? value : undefined;
+/** Folders a legacy report entry may be relative to: workspace, project or report folder. */
+export const entryBases = (reportPath) => ["", /^projects\/[^/]+\//.exec(reportPath)?.[0] ?? "", reportPath.slice(0, reportPath.lastIndexOf("/") + 1)];
+/** Removes `files[].status` verdicts given for bytes that changed or no longer pass. */
+function demoteFileVerdicts(files, stale) {
+    const demoted = [];
+    if (!Array.isArray(files))
+        return { files, demoted };
+    const kept = files.map((entry) => {
+        if (!isRecord(entry) || typeof entry.path !== "string" || !("status" in entry))
+            return entry;
+        const { status, ...rest } = entry;
+        const path = entry.path;
+        // Entries may be project- or folder-relative, so a suffix match errs towards demoting.
+        if (!stale.some((checked) => checked === path || checked.endsWith(`/${path}`)))
+            return entry;
+        demoted.push({ path, status });
+        return rest;
+    });
+    return { files: kept, demoted };
+}
 /** Latest status of every file the report has ever recorded, and the worst of them. */
 function mergeTechnical(previous, result, now) {
     const stored = isRecord(previous) && isRecord(previous.files) ? Object.entries(previous.files) : [];
@@ -25,10 +46,14 @@ export function mergeQaReport(existing, result, now) {
     const merged = isRecord(existing) ? { ...existing } : {};
     const proofs = new Map(proofsOf(merged).map((proof) => [proof.path, proof]));
     let proofChanged = false;
+    const staleFiles = [];
     for (const file of result.files) {
+        const changed = !file.sha256 || proofs.get(file.path)?.sha256 !== file.sha256;
+        if (changed || (file.status ?? result.status) !== "pass")
+            staleFiles.push(file.path);
         if (!file.sha256)
             continue;
-        if (proofs.get(file.path)?.sha256 !== file.sha256)
+        if (changed)
             proofChanged = true;
         proofs.set(file.path, { path: file.path, sha256: file.sha256, sizeBytes: file.sizeBytes ?? 0, checkedAt: now });
     }
@@ -43,15 +68,22 @@ export function mergeQaReport(existing, result, now) {
     ];
     // A verdict given for other, unprovable or technically failing bytes must not look current.
     const invalidated = result.files.some((file) => !file.sha256 || (file.status ?? result.status) !== "pass");
-    const demotedVerdict = (proofChanged || invalidated) && ("pass" in merged || "status" in merged);
+    const demotedReport = (proofChanged || invalidated) && ("pass" in merged || "status" in merged);
+    const perFile = demoteFileVerdicts(merged.files, staleFiles);
+    const demotedVerdict = demotedReport || perFile.demoted.length > 0;
     if (demotedVerdict) {
         merged.previousVerdict = {
-            ...("pass" in merged ? { pass: merged.pass } : {}),
-            ...("status" in merged ? { status: merged.status } : {}),
+            ...(demotedReport && "pass" in merged ? { pass: merged.pass } : {}),
+            ...(demotedReport && "status" in merged ? { status: merged.status } : {}),
+            ...(perFile.demoted.length > 0 ? { files: perFile.demoted } : {}),
             demotedAt: now,
         };
-        delete merged.pass;
-        delete merged.status;
+        if (demotedReport) {
+            delete merged.pass;
+            delete merged.status;
+        }
+        if (perFile.demoted.length > 0)
+            merged.files = perFile.files;
     }
     return { merged, demotedVerdict };
 }

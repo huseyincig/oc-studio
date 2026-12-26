@@ -27,7 +27,25 @@ import {
 import { phaseAfterWork, touch } from "./turns.js";
 import { MAX_TOOL_NAMES, RETRY_GRACE_MAX_MS, TAIL_MAX_CHARS } from "./types.js";
 import type { WatchdogRuntime, WatchdogState } from "./types.js";
-import { isRecord, nonEmpty } from "./util.js";
+import { iso, isRecord, nonEmpty, safeCall } from "./util.js";
+
+function recordTimeline(
+  rt: WatchdogRuntime,
+  state: WatchdogState,
+  entry: { kind: "compaction" | "retry"; status: string; label: string },
+  now: number,
+): void {
+  const workerId = state.workerKey ?? state.fallbackWorkerKey;
+  safeCall(() =>
+    rt.effortState?.recordActivity?.(state.rootSessionID, {
+      ...entry,
+      label: `${state.agent}: ${entry.label}`,
+      roleId: state.agent,
+      ...(workerId ? { workerId } : {}),
+      timestamp: iso(now),
+    }),
+  );
+}
 
 /** Host metadata reaches the GUI, so it is stripped and capped like seat model refs. */
 function servedSegment(value: unknown): string | undefined {
@@ -208,6 +226,7 @@ export function dispatchChildEvent(
       state.phase = "compacting";
       touch(state, now, true);
       maybePublishDetail(rt, state, now);
+      recordTimeline(rt, state, { kind: "compaction", status: "running", label: "compaction started" }, now);
       return;
     }
     case "session.compaction.ended":
@@ -217,6 +236,9 @@ export function dispatchChildEvent(
       touch(state, now, true);
       healSilentAfterWork(rt, state, now);
       maybePublishDetail(rt, state, now);
+      const status = type === "session.compaction.ended" ? "completed" : "failed";
+      const label = status === "completed" ? "compaction completed" : "compaction failed";
+      recordTimeline(rt, state, { kind: "compaction", status, label }, now);
       return;
     }
     case "session.step.ended": {
@@ -228,11 +250,15 @@ export function dispatchChildEvent(
     case "session.retry.scheduled": {
       if (state.phase === "starting") state.phase = "thinking";
       const at = data.at;
+      let label = "provider retry scheduled";
       if (typeof at === "number" && Number.isFinite(at) && at > now) {
-        state.retryUntil = Math.max(state.retryUntil ?? 0, Math.min(at, now + RETRY_GRACE_MAX_MS));
+        const due = Math.min(at, now + RETRY_GRACE_MAX_MS);
+        state.retryUntil = Math.max(state.retryUntil ?? 0, due);
+        label = `provider retry in ${Math.ceil((due - now) / 1_000)}s`;
       }
       touch(state, now, true);
       maybePublishDetail(rt, state, now);
+      recordTimeline(rt, state, { kind: "retry", status: "waiting", label }, now);
       return;
     }
     default:

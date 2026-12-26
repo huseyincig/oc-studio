@@ -2,11 +2,22 @@
 
 export const RESOURCE_GATE_UPDATED_EVENT = "resourceGate.updated";
 
+/** A held file write; `path` is workspace-relative, or a bare file name outside it. */
+export interface ActiveWrite {
+  path: string;
+  sessionID: string;
+  agent?: string;
+  waitingCount: number;
+}
+
+export const MAX_ACTIVE_WRITES = 8;
+
 /** `limit` is omitted until the hardware probe has resolved. */
 export interface ResourceGateSnapshot {
   heavy: { active: number; queued: number; limit?: number };
   krita: { active: number; queued: number; limit: number };
   static: { active: number; limit?: number };
+  activeWrites?: ActiveWrite[];
 }
 
 const count = { type: "number" } as const;
@@ -28,6 +39,18 @@ export const resourceGateSnapshotSchema = {
       properties: { active: count, limit: count },
       required: ["active"],
       additionalProperties: false,
+    },
+    activeWrites: {
+      type: "array",
+      maxItems: MAX_ACTIVE_WRITES,
+      // No effect on an array; every snapshot member is declared closed.
+      additionalProperties: false,
+      items: {
+        type: "object",
+        properties: { path: { type: "string" }, sessionID: { type: "string" }, agent: { type: "string" }, waitingCount: count },
+        required: ["path", "sessionID", "waitingCount"],
+        additionalProperties: false,
+      },
     },
   },
   required: ["heavy", "krita", "static"],

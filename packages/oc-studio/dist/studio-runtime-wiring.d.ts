@@ -1,3 +1,4 @@
+/** Connects the resilience, continuity, fallback, lease and telemetry modules to the live server. */
 import type { Plugin } from "@opencode/plugin";
 import type { OcStudioConfig } from "./config.js";
 import type { AfterExecuteHook, BeforeExecuteHook } from "./delegation-types.js";
@@ -33,7 +34,23 @@ export declare function createStudioRuntime(options: StudioRuntimeOptions): {
     wrapAfter: (base: AfterExecuteHook) => AfterExecuteHook;
     registerHooks(delegation: Omit<Parameters<typeof registerModelFallbackHooks>[1], "onFallbackChange">, handles: RegistrationLike[]): Promise<void>;
     handlerOptions: {
-        getResourceGateSnapshot: () => import("./rpc-resource-gate.js").ResourceGateSnapshot;
+        getResourceGateSnapshot: () => {
+            heavy: {
+                active: number;
+                queued: number;
+                limit?: number;
+            };
+            krita: {
+                active: number;
+                queued: number;
+                limit: number;
+            };
+            static: {
+                active: number;
+                limit?: number;
+            };
+            activeWrites?: import("./rpc-resource-gate.js").ActiveWrite[];
+        };
         getSessionUsage: (sessionID: string) => import("./worker-watchdog.js").SessionUsage | undefined;
         getFallbackStatus: (sessionID: string) => FallbackStatus | undefined;
         getContinuitySnapshot: (sessionID: string) => Promise<CampaignContinuityStatus | undefined>;

@@ -3,9 +3,10 @@
  * a permission layer: only a concurrent write to the identical path ever waits,
  * and everything it cannot read a concrete path from runs untouched.
  */
-import { resolve } from "node:path";
+import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 import { isAutomationSessionID } from "./automation-session.js";
 import { canonicalizeWithExistingParents } from "./path-containment.js";
+import { MAX_ACTIVE_WRITES } from "./rpc-resource-gate.js";
 const GRACE_MS = 5_000;
 const TTL_MS = 120_000;
 const MAX_LEASES = 256;
@@ -17,6 +18,19 @@ const MEDIA_NAMESPACE = /^oc[-_](?:inkscape|gimp|krita)$/;
 const PATH_IS_OUTPUT = new Set(["doc_save", "doc_export", "doc_render_preview", "doc_render_export", "doc_animation_ops"]);
 const OUTPUT_KEYS = ["outputPath", "output", "dest", "destination"];
 const PATCH_FILE = /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm;
+/** Folds a burst of calls in one turn into a single `notify`. */
+export function coalesced(notify) {
+    let queued = false;
+    return () => {
+        if (queued)
+            return;
+        queued = true;
+        queueMicrotask(() => {
+            queued = false;
+            notify();
+        });
+    };
+}
 function isRecord(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -70,7 +84,22 @@ export function createFileWriteLease(options) {
     const resolveTarget = (directory, target) => {
         const full = resolve(directory, target);
         const real = canonicalizeWithExistingParents(full) ?? full;
-        return { key: foldCase ? real.toLowerCase() : real, display: real };
+        const inside = relative(canonicalizeWithExistingParents(directory) ?? directory, real);
+        const outside = !inside || isAbsolute(inside) || inside === ".." || inside.startsWith(`..${sep}`);
+        const shown = outside ? basename(real) : inside.split(sep).join("/");
+        return { key: foldCase ? real.toLowerCase() : real, display: real, shown };
+    };
+    const snapshot = () => {
+        const writes = new Map();
+        for (const { sessionID, agent, paths, shownPaths } of held) {
+            paths.forEach((key, index) => {
+                if (writes.has(key))
+                    return;
+                const waitingCount = [...waiters].filter(({ call }) => call.paths.includes(key)).length;
+                writes.set(key, { path: shownPaths[index], sessionID, ...(agent ? { agent } : {}), waitingCount });
+            });
+        }
+        return [...writes.values()].sort((a, b) => b.waitingCount - a.waitingCount).slice(0, MAX_ACTIVE_WRITES);
     };
     const conflictOf = (call) => {
         for (const holder of held) {
@@ -82,10 +111,21 @@ export function createFileWriteLease(options) {
         }
         return undefined;
     };
+    const changed = () => {
+        if (disposed)
+            return;
+        try {
+            options.onChange?.();
+        }
+        catch {
+            // Status reporting must not affect the lease.
+        }
+    };
     const release = (lease) => {
         if (!held.delete(lease))
             return;
         clearTimeout(lease.timer);
+        changed();
         for (const waiter of [...waiters])
             waiter.retry();
     };
@@ -102,14 +142,16 @@ export function createFileWriteLease(options) {
         const lease = { ...call, timer: setTimeout(() => release(lease), ttlMs) };
         lease.timer.unref?.();
         held.add(lease);
+        changed();
     };
     const acquire = (call) => {
         if (!conflictOf(call))
             return take(call);
         return new Promise((done, fail) => {
             const finish = () => {
-                waiters.delete(waiter);
                 clearTimeout(timer);
+                if (waiters.delete(waiter))
+                    changed();
             };
             const waiter = {
                 call,
@@ -136,6 +178,7 @@ export function createFileWriteLease(options) {
             }, graceMs);
             timer.unref?.();
             waiters.add(waiter);
+            changed();
         });
     };
     const handleEvent = (event) => {
@@ -195,6 +238,7 @@ export function createFileWriteLease(options) {
                 targets: targets.join("\0"),
                 paths: resolved.map((entry) => entry.key),
                 displayPaths: resolved.map((entry) => entry.display),
+                shownPaths: resolved.map((entry) => entry.shown),
                 requestedAt,
             });
         },
@@ -209,6 +253,7 @@ export function createFileWriteLease(options) {
             await baseHook(event);
         },
         handleEvent,
+        snapshot,
         dispose: () => {
             if (disposed)
                 return;

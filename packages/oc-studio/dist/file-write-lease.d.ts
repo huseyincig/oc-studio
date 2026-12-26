@@ -1,4 +1,5 @@
 import type { AfterExecuteHook, BeforeExecuteEventLike, BeforeExecuteHook } from "./delegation-types.js";
+import type { ActiveWrite } from "./rpc-resource-gate.js";
 export interface FileWriteLeaseOptions {
     workspaceDir: string;
     /** The directory a session's relative paths are written under. */
@@ -7,11 +8,17 @@ export interface FileWriteLeaseOptions {
     ttlMs?: number;
     maxLeases?: number;
     platform?: NodeJS.Platform;
+    /** A lease or a waiter was added or removed. */
+    onChange?: () => void;
 }
+/** Folds a burst of calls in one turn into a single `notify`. */
+export declare function coalesced(notify: () => void): () => void;
 export interface FileWriteLease {
     wrapBefore(baseHook: BeforeExecuteHook): BeforeExecuteHook;
     wrapAfter(baseHook: AfterExecuteHook): AfterExecuteHook;
     handleEvent(event: unknown): void;
+    /** Held writes, the most contended first; never exposes host paths. */
+    snapshot(): ActiveWrite[];
     dispose(): void;
 }
 /** The files a tool call is about to write, as given; empty when it names none. */

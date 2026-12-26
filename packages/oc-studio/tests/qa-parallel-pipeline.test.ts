@@ -99,10 +99,15 @@ describe("pipelined per-deliverable QA", () => {
 
     const rows = await toAssetRows(listWorkspaceAssets(root, ["projects"]), root);
     const annotated = rows.filter((row) => row.qa !== undefined);
-    expect(annotated.map((row) => row.path).sort()).toEqual([reportOf("c1"), reportOf("c2"), reportOf("r1")]);
+    expect(annotated.map((row) => row.path).sort()).toEqual(
+      [C1, C2, R1, reportOf("c1"), reportOf("c2"), reportOf("r1")].sort(),
+    );
     for (const [name, path] of [["c1", C1], ["c2", C2], ["r1", R1]] as const) {
       expect(annotated.find((row) => row.path === reportOf(name))!.qa).toEqual({
         hashStatus: "verified", stale: false, files: [{ path, hashStatus: "match" }],
+      });
+      expect(annotated.find((row) => row.path === path)!.qa).toEqual({
+        hashStatus: "verified", stale: false, reportPath: reportOf(name), files: [{ path, hashStatus: "match" }],
       });
       expect(read(reportOf(name)).technical.status).toBe("pass");
     }

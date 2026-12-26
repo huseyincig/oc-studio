@@ -458,3 +458,59 @@ describe("O1: usage telemetry", () => {
     expect(usage.get("s")).toBeUndefined();
   });
 });
+
+describe("real retry, compaction and cache telemetry", () => {
+  const activity = (harness: Harness, kind: string) =>
+    harness.effortState.getActivity("ses_root").filter((entry) => entry.kind === kind).reverse();
+
+  it("exposes a pending retry wait and clears it on progress", async () => {
+    const harness = createHarness();
+    await harness.start("ses_a");
+    const due = harness.clock.now + 200_000;
+    await harness.emit("session.retry.scheduled", { sessionID: "ses_a", at: due });
+    expect(harness.detail("copywriter:ses_a")?.retryUntil).toBe(due);
+    await harness.emit("session.text.delta", { sessionID: "ses_a", delta: "back" });
+    expect(harness.detail("copywriter:ses_a")).not.toHaveProperty("retryUntil");
+  });
+
+  it("omits an expired retry wait and drops it from the finished row", async () => {
+    const harness = createHarness();
+    await harness.start("ses_a");
+    await harness.emit("session.retry.scheduled", { sessionID: "ses_a", at: harness.clock.now + 10_000 });
+    harness.clock.now += 20_000;
+    await harness.emit("session.step.ended", { sessionID: "ses_a" });
+    expect(harness.detail("copywriter:ses_a")).not.toHaveProperty("retryUntil");
+
+    await harness.emit("session.retry.scheduled", { sessionID: "ses_a", at: harness.clock.now + 200_000 });
+    await harness.emit("session.execution.failed", { sessionID: "ses_a", error: { status: 500 } });
+    expect(harness.effortState.getWorkerHistory("ses_root")[0]).not.toHaveProperty("retryUntil");
+  });
+
+  it("records timestamped retry and compaction activity", async () => {
+    const harness = createHarness();
+    await harness.start("ses_a");
+    const at = new Date(harness.clock.now).toISOString();
+    await harness.emit("session.retry.scheduled", { sessionID: "ses_a", at: harness.clock.now + 3_600_000 });
+    await harness.emit("session.compaction.started", { sessionID: "ses_a" });
+    await harness.emit("session.compaction.ended", { sessionID: "ses_a" });
+    await harness.emit("session.compaction.failed", { sessionID: "ses_a" });
+    expect(activity(harness, "retry")).toEqual([
+      expect.objectContaining({
+        label: "copywriter: provider retry in 300s", status: "waiting",
+        roleId: "copywriter", workerId: "copywriter:ses_a", timestamp: at,
+      }),
+    ]);
+    expect(activity(harness, "compaction").map((entry) => entry.status)).toEqual(["running", "completed", "failed"]);
+    expect(activity(harness, "compaction")[0]).toMatchObject({ roleId: "copywriter", workerId: "copywriter:ses_a" });
+  });
+
+  it("keeps the variant on the last model and copies cache writes to the worker", async () => {
+    const harness = createHarness();
+    await harness.start("ses_a");
+    const base = { sessionID: "ses_a", assistantMessageID: "m" };
+    await harness.emit("session.step.started", { ...base, model: { providerID: "go", id: "m1", variant: "high" } });
+    await harness.emit("session.step.ended", { ...base, tokens: { input: 1, output: 1, cache: { read: 2, write: 7 } } });
+    expect(harness.watchdog.getSessionUsage("ses_a")?.lastModel).toBe("go/m1#high");
+    expect(harness.detail("copywriter:ses_a")?.cacheWriteTokens).toBe(7);
+  });
+});

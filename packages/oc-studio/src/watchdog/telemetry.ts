@@ -238,12 +238,15 @@ function buildWorkerDetail(
   else delete next.failureClass;
   if (state.resultExcerpt) next.resultExcerpt = state.resultExcerpt;
   else delete next.resultExcerpt;
+  if (typeof state.retryUntil === "number" && state.retryUntil > rt.now()) next.retryUntil = state.retryUntil;
+  else delete next.retryUntil;
   const usage = rt.usage.get(state.childID);
   if (usage) {
     next.inputTokens = usage.inputTokens;
     next.outputTokens = usage.outputTokens;
     next.reasoningTokens = usage.reasoningTokens;
     next.cacheReadTokens = usage.cacheReadTokens;
+    next.cacheWriteTokens = usage.cacheWriteTokens;
     next.costUsd = usage.costUsd;
     if (usage.lastTtftMs !== undefined) next.ttftMs = usage.lastTtftMs;
     if (usage.lastTps !== undefined) next.tps = usage.lastTps;
@@ -299,10 +302,12 @@ export function maybePublishDetail(
   const phaseChanged = state.lastEmittedPhase !== state.phase;
   const healthChanged = state.lastEmittedHealth !== state.health;
   const statusChanged = state.lastEmittedStatus !== state.status;
+  const retryChanged = state.lastEmittedRetryUntil !== state.retryUntil;
   const due = now - state.lastDetailEmitAt >= WORKER_DETAIL_EMIT_INTERVAL_MS;
-  if (!force && !phaseChanged && !healthChanged && !statusChanged && !due) return;
+  if (!force && !phaseChanged && !healthChanged && !statusChanged && !retryChanged && !due) return;
   // `state.updated` triggers a full GUI refresh, so routine telemetry skips it.
-  const transition = healthChanged || statusChanged;
+  const transition = healthChanged || statusChanged || retryChanged;
+  state.lastEmittedRetryUntil = state.retryUntil;
   state.lastEmittedPhase = state.phase;
   state.lastEmittedHealth = state.health;
   state.lastEmittedStatus = state.status;

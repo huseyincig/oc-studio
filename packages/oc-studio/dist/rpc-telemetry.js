@@ -44,14 +44,40 @@ export const FallbackStatusSchema = {
             type: "array",
             items: {
                 type: "object",
-                properties: { model: text, untilMs: count, reason: text },
+                properties: { model: text, untilMs: count, trippedAtMs: count, reason: text },
                 required: ["model", "untilMs"],
+                additionalProperties: false,
+            },
+        },
+        fallbacks: {
+            type: "array",
+            maxItems: 8,
+            items: {
+                type: "object",
+                properties: {
+                    sessionID: text, agent: text, primaryModel: text, activeModel: text,
+                    reason: text, switchedAt: count, untilMs: count,
+                },
+                required: ["sessionID"],
                 additionalProperties: false,
             },
         },
     },
     required: ["active"],
     additionalProperties: false,
+};
+const campaignWorkerList = {
+    type: "array",
+    maxItems: 8,
+    items: {
+        type: "object",
+        properties: {
+            childSessionID: text, agent: text, reason: text,
+            producedFiles: { type: "array", items: text }, recordedAt: text,
+        },
+        required: ["childSessionID", "agent", "reason", "producedFiles", "recordedAt"],
+        additionalProperties: false,
+    },
 };
 export const CampaignContinuitySchema = {
     type: "object",
@@ -73,6 +99,18 @@ export const CampaignContinuitySchema = {
             additionalProperties: false,
         },
         reconciledAt: text,
+        verifiedDeliverables: {
+            type: "array",
+            maxItems: 24,
+            items: {
+                type: "object",
+                properties: { path: text, agent: text, verifiedAt: text, sizeBytes: count },
+                required: ["path", "agent", "verifiedAt"],
+                additionalProperties: false,
+            },
+        },
+        interruptedWorkers: campaignWorkerList,
+        completedWorkers: campaignWorkerList,
     },
     required: ["verifiedCount", "interruptedCount"],
     additionalProperties: false,
@@ -111,9 +149,11 @@ export const workerDetailSchema = {
         outputTokens: count,
         reasoningTokens: count,
         cacheReadTokens: count,
+        cacheWriteTokens: count,
         costUsd: count,
         ttftMs: count,
         tps: count,
+        retryUntil: count,
     },
     required: ["id", "roleId", "label", "status"],
     additionalProperties: false,

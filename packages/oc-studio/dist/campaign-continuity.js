@@ -1,5 +1,5 @@
 /** One bounded campaign ledger per root session, persisted best-effort in host storage. */
-import { CampaignEntryChannel, emptyRecord, interrupt, MAX_ACTIVE, MAX_STAMPS, MAX_VERIFIED, applyFallback, parseDeliverable, parseFailure, parseFallback, parseRecord, parseWorker, probeOutcome, text, } from "./campaign-continuity-entry.js";
+import { CampaignEntryChannel, emptyRecord, interrupt, MAX_ACTIVE, MAX_STAMPS, MAX_VERIFIED, applyFallback, parseDeliverable, parseFailure, parseFallback, parseRecord, parseWorker, probeOutcome, text, detailLists, settleWorker, } from "./campaign-continuity-entry.js";
 export { verifyBackgroundClaimReceipt } from "./campaign-continuity-entry.js";
 const INDEX_KEY = "oc-studio:continuity-index:v1";
 const MAX_INDEXED_ROOTS = 32;
@@ -71,12 +71,7 @@ export class CampaignContinuity {
         });
     }
     workerSettled(root, childSessionID) {
-        return this.change(root, (record) => {
-            record.activeWorkers = record.activeWorkers.filter((item) => item.childSessionID !== childSessionID);
-            // A success supersedes the notice left when its status could not be read.
-            record.interruptedWorkers = record.interruptedWorkers
-                .filter((item) => item.childSessionID !== childSessionID || item.reason !== UNKNOWN_REASON);
-        });
+        return this.change(root, (record) => settleWorker(record, childSessionID, UNKNOWN_REASON));
     }
     workerInterrupted(root, childSessionID, reason, producedFiles = []) {
         const at = this.timestamp();
@@ -114,8 +109,15 @@ export class CampaignContinuity {
                 record.directorFailure = next;
         });
     }
-    clearDirectorFailure(root) {
-        return this.change(root, (record) => setOrDelete(record, "directorFailure", undefined));
+    /** `turnStartedAt` marks a successful turn, which supersedes the interruptions recorded before it. */
+    clearDirectorFailure(root, turnStartedAt) {
+        return this.change(root, (record) => {
+            delete record.directorFailure;
+            if (turnStartedAt === undefined)
+                return;
+            const since = new Date(turnStartedAt).toISOString();
+            record.interruptedWorkers = record.interruptedWorkers.filter((item) => item.recordedAt >= since);
+        });
     }
     setFallbackState(root, state) {
         return this.change(root, (record) => applyFallback(record, parseFallback(state)));
@@ -149,6 +151,7 @@ export class CampaignContinuity {
             ...(activeProject ? { activeProject } : {}),
             verifiedCount: verifiedDeliverables.length,
             interruptedCount: interruptedWorkers.length,
+            ...detailLists(state.record),
             ...(directorFailure ? { directorFailure: { ...directorFailure } } : {}),
             ...(fallbackState ? { fallbackState: shown } : {}),
             ...(state.reconciledAt ? { reconciledAt: state.reconciledAt } : {}),

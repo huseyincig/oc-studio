@@ -1,4 +1,5 @@
 import { annotateQaStatus } from "./qa/qa-status.js";
+import { attachVideoPosters } from "./video-posters.js";
 /** Shapes listed assets into the rows returned by the `listAssets` RPC. */
 export async function toAssetRows(assets, workspaceRoot, signal) {
     const rows = assets.map((asset) => ({
@@ -14,7 +15,7 @@ export async function toAssetRows(assets, workspaceRoot, signal) {
         ...(asset.sourceMaster ? { sourceMaster: asset.sourceMaster } : {}),
         ...(asset.sourceNewer ? { sourceNewer: true } : {}),
     }));
-    return annotateQaStatus(workspaceRoot, rows, signal);
+    return attachVideoPosters(workspaceRoot, await annotateQaStatus(workspaceRoot, rows, signal), signal);
 }
 const MAX_CACHED_LISTINGS = 64;
 const copyOf = (listing) => ({

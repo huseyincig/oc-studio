@@ -1,11 +1,10 @@
-/** Connects the resilience, continuity, fallback, lease and telemetry modules to the live server. */
-import { isAbsolute, relative } from "node:path";
 import { CampaignContinuity, verifyBackgroundClaimReceipt } from "./campaign-continuity.js";
+import { MAX_FALLBACKS, detailLists, displayPath, restorableFallbacks, retiredFallback, text as cleanText, } from "./campaign-continuity-entry.js";
 import { adoptBackgroundWorker, bindChildToCall } from "./delegation-workers-model.js";
 import { releaseBackgroundChild } from "./delegation-workers.js";
 import { normalizeMcpEntries } from "./doctor/doctor-probes-env.js";
 import { classifyFailure } from "./failure-classifier.js";
-import { createFileWriteLease } from "./file-write-lease.js";
+import { coalesced, createFileWriteLease } from "./file-write-lease.js";
 import { registerModelFallbackHooks } from "./model-fallback-hooks.js";
 import { modelKey } from "./model-fallback.js";
 import { createResourceGate } from "./resource-gate.js";
@@ -31,15 +30,6 @@ function remember(map, key, value) {
         map.delete(map.keys().next().value);
 }
 const isNotFound = (error) => isRecord(error) && [error._tag, error.name].some((tag) => /(?:Session\.|Session)NotFoundError/.test(text(tag)));
-/** Claimed paths are model text: never repeat a host directory layout in labels or logs. */
-function displayPath(path, workspaceDir) {
-    if (!isAbsolute(path) && !/^(?:~|[a-z]:|\\)/i.test(path))
-        return path;
-    const inside = isAbsolute(path) ? relative(workspaceDir, path) : "";
-    if (inside && !inside.startsWith("..") && !isAbsolute(inside))
-        return inside;
-    return path.split(/[\\/]/).filter(Boolean).at(-1) ?? "file";
-}
 /** The host reports a running session through `time`, and a finished one through `outcome`. */
 function sessionProbe(ctx) {
     return async (sessionID) => {
@@ -85,6 +75,7 @@ export function createStudioRuntime(options) {
     const lease = createFileWriteLease({
         workspaceDir: options.workspaceDir,
         resolveWorkspaceDir: (sessionID) => resolveSessionWorkspaceRoot(ctx, sessionID, options.workspaceDir),
+        onChange: coalesced(options.onGateChange),
     });
     const sessionDomain = ctx.session;
     const continuity = new CampaignContinuity({
@@ -94,6 +85,13 @@ export function createStudioRuntime(options) {
     const probe = sessionProbe(ctx);
     const rootOf = (sessionID) => children.get(sessionID) ?? sessionID;
     const refresh = (sessionID) => void emitState(sessionID).catch(() => undefined);
+    /** A finished child keeps its switch in memory for reuse, but a reload must not revive it. */
+    const retireFallback = (root, sessionID) => {
+        void continuity.getRecord(root).then((record) => {
+            const retired = retiredFallback(record, sessionID);
+            return retired && continuity.setFallbackState(root, retired);
+        });
+    };
     const reconcile = async () => {
         await continuity.reconcileActiveWorkers(probe, {
             onReadoptedWorker: (worker, root) => {
@@ -107,6 +105,7 @@ export function createStudioRuntime(options) {
                 const type = outcome === "completed" ? "session.execution.succeeded" : "session.execution.interrupted";
                 void watchdog?.handleEvent({ type, data: { sessionID: childID } });
                 releaseBackgroundChild(effortState, childID, outcome, onWorkerChange);
+                retireFallback(root, childID);
                 children.delete(childID);
                 refresh(root);
             },
@@ -138,8 +137,13 @@ export function createStudioRuntime(options) {
                 continue;
             for (const worker of record.activeWorkers)
                 remember(children, worker.childSessionID, rootSessionID);
-            for (const saved of record.fallbacks ?? [])
+            const restorable = restorableFallbacks(record);
+            for (const saved of restorable)
                 restoreFallback(rootSessionID, saved);
+            for (const { sessionID } of record.fallbacks ?? []) {
+                if (sessionID && !restorable.some((item) => item.sessionID === sessionID))
+                    retireFallback(rootSessionID, sessionID);
+            }
             const interrupted = Object.entries(record.interruptStamps);
             sequence = Math.max(sequence, ...interrupted.map(([, stamp]) => stamp));
             roots.push({ rootSessionID, installed: true, interrupted });
@@ -178,6 +182,10 @@ export function createStudioRuntime(options) {
         });
         if (detail.councilId)
             void continuity.setCouncil(root, detail.councilId);
+        // A reused child may still be on the switch that was retired when it last finished.
+        const switched = fallbacks?.getActiveFallbacks().find((item) => item.sessionID === childSessionID);
+        if (switched)
+            persistFallback(root, switched, true);
     };
     const onWorkerChange = (event) => {
         if (event.status === "running")
@@ -236,6 +244,7 @@ export function createStudioRuntime(options) {
         const root = children.get(sessionID);
         if (root !== undefined) {
             children.delete(sessionID);
+            retireFallback(root, sessionID);
             void (status === "completed"
                 ? continuity.workerSettled(root, sessionID)
                 : continuity.workerInterrupted(root, sessionID, status));
@@ -243,7 +252,7 @@ export function createStudioRuntime(options) {
             return;
         }
         if (status === "completed") {
-            void continuity.clearDirectorFailure(sessionID);
+            void continuity.clearDirectorFailure(sessionID, began);
         }
         else if (status === "failed") {
             const failure = classifyFailure(isRecord(event.data) ? event.data.error : undefined);
@@ -255,8 +264,10 @@ export function createStudioRuntime(options) {
         const root = children.get(sessionID);
         children.delete(sessionID);
         startedAt.delete(sessionID);
-        if (root !== undefined)
+        if (root !== undefined) {
+            retireFallback(root, sessionID);
             void continuity.workerInterrupted(root, sessionID, "session deleted");
+        }
         void continuity.forgetSession(sessionID);
     };
     const untilOf = (entry) => {
@@ -274,21 +285,41 @@ export function createStudioRuntime(options) {
             ...(untilMs !== undefined ? { untilMs } : {}),
         };
     };
+    const persistFallback = (root, entry, active) => {
+        const { sessionID, agent, switchedAt } = entry;
+        void continuity.setFallbackState(root, { ...stateOfFallback(entry, active), sessionID, agent, switchedAt });
+    };
     const onFallbackChange = (change) => {
         const root = rootOf(change.sessionID);
-        const { sessionID, agent, switchedAt } = change;
-        void continuity.setFallbackState(root, { ...stateOfFallback(change, change.active), sessionID, agent, switchedAt });
+        const { agent } = change;
+        persistFallback(root, change, change.active);
+        if (change.active) {
+            const label = cleanText(`${agent}: ${change.primaryRef} -> ${change.fallbackRef}`);
+            effortState.recordActivity(root, { kind: "fallback", label, roleId: agent, status: "fallback" });
+        }
         refresh(root);
     };
     const getFallbackStatus = (sessionID) => {
         const all = fallbacks?.getActiveFallbacks() ?? [];
         const entry = all.find((item) => item.sessionID === sessionID) ?? all.find((item) => rootOf(item.sessionID) === sessionID);
-        const coolingModels = cooldowns.snapshot().map(({ model, untilMs, reason }) => ({ model, untilMs, ...(reason ? { reason } : {}) }));
+        const now = Date.now();
+        const coolingModels = cooldowns.snapshot().filter((item) => item.untilMs > now);
         if (!entry && coolingModels.length === 0)
             return undefined;
+        // The session's own switch comes first, then its newest children, so the cap never hides it.
+        const own = (item) => Number(item.sessionID === sessionID);
+        const switches = all
+            .filter((item) => rootOf(item.sessionID) === sessionID || own(item))
+            .sort((a, b) => own(b) - own(a) || b.switchedAt - a.switchedAt)
+            .slice(0, MAX_FALLBACKS)
+            .map((item) => {
+            const { active: _active, ...shown } = stateOfFallback(item, true);
+            return { sessionID: item.sessionID, agent: item.agent, ...shown, switchedAt: item.switchedAt };
+        });
         return {
             ...(entry ? stateOfFallback(entry, true) : { active: false }),
             ...(coolingModels.length ? { coolingModels } : {}),
+            ...(switches.length ? { fallbacks: switches } : {}),
         };
     };
     const getContinuitySnapshot = async (sessionID) => {
@@ -296,7 +327,9 @@ export function createStudioRuntime(options) {
         if (!snapshot)
             return undefined;
         const councilId = (await continuity.getRecord(sessionID))?.councilId;
-        return { ...snapshot, ...(councilId ? { councilId } : {}) };
+        const workspaceDir = await resolveSessionWorkspaceRoot(ctx, sessionID, options.workspaceDir);
+        const lists = detailLists(snapshot, (path) => displayPath(path, workspaceDir));
+        return { ...snapshot, ...lists, ...(councilId ? { councilId } : {}) };
     };
     const refreshMcps = async () => {
         const mcp = ctx.mcp;
@@ -372,7 +405,10 @@ export function createStudioRuntime(options) {
             }
         },
         handlerOptions: {
-            getResourceGateSnapshot: gate.snapshot,
+            getResourceGateSnapshot: () => {
+                const activeWrites = lease.snapshot();
+                return { ...gate.snapshot(), ...(activeWrites.length ? { activeWrites } : {}) };
+            },
             getSessionUsage: (sessionID) => watchdog?.getSessionUsage(sessionID),
             getFallbackStatus,
             getContinuitySnapshot,
@@ -393,7 +429,11 @@ export function createStudioRuntime(options) {
                 void reconcile().catch(() => undefined);
             },
             onChildBoundByCall,
-            onExecutionStarted: (sessionID) => remember(startedAt, sessionID, Date.now()),
+            onExecutionStarted: (sessionID) => {
+                remember(startedAt, sessionID, Date.now());
+                if (!children.has(sessionID))
+                    void continuity.clearDirectorFailure(sessionID);
+            },
             onTerminalSession,
             onSessionDeleted,
         },

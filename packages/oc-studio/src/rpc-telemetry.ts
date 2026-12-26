@@ -1,4 +1,5 @@
 /** RPC schemas of worker details, session usage, model fallback and campaign continuity. */
+import type { CampaignDetailLists } from "./campaign-continuity-entry.js";
 import type { DirectorFailure, FallbackState } from "./campaign-continuity.js";
 import type { SessionUsage } from "./worker-watchdog.js";
 
@@ -10,10 +11,15 @@ export interface FallbackStatus {
   activeModel?: string;
   reason?: string;
   untilMs?: number;
-  coolingModels?: Array<{ model: string; untilMs: number; reason?: string }>;
+  coolingModels?: Array<{ model: string; untilMs: number; trippedAtMs?: number; reason?: string }>;
+  /** Live switches of this session and its children, one per session. */
+  fallbacks?: Array<{
+    sessionID: string; agent?: string; primaryModel?: string; activeModel?: string;
+    reason?: string; switchedAt?: number; untilMs?: number;
+  }>;
 }
 
-export interface CampaignContinuityStatus {
+export interface CampaignContinuityStatus extends CampaignDetailLists {
   activeProject?: string;
   councilId?: string;
   verifiedCount: number;
@@ -72,14 +78,41 @@ export const FallbackStatusSchema = {
       type: "array",
       items: {
         type: "object",
-        properties: { model: text, untilMs: count, reason: text },
+        properties: { model: text, untilMs: count, trippedAtMs: count, reason: text },
         required: ["model", "untilMs"],
+        additionalProperties: false,
+      },
+    },
+    fallbacks: {
+      type: "array",
+      maxItems: 8,
+      items: {
+        type: "object",
+        properties: {
+          sessionID: text, agent: text, primaryModel: text, activeModel: text,
+          reason: text, switchedAt: count, untilMs: count,
+        },
+        required: ["sessionID"],
         additionalProperties: false,
       },
     },
   },
   required: ["active"],
   additionalProperties: false,
+} as const;
+
+const campaignWorkerList = {
+  type: "array",
+  maxItems: 8,
+  items: {
+    type: "object",
+    properties: {
+      childSessionID: text, agent: text, reason: text,
+      producedFiles: { type: "array", items: text }, recordedAt: text,
+    },
+    required: ["childSessionID", "agent", "reason", "producedFiles", "recordedAt"],
+    additionalProperties: false,
+  },
 } as const;
 
 export const CampaignContinuitySchema = {
@@ -102,6 +135,18 @@ export const CampaignContinuitySchema = {
       additionalProperties: false,
     },
     reconciledAt: text,
+    verifiedDeliverables: {
+      type: "array",
+      maxItems: 24,
+      items: {
+        type: "object",
+        properties: { path: text, agent: text, verifiedAt: text, sizeBytes: count },
+        required: ["path", "agent", "verifiedAt"],
+        additionalProperties: false,
+      },
+    },
+    interruptedWorkers: campaignWorkerList,
+    completedWorkers: campaignWorkerList,
   },
   required: ["verifiedCount", "interruptedCount"],
   additionalProperties: false,
@@ -141,9 +186,11 @@ export const workerDetailSchema = {
     outputTokens: count,
     reasoningTokens: count,
     cacheReadTokens: count,
+    cacheWriteTokens: count,
     costUsd: count,
     ttftMs: count,
     tps: count,
+    retryUntil: count,
   },
   required: ["id", "roleId", "label", "status"],
   additionalProperties: false,

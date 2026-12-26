@@ -23,10 +23,14 @@ function text(value, max) {
   return typeof value === "string" ? value.slice(0, max) : "";
 }
 
-var WORKER_TELEMETRY = ["inputTokens", "outputTokens", "reasoningTokens", "cacheReadTokens", "costUsd", "ttftMs", "tps"];
-var USAGE_TOTALS = ["inputTokens", "outputTokens", "reasoningTokens", "cacheReadTokens", "cacheWriteTokens", "costUsd", "stepCount", "updatedAt"];
+var WORKER_TELEMETRY = ["inputTokens", "outputTokens", "reasoningTokens", "cacheReadTokens", "cacheWriteTokens", "costUsd", "ttftMs", "tps", "retryUntil"];
+var USAGE_TOTALS = ["stepCount", "updatedAt"];
 var USAGE_TIMINGS = ["lastTtftMs", "avgTtftMs", "lastTps", "avgTps"];
 var COOLING_MAX = 8;
+var DELIVERABLES_MAX = 24;
+var CAMPAIGN_WORKERS_MAX = 8;
+var PRODUCED_MAX = 12;
+var TOKEN_TOTALS = ["inputTokens", "outputTokens", "reasoningTokens", "cacheReadTokens", "cacheWriteTokens", "costUsd"];
 
 /** @param {any} value @returns {boolean} */
 function isMetric(value) {
@@ -54,7 +58,7 @@ function normalizeUsage(raw) {
   /** @type {any} */
   var out = {};
   USAGE_TOTALS.forEach(function (key) { out[key] = isMetric(raw[key]) ? raw[key] : 0; });
-  return copyTexts(copyMetrics(out, raw, USAGE_TIMINGS), raw, ["lastModel"]);
+  return copyTexts(copyMetrics(out, raw, TOKEN_TOTALS.concat(USAGE_TIMINGS)), raw, ["lastModel"]);
 }
 
 /** @param {any} raw getState `fallback` or `continuity.fallbackState` @returns {any} */
@@ -64,10 +68,43 @@ function normalizeFallback(raw) {
   var cooling = (Array.isArray(raw.coolingModels) ? raw.coolingModels : []).filter(function (/** @type {any} */ row) {
     return row && text(row.model, ID_MAX).trim() && isMetric(row.untilMs);
   }).slice(0, COOLING_MAX).map(function (/** @type {any} */ row) {
-    return copyTexts({ untilMs: row.untilMs }, row, ["model", "reason"]);
+    return copyTexts(copyMetrics({ untilMs: row.untilMs }, row, ["trippedAtMs"]), row, ["model", "reason"]);
   });
   if (cooling.length) out.coolingModels = cooling;
+  var switches = uniqueRows(raw.fallbacks, "sessionID", COOLING_MAX).map(function (/** @type {any} */ row) {
+    return copyTexts(copyMetrics({}, row, ["switchedAt", "untilMs"]), row, ["sessionID", "agent", "primaryModel", "activeModel", "reason"]);
+  });
+  if (switches.length) out.fallbacks = switches;
   return out;
+}
+
+/** @param {any} rows @param {string} key @param {number} max @returns {any[]} the first row per key */
+function uniqueRows(rows, key, max) {
+  /** @type {Record<string, boolean>} */
+  var seen = Object.create(null);
+  return (Array.isArray(rows) ? rows : []).filter(function (/** @type {any} */ row) {
+    var id = row && typeof row === "object" ? text(row[key], DECISION_PATH_MAX).trim() : "";
+    if (!id || seen[id]) return false;
+    seen[id] = true;
+    return true;
+  }).slice(0, max);
+}
+
+/** @param {any} value @returns {string} a reported file path without traversal segments */
+function reportedPath(value) {
+  var path = typeof value === "string" ? value.trim() : "";
+  if (!path || path.length > DECISION_PATH_MAX || path.indexOf("\0") >= 0) return "";
+  return path.replace(/\\/g, "/").split("/").indexOf("..") >= 0 ? "" : path;
+}
+
+/** @param {any} rows @returns {any[]} */
+function normalizeCampaignWorkers(rows) {
+  return uniqueRows(rows, "childSessionID", CAMPAIGN_WORKERS_MAX).map(function (/** @type {any} */ row) {
+    return Object.assign(copyTexts({}, row, ["childSessionID", "agent", "recordedAt"]), {
+      reason: text(row.reason, 300).trim(),
+      producedFiles: (Array.isArray(row.producedFiles) ? row.producedFiles : []).map(reportedPath).filter(Boolean).slice(0, PRODUCED_MAX)
+    });
+  });
 }
 
 /** @param {any} raw getState `continuity` @returns {any} null when not reported */
@@ -90,6 +127,14 @@ function normalizeContinuity(raw) {
   }
   var fallbackState = normalizeFallback(raw.fallbackState);
   if (fallbackState) out.fallbackState = fallbackState;
+  var delivered = uniqueRows(raw.verifiedDeliverables, "path", DELIVERABLES_MAX).map(function (/** @type {any} */ row) {
+    return copyTexts(copyMetrics({ path: reportedPath(row.path) }, row, ["sizeBytes"]), row, ["agent", "verifiedAt"]);
+  }).filter(function (/** @type {any} */ row) { return row.path; });
+  if (delivered.length) out.verifiedDeliverables = delivered;
+  ["interruptedWorkers", "completedWorkers"].forEach(function (name) {
+    var workers = normalizeCampaignWorkers(raw[name]);
+    if (workers.length) out[name] = workers;
+  });
   return out;
 }
 

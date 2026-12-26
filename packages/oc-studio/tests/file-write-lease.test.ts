@@ -279,3 +279,59 @@ describe("file write lease", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe("lease change notifications", () => {
+  it("fires when a root session takes and releases a write", async () => {
+    const onChange = vi.fn();
+    const env = setup({ onChange });
+    await env.start(write("a", "root"));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    await env.finish(write("a", "root"));
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it("fires when a lease expires", async () => {
+    const onChange = vi.fn();
+    const env = setup({ onChange });
+    await env.start(write("a", "root"));
+    onChange.mockClear();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(env.lease.snapshot()).toEqual([]);
+  });
+
+  it("fires when a waiter arrives and gives up, and survives a throwing listener", async () => {
+    const onChange = vi.fn(() => {
+      throw new Error("listener");
+    });
+    const env = setup({ onChange });
+    await env.start(write("a", "s1"));
+    await env.start(write("b", "s2"));
+    expect(onChange).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(onChange).toHaveBeenCalledTimes(3);
+    expect(env.outcomes[1]).toContain("File write conflict");
+  });
+});
+
+describe("read-only lease snapshot", () => {
+  it("reports workspace-relative paths and waiting writers without host paths", async () => {
+    const env = setup();
+    await env.start(write("a", "s1", "out/a.svg"));
+    await env.start(write("b", "s2", "out/a.svg"));
+    await env.start(write("c", "s3", resolve("/elsewhere/private/secret.svg")));
+    expect(env.lease.snapshot()).toEqual([
+      { path: "out/a.svg", sessionID: "s1", agent: "art-director", waitingCount: 1 },
+      { path: "secret.svg", sessionID: "s3", agent: "art-director", waitingCount: 0 },
+    ]);
+    expect(JSON.stringify(env.lease.snapshot())).not.toContain("elsewhere");
+  });
+
+  it("is bounded to eight entries and empty after disposal", async () => {
+    const env = setup();
+    for (let index = 0; index < 12; index += 1) await env.start(write(`w${index}`, "s1", `f${index}.svg`));
+    expect(env.lease.snapshot()).toHaveLength(8);
+    env.lease.dispose();
+    expect(env.lease.snapshot()).toEqual([]);
+  });
+});

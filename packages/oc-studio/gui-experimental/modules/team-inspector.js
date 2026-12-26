@@ -27,10 +27,12 @@ function selectedWorker(host, sessionId) {
   })[0] || null;
 }
 
+var KV_LONG = 36;
+
 /** Long values stack under their label; short ones sit beside it. @param {string} key @param {string} label @param {string} value @param {{ long?: boolean, mono?: boolean }} look @returns {any} */
 function field(key, label, value, look) {
   var props = { size: 12, color: /** @type {"text-strong"} */ ("text-strong"), selectable: true, mono: Boolean(look.mono) };
-  if (look.long) {
+  if (look.long || value.length > KV_LONG) {
     return ui.col({ key: key, gap: 1, w: "full", minW: 0, clip: true }, [
       ui.text(label, { key: key + "-label", size: 10, color: "text-weak" }),
       ui.text(value, Object.assign({ key: key + "-value", w: /** @type {"full"} */ ("full"), minW: 0 }, props))
@@ -92,6 +94,8 @@ function renderInspector(host, worker, options) {
       })
     ]),
     status ? ui.text(status, { key: "team-inspector-status", size: 12, color: look.dot, w: "full", minW: 0 }) : null,
+    teamCards.retryNotice(host, worker, "team-inspector-retry"),
+    row("stallReason", "Stall reason", telemetry.stallReason, { long: true }),
     row("task", "Task", worker.task, { long: true }),
     row("duration", "Duration", teamData.formatDuration(duration), { mono: true }),
     row("phase", "Phase", telemetry.phase ? teamCards.tr(host, "team.worker.phase." + telemetry.phase, telemetry.phase) : ""),

@@ -4,6 +4,7 @@
 
 var ui = require("@opencode/ui");
 var teamCards = require("./team-cards.js");
+var teamSeat = require("./team-seat.js");
 
 var tr = teamCards.tr;
 var STACKED = { grow: 0, w: "full" };
@@ -69,6 +70,20 @@ function tileRow(key, tiles) {
   return ui.box({ key: key, cols: 2, gap: 6, w: "full", minW: 0, clip: true }, tiles);
 }
 
+/** @param {any} host @param {any[]} writes @returns {any} one line for the held file-write leases */
+function leaseRow(host, writes) {
+  var first = writes[0];
+  var role = String(first.agent || "");
+  if (role) role = teamSeat.roleLabel(host.t, role) || role;
+  var holder = [role, first.waitingCount > 0 ? tr(host, "team.gate.waiting", "{{count}} waiting", { count: first.waitingCount }) : ""].filter(Boolean).join(" · ");
+  var text = "[W] " + first.path + (holder ? " (" + holder + ")" : "");
+  if (writes.length > 1) text = "+" + (writes.length - 1) + " · " + text;
+  var help = writes.map(function (/** @type {any} */ row) { return row.path; }).join("\n");
+  return ui.row({ key: "team-gate-lease", w: "full", minW: 0, clip: true, label: tr(host, "team.gate.lease", "Active file write") + ": " + text }, [
+    teamCards.clippedText("team-gate-lease-text", text, { size: 11, mono: true, color: "text-weak", help: help })
+  ]);
+}
+
 /** @param {any} host @returns {any} null when the server does not report a gate */
 function render(host) {
   var gate = host.state.resourceGate;
@@ -82,7 +97,8 @@ function render(host) {
     tileRow("team-gate-row-queue", [
       poolTile(host, "static", "Static jobs", gate.static),
       queueTile(host, gate.heavy.queued + gate.krita.queued)
-    ])
+    ]),
+    gate.activeWrites && gate.activeWrites.length ? leaseRow(host, gate.activeWrites) : null
   ]);
 }
 

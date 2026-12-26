@@ -361,6 +361,23 @@ async function storedSeat() {
 }
 
 describe("councils across a plugin restart", () => {
+  it("keeps the final figures of a finished seat", async () => {
+    const storage = memoryStorage();
+    const before = new EffortStateManager(storage);
+    const seat = launch(before, "a/x", inAlpha);
+    const figures = {
+      inputTokens: 100, outputTokens: 50, reasoningTokens: 5, cacheReadTokens: 10,
+      cacheWriteTokens: 4, costUsd: 0.25, ttftMs: 200, tps: 50.5,
+    };
+    const [running] = before.getWorkerDetails("s1");
+    before.upsertWorkerDetail("s1", { ...running!, ...figures });
+    seat.end(1);
+    await flushCouncils(before, "s1");
+
+    const state = await handlersFor(workspace().root, new EffortStateManager(storage)).getState({ sessionID: "s1" });
+    expect(state.workerHistory![0]).toMatchObject({ id: seat.id, ...figures });
+  });
+
   it("restores councils, seat rows and the decision", async () => {
     const storage = memoryStorage();
     const before = new EffortStateManager(storage);

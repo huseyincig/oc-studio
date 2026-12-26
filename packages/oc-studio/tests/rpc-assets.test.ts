@@ -24,6 +24,16 @@ vi.mock("../src/workspace-assets.js", async (importOriginal) => {
   };
 });
 
+describe("asset row schema", () => {
+  it("declares the video poster and QA verdict fields", () => {
+    const asset = (OcStudioRpc.methods.listAssets.output as any).properties.assets.items;
+    expect(asset.properties.videoPosterDataUrl).toEqual({ type: "string", maxLength: 70_000 });
+    expect(asset.properties.qa).toMatchObject({
+      type: "object", properties: { verdict: { type: "string" }, reportPath: { type: "string" } },
+    });
+  });
+});
+
 const tempDirs: string[] = [];
 function makeTempDir(prefix: string): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));

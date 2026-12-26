@@ -5,7 +5,9 @@
 
 var ui = require("@opencode/ui");
 var teamCards = require("./team-cards.js");
+var teamSeat = require("./team-seat.js");
 var gantt = require("./team-trajectory-gantt.js");
+var models = require("./team-model-telemetry.js");
 
 var tr = teamCards.tr;
 var clippedText = teamCards.clippedText;
@@ -17,11 +19,12 @@ function reported(host, name) {
   return state && state.refreshedAt > 0 ? state[name] || null : null;
 }
 
-/** @param {string} key @param {string} icon @param {string} title @param {any} [color] @returns {any} */
-function heading(key, icon, title, color) {
+/** @param {string} key @param {any} icon @param {string} title @param {any} [color] @param {any} [extra] @returns {any} */
+function heading(key, icon, title, color, extra) {
   return ui.row({ key: key + "-head", gap: 6, align: "center", w: "full", minW: 0 }, [
     ui.icon(icon, { key: key + "-icon", size: 14, color: color }),
-    clippedText(key + "-title", title, { size: 13, weight: "semibold", color: "text-strong", help: title })
+    clippedText(key + "-title", title, { size: 13, weight: "semibold", color: "text-strong", help: title }),
+    extra || null
   ]);
 }
 
@@ -40,20 +43,21 @@ function metric(id, label, value, help) {
   ], { gap: 2, label: summary, help: summary });
 }
 
-/** @param {any} host @returns {any} */
-function usageCard(host) {
-  var usage = reported(host, "usage");
-  if (!usage || !(usage.stepCount > 0 || usage.inputTokens + usage.outputTokens > 0)) return null;
-  /** @param {number} value @returns {string} */
-  function tokens(value) { return teamCards.formatCharCount(value) || "0"; }
-  var children = [
-    heading("team-usage", "brain", tr(host, "team.telemetry.title", "Model usage")),
-    ui.box({ key: "team-usage-tokens", cols: 3, gap: 6, w: "full", minW: 0, clip: true }, [
-      metric("input", tr(host, "team.telemetry.input", "Input"), tokens(usage.inputTokens)),
-      metric("output", tr(host, "team.telemetry.output", "Output"), tokens(usage.outputTokens)),
-      metric("cache", tr(host, "team.telemetry.cache", "Cache read"), tokens(usage.cacheReadTokens))
-    ])
-  ];
+/** @param {any} value @returns {string} "—" when unreported */
+function tokens(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+  return teamCards.formatCharCount(value) || "0";
+}
+
+/** @param {any} host @param {any} usage @param {number} width @returns {any[]} */
+function sessionMetrics(host, usage, width) {
+  var values = [usage.inputTokens, usage.outputTokens, usage.cacheReadTokens].map(tokens);
+  var cols = width < 340 || values.some(function (value) { return value.length > 7; }) ? 2 : 3;
+  var out = [ui.box({ key: "team-usage-tokens", cols: cols, gap: 6, w: "full", minW: 0, clip: true }, [
+    metric("input", tr(host, "team.telemetry.input", "Input"), values[0]),
+    metric("output", tr(host, "team.telemetry.output", "Output"), values[1]),
+    metric("cache", tr(host, "team.telemetry.cache", "Cache read"), values[2])
+  ])];
   var speed = [
     { id: "ttft", label: tr(host, "team.telemetry.ttft", "TTFT"), format: teamCards.formatLatency, last: usage.lastTtftMs, avg: usage.avgTtftMs },
     { id: "tps", label: tr(host, "team.telemetry.tps", "TPS"), format: teamCards.formatTps, last: usage.lastTps, avg: usage.avgTps }
@@ -63,40 +67,182 @@ function usageCard(host) {
     if (value) list.push(metric(item.id, item.label, value, average ? value + " · " + tr(host, "team.telemetry.average", "average {{value}}", { value: average }) : value));
     return list;
   }, []);
-  if (speed.length) children.push(ui.box({ key: "team-usage-speed", cols: speed.length, gap: 6, w: "full", minW: 0, clip: true }, speed));
-  if (usage.lastModel) children.push(line("team-usage-model", usage.lastModel, { mono: true }));
-  return teamCards.card("team-usage-card", children, { gap: 6 });
-}
-
-/** @param {any} host @param {string} key @param {any} entry reason and expiry @returns {any[]} */
-function causeLines(host, key, entry) {
-  var out = [];
-  if (entry.reason) out.push(line(key + "-reason", tr(host, "team.fallback.reason", "Reason: {{reason}}", { reason: entry.reason })));
-  if (entry.untilMs > 0) out.push(line(key + "-until", tr(host, "team.fallback.until", "Cooling down until {{time}}", { time: gantt.formatClock(entry.untilMs) })));
+  if (speed.length) out.push(ui.box({ key: "team-usage-speed", cols: speed.length, gap: 6, w: "full", minW: 0, clip: true }, speed));
+  if (usage.lastModel) out.push(line("team-usage-model", usage.lastModel, { mono: true }));
   return out;
 }
 
-/** @param {any} host @returns {any} */
+/** @param {any} host @param {any} [layout] @returns {any} */
+function usageCard(host, layout) {
+  var state = host && host.state;
+  if (!state || !(state.refreshedAt > 0)) return null;
+  var usage = state.usage;
+  var spent = Boolean(usage && (usage.stepCount > 0 || (usage.inputTokens || 0) + (usage.outputTokens || 0) > 0));
+  var rows = models.aggregate(state);
+  if (!spent && !rows.length) return null;
+  var width = (layout && (layout.contentWidth || layout.width)) || 360;
+  var children = [heading("team-usage", "brain", tr(host, "team.telemetry.title", "Model usage"))];
+  if (spent) children.push.apply(children, sessionMetrics(host, usage, width));
+  children.push(models.section(host, rows, width));
+  return teamCards.card("team-usage-card", children, { gap: 6 });
+}
+
+/** Cooldown countdown; the bar is drawn only when the trip time is known. @param {any} host @param {string} key @param {any} entry @returns {any[]} */
+function cooldownLines(host, key, entry) {
+  var now = Date.now();
+  /** @type {any[]} */
+  var out = [];
+  if (entry.reason) out.push(line(key + "-reason", tr(host, "team.fallback.reason", "Reason: {{reason}}", { reason: entry.reason })));
+  if (!(entry.untilMs > now)) return out;
+  var text = tr(host, "team.fallback.left", "{{time}} left", { time: teamCards.formatRemaining(host, entry.untilMs - now) });
+  var clock = tr(host, "team.fallback.until", "Cooling down until {{time}}", { time: gantt.formatClock(entry.untilMs) });
+  out.push(line(key + "-until", text, { help: clock }));
+  if (entry.trippedAtMs < entry.untilMs && typeof ui.progressBar === "function") {
+    out.push(ui.progressBar({
+      key: key + "-bar", max: 100, value: Math.min(100, Math.round((entry.untilMs - now) / (entry.untilMs - entry.trippedAtMs) * 100)),
+      tone: "warning", height: 3, w: "full", minW: 0, label: text
+    }));
+  }
+  return out;
+}
+
+/** @param {any} host @param {any} entry @param {number} index @returns {any[]} one session's primary → fallback switch */
+function switchLines(host, entry, index) {
+  var key = "team-switch-" + index;
+  var role = entry.agent ? teamSeat.roleLabel(host.t, entry.agent) || entry.agent : "";
+  var route = (entry.primaryModel || "—") + " → " + (entry.activeModel || "—");
+  /** @type {any[]} */
+  var out = [];
+  if (role) out.push(line(key + "-agent", role, { weight: "medium", color: "text-strong" }));
+  out.push(line(key + "-route", route, { color: "text-strong", mono: true }));
+  if (entry.reason) out.push(line(key + "-reason", tr(host, "team.fallback.reason", "Reason: {{reason}}", { reason: entry.reason })));
+  if (entry.untilMs > Date.now()) out.push(line(key + "-until", tr(host, "team.fallback.left", "{{time}} left", { time: teamCards.formatRemaining(host, entry.untilMs - Date.now()) })));
+  return out;
+}
+
+/** @param {any} host @returns {any} hidden while every model is healthy */
 function fallbackNotice(host) {
   var fallback = reported(host, "fallback");
-  var cooling = (fallback && fallback.coolingModels) || [];
-  if (!fallback || (fallback.active !== true && !cooling.length)) return null;
+  if (!fallback) return null;
+  var now = Date.now();
+  var cooling = (fallback.coolingModels || []).filter(function (/** @type {any} */ entry) { return entry.untilMs > now; });
+  var switches = (fallback.fallbacks || []).filter(function (/** @type {any} */ entry) { return !(entry.untilMs <= now); });
+  if (fallback.active !== true && !cooling.length) return null;
+  // Quota and credential trips do not clear by themselves, so they rank worst.
+  var severe = [fallback].concat(cooling, switches).some(function (/** @type {any} */ entry) { return /quota|auth|billing|credit/i.test(entry.reason || ""); });
+  var worst = severe ? tr(host, "team.fallback.severe", "Quota or access problem") : tr(host, "team.fallback.temporary", "Temporary provider limit");
   /** @type {any[]} */
   var children = [heading("team-fallback", "warning", fallback.active === true
     ? tr(host, "team.fallback.activeTitle", "Fallback model in use")
-    : tr(host, "team.fallback.coolingTitle", "Models cooling down"), "status-warning")];
-  if (fallback.active === true) {
+    : tr(host, "team.fallback.coolingTitle", "Models cooling down"), "status-warning",
+  ui.box({ key: "team-fallback-dot", w: 8, h: 8, radius: 4, shrink: false, fill: severe ? "status-danger" : "status-warning", label: worst, help: worst }))];
+  if (fallback.active === true && switches.length > 1) {
+    switches.forEach(function (/** @type {any} */ entry, /** @type {number} */ index) { children.push.apply(children, switchLines(host, entry, index)); });
+  } else if (fallback.active === true) {
     if (fallback.primaryModel) children.push(line("team-fallback-primary", tr(host, "team.fallback.primary", "Primary: {{model}}", { model: fallback.primaryModel })));
     if (fallback.activeModel) children.push(line("team-fallback-active", tr(host, "team.fallback.current", "→ Now: {{model}}", { model: fallback.activeModel }), { color: "text-strong" }));
-    children.push.apply(children, causeLines(host, "team-fallback", fallback));
-  } else {
-    cooling.forEach(function (/** @type {any} */ entry, /** @type {number} */ index) {
-      var key = "team-cooling-" + index;
-      children.push(line(key + "-model", entry.model, { color: "text-strong", mono: true }));
-      children.push.apply(children, causeLines(host, key, entry));
-    });
+    // A matching cooldown row below already counts down with its bar.
+    var covered = cooling.some(function (/** @type {any} */ entry) { return entry.model === fallback.primaryModel; });
+    children.push.apply(children, cooldownLines(host, "team-fallback", covered ? { reason: fallback.reason } : fallback));
   }
+  cooling.forEach(function (/** @type {any} */ entry, /** @type {number} */ index) {
+    var key = "team-cooling-" + index;
+    children.push(line(key + "-model", entry.model, { color: "text-strong", mono: true }));
+    children.push.apply(children, cooldownLines(host, key, entry));
+  });
   return teamCards.card("team-fallback-card", children, { gap: 4, border: "status-warning" });
+}
+
+/** @param {any} host @param {string} path @returns {void} */
+function preview(host, path) {
+  if (typeof host.requestOpen !== "function") return;
+  Promise.resolve(host.requestOpen({ sessionId: String(host.state.sessionId || ""), path: path, mode: "studio" }))
+    .catch(function () { /* the host reports failed opens */ });
+}
+
+var VERDICTS = /** @type {Record<string, string[]>} */ ({
+  pass: ["assets.qaPass", "QA Pass"], fail: ["assets.qaFail", "QA Failed"], incomplete: ["assets.qaIncomplete", "QA Incomplete"]
+});
+
+/**
+ * What the loaded QA proofs say about a delivered file: its own row wins over report listings.
+ * @param {any} host @param {string} path @returns {{ hashStatus: string, verdict: string }} hashStatus "" without a hash proof
+ */
+function proofOf(host, path) {
+  var assets = host.state.assets || [];
+  var own = assets.filter(function (/** @type {any} */ asset) { return asset && asset.path === path && asset.qa; })[0];
+  if (own && (own.qa.stale || own.qa.hashStatus === "stale")) return { hashStatus: "stale", verdict: "" };
+  if (own && own.qa.hashStatus === "verified") return { hashStatus: "verified", verdict: own.qa.verdict || "" };
+  var proof = { hashStatus: "", verdict: "" };
+  assets.forEach(function (/** @type {any} */ asset) {
+    var qa = asset && asset.qa;
+    if (!qa || proof.hashStatus) return;
+    var root = (/^projects\/[^/]+\//.exec(qa.reportPath || asset.path || "") || [""])[0];
+    var file = qa.files.filter(function (/** @type {any} */ entry) { return entry.path === path || root + entry.path === path; })[0];
+    if (!file) return;
+    if (file.hashStatus === "changed" || file.hashStatus === "missing" || qa.stale) proof = { hashStatus: "stale", verdict: "" };
+    else if (file.hashStatus === "match") proof = { hashStatus: "verified", verdict: file.verdict || qa.verdict || "" };
+  });
+  return proof;
+}
+
+/** @param {any} host @param {string} path @returns {string} */
+function proofLabel(host, path) {
+  var proof = proofOf(host, path);
+  if (proof.hashStatus === "stale") return tr(host, "assets.qaStale", "Stale");
+  if (proof.hashStatus !== "verified") return tr(host, "assets.qaDelivered", "Delivered");
+  var verdict = VERDICTS[proof.verdict];
+  return tr(host, "assets.qaIntegrity", "Integrity ✓") + (verdict ? " · " + tr(host, verdict[0], verdict[1]) : "");
+}
+
+/** @param {any} host @param {any} item @param {number} index @returns {any} */
+function deliverableRow(host, item, index) {
+  var key = "team-continuity-file-" + index;
+  var proof = proofLabel(host, item.path);
+  return ui.col({
+    key: key, gap: 1, w: "full", minW: 0, clip: true, pad: 4, radius: 6, focusable: true, role: "button", cursor: "pointer",
+    hover: "surface-hover", label: item.path + " · " + proof, onPress: function () { preview(host, item.path); }
+  }, [
+    line(key + "-path", item.path, { mono: true, color: "text-strong" }),
+    line(key + "-proof", proof)
+  ]);
+}
+
+/** @param {any} host @param {string} kind @param {string} title @param {any[]} workers @returns {any[]} */
+function workerList(host, kind, title, workers) {
+  if (!workers.length) return [];
+  return [line("team-continuity-" + kind + "-title", title, { weight: "semibold", color: "text-strong" })].concat(workers.map(function (worker, index) {
+    var key = "team-continuity-" + kind + "-" + index;
+    var role = teamSeat.roleLabel(host.t, worker.agent) || worker.agent || "—";
+    return ui.col({ key: key, gap: 2, w: "full", minW: 0, clip: true }, [
+      line(key + "-role", role, { color: "text-strong" }),
+      worker.reason ? ui.text(worker.reason, { key: key + "-reason", size: 11, color: "text-weak", wrap: true, w: "full", minW: 0 }) : null,
+      worker.producedFiles.length ? ui.row({ key: key + "-files", gap: 4, wrap: true, w: "full", minW: 0 }, worker.producedFiles.map(function (/** @type {string} */ path, /** @type {number} */ at) {
+        return ui.button({
+          key: key + "-file-" + at, text: teamCards.capText(path.split("/").pop(), 24), label: path, help: path,
+          icon: "eye", size: "small", variant: "ghost", onPress: function () { preview(host, path); }
+        });
+      })) : null
+    ]);
+  }));
+}
+
+/** @param {any} host @param {any} continuity @returns {any[]} */
+function drawerBody(host, continuity) {
+  /** @type {any[]} */
+  var out = [];
+  var reconciled = Date.parse(continuity.reconciledAt || "");
+  if (Number.isFinite(reconciled)) out.push(line("team-continuity-reconciled", tr(host, "team.continuity.reconciled", "Reconciled at {{time}}", { time: gantt.formatClock(reconciled) })));
+  var delivered = continuity.verifiedDeliverables || [];
+  if (delivered.length) {
+    out.push(line("team-continuity-files-title", tr(host, "team.continuity.deliverables", "Delivered files"), { weight: "semibold", color: "text-strong" }));
+    out.push(ui.text(tr(host, "team.continuity.integrityNote", "Delivered means the file was handed over. Only Integrity ✓ means it matches its recorded hash; neither is a QA pass."), { key: "team-continuity-integrity-note", size: 10, color: "text-weak", wrap: true, w: "full", minW: 0 }));
+    delivered.forEach(function (/** @type {any} */ item, /** @type {number} */ index) { out.push(deliverableRow(host, item, index)); });
+  }
+  return out.concat(
+    workerList(host, "stopped", tr(host, "team.continuity.interruptedList", "Interrupted workers"), continuity.interruptedWorkers || []),
+    workerList(host, "finished", tr(host, "team.continuity.completedList", "Finished while disconnected"), continuity.completedWorkers || [])
+  );
 }
 
 /** @param {any} host @returns {any} */
@@ -104,14 +250,15 @@ function continuityBar(host) {
   var continuity = reported(host, "continuity");
   if (!continuity) return null;
   var failure = continuity.directorFailure;
-  if (!(continuity.verifiedCount > 0 || continuity.interruptedCount > 0 || failure)) return null;
+  var listed = Boolean(continuity.verifiedDeliverables || continuity.interruptedWorkers || continuity.completedWorkers);
+  if (!(continuity.verifiedCount > 0 || continuity.interruptedCount > 0 || failure || listed)) return null;
   /** @type {any[]} */
   var children = [heading("team-continuity", failure ? "warning" : "task", tr(host, "team.continuity.title", "Campaign continuity"), failure ? "status-danger" : undefined)];
   /** @type {any[]} */
   var counts = [];
   if (continuity.verifiedCount > 0) counts.push(ui.badge({
     key: "team-continuity-verified", variant: "success",
-    text: tr(host, "team.continuity.verified", "{{count}} verified", { count: continuity.verifiedCount })
+    text: tr(host, "team.continuity.verified", "{{count}} delivered", { count: continuity.verifiedCount })
   }));
   if (continuity.interruptedCount > 0) counts.push(ui.badge({
     key: "team-continuity-interrupted", variant: "warning",
@@ -128,6 +275,12 @@ function continuityBar(host) {
         key: "team-continuity-workers", size: 11, color: "text-weak", w: "full", minW: 0
       }));
     }
+  }
+  if (listed || continuity.reconciledAt) {
+    children.push(teamCards.drawer(host, {
+      key: "team-continuity-drawer", sectionId: "continuity", icon: "task", title: tr(host, "team.continuity.details", "Recovery details"),
+      body: function () { return drawerBody(host, continuity); }
+    }));
   }
   return teamCards.card("team-continuity-card", children, { gap: 4, border: failure ? "status-danger" : "border-weak" });
 }

@@ -18,6 +18,7 @@ var MAX_NODES = 60;
 var DIMMED = 0.35;
 var WHEEL_ZOOM = 0.0015;
 var PULSE = "blink:1.6:0.45";
+var BAND_WIDTH = 440;
 
 /** Unknown counts as reduced: nothing animates. @param {any} host @returns {boolean} */
 function reducedMotion(host) {
@@ -26,6 +27,40 @@ function reducedMotion(host) {
 
 /** @param {any} node @param {string} workerId @returns {boolean} */
 function holds(node, workerId) { return Boolean(workerId) && node.runIds.indexOf(workerId) >= 0; }
+
+/**
+ * Status glyph that reads without color: ✕ interrupted, dashed ring waiting for a retry, dot otherwise.
+ * @param {any} host @param {any} node @param {string} key @param {any} look @param {boolean} pulse @returns {any}
+ */
+function statusGlyph(host, node, key, look, pulse) {
+  var worker = node.worker;
+  if (worker && teamData.telemetryOf(worker).signal === "interrupted") {
+    var stopped = teamCards.tr(host, "team.graph.interrupted", "Interrupted");
+    return ui.box({ key: key, w: 12, h: 12, radius: 3, shrink: false, fill: look.dot, align: "center", justify: "center", label: stopped, help: stopped }, [
+      ui.text("✕", { key: key + "-mark", size: 10, weight: "bold", color: "surface-1" })
+    ]);
+  }
+  if (worker && teamCards.retryRemaining(worker)) {
+    var waiting = teamCards.tr(host, "team.graph.retryWaiting", "Waiting for a provider retry");
+    var ring = { key: key, w: 10, h: 10, shrink: false, label: waiting, help: waiting };
+    if (typeof ui.canvas !== "function") return ui.box(/** @type {any} */ (Object.assign(ring, { radius: 5, border: "status-warning" })));
+    return ui.canvas(/** @type {any} */ (Object.assign(ring, {
+      viewBox: [10, 10], shapes: [{ kind: "circle", center: [5, 5], radius: 4, stroke: "status-warning", strokeWidth: 1.5, dash: [2, 2] }]
+    })));
+  }
+  return ui.box({ key: key, w: 6, h: 6, radius: 3, shrink: false, fill: look.dot, loop: pulse ? PULSE : undefined });
+}
+
+/** @param {any} host @param {any} node @returns {any} ◆ when a live run of this node is on a fallback model */
+function fallbackGlyph(host, node) {
+  var fallback = host.state && host.state.fallback;
+  var entry = fallback && node.phase === "running" && (fallback.fallbacks || []).filter(function (/** @type {any} */ row) {
+    return node.worker && row.sessionID === node.worker.childSessionId && !(row.untilMs <= Date.now());
+  })[0];
+  if (!entry) return null;
+  var text = teamCards.tr(host, "team.graph.onFallback", "On fallback model: {{model}}", { model: entry.activeModel || "—" });
+  return ui.text("◆", { key: "team-graph-fallback-" + node.key, size: 10, color: "accent", shrink: false, label: text, help: text });
+}
 
 /**
  * @param {any} host @param {any} graph @param {any} node @param {any} rect
@@ -43,9 +78,11 @@ function nodeCard(host, graph, node, rect, view) {
     : ui.badge({ key: key + "-status", text: node.statusLabel, variant: look.badge, icon: look.icon });
   /** @type {any[]} */
   var head = [
-    ui.box({ key: key + "-dot", w: 6, h: 6, radius: 3, shrink: false, fill: look.dot, loop: view.pulse ? PULSE : undefined }),
+    statusGlyph(host, node, key + "-dot", look, view.pulse),
     teamCards.clippedText(key + "-label", node.label, { size: 11, weight: "semibold", color: "text-strong", help: node.label })
   ];
+  var onFallback = fallbackGlyph(host, node);
+  if (onFallback) head.push(onFallback);
   if (seat && !dense) head.push(status);
   var concurrent = node.runningCount > 1;
   if (concurrent) {
@@ -263,15 +300,18 @@ function renderTaskGraph(host, sessionId, layoutProps) {
   var contentWidth = (layoutProps && (layoutProps.contentWidth || layoutProps.width)) || 360;
   var mainWidth = selected && contentWidth >= 900 ? contentWidth - 308 : contentWidth;
   var vw = Math.max(160, Math.floor(mainWidth - 22));
-  var vh = layoutProps && layoutProps.height > 0 ? teamCards.clampNumber(layoutProps.height - 260, 280, 560, 380) : 380;
-  var layout = geometry.computeLayout(capped.nodes, capped.edges, mainWidth, vw);
+  var freeHeight = layoutProps && layoutProps.height > 0 ? teamCards.clampNumber(layoutProps.height - 260, 280, 560, 380) : 380;
+  // Narrow panes default to the band view; zooming or the toggle opens the pan/zoom graph.
+  var band = state.teamGraphBand === true || (state.teamGraphBand !== false && contentWidth < BAND_WIDTH && !state.teamGraphCamera);
+  var layout = geometry.computeLayout(capped.nodes, capped.edges, mainWidth, vw, band);
+  var vh = band ? Math.ceil(layout.box.h + 16) : freeHeight;
   var selectedId = selected ? selected.id : "";
   var focus = capped.nodes.filter(function (/** @type {any} */ node) { return holds(node, selectedId); })[0];
-  var base = state.teamGraphCamera
+  var base = band ? geometry.bandCamera(layout.box, vw) : state.teamGraphCamera
     ? geometry.clampCamera(state.teamGraphCamera, layout.box, vw, vh)
     : geometry.fitCamera(layout.box, vw, vh);
   // Follow a new selection until the user moves the camera; derived, so render writes nothing.
-  var camera = focus && state.teamGraphCentered !== selectedId ? geometry.panToShow(layout, base, focus.key, { w: vw, h: vh }) : base;
+  var camera = !band && focus && state.teamGraphCentered !== selectedId ? geometry.panToShow(layout, base, focus.key, { w: vw, h: vh }) : base;
   var related = focus ? graphModel.relatedNodeIds(capped.edges, focus.key) : null;
   var animate = state.stale !== true && !reducedMotion(host);
   /** @param {any} next */
@@ -298,10 +338,10 @@ function renderTaskGraph(host, sessionId, layoutProps) {
 
   /** @type {any[]} */
   var layers = [typeof ui.canvas === "function" ? ui.canvas(/** @type {any} */ (Object.assign({
-    key: "team-graph-canvas", pin: { left: 0, top: 0 }, w: vw, h: vh, viewBox: [vw, vh], cursor: "grab",
-    label: teamCards.tr(host, "team.graph.canvasLabel", "Delegation graph"), help: teamCards.tr(host, "team.graph.pan", "Drag to pan"),
+    key: "team-graph-canvas", pin: { left: 0, top: 0 }, w: vw, h: vh, viewBox: [vw, vh],
+    label: teamCards.tr(host, "team.graph.canvasLabel", "Delegation graph"),
     shapes: canvasShapes(layout, rects, { w: vw, h: vh, edges: capped.edges, phases: phases, related: related }, camera)
-  }, panHandlers(host, camera, layout.box, vw, vh, commit)))) : null];
+  }, band ? {} : Object.assign({ cursor: "grab", help: teamCards.tr(host, "team.graph.pan", "Drag to pan") }, panHandlers(host, camera, layout.box, vw, vh, commit))))) : null];
   if (layout.lab) {
     var frame = geometry.toScreen(layout.lab, camera);
     layers.push(ui.box({ key: "team-graph-lab-label", pin: { left: frame.x + 6, top: frame.y + 2 }, w: Math.max(40, frame.w - 12), minW: 0, clip: true }, [
@@ -318,7 +358,10 @@ function renderTaskGraph(host, sessionId, layoutProps) {
 
   /** @param {number} factor */
   function zoom(factor) {
-    commit(geometry.clampCamera(geometry.zoomCamera(camera, factor, vw, vh), layout.box, vw, vh));
+    var from = band ? geometry.fitCamera(layout.box, vw, freeHeight) : camera;
+    var height = band ? freeHeight : vh;
+    if (band) state.teamGraphBand = null;
+    commit(geometry.clampCamera(geometry.zoomCamera(from, factor, vw, height), layout.box, vw, height));
   }
   /** @type {any[]} */
   var toolbar = [
@@ -326,6 +369,7 @@ function renderTaskGraph(host, sessionId, layoutProps) {
     ui.badge({ key: "team-graph-zoom-value", text: Math.round(camera.scale * 100) + "%", variant: "subtle", mono: true }),
     control(host, "team-graph-zoom-in", { text: "+", label: teamCards.tr(host, "team.graph.zoomIn", "Zoom +") }, function () { zoom(ZOOM_FACTOR); }),
     control(host, "team-graph-fit", { text: teamCards.tr(host, "team.graph.fit", "Fit"), icon: "expand" }, function () { commit(null); }),
+    control(host, "team-graph-band", { text: teamCards.tr(host, "team.graph.band", "Compact"), icon: "task", variant: band ? "outline" : "ghost", pressed: band }, function () { state.teamGraphBand = !band; }),
     control(host, "team-graph-fold-done", { text: teamCards.tr(host, "team.graph.foldDone", "Fold done"), icon: "check", variant: folded ? "outline" : "ghost", pressed: folded }, function () { state.teamGraphFoldDone = !folded; })
   ];
   if (graph.idleRoleCount > 0) {

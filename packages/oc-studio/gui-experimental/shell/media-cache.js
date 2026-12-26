@@ -118,7 +118,7 @@ function imageFor(svc, path, tier, scope) {
   var options = { maxSize: TIERS[which].maxSize };
   var handle = null;
   try {
-    if (helpers.isUrlLike(src)) {
+    if (helpers.isUrlLike(src) || helpers.isRasterDataUrl(src)) {
       handle = typeof images.Load === "function" ? images.Load(src, options) : null;
     } else {
       handle = typeof images.LoadWorkspace === "function" ? images.LoadWorkspace(src, options) : null;

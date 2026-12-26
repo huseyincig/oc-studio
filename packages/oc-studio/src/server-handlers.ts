@@ -57,6 +57,11 @@ function textOf(value: unknown): string {
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
+/** A stored row can outlive its retry wait when the worker stays silent. */
+function withoutExpiredWait<T extends object>(row: T): T {
+  const { retryUntil, ...rest } = row as T & { retryUntil?: number };
+  return retryUntil === undefined || retryUntil > Date.now() ? row : (rest as T);
+}
 function previewFileError(filePath: string): string | undefined {
   try {
     if (!existsSync(filePath)) return "Preview file does not exist.";
@@ -244,8 +249,9 @@ export function createServerHandlers(options: ServerHandlerOptions) {
         ...(preview.compareWith ? { compareWith: preview.compareWith } : {}),
         requestedAt: preview.requestedAt,
       })),
-      workerDetails,
-      workerHistory: [...workerHistory, ...storedSeats.filter((row) => meetingSeatIds.has(row.id))],
+      workerDetails: workerDetails.map(withoutExpiredWait),
+      workerHistory: [...workerHistory, ...storedSeats.filter((row) => meetingSeatIds.has(row.id))]
+        .map(withoutExpiredWait),
       activity,
       brandSummary,
       toolHealth,

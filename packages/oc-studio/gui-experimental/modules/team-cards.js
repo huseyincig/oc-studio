@@ -156,6 +156,57 @@ function clampNumber(value, min, max, fallback) {
   return Math.max(min, Math.min(max, n));
 }
 
+/** Time left, rounded up so a live wait never reads as zero. @param {any} host @param {number} ms @returns {string} */
+function formatRemaining(host, ms) {
+  var seconds = Math.max(1, Math.ceil(ms / 1000));
+  if (seconds < 60) return tr(host, "team.time.seconds", "{{count}} s", { count: seconds });
+  var minutes = Math.ceil(seconds / 60);
+  if (minutes < 60) return tr(host, "team.time.minutes", "{{count}} min", { count: minutes });
+  return tr(host, "team.time.hours", "{{hours}} h {{minutes}} min", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
+}
+
+/** @param {any} worker merged or normalized row @returns {number} ms until the provider retry, 0 when none is pending */
+function retryRemaining(worker) {
+  if (!worker || worker.endedAt || /complete|fail|interrupt|superseded/i.test(String(worker.status || ""))) return 0;
+  var until = Number((worker.raw || worker).retryUntil);
+  return Number.isFinite(until) ? Math.max(0, until - Date.now()) : 0;
+}
+
+/** Warning chip and sweep bar of a pending provider retry. @param {any} host @param {any} worker @param {string} key @returns {any} null when not waiting */
+function retryNotice(host, worker, key) {
+  var left = retryRemaining(worker);
+  if (!left) return null;
+  var text = tr(host, "team.worker.retryWait", "Waiting to retry · {{time}}", { time: formatRemaining(host, left) });
+  return ui.col({ key: key, gap: 3, w: "full", minW: 0, clip: true }, [
+    ui.row({ key: key + "-row", w: "full", minW: 0, clip: true }, [ui.badge({ key: key + "-chip", text: text, variant: "warning", icon: "clock" })]),
+    typeof ui.progressBar === "function"
+      ? ui.progressBar({ key: key + "-bar", indeterminate: true, tone: "warning", height: 3, w: "full", minW: 0, label: text })
+      : null
+  ]);
+}
+
+/**
+ * Lazy disclosure section; the body is only built while open.
+ * @param {any} host @param {{ key: string, sectionId: string, icon: any, title: string, badge?: string, body: () => any[] }} opts
+ * @returns {any}
+ */
+function drawer(host, opts) {
+  var state = host.state;
+  if (typeof ui.collapsible !== "function") {
+    return disclosureCard(host, state, { key: opts.key, sectionId: opts.sectionId, icon: opts.icon, title: opts.title, badgeText: opts.badge, renderBody: opts.body });
+  }
+  var open = Boolean(state.teamSections && state.teamSections[opts.sectionId]);
+  return ui.collapsible({
+    key: opts.key, title: opts.title, icon: opts.icon, badge: opts.badge, open: open, ghost: true, size: "small", w: "full", minW: 0,
+    onToggle: function (/** @type {any} */ event) {
+      var next = Object.assign({}, state.teamSections);
+      next[opts.sectionId] = Boolean(event && event.open);
+      state.teamSections = next;
+      safeFire(host);
+    }
+  }, open ? [ui.col({ key: opts.key + "-body", gap: 6, w: "full", minW: 0, clip: true }, opts.body())] : []);
+}
+
 /** @param {any} host @param {any} ms @returns {string} "" when not measured */
 function formatLatency(host, ms) {
   if (!(typeof ms === "number" && Number.isFinite(ms) && ms > 0)) return "";
@@ -200,13 +251,15 @@ function workerStatsLine(host, worker) {
 function workerTelemetryRow(host, worker, index) {
   var t = telemetryOf(worker);
   var statsLine = workerStatsLine(host, worker);
-  if (!t.present && !statsLine) return null;
+  var retry = retryNotice(host, worker, "worker-retry-" + index);
+  if (!t.present && !statsLine && !retry) return null;
   /** @type {any[]} */
   var rows = [];
   /** @type {string[]} */
   var parts = [];
   var phaseLower = t.phase.toLowerCase();
   var toolShown = false;
+  if (retry) rows.push(retry);
   if (t.phase && phaseLower !== "idle") {
     if (phaseLower === "tool" && t.lastTool) {
       parts.push(tr(host, "team.worker.tool", "tool: {{tool}}", { tool: t.lastTool }));
@@ -333,6 +386,10 @@ module.exports = {
   formatLatency: formatLatency,
   formatTps: formatTps,
   workerStats: workerStats,
+  formatRemaining: formatRemaining,
+  retryRemaining: retryRemaining,
+  retryNotice: retryNotice,
+  drawer: drawer,
   mergeWorkers: teamData.mergeWorkers,
   sessionContext: teamData.sessionContext,
   durationFor: teamData.durationFor,

@@ -16,6 +16,17 @@ var SERVER_ASSET_KINDS = { image: 1, video: 1, audio: 1, web: 1, document: 1 };
 var OTHER_ASSET_KINDS = ["document", "web"];
 /** @type {number[]} */
 var RETRY_DELAYS = [0.5, 1.5, 3];
+var EXPIRY_CUSHION_MS = 100;
+// Longer waits re-arm in steps; timers overflow past 2^31 ms.
+var EXPIRY_MAX_WAIT_MS = 60 * 60 * 1000;
+/** @param {any} state @param {number} now @returns {number} the nearest future cooldown or retry expiry, or 0 */
+function nextExpiry(state, now) {
+  var cooling = (state.fallback && state.fallback.coolingModels) || [];
+  var times = cooling.map(function (/** @type {any} */ row) { return row.untilMs; })
+    .concat((state.workerDetails || []).map(function (/** @type {any} */ row) { return row.retryUntil; }))
+    .filter(function (/** @type {any} */ at) { return typeof at === "number" && at > now; });
+  return times.length ? Math.min.apply(null, times) : 0;
+}
 /** @param {any} err @returns {boolean} */
 function projectOptionRejected(err) {
   var message = String((err && (err.message || err.error)) || err || "").toLowerCase();
@@ -61,6 +72,28 @@ function createRefreshController(deps) {
   var generation = 0;
   /** @type {any} */
   var pendingWait = null;
+  /** @type {any} */
+  var expiryTimer = null;
+
+  function cancelExpiry() {
+    tasks.cancel(expiryTimer);
+    expiryTimer = null;
+  }
+
+  /** Cooldowns and retries end without a server event, so redraw when the nearest one passes. */
+  function armExpiry() {
+    cancelExpiry();
+    var now = Date.now();
+    var at = nextExpiry(state, now);
+    if (!at || disposed) return;
+    var gen = generation;
+    expiryTimer = tasks.delay(Math.min(EXPIRY_MAX_WAIT_MS, at - now + EXPIRY_CUSHION_MS) / 1000, function () {
+      expiryTimer = null;
+      if (disposed || signalAborted() || gen !== generation) return;
+      fire();
+      armExpiry();
+    });
+  }
 
   /** @returns {{ sessionId: string, directory: string, serverId: string }} */
   function currentIdentity() {
@@ -98,6 +131,7 @@ function createRefreshController(deps) {
     refreshQueuedIncludeAssets = false;
     assetsQueuedSilent = true;
     cancelPendingWait();
+    cancelExpiry();
   }
 
   /** Stop retry waits and further refresh work when the plugin disposes. */
@@ -110,6 +144,7 @@ function createRefreshController(deps) {
     assetsQueuedSilent = true;
     generation += 1;
     cancelPendingWait();
+    cancelExpiry();
   }
 
   /**
@@ -195,6 +230,7 @@ function createRefreshController(deps) {
               releaseToolEmbeds: deps.releaseToolEmbeds,
               registrySurfaces: deps.registrySurfaces
             });
+            armExpiry();
           }
           state.error = "";
           state.stale = false;

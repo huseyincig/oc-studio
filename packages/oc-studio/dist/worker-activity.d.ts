@@ -45,8 +45,11 @@ export interface WorkerDetail {
     reasoningTokens?: number;
     cacheReadTokens?: number;
     costUsd?: number;
+    cacheWriteTokens?: number;
     ttftMs?: number;
     tps?: number;
+    /** Epoch ms of a scheduled provider retry; only kept while the worker runs. */
+    retryUntil?: number;
 }
 /** Input accepted when upserting a worker detail; required fields default safely. */
 export interface WorkerDetailInput {
@@ -82,13 +85,15 @@ export interface WorkerDetailInput {
     reasoningTokens?: number;
     cacheReadTokens?: number;
     costUsd?: number;
+    cacheWriteTokens?: number;
     ttftMs?: number;
     tps?: number;
+    retryUntil?: number;
 }
 /** Patch applied when completing/releasing a worker detail. */
 export type WorkerDetailPatch = Partial<Omit<WorkerDetailInput, "id">>;
 /** Activity kinds shown in the Studio activity feed. */
-export type ActivityKind = "delegation" | "preview" | "export" | "effort" | "tool" | "qa";
+export type ActivityKind = "delegation" | "preview" | "export" | "effort" | "tool" | "qa" | "fallback" | "compaction" | "retry";
 /** One activity record for a session. */
 export interface ActivityEntry {
     id: string;

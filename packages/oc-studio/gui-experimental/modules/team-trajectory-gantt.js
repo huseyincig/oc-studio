@@ -149,6 +149,36 @@ function diamond(shapes, x, cy, color, filled) {
   shapes.push(shape);
 }
 
+// Each kind has its own shape, so markers stay readable without color.
+var MARKS = ["interrupted", "failed", "retry", "fallback", "compaction"];
+
+/** @param {any} event @returns {string} */
+function markOf(event) {
+  if (event.interrupted) return "interrupted";
+  if (event.phase === "failed") return "failed";
+  return MARKS.indexOf(event.kind) >= 0 ? event.kind : "";
+}
+
+/** @param {any[]} shapes @param {number} x @param {number} cy @param {number} width */
+function cross(shapes, x, cy, width) {
+  shapes.push({ kind: "line", from: [x - 4, cy - 4], to: [x + 4, cy + 4], color: "status-danger", width: width });
+  shapes.push({ kind: "line", from: [x - 4, cy + 4], to: [x + 4, cy - 4], color: "status-danger", width: width });
+}
+
+/** ✕ interrupted, ⟳ retry, ▤ compaction, ◆ fallback; other events are diamonds. @param {any[]} shapes @param {string} mark @param {number} x @param {number} cy @param {boolean} selected */
+function glyph(shapes, mark, x, cy, selected) {
+  var width = selected ? 2.5 : 1.5;
+  if (mark === "interrupted") cross(shapes, x, cy, width + 0.5);
+  else if (mark === "retry") {
+    shapes.push({ kind: "arc", center: [x, cy], radius: 4.5, startAngle: 40 * Math.PI / 180, endAngle: 320 * Math.PI / 180, stroke: "status-warning", strokeWidth: width });
+    shapes.push({ kind: "polygon", points: [[x + 1, cy - 6], [x + 6, cy - 3], [x + 1, cy]], fill: "status-warning" });
+  } else if (mark === "compaction") {
+    shapes.push({ kind: "rect", rect: [x - 5, cy - 5, 10, 10], radius: 1, stroke: "status-info", strokeWidth: width, fill: "surface-1" });
+    [-2, 2].forEach(function (dy) { shapes.push({ kind: "line", from: [x - 3, cy + dy], to: [x + 3, cy + dy], color: "status-info", width: 1 }); });
+  } else if (mark === "fallback") diamond(shapes, x, cy, "accent", true);
+  else diamond(shapes, x, cy, mark === "failed" ? "status-danger" : "text-weak", selected);
+}
+
 /**
  * Draw one worker span and return its pressable area.
  * @param {any} host @param {any} item @param {any} geo @param {number} top @param {boolean} selected @param {any[]} shapes @returns {any}
@@ -171,6 +201,7 @@ function spanNodes(host, item, geo, top, selected, shapes) {
     if (selected) Object.assign(bar, { stroke: "text-strong", strokeWidth: 1.5 });
     shapes.push(bar);
   }
+  if (/interrupt/i.test(item.span.status)) cross(shapes, geo.trackX + Math.min(geo.trackW - 4, left + width), cy, 2);
   var hitW = Math.max(HIT_W, width);
   var hitX = Math.max(0, Math.min(geo.trackW - hitW, left + width / 2 - hitW / 2));
   return hitTarget("team-trajectory-event-" + item.span.id, geo.trackX + hitX, geo.trackTop, hitW, geo.trackH, spanText(host, item),
@@ -191,8 +222,9 @@ function markerNodes(host, events, geo, top, selectedId, shapes) {
     var first = cluster.ids[0];
     var at = cluster.ids.indexOf(selectedId);
     var x = geo.trackX + Math.max(5, Math.min(geo.trackW - 5, cluster.x));
-    var failed = cluster.ids.some(function (id) { return byId[id].phase === "failed"; });
-    diamond(shapes, x, top + geo.trackTop + geo.trackH / 2, failed ? "status-danger" : "text-weak", at >= 0);
+    var marks = cluster.ids.map(function (id) { return markOf(byId[id]); });
+    var mark = MARKS.filter(function (name) { return marks.indexOf(name) >= 0; })[0] || "";
+    glyph(shapes, mark, x, top + geo.trackTop + geo.trackH / 2, at >= 0);
     if (cluster.ids.length > 1) {
       nodes.push(ui.box({ key: "team-trajectory-cluster-" + first, pin: { left: x + 5, top: geo.trackTop }, w: 20, h: 13 }, [
         ui.text(String(cluster.ids.length), { key: "team-trajectory-cluster-count-" + first, size: 10, color: "text-strong" })
@@ -216,6 +248,9 @@ function axisNodes(host, model, geo, height, shapes) {
     if (from + geo.map.breakW < 0 || from > geo.trackW) return;
     var left = Math.max(0, from);
     shapes.push({ kind: "rect", rect: [geo.trackX + left, AXIS_H, Math.min(geo.trackW - left, geo.map.breakW), height - AXIS_H], fill: "surface-2" });
+    // Hairline between batches of work separated by the idle gap.
+    var middle = geo.trackX + left + Math.min(geo.trackW - left, geo.map.breakW) / 2;
+    shapes.push({ kind: "line", from: [middle, AXIS_H], to: [middle, height], color: "border-base", width: 0.5 });
     var labelX = Math.max(0, Math.min(geo.trackW - 56, from + geo.map.breakW / 2 - 28));
     if (taken.some(function (x) { return Math.abs(x - labelX) < 58; })) return;
     taken.push(labelX);

@@ -104,13 +104,14 @@ function placeLayers(nodes, children, width, rects) {
 /**
  * @param {any[]} nodes Director first @param {Array<{ from: string, to: string }>} edges
  * @param {number} breakpointWidth content width @param {number} viewWidth
+ * @param {boolean} [band] force the band-wrapped columns at any width
  * @returns {{ mode: "grid" | "layers", cols: number, rects: Record<string, Rect>, lab: Rect | null, box: Rect }}
  */
-function computeLayout(nodes, edges, breakpointWidth, viewWidth) {
+function computeLayout(nodes, edges, breakpointWidth, viewWidth, band) {
   /** @type {Record<string, Rect>} */
   var rects = {};
   var children = childrenOf(nodes, edges);
-  var layered = breakpointWidth >= 560;
+  var layered = !band && breakpointWidth >= 560;
   var cols = breakpointWidth < 300 ? 1 : 2;
   if (layered) placeLayers(nodes, children, breakpointWidth, rects);
   else placeGrid(nodes, children, cols, viewWidth, rects);
@@ -124,6 +125,11 @@ function computeLayout(nodes, edges, breakpointWidth, viewWidth) {
   if (lab) all.push(lab);
   if (!layered && cols === 1 && edges.length) all.push({ x: 0, y: rects[nodes[0].key].y, w: 1, h: 1 });
   return { mode: layered ? "layers" : "grid", cols: cols, rects: rects, lab: lab, box: bounds(all) };
+}
+
+/** Full-size, horizontally centred band view; the pane scrolls it vertically. @param {Rect} box @param {number} vw @returns {Camera} */
+function bandCamera(box, vw) {
+  return { scale: 1, x: Math.max(0, (vw - box.w) / 2) - box.x, y: 8 - box.y };
 }
 
 /** @param {Rect} box @param {number} vw @param {number} vh @returns {Camera} */
@@ -226,6 +232,7 @@ function dotGrid(vw, vh) {
 
 module.exports = {
   computeLayout: computeLayout,
+  bandCamera: bandCamera,
   fitCamera: fitCamera,
   clampCamera: clampCamera,
   zoomCamera: zoomCamera,

@@ -21,6 +21,7 @@ function stripAbsolutePaths(value, seen) {
   seen.add(value);
   if (Array.isArray(value)) { value.forEach(function (item) { stripAbsolutePaths(item, seen); }); return; }
   if (Object.prototype.hasOwnProperty.call(value, "absolutePath")) delete value.absolutePath;
+  if (Object.prototype.hasOwnProperty.call(value, "videoPosterDataUrl")) delete value.videoPosterDataUrl;
   Object.keys(value).forEach(function (key) { stripAbsolutePaths(value[key], seen); });
 }
 
@@ -71,9 +72,44 @@ function redactFreeText(text, roots) {
 /** @param {any} fallback @param {any[]} roots */
 function redactReasons(fallback, roots) {
   if (!fallback || typeof fallback !== "object") return;
-  [fallback].concat(Array.isArray(fallback.coolingModels) ? fallback.coolingModels : []).forEach(function (/** @type {any} */ row) {
+  [fallback].concat(Array.isArray(fallback.coolingModels) ? fallback.coolingModels : [], Array.isArray(fallback.fallbacks) ? fallback.fallbacks : []).forEach(function (/** @type {any} */ row) {
     if (row && typeof row.reason === "string") row.reason = redactFreeText(row.reason, roots);
   });
+}
+
+/** @param {any} value @param {any[]} roots @returns {string} workspace-relative, or "" for anything outside */
+function workspaceOnly(value, roots) {
+  var path = publicPath(value, roots);
+  return path.replace(/\\/g, "/").split("/").indexOf("..") >= 0 ? "" : path;
+}
+
+/** @param {any} continuity @param {any[]} roots */
+function redactCampaignLists(continuity, roots) {
+  (Array.isArray(continuity.verifiedDeliverables) ? continuity.verifiedDeliverables : []).forEach(function (/** @type {any} */ row) {
+    row.path = workspaceOnly(row.path, roots);
+  });
+  [continuity.interruptedWorkers, continuity.completedWorkers].forEach(function (rows) {
+    (Array.isArray(rows) ? rows : []).forEach(function (/** @type {any} */ row) {
+      delete row.childSessionID;
+      if (typeof row.reason === "string") row.reason = redactFreeText(row.reason, roots);
+      if (Array.isArray(row.producedFiles)) {
+        row.producedFiles = row.producedFiles.map(function (/** @type {any} */ file) { return workspaceOnly(file, roots); }).filter(Boolean);
+      }
+    });
+  });
+}
+
+/** @param {any} qa @param {any[]} roots */
+function redactQa(qa, roots) {
+  if (!qa || typeof qa !== "object") return;
+  if (qa.reportPath) qa.reportPath = workspaceOnly(qa.reportPath, roots);
+  if (Array.isArray(qa.files)) {
+    qa.files = qa.files.filter(function (/** @type {any} */ file) {
+      if (!file || typeof file !== "object") return false;
+      file.path = workspaceOnly(file.path, roots);
+      return Boolean(file.path);
+    });
+  }
 }
 
 /** @param {any} state @returns {any} */
@@ -95,9 +131,17 @@ function redactSnapshot(state) {
     var failure = continuity.directorFailure;
     if (failure && typeof failure.summary === "string") failure.summary = redactFreeText(failure.summary, roots);
     redactReasons(continuity.fallbackState, roots);
+    redactCampaignLists(continuity, roots);
   }
   redactReasons(out.fallback, roots);
-  if (Array.isArray(out.assets)) out.assets.forEach(function (/** @type {any} */ asset) { stripAbsolutePaths(asset, new Set()); });
+  var writes = out.resourceGate && out.resourceGate.activeWrites;
+  if (Array.isArray(writes)) writes.forEach(function (/** @type {any} */ row) { delete row.sessionID; row.path = workspaceOnly(row.path, roots); });
+  if (Array.isArray(out.assets)) out.assets.forEach(function (/** @type {any} */ asset) {
+    stripAbsolutePaths(asset, new Set());
+    if (!asset) return;
+    redactQa(asset.qa, roots);
+    redactQa(asset.raw && asset.raw.qa, roots);
+  });
   if (Array.isArray(out.toolSurfaces)) out.toolSurfaces.forEach(function (/** @type {any} */ surface) { if (surface && typeof surface === "object") { delete surface.projectDir; delete surface.url; delete surface.embedUrl; } });
   redactFields(out, ["previewPath", "selectedAssetPath", "compareA", "compareB", "videoSrc", "audioPath"], roots);
   if (Array.isArray(out.recentPreviews)) {

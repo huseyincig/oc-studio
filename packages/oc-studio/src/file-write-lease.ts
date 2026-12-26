@@ -3,10 +3,12 @@
  * a permission layer: only a concurrent write to the identical path ever waits,
  * and everything it cannot read a concrete path from runs untouched.
  */
-import { resolve } from "node:path";
+import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 import { isAutomationSessionID } from "./automation-session.js";
 import type { AfterExecuteHook, BeforeExecuteEventLike, BeforeExecuteHook } from "./delegation-types.js";
 import { canonicalizeWithExistingParents } from "./path-containment.js";
+import { MAX_ACTIVE_WRITES } from "./rpc-resource-gate.js";
+import type { ActiveWrite } from "./rpc-resource-gate.js";
 
 const GRACE_MS = 5_000;
 const TTL_MS = 120_000;
@@ -29,12 +31,29 @@ export interface FileWriteLeaseOptions {
   ttlMs?: number;
   maxLeases?: number;
   platform?: NodeJS.Platform;
+  /** A lease or a waiter was added or removed. */
+  onChange?: () => void;
+}
+
+/** Folds a burst of calls in one turn into a single `notify`. */
+export function coalesced(notify: () => void): () => void {
+  let queued = false;
+  return () => {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      notify();
+    });
+  };
 }
 
 export interface FileWriteLease {
   wrapBefore(baseHook: BeforeExecuteHook): BeforeExecuteHook;
   wrapAfter(baseHook: AfterExecuteHook): AfterExecuteHook;
   handleEvent(event: unknown): void;
+  /** Held writes, the most contended first; never exposes host paths. */
+  snapshot(): ActiveWrite[];
   dispose(): void;
 }
 
@@ -49,6 +68,8 @@ interface Call {
   paths: string[];
   /** Human-readable resolved paths preserving original casing on case-insensitive OSes. */
   displayPaths: string[];
+  /** Workspace-relative posix paths for the snapshot. */
+  shownPaths: string[];
   requestedAt: number;
 }
 
@@ -112,10 +133,25 @@ export function createFileWriteLease(options: FileWriteLeaseOptions): FileWriteL
   };
 
   /** Symlinked and real spellings of one file share a key; display preserves original casing. */
-  const resolveTarget = (directory: string, target: string): { key: string; display: string } => {
+  const resolveTarget = (directory: string, target: string): { key: string; display: string; shown: string } => {
     const full = resolve(directory, target);
     const real = canonicalizeWithExistingParents(full) ?? full;
-    return { key: foldCase ? real.toLowerCase() : real, display: real };
+    const inside = relative(canonicalizeWithExistingParents(directory) ?? directory, real);
+    const outside = !inside || isAbsolute(inside) || inside === ".." || inside.startsWith(`..${sep}`);
+    const shown = outside ? basename(real) : inside.split(sep).join("/");
+    return { key: foldCase ? real.toLowerCase() : real, display: real, shown };
+  };
+
+  const snapshot = (): ActiveWrite[] => {
+    const writes = new Map<string, ActiveWrite>();
+    for (const { sessionID, agent, paths, shownPaths } of held) {
+      paths.forEach((key, index) => {
+        if (writes.has(key)) return;
+        const waitingCount = [...waiters].filter(({ call }) => call.paths.includes(key)).length;
+        writes.set(key, { path: shownPaths[index]!, sessionID, ...(agent ? { agent } : {}), waitingCount });
+      });
+    }
+    return [...writes.values()].sort((a, b) => b.waitingCount - a.waitingCount).slice(0, MAX_ACTIVE_WRITES);
   };
 
   const conflictOf = (call: Call): { holder: Held; path: string } | undefined => {
@@ -127,9 +163,19 @@ export function createFileWriteLease(options: FileWriteLeaseOptions): FileWriteL
     return undefined;
   };
 
+  const changed = (): void => {
+    if (disposed) return;
+    try {
+      options.onChange?.();
+    } catch {
+      // Status reporting must not affect the lease.
+    }
+  };
+
   const release = (lease: Held): void => {
     if (!held.delete(lease)) return;
     clearTimeout(lease.timer);
+    changed();
     for (const waiter of [...waiters]) waiter.retry();
   };
 
@@ -144,14 +190,15 @@ export function createFileWriteLease(options: FileWriteLeaseOptions): FileWriteL
     const lease: Held = { ...call, timer: setTimeout(() => release(lease), ttlMs) };
     lease.timer.unref?.();
     held.add(lease);
+    changed();
   };
 
   const acquire = (call: Call): Promise<void> | void => {
     if (!conflictOf(call)) return take(call);
     return new Promise((done, fail) => {
       const finish = (): void => {
-        waiters.delete(waiter);
         clearTimeout(timer);
+        if (waiters.delete(waiter)) changed();
       };
       const waiter: Waiter = {
         call,
@@ -177,6 +224,7 @@ export function createFileWriteLease(options: FileWriteLeaseOptions): FileWriteL
       }, graceMs);
       timer.unref?.();
       waiters.add(waiter);
+      changed();
     });
   };
 
@@ -232,6 +280,7 @@ export function createFileWriteLease(options: FileWriteLeaseOptions): FileWriteL
         targets: targets.join("\0"),
         paths: resolved.map((entry) => entry.key),
         displayPaths: resolved.map((entry) => entry.display),
+        shownPaths: resolved.map((entry) => entry.shown),
         requestedAt,
       });
     },
@@ -246,6 +295,7 @@ export function createFileWriteLease(options: FileWriteLeaseOptions): FileWriteL
       await baseHook(event);
     },
     handleEvent,
+    snapshot,
     dispose: () => {
       if (disposed) return;
       disposed = true;

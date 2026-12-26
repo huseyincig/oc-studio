@@ -84,7 +84,7 @@ function statusCard(host, workers, layout) {
   ]);
   // Notices lead; usage follows the status. Without any of them the card stands alone.
   var notices = [telemetry.fallbackNotice(host), telemetry.continuityBar(host)].filter(Boolean);
-  var usage = telemetry.usageCard(host);
+  var usage = telemetry.usageCard(host, layout);
   if (!notices.length && !usage) return status;
   return ui.col({ key: "team-status-stack", gap: layout && layout.isCompact ? 8 : 10, w: "full", minW: 0, clip: true },
     notices.concat([status, usage]));

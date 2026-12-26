@@ -2,10 +2,11 @@
 import {
   CampaignEntryChannel, emptyRecord, interrupt, MAX_ACTIVE, MAX_STAMPS, MAX_VERIFIED,
   applyFallback, parseDeliverable, parseFailure, parseFallback, parseRecord, parseWorker, probeOutcome, text,
+  detailLists, settleWorker,
 } from "./campaign-continuity-entry.js";
 import type {
-  CampaignContinuityRecord, CampaignEntryLike, CampaignWorker, DirectorFailure, FallbackState,
-  ProbeOutcome, SessionProbe,
+  CampaignContinuityRecord, CampaignDetailLists, CampaignEntryLike, CampaignWorker, DirectorFailure,
+  FallbackState, ProbeOutcome, SessionProbe,
 } from "./campaign-continuity-entry.js";
 import type { StorageLike } from "./effort-state.js";
 
@@ -15,7 +16,7 @@ export type {
   SessionProbe, VerifiedDeliverable,
 } from "./campaign-continuity-entry.js";
 
-export interface CampaignSnapshot {
+export interface CampaignSnapshot extends CampaignDetailLists {
   activeProject?: string;
   verifiedCount: number;
   interruptedCount: number;
@@ -143,12 +144,7 @@ export class CampaignContinuity {
   }
 
   workerSettled(root: string, childSessionID: string): Promise<void> {
-    return this.change(root, (record) => {
-      record.activeWorkers = record.activeWorkers.filter((item) => item.childSessionID !== childSessionID);
-      // A success supersedes the notice left when its status could not be read.
-      record.interruptedWorkers = record.interruptedWorkers
-        .filter((item) => item.childSessionID !== childSessionID || item.reason !== UNKNOWN_REASON);
-    });
+    return this.change(root, (record) => settleWorker(record, childSessionID, UNKNOWN_REASON));
   }
 
   workerInterrupted(root: string, childSessionID: string, reason: string, producedFiles: string[] = []): Promise<void> {
@@ -188,8 +184,14 @@ export class CampaignContinuity {
     });
   }
 
-  clearDirectorFailure(root: string): Promise<void> {
-    return this.change(root, (record) => setOrDelete(record, "directorFailure", undefined));
+  /** `turnStartedAt` marks a successful turn, which supersedes the interruptions recorded before it. */
+  clearDirectorFailure(root: string, turnStartedAt?: number): Promise<void> {
+    return this.change(root, (record) => {
+      delete record.directorFailure;
+      if (turnStartedAt === undefined) return;
+      const since = new Date(turnStartedAt).toISOString();
+      record.interruptedWorkers = record.interruptedWorkers.filter((item) => item.recordedAt >= since);
+    });
   }
 
   setFallbackState(root: string, state: FallbackState | undefined): Promise<void> {
@@ -224,6 +226,7 @@ export class CampaignContinuity {
       ...(activeProject ? { activeProject } : {}),
       verifiedCount: verifiedDeliverables.length,
       interruptedCount: interruptedWorkers.length,
+      ...detailLists(state.record),
       ...(directorFailure ? { directorFailure: { ...directorFailure } } : {}),
       ...(fallbackState ? { fallbackState: shown } : {}),
       ...(state.reconciledAt ? { reconciledAt: state.reconciledAt } : {}),

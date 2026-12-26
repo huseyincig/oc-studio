@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 const USAGE_FIELDS = [
-    "inputTokens", "outputTokens", "reasoningTokens", "cacheReadTokens", "costUsd", "ttftMs", "tps",
+    "inputTokens", "outputTokens", "reasoningTokens", "cacheReadTokens", "cacheWriteTokens",
+    "costUsd", "ttftMs", "tps",
 ];
 /** Costs and rates are fractional, so these are not rounded like the counts. */
 function usageFields(input) {
@@ -25,6 +26,9 @@ const ACTIVITY_KINDS = new Set([
     "effort",
     "tool",
     "qa",
+    "fallback",
+    "compaction",
+    "retry",
 ]);
 function nonEmpty(value) {
     return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
@@ -79,6 +83,8 @@ function normalizeWorkerDetail(input) {
     const councilId = nonEmpty(input.councilId);
     const status = nonEmpty(input.status) ?? "running";
     const resultExcerpt = status === "completed" ? nonEmpty(input.resultExcerpt) : undefined;
+    const waits = status === "running" || status === "stalled";
+    const retryUntil = waits ? normalizeCount(input.retryUntil) : undefined;
     return {
         id,
         roleId,
@@ -108,6 +114,7 @@ function normalizeWorkerDetail(input) {
         ...(councilId ? { councilId } : {}),
         ...(resultExcerpt ? { resultExcerpt } : {}),
         ...usageFields(input),
+        ...(retryUntil !== undefined ? { retryUntil } : {}),
     };
 }
 function normalizeActivity(input) {

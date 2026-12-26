@@ -49,9 +49,13 @@ export interface QaFileHash {
 export interface AssetQaStatus {
     hashStatus: "verified" | "stale" | "unverified" | "unavailable";
     stale: boolean;
+    /** Reviewer verdict written in the report; never derived from `hashStatus`. */
+    verdict?: QaReportStatus;
+    reportPath?: string;
     files: Array<{
         path: string;
         hashStatus: "match" | "changed" | "missing" | "unchecked";
+        verdict?: QaReportStatus;
     }>;
 }
 //# sourceMappingURL=qa-types.d.ts.map

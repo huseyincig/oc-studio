@@ -1,8 +1,8 @@
-import type { CampaignContinuityRecord, CampaignEntryLike, CampaignWorker, DirectorFailure, FallbackState, SessionProbe } from "./campaign-continuity-entry.js";
+import type { CampaignContinuityRecord, CampaignDetailLists, CampaignEntryLike, CampaignWorker, DirectorFailure, FallbackState, SessionProbe } from "./campaign-continuity-entry.js";
 import type { StorageLike } from "./effort-state.js";
 export { verifyBackgroundClaimReceipt } from "./campaign-continuity-entry.js";
 export type { CampaignContinuityRecord, CampaignWorker, DirectorFailure, FallbackState, InterruptedWorker, SessionProbe, VerifiedDeliverable, } from "./campaign-continuity-entry.js";
-export interface CampaignSnapshot {
+export interface CampaignSnapshot extends CampaignDetailLists {
     activeProject?: string;
     verifiedCount: number;
     interruptedCount: number;
@@ -61,7 +61,8 @@ export declare class CampaignContinuity {
         failureClass: string;
         summary: string;
     }): Promise<void>;
-    clearDirectorFailure(root: string): Promise<void>;
+    /** `turnStartedAt` marks a successful turn, which supersedes the interruptions recorded before it. */
+    clearDirectorFailure(root: string, turnStartedAt?: number): Promise<void>;
     setFallbackState(root: string, state: FallbackState | undefined): Promise<void>;
     /** Keeps watchdog retry budgets across reloads; `undefined` clears one. */
     setInterruptStamp(root: string, key: string, stamp: number | undefined): Promise<void>;

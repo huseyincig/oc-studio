@@ -1,4 +1,5 @@
 /** Layer 1: bounded per-session token, cost, TTFT and TPS collector. */
+import { formatModelRef } from "../variants.js";
 import { isRecord, nonEmpty } from "./util.js";
 
 export const MAX_USAGE_SESSIONS = 200;
@@ -77,7 +78,8 @@ function modelOf(data: Record<string, unknown>): string | undefined {
   const providerID = nonEmpty(data.model.providerID);
   const id = nonEmpty(data.model.id);
   if (!providerID || !id) return undefined;
-  return `${providerID}/${id}`.replace(/[\p{Cc}\p{Cf}\s;]/gu, "").slice(0, 160);
+  const ref = formatModelRef(providerID, id, nonEmpty(data.model.variant));
+  return ref.replace(/[\p{Cc}\p{Cf}\s;]/gu, "").slice(0, 160);
 }
 
 function newEntry(): Entry {

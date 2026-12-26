@@ -9,6 +9,7 @@ var helpers = require("../rpc-helpers.js");
 var mediaCache = require("../media-cache.js");
 var projectScope = require("../shell/project-scope.js");
 var assetsCards = require("./assets-cards.js");
+var assetsGroups = require("./assets-groups.js");
 var chrome = require("../shell/studio-chrome-helpers.js");
 var assetPaths = require("../shell/asset-paths.js");
 var assetsEmpty = require("./assets-empty.js");
@@ -120,7 +121,7 @@ function thumbHandle(host, path) {
 function thumbnailNode(host, asset) {
   var master = roleOf(asset) === "master";
   var source = master ? companionPathOf(asset) : asset && (asset.kind === "image" || IMAGE_EXTS[extensionOf(asset.path)]) ? assetPath(asset) : "";
-  var handle = source ? thumbHandle(host, source) : null;
+  var handle = source ? thumbHandle(host, source) : assetsGroups.posterHandle(host, asset);
   if (handle) return ui.image({ key: "asset-thumb", image: handle, label: String((asset && (asset.label || asset.path)) || ""), fit: "cover", w: 40, h: 40, radius: 6 });
   var kind = asset && asset.kind;
   return ui.icon(kind === "image" ? "photo" : kind === "video" ? "outline-video" : kind === "audio" ? "outline-audio" : "folder", { key: "asset-icon", size: 16 });
@@ -390,6 +391,10 @@ function renderAssets(view, host, sessionId, layout) {
   });
   if (compact) viewProps.w = "full";
   controls.push(ui.segmented(viewProps));
+  var entries = assetsGroups.groupDeliverableSeries(visible, state);
+  var hasSeries = entries.some(function (/** @type {any} */ entry) { return entry.series === true; });
+  var grouped = hasSeries && (state.assetSeriesView ? state.assetSeriesView === "grouped" : assetsGroups.groupsByDefault(entries));
+  if (hasSeries) controls.push(assetsGroups.seriesToggle(host, grouped));
   rows.push(ui.row({ key: "assets-controls", w: "full", minW: 0, gap: 6, wrap: true, align: "center" }, controls));
   rows.push(ui.row({ key: "assets-folder-pills", w: "full", minW: 0, gap: 4, wrap: true, align: "center" }, folderButtons(host, state, true)));
   var kindProps = /** @type {any} */ ({
@@ -429,6 +434,7 @@ function renderAssets(view, host, sessionId, layout) {
       return Boolean(asset && (asset.kind === "image" || IMAGE_EXTS[extensionOf(assetPath(asset))]));
     },
     ASSET_GROUP: ASSET_GROUP,
+    entries: grouped ? entries : visible,
     assetTotal: localFilter ? visible.length : count,
     query: query,
     btn: btn,

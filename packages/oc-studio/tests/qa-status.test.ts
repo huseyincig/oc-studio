@@ -81,7 +81,8 @@ describe("annotateQaStatus", () => {
     report({ checked: [HERO, inner, "../../x"], fileHashes: [proof(HERO, "one"), proof(inner, "one"), proof("../../x", "one")] });
     const qa = await annotate({ hash });
     expect(qa.stale).toBe(true);
-    expect(qa.files.map((file) => file.hashStatus)).toEqual(["missing", "missing", "missing"]);
+    expect(qa.files.map((file) => file.path)).toEqual([HERO, inner]);
+    expect(qa.files.map((file) => file.hashStatus)).toEqual(["missing", "missing"]);
     expect(hash).not.toHaveBeenCalled();
   });
 

@@ -3,6 +3,7 @@
  * session. The host replays the entry after compaction, so it only changes on transitions.
  */
 import { statSync } from "node:fs";
+import { isAbsolute, relative } from "node:path";
 import { extractClaimedPaths, verifyClaims } from "./delegation-receipt.js";
 import { resolveWorkspacePath } from "./path-containment.js";
 
@@ -160,6 +161,20 @@ export function applyFallback(record: CampaignContinuityRecord, next: FallbackSt
   else delete record.fallbackState;
 }
 
+/** The inactive form of a child's saved switch, so a reload does not revive a finished session. */
+export function retiredFallback(record: CampaignContinuityRecord | undefined, sessionID: string): FallbackState | undefined {
+  const saved = record?.fallbacks?.find((item) => item.sessionID === sessionID);
+  if (!saved) return undefined;
+  const { untilMs: _until, ...rest } = saved;
+  return { ...rest, ...(saved.primaryModel ? { activeModel: saved.primaryModel } : {}), active: false };
+}
+
+/** Only the root and children still running get their switch back after a reload. */
+export function restorableFallbacks(record: CampaignContinuityRecord): FallbackState[] {
+  const live = new Set([record.rootSessionID, ...record.activeWorkers.map((worker) => worker.childSessionID)]);
+  return (record.fallbacks ?? []).filter((item) => live.has(item.sessionID ?? ""));
+}
+
 export function emptyRecord(rootSessionID: string): CampaignContinuityRecord {
   return {
     rootSessionID, activeWorkers: [], verifiedDeliverables: [], interruptedWorkers: [],
@@ -204,6 +219,44 @@ export function interrupt(
       producedFiles: files([...(worker.producedFiles ?? []), ...produced]), recordedAt: at,
     },
   ].slice(-MAX_INTERRUPTED);
+}
+
+/**
+ * A success supersedes the notice left when this worker's status could not be read, and
+ * the alerts its agent already had when it started. Later ones belong to other work.
+ */
+export function settleWorker(record: CampaignContinuityRecord, childSessionID: string, unknownReason: string): void {
+  const done = record.activeWorkers.find((item) => item.childSessionID === childSessionID);
+  const open = (item: InterruptedWorker): boolean =>
+    !(item.childSessionID === childSessionID && item.reason === unknownReason) &&
+    !(done && item.agent === done.agent && item.recordedAt <= done.startedAt);
+  record.activeWorkers = record.activeWorkers.filter((item) => item.childSessionID !== childSessionID);
+  record.interruptedWorkers = record.interruptedWorkers.filter(open);
+  record.completedWorkers = record.completedWorkers.filter(open);
+}
+
+export type CampaignDetailLists = Partial<
+  Pick<CampaignContinuityRecord, "verifiedDeliverables" | "interruptedWorkers" | "completedWorkers">
+>;
+
+/** Claimed paths are model text: never repeat a host directory layout in labels or logs. */
+export function displayPath(path: string, workspaceDir: string): string {
+  if (!isAbsolute(path) && !/^(?:~|[a-z]:|\\)/i.test(path)) return path;
+  const inside = isAbsolute(path) ? relative(workspaceDir, path) : "";
+  if (inside && !inside.startsWith("..") && !isAbsolute(inside)) return inside;
+  return path.split(/[\\/]/).filter(Boolean).at(-1) ?? "file";
+}
+
+/** Copies of the bounded lists for display, with every file path passed through `show`. */
+export function detailLists(lists: CampaignDetailLists, show = (path: string): string => path): CampaignDetailLists {
+  const { verifiedDeliverables: verified, interruptedWorkers: interrupted, completedWorkers: completed } = lists;
+  const workers = (items: InterruptedWorker[]): InterruptedWorker[] =>
+    items.map((item) => ({ ...item, producedFiles: item.producedFiles.map(show) }));
+  return {
+    ...(verified?.length ? { verifiedDeliverables: verified.map((item) => ({ ...item, path: show(item.path) })) } : {}),
+    ...(interrupted?.length ? { interruptedWorkers: workers(interrupted) } : {}),
+    ...(completed?.length ? { completedWorkers: workers(completed) } : {}),
+  };
 }
 
 /** File check for a background worker's reply, with the rules of the foreground receipt. */

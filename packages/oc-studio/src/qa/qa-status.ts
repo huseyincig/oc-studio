@@ -1,11 +1,11 @@
 /** Compares the proofs stored in qa-report.json rows with the files on disk now. */
-import { lstatSync, readFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from "node:fs";
 import type { Stats } from "node:fs";
 import { resolve } from "node:path";
 import { resolveWorkspacePath } from "../path-containment.js";
 import { hashFile } from "./qa-hash.js";
-import { MAX_QA_REPORT_BYTES, QA_REPORT_NAME, checkedOf, isRecord, proofsOf } from "./qa-report.js";
-import type { AssetQaStatus, QaFileHash } from "./qa-types.js";
+import { MAX_QA_REPORT_BYTES, QA_REPORT_NAME, checkedOf, entryBases, isRecord, proofsOf, statusOf } from "./qa-report.js";
+import type { AssetQaStatus, QaFileHash, QaReportStatus } from "./qa-types.js";
 
 const MAX_CACHE_ENTRIES = 128;
 const MAX_LISTING_BYTES = 512 * 1024 * 1024;
@@ -91,28 +91,81 @@ async function fileStatus(proof: QaFileHash, listing: Listing): Promise<AssetQaS
   }
 }
 
-const unavailable = (): AssetQaStatus => ({ hashStatus: "unavailable", stale: false, files: [] });
+type FileEntry = AssetQaStatus["files"][number];
 
-async function reportStatus(reportPath: string, listing: Listing): Promise<AssetQaStatus> {
-  const found = containedFile(listing.workspaceRoot, reportPath);
-  if (!found || found.stat.size > MAX_QA_REPORT_BYTES) return unavailable();
-  let report: unknown;
+interface Report {
+  qa: AssetQaStatus;
+  /** Per-file status keyed by workspace-relative path, for the deliverable rows. */
+  files: Map<string, FileEntry>;
+  mtimeMs: number;
+}
+
+const unavailable = (): Report => ({
+  qa: { hashStatus: "unavailable", stale: false, files: [] }, files: new Map(), mtimeMs: 0,
+});
+
+const withVerdict = (verdict: QaReportStatus | undefined): { verdict?: QaReportStatus } =>
+  verdict ? { verdict } : {};
+
+/** `files[].status` entries as written by the reviewer. */
+const reviewedOf = (report: Record<string, unknown>): Array<{ path: string; verdict: QaReportStatus | undefined }> =>
+  Array.isArray(report.files)
+    ? report.files.flatMap((entry) =>
+      isRecord(entry) && typeof entry.path === "string" ? [{ path: entry.path, verdict: statusOf(entry.status) }] : [])
+    : [];
+
+/** Reads through one descriptor, so a file swapped or grown after the check is refused. */
+function readBounded(absPath: string): { content: string; mtimeMs: number } | undefined {
+  // Windows has no O_NOFOLLOW; the earlier lstat check is all it gets there.
+  const fd = openSync(absPath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
-    report = JSON.parse(readFileSync(found.absPath, "utf8"));
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || stat.size > MAX_QA_REPORT_BYTES) return undefined;
+    const buffer = Buffer.alloc(MAX_QA_REPORT_BYTES + 1);
+    let length = 0;
+    let read = 0;
+    do {
+      read = readSync(fd, buffer, length, buffer.length - length, null);
+      length += read;
+    } while (read > 0 && length < buffer.length);
+    if (length > MAX_QA_REPORT_BYTES) return undefined;
+    return { content: buffer.toString("utf8", 0, length), mtimeMs: stat.mtimeMs };
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** Report paths are untrusted text: only plain workspace-relative ones are published. */
+const isRelativePath = (path: string): boolean =>
+  !/^(?:[\\/]|[a-z]:)/i.test(path) && !path.split(/[\\/]/).includes("..");
+
+async function readReportStatus(reportPath: string, listing: Listing, rowPaths: Set<string>): Promise<Report> {
+  const found = containedFile(listing.workspaceRoot, reportPath);
+  if (!found) return unavailable();
+  let report: unknown;
+  let mtimeMs: number;
+  try {
+    const read = readBounded(found.absPath);
+    if (!read) return unavailable();
+    mtimeMs = read.mtimeMs;
+    report = JSON.parse(read.content);
   } catch {
     return unavailable();
   }
   if (!isRecord(report)) return unavailable();
 
   const proofs = new Map(proofsOf(report).map((proof) => [proof.path, proof]));
-  // Legacy entries may be relative to the project or the report folder.
-  const bases = ["", /^projects\/[^/]+\//.exec(reportPath)?.[0] ?? "", reportPath.slice(0, reportPath.lastIndexOf("/") + 1)];
-  const checked = checkedOf(report).map((entry) =>
-    bases.map((base) => base + entry).find((path) => proofs.has(path)) ?? entry);
+  const bases = entryBases(reportPath);
+  const proven = (entry: string): string | undefined => bases.map((base) => base + entry).find((path) => proofs.has(path));
+  const listed = (entry: string): string =>
+    proven(entry) ?? bases.map((base) => base + entry).find((path) => rowPaths.has(path)) ?? entry;
+  const checked = checkedOf(report).map((entry) => proven(entry) ?? entry);
+  const reviewed = new Map(reviewedOf(report).map((entry) => [listed(entry.path), entry.verdict]));
+  const verdict = statusOf(report.status);
 
-  const statuses = new Map<string, AssetQaStatus["files"][number]["hashStatus"]>();
+  const statuses = new Map<string, FileEntry["hashStatus"]>();
   let overBudget = false;
-  for (const path of new Set([...checked, ...proofs.keys()])) {
+  for (const path of new Set([...checked, ...proofs.keys()].filter(isRelativePath))) {
     listing.signal?.throwIfAborted();
     const proof = proofs.get(path);
     const status = proof ? await fileStatus(proof, listing) : "unchecked";
@@ -120,14 +173,40 @@ async function reportStatus(reportPath: string, listing: Listing): Promise<Asset
     statuses.set(path, status);
   }
 
-  const stale = [...statuses.values()].some((status) => status === "changed" || status === "missing");
+  const hasUnsafeProof = [...proofs.keys()].some((path) => !isRelativePath(path));
+  const stale = hasUnsafeProof || [...statuses.values()].some((status) => status === "changed" || status === "missing");
   const verified = checked.length > 0 && checked.every((path) => statuses.get(path) === "match");
+  const entry = (path: string, hashStatus: FileEntry["hashStatus"]): FileEntry =>
+    ({ path, hashStatus, ...withVerdict(reviewed.get(path) ?? verdict) });
+  const files = new Map<string, FileEntry>();
+  for (const [path, hashStatus] of statuses) files.set(listed(path), entry(listed(path), hashStatus));
+  for (const path of reviewed.keys()) {
+    if (isRelativePath(path) && !files.has(path)) files.set(path, entry(path, "unchecked"));
+  }
   return {
-    hashStatus: stale ? "stale" : overBudget ? "unavailable" : verified ? "verified" : "unverified",
-    stale,
-    files: [...statuses].map(([path, hashStatus]) => ({ path, hashStatus })),
+    qa: {
+      hashStatus: stale ? "stale" : overBudget ? "unavailable" : verified ? "verified" : "unverified",
+      stale,
+      ...withVerdict(verdict),
+      files: [...statuses].map(([path, hashStatus]) => entry(path, hashStatus)),
+    },
+    files,
+    mtimeMs,
   };
 }
+
+function deliverableStatus(reportPath: string, file: FileEntry): AssetQaStatus {
+  const stale = file.hashStatus === "changed" || file.hashStatus === "missing";
+  return {
+    hashStatus: file.hashStatus === "match" ? "verified" : stale ? "stale" : "unverified",
+    stale,
+    ...withVerdict(file.verdict),
+    reportPath,
+    files: [file],
+  };
+}
+
+const isReportPath = (path: string): boolean => path.slice(path.lastIndexOf("/") + 1) === QA_REPORT_NAME;
 
 export async function annotateQaStatus(
   workspaceRoot: string,
@@ -138,16 +217,24 @@ export async function annotateQaStatus(
   const listing: Listing = {
     workspaceRoot, signal, hash: options.hash ?? hashFile, remaining: options.maxBytes ?? MAX_LISTING_BYTES,
   };
-  const annotated: Record<string, unknown>[] = [];
+  const paths = rows.map((row) => (typeof row.path === "string" ? row.path : ""));
+  const rowPaths = new Set(paths);
+  const reports = new Map<string, Report>();
   // Sequential, so one listing never hashes many large files at once.
-  for (const row of rows) {
-    const path = typeof row.path === "string" ? row.path : "";
-    if (path.slice(path.lastIndexOf("/") + 1) !== QA_REPORT_NAME) {
-      annotated.push(row);
-      continue;
-    }
+  for (const path of paths.filter(isReportPath)) {
     signal?.throwIfAborted();
-    annotated.push({ ...row, qa: await reportStatus(path, listing) });
+    reports.set(path, await readReportStatus(path, listing, rowPaths));
   }
-  return annotated;
+
+  const deliverables = new Map<string, AssetQaStatus>();
+  const oldestFirst = [...reports].sort(([a, left], [b, right]) => left.mtimeMs - right.mtimeMs || a.localeCompare(b));
+  for (const [reportPath, report] of oldestFirst) {
+    for (const [path, file] of report.files) deliverables.set(path, deliverableStatus(reportPath, file));
+  }
+
+  return rows.map((row, index) => {
+    const path = paths[index]!;
+    const qa = reports.get(path)?.qa ?? deliverables.get(path);
+    return qa ? { ...row, qa } : row;
+  });
 }

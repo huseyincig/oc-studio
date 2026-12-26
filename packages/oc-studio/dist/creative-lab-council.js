@@ -60,7 +60,11 @@ function isRecord(value) {
 function capText(text, max = MAX_TEXT_CHARS) {
     return text.slice(0, max).replace(/[\uD800-\uDBFF]$/, "");
 }
-/** Copies only known, correctly typed row fields; volatile telemetry is left out. */
+const ROW_FIGURES = [
+    "inputTokens", "outputTokens", "reasoningTokens", "cacheReadTokens", "cacheWriteTokens",
+    "costUsd", "ttftMs", "tps",
+];
+/** Copies only known, correctly typed row fields; volatile telemetry is kept once a seat ends. */
 function seatRow(value) {
     if (!isRecord(value))
         return undefined;
@@ -84,8 +88,15 @@ function seatRow(value) {
     if (typeof durationMs === "number")
         row.durationMs = durationMs;
     // Streaming counts change constantly; only the final one matters.
-    if (typeof endedAt === "string" && typeof outputChars === "number")
-        row.outputChars = outputChars;
+    if (typeof endedAt === "string") {
+        if (typeof outputChars === "number")
+            row.outputChars = outputChars;
+        for (const key of ROW_FIGURES) {
+            const figure = value[key];
+            if (typeof figure === "number" && Number.isFinite(figure) && figure >= 0)
+                row[key] = figure;
+        }
+    }
     return row;
 }
 /** Stored data is re-validated: the result is served through a closed output schema. */
