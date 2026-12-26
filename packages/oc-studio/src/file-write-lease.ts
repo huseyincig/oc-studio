@@ -47,6 +47,8 @@ interface Call {
   targets: string;
   /** Canonical keys, fixed at admission. */
   paths: string[];
+  /** Human-readable resolved paths preserving original casing on case-insensitive OSes. */
+  displayPaths: string[];
   requestedAt: number;
 }
 
@@ -109,18 +111,18 @@ export function createFileWriteLease(options: FileWriteLeaseOptions): FileWriteL
     }
   };
 
-  /** Symlinked and real spellings of one file share a key. */
-  const keyOf = (directory: string, target: string): string => {
+  /** Symlinked and real spellings of one file share a key; display preserves original casing. */
+  const resolveTarget = (directory: string, target: string): { key: string; display: string } => {
     const full = resolve(directory, target);
     const real = canonicalizeWithExistingParents(full) ?? full;
-    return foldCase ? real.toLowerCase() : real;
+    return { key: foldCase ? real.toLowerCase() : real, display: real };
   };
 
   const conflictOf = (call: Call): { holder: Held; path: string } | undefined => {
     for (const holder of held) {
       if (holder.sessionID === call.sessionID) continue;
-      const path = call.paths.find((candidate) => holder.paths.includes(candidate));
-      if (path) return { holder, path };
+      const index = call.paths.findIndex((candidate) => holder.paths.includes(candidate));
+      if (index >= 0) return { holder, path: call.displayPaths[index] ?? call.paths[index]! };
     }
     return undefined;
   };
@@ -221,13 +223,15 @@ export function createFileWriteLease(options: FileWriteLeaseOptions): FileWriteL
       const requestedAt = Date.now();
       const directory = options.resolveWorkspaceDir ? await directoryOf(event.sessionID) : workspaceDir;
       if (disposed) return;
+      const resolved = targets.map((target) => resolveTarget(directory, target));
       await acquire({
         sessionID: event.sessionID,
         callID: text(event.id ?? event.callID),
         ...(event.agent ? { agent: event.agent } : {}),
         codemode: event.codemode === true,
         targets: targets.join("\0"),
-        paths: targets.map((target) => keyOf(directory, target)),
+        paths: resolved.map((entry) => entry.key),
+        displayPaths: resolved.map((entry) => entry.display),
         requestedAt,
       });
     },

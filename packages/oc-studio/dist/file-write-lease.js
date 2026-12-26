@@ -66,19 +66,19 @@ export function createFileWriteLease(options) {
             return workspaceDir;
         }
     };
-    /** Symlinked and real spellings of one file share a key. */
-    const keyOf = (directory, target) => {
+    /** Symlinked and real spellings of one file share a key; display preserves original casing. */
+    const resolveTarget = (directory, target) => {
         const full = resolve(directory, target);
         const real = canonicalizeWithExistingParents(full) ?? full;
-        return foldCase ? real.toLowerCase() : real;
+        return { key: foldCase ? real.toLowerCase() : real, display: real };
     };
     const conflictOf = (call) => {
         for (const holder of held) {
             if (holder.sessionID === call.sessionID)
                 continue;
-            const path = call.paths.find((candidate) => holder.paths.includes(candidate));
-            if (path)
-                return { holder, path };
+            const index = call.paths.findIndex((candidate) => holder.paths.includes(candidate));
+            if (index >= 0)
+                return { holder, path: call.displayPaths[index] ?? call.paths[index] };
         }
         return undefined;
     };
@@ -186,13 +186,15 @@ export function createFileWriteLease(options) {
             const directory = options.resolveWorkspaceDir ? await directoryOf(event.sessionID) : workspaceDir;
             if (disposed)
                 return;
+            const resolved = targets.map((target) => resolveTarget(directory, target));
             await acquire({
                 sessionID: event.sessionID,
                 callID: text(event.id ?? event.callID),
                 ...(event.agent ? { agent: event.agent } : {}),
                 codemode: event.codemode === true,
                 targets: targets.join("\0"),
-                paths: targets.map((target) => keyOf(directory, target)),
+                paths: resolved.map((entry) => entry.key),
+                displayPaths: resolved.map((entry) => entry.display),
                 requestedAt,
             });
         },

@@ -119,9 +119,9 @@ describe("file write lease", () => {
   });
 
   it("refuses with a retryable conflict after the grace period", async () => {
-    const env = setup();
-    await env.start(write("a", "s1"));
-    await env.start(write("b", "s2"));
+    const env = setup({ platform: "win32" });
+    await env.start(write("a", "s1", "Out/A.svg"));
+    await env.start(write("b", "s2", "out/a.svg"));
     await vi.advanceTimersByTimeAsync(99);
     expect(env.outcomes).toEqual(["ok:a"]);
     await vi.advanceTimersByTimeAsync(1);
