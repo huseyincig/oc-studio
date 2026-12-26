@@ -191,6 +191,29 @@ export async function attachClaimReceipt(event, opts) {
         if (!root)
             return;
         const verification = verifyClaims(root, claims);
+        const record = opts.effortState?.recordActivity;
+        const declared = new Set(claims.declared);
+        const produced = verification.verified.filter((filePath) => declared.has(filePath));
+        if (typeof record === "function" && produced.length > 0 && event.sessionID) {
+            const timestamp = new Date().toISOString();
+            for (const filePath of produced) {
+                const name = filePath.slice(filePath.lastIndexOf("/") + 1) || filePath;
+                try {
+                    record.call(opts.effortState, event.sessionID, {
+                        kind: "export",
+                        label: `Produced ${name}`,
+                        roleId: agent,
+                        ...(opts.workerId ? { workerId: opts.workerId } : {}),
+                        path: filePath,
+                        status: "completed",
+                        timestamp,
+                    });
+                }
+                catch {
+                    // Recording produced-file activity is best-effort only.
+                }
+            }
+        }
         const receipt = formatReceipt(verification);
         if (!receipt)
             return;

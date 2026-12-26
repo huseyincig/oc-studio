@@ -6,6 +6,7 @@
 var ui = require("@opencode/ui");
 var teamCards = require("./team-cards.js");
 var teamSeat = require("./team-seat.js");
+var teamData = require("./team-data.js");
 var teamInspector = require("./team-inspector.js");
 var graphModel = require("./team-graph-model.js");
 var geometry = require("./team-graph-layout.js");
@@ -14,9 +15,25 @@ var ZOOM_FACTOR = 1.2;
 var COMPACT_SCALE = 0.7;
 var EDGES_PER_PATH = 100;
 var MAX_NODES = 60;
+var DIMMED = 0.35;
+var WHEEL_ZOOM = 0.0015;
+var PULSE = "blink:1.6:0.45";
 
-/** @param {any} host @param {any} graph @param {any} node @param {any} rect @param {boolean} dense @param {boolean} selected @returns {any} */
-function nodeCard(host, graph, node, rect, dense, selected) {
+/** Unknown counts as reduced: nothing animates. @param {any} host @returns {boolean} */
+function reducedMotion(host) {
+  try { return host.svc("App").ReducedMotion() !== false; } catch (ignored) { return true; }
+}
+
+/** @param {any} node @param {string} workerId @returns {boolean} */
+function holds(node, workerId) { return Boolean(workerId) && node.runIds.indexOf(workerId) >= 0; }
+
+/**
+ * @param {any} host @param {any} graph @param {any} node @param {any} rect
+ * @param {{ dense: boolean, selected: boolean, dimmed: boolean, pulse: boolean, select: (id: string) => void }} view
+ * @returns {any}
+ */
+function nodeCard(host, graph, node, rect, view) {
+  var dense = view.dense, selected = view.selected;
   var look = teamCards.phaseAppearance(node.phase);
   var key = "team-graph-node-" + node.key;
   var worker = node.worker;
@@ -26,7 +43,7 @@ function nodeCard(host, graph, node, rect, dense, selected) {
     : ui.badge({ key: key + "-status", text: node.statusLabel, variant: look.badge, icon: look.icon });
   /** @type {any[]} */
   var head = [
-    ui.box({ key: key + "-dot", w: 6, h: 6, radius: 3, shrink: false, fill: look.dot }),
+    ui.box({ key: key + "-dot", w: 6, h: 6, radius: 3, shrink: false, fill: look.dot, loop: view.pulse ? PULSE : undefined }),
     teamCards.clippedText(key + "-label", node.label, { size: 11, weight: "semibold", color: "text-strong", help: node.label })
   ];
   if (seat && !dense) head.push(status);
@@ -67,13 +84,11 @@ function nodeCard(host, graph, node, rect, dense, selected) {
     fill: look.fill, border: selected ? "accent" : look.border, radius: 8, pad: dense ? 2 : 6, gap: dense ? 0 : 2,
     label: node.label + " · " + node.statusLabel
   };
+  if (view.dimmed) props.opacity = DIMMED;
   if (worker) {
     Object.assign(props, {
       focusable: true, role: "button", cursor: "pointer", hover: "surface-hover",
-      onPress: function () {
-        host.state.teamSelection = { kind: "worker", id: worker.id };
-        teamCards.safeFire(host);
-      }
+      onPress: function () { view.select(worker.id); }
     });
   }
   return ui.col(props, children);
@@ -113,7 +128,7 @@ function capNodes(graph, selectedId) {
   /** @param {any} node @returns {number} */
   function rank(node) {
     if (node.kind === "director") return 0;
-    if (node.worker && node.worker.id === selectedId) return 1;
+    if (holds(node, selectedId)) return 1;
     return node.phase === "running" ? 2 : node.phase === "failed" ? 3 : 4;
   }
   /** @type {Record<string, boolean>} */
@@ -146,10 +161,18 @@ function canvasShapes(layout, rects, view, camera) {
   /** @type {Record<string, string[]>} */
   var byPhase = {};
   var phaseOf = view.phases;
+  /** @type {string[]} */
+  var faded = [];
   view.edges.forEach(function (/** @type {any} */ edge) {
     var phase = phaseOf[edge.to];
-    (byPhase[phase] = byPhase[phase] || []).push(geometry.connectorPath(layout, rects[edge.from], rects[edge.to], edge.from === "director", camera));
+    var d = geometry.connectorPath(layout, rects[edge.from], rects[edge.to], edge.from === "director", camera);
+    if (view.related && !(view.related[edge.from] && view.related[edge.to])) faded.push(d);
+    else (byPhase[phase] = byPhase[phase] || []).push(d);
   });
+  // Dimmed edges go first so the selected lineage paints over them.
+  for (var from = 0; from < faded.length; from += EDGES_PER_PATH) {
+    shapes.push({ kind: "path", d: faded.slice(from, from + EDGES_PER_PATH).join(" "), stroke: "border-weak", strokeWidth: 1, cap: "round", join: "round" });
+  }
   Object.keys(byPhase).forEach(function (phase) {
     var look = teamCards.phaseAppearance(phase);
     for (var at = 0; at < byPhase[phase].length; at += EDGES_PER_PATH) {
@@ -163,15 +186,20 @@ function canvasShapes(layout, rects, view, camera) {
 }
 
 /**
- * Drag on the canvas background pans; moves under 2pt are ignored.
- * @param {any} host @param {any} camera @param {any} box @param {number} vw @param {number} vh @returns {any}
+ * Drag on the canvas background pans (moves under 2pt are ignored); the wheel zooms at the pointer.
+ * @param {any} host @param {any} camera @param {any} box @param {number} vw @param {number} vh
+ * @param {(next: any) => void} commit stores a camera the user chose
+ * @returns {any}
  */
-function panHandlers(host, camera, box, vw, vh) {
+function panHandlers(host, camera, box, vw, vh, commit) {
   var state = host.state;
+  // Local cursor starts from the displayed (possibly auto-centered) camera so
+  // consecutive wheel ticks zoom smoothly without snapping to a stale state camera.
+  var wheelCamera = camera;
   return {
     onPointerDown: function (/** @type {any} */ event) {
       if (!event || !((event.buttons || 0) & 1)) return;
-      state.teamGraphDrag = { x: event.x, y: event.y, camera: state.teamGraphCamera || camera, moved: false };
+      state.teamGraphDrag = { x: event.x, y: event.y, camera: camera, moved: false };
     },
     onPointerMove: function (/** @type {any} */ event) {
       var drag = state.teamGraphDrag;
@@ -180,16 +208,43 @@ function panHandlers(host, camera, box, vw, vh) {
       var dx = event.x - drag.x, dy = event.y - drag.y;
       if (!drag.moved && Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
       drag.moved = true;
-      state.teamGraphCamera = geometry.clampCamera({ scale: drag.camera.scale, x: drag.camera.x + dx, y: drag.camera.y + dy }, box, vw, vh);
+      wheelCamera = geometry.clampCamera({ scale: drag.camera.scale, x: drag.camera.x + dx, y: drag.camera.y + dy }, box, vw, vh);
+      commit(wheelCamera);
       teamCards.safeFire(host);
     },
-    onPointerUp: function () { state.teamGraphDrag = null; }
+    onPointerUp: function () { state.teamGraphDrag = null; },
+    onScroll: function (/** @type {any} */ event) {
+      var dy = event ? Number(event.dy) || 0 : 0;
+      if (!dy) return;
+      wheelCamera = geometry.clampCamera(geometry.zoomCamera(wheelCamera, Math.exp(dy * WHEEL_ZOOM), vw, vh, event.x, event.y), box, vw, vh);
+      commit(wheelCamera);
+      teamCards.safeFire(host);
+    }
   };
 }
 
 /** @param {any} host @param {string} key @param {any} props @param {() => void} run @returns {any} */
 function control(host, key, props, run) {
   return ui.button(Object.assign({ key: key, size: "small", variant: "ghost", onPress: function () { run(); teamCards.safeFire(host); } }, props));
+}
+
+/**
+ * One roving Tab stop for the node cards where the host has frames.
+ * @param {any} host @param {number} height @param {boolean} selected @param {any[]} layers @returns {any}
+ */
+function viewport(host, height, selected, layers) {
+  /** @type {any} */
+  var props = { key: "team-graph-viewport", w: "full", h: height, minW: 0, clip: true, radius: 8, fill: "surface-2" };
+  if (typeof ui.frame !== "function") return ui.box(props, layers);
+  Object.assign(props, { direction: "box", focusGroup: true, label: teamCards.tr(host, "team.graph.canvasLabel", "Delegation graph") });
+  if (selected) {
+    props.keys = ["Escape"];
+    props.onKey = function () {
+      host.state.teamSelection = null;
+      teamCards.safeFire(host);
+    };
+  }
+  return ui.frame(props, layers);
 }
 
 /**
@@ -210,9 +265,27 @@ function renderTaskGraph(host, sessionId, layoutProps) {
   var vw = Math.max(160, Math.floor(mainWidth - 22));
   var vh = layoutProps && layoutProps.height > 0 ? teamCards.clampNumber(layoutProps.height - 260, 280, 560, 380) : 380;
   var layout = geometry.computeLayout(capped.nodes, capped.edges, mainWidth, vw);
-  var camera = state.teamGraphCamera
+  var selectedId = selected ? selected.id : "";
+  var focus = capped.nodes.filter(function (/** @type {any} */ node) { return holds(node, selectedId); })[0];
+  var base = state.teamGraphCamera
     ? geometry.clampCamera(state.teamGraphCamera, layout.box, vw, vh)
     : geometry.fitCamera(layout.box, vw, vh);
+  // Follow a new selection until the user moves the camera; derived, so render writes nothing.
+  var camera = focus && state.teamGraphCentered !== selectedId ? geometry.panToShow(layout, base, focus.key, { w: vw, h: vh }) : base;
+  var related = focus ? graphModel.relatedNodeIds(capped.edges, focus.key) : null;
+  var animate = state.stale !== true && !reducedMotion(host);
+  /** @param {any} next */
+  function commit(next) {
+    state.teamGraphCamera = next;
+    state.teamGraphCentered = selectedId;
+  }
+  /** @param {string} id */
+  function select(id) {
+    if (camera !== base) state.teamGraphCamera = camera;
+    state.teamGraphCentered = "";
+    state.teamSelection = { kind: "worker", id: id };
+    teamCards.safeFire(host);
+  }
   var dense = camera.scale < COMPACT_SCALE;
   /** @type {Record<string, any>} */
   var rects = {};
@@ -227,8 +300,8 @@ function renderTaskGraph(host, sessionId, layoutProps) {
   var layers = [typeof ui.canvas === "function" ? ui.canvas(/** @type {any} */ (Object.assign({
     key: "team-graph-canvas", pin: { left: 0, top: 0 }, w: vw, h: vh, viewBox: [vw, vh], cursor: "grab",
     label: teamCards.tr(host, "team.graph.canvasLabel", "Delegation graph"), help: teamCards.tr(host, "team.graph.pan", "Drag to pan"),
-    shapes: canvasShapes(layout, rects, { w: vw, h: vh, edges: capped.edges, phases: phases }, camera)
-  }, panHandlers(host, camera, layout.box, vw, vh)))) : null];
+    shapes: canvasShapes(layout, rects, { w: vw, h: vh, edges: capped.edges, phases: phases, related: related }, camera)
+  }, panHandlers(host, camera, layout.box, vw, vh, commit)))) : null];
   if (layout.lab) {
     var frame = geometry.toScreen(layout.lab, camera);
     layers.push(ui.box({ key: "team-graph-lab-label", pin: { left: frame.x + 6, top: frame.y + 2 }, w: Math.max(40, frame.w - 12), minW: 0, clip: true }, [
@@ -236,20 +309,23 @@ function renderTaskGraph(host, sessionId, layoutProps) {
     ]));
   }
   capped.nodes.forEach(function (/** @type {any} */ node) {
-    var isSelected = Boolean(selected && node.worker && node.worker.id === selected.id);
-    layers.push(nodeCard(host, graph, node, rects[node.key], dense, isSelected));
+    var stuck = Boolean(node.worker && teamData.telemetryOf(node.worker).signal);
+    layers.push(nodeCard(host, graph, node, rects[node.key], {
+      dense: dense, selected: holds(node, selectedId), dimmed: Boolean(related && !related[node.key]),
+      pulse: animate && node.phase === "running" && !stuck, select: select
+    }));
   });
 
   /** @param {number} factor */
   function zoom(factor) {
-    state.teamGraphCamera = geometry.clampCamera(geometry.zoomCamera(camera, factor, vw, vh), layout.box, vw, vh);
+    commit(geometry.clampCamera(geometry.zoomCamera(camera, factor, vw, vh), layout.box, vw, vh));
   }
   /** @type {any[]} */
   var toolbar = [
     control(host, "team-graph-zoom-out", { text: "−", label: teamCards.tr(host, "team.graph.zoomOut", "Zoom -") }, function () { zoom(1 / ZOOM_FACTOR); }),
     ui.badge({ key: "team-graph-zoom-value", text: Math.round(camera.scale * 100) + "%", variant: "subtle", mono: true }),
     control(host, "team-graph-zoom-in", { text: "+", label: teamCards.tr(host, "team.graph.zoomIn", "Zoom +") }, function () { zoom(ZOOM_FACTOR); }),
-    control(host, "team-graph-fit", { text: teamCards.tr(host, "team.graph.fit", "Fit"), icon: "expand" }, function () { state.teamGraphCamera = null; }),
+    control(host, "team-graph-fit", { text: teamCards.tr(host, "team.graph.fit", "Fit"), icon: "expand" }, function () { commit(null); }),
     control(host, "team-graph-fold-done", { text: teamCards.tr(host, "team.graph.foldDone", "Fold done"), icon: "check", variant: folded ? "outline" : "ghost", pressed: folded }, function () { state.teamGraphFoldDone = !folded; })
   ];
   if (graph.idleRoleCount > 0) {
@@ -266,15 +342,17 @@ function renderTaskGraph(host, sessionId, layoutProps) {
   /** @type {any[]} */
   var children = [
     ui.row({ key: "team-graph-toolbar", gap: 4, align: "center", wrap: true, w: "full", minW: 0 }, toolbar),
-    ui.box({ key: "team-graph-viewport", w: "full", h: vh, minW: 0, clip: true, radius: 8, fill: "surface-2" }, layers)
+    viewport(host, vh, Boolean(selected), layers)
   ];
   if (graph.empty) {
     children.push(ui.text(teamCards.tr(host, "team.graph.empty", "No delegated workers in this session."), { key: "team-graph-empty-hint", size: 11, color: "text-weak", wrap: true }));
   }
   var main = teamCards.card("team-graph-col", children);
   if (!selected) return main;
-  var owner = graph.nodes.filter(function (/** @type {any} */ node) { return node.worker && node.worker.id === selected.id; })[0];
-  return teamInspector.withInspector(layoutProps, main, teamInspector.renderInspector(host, selected, { sessionId: sessionId, attempts: owner ? owner.attemptCount : 1 }));
+  var owner = graph.nodes.filter(function (/** @type {any} */ node) { return holds(node, selected.id); })[0];
+  return teamInspector.withInspector(layoutProps, main, teamInspector.renderInspector(host, selected, {
+    sessionId: sessionId, attempts: owner ? owner.attemptCount : 1, runs: owner ? owner.runs : undefined
+  }));
 }
 
 module.exports = { renderTaskGraph: renderTaskGraph };

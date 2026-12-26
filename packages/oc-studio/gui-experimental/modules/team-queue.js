@@ -13,6 +13,7 @@ var LANES = model.LANES;
 var COLUMNS_BREAKPOINT = 760;
 // Columns keep their own breakpoint beside the 300px Inspector and its gap.
 var SIDE_BREAKPOINT = COLUMNS_BREAKPOINT + 308;
+var PINNED_ITEMS = 2;
 
 /** @param {any} host @param {string} id @returns {string} */
 function laneLabel(host, id) {
@@ -49,6 +50,12 @@ function isSelected(state, item) {
     : selected.kind === "event" && selected.id === item.key;
 }
 
+/** @param {any} host @param {any} item */
+function selectItem(host, item) {
+  host.state.teamSelection = item.kind === "worker" ? { kind: "worker", id: item.id } : { kind: "event", id: item.key };
+  teamCards.safeFire(host);
+}
+
 /** @param {any} host @param {any} item @param {number} index @returns {any} */
 function queueCard(host, item, index) {
   var look = teamCards.phaseAppearance(item.phase || "running");
@@ -64,13 +71,14 @@ function queueCard(host, item, index) {
   if (duration) head.push(ui.text(duration, { key: "queue-duration-" + index, size: 10, mono: true, color: "text-weak", noWrap: true, shrink: false }));
 
   var role = item.seat ? "" : teamSeat.roleLabel(host.t, item.role);
-  var summary = [role, item.task !== item.label ? teamSeat.clip(item.task, 120) : ""].filter(Boolean).join(" · ");
+  var reason = teamSeat.clip(item.reason, 120);
+  var summary = [reason, role, item.task !== item.label ? teamSeat.clip(item.task, 120) : ""].filter(Boolean).join(" · ");
   var stamp = stampOf(item);
   /** @type {any[]} */
   var children = [ui.row({ key: "queue-head-" + index, gap: 4, align: "center", w: "full", minW: 0 }, head)];
   if (summary || stamp) {
     children.push(ui.row({ key: "queue-line-" + index, gap: 6, align: "center", w: "full", minW: 0 }, [
-      teamCards.clippedText("queue-summary-" + index, summary, { size: 11, color: "text-weak", help: item.task || summary }),
+      teamCards.clippedText("queue-summary-" + index, summary, { size: 11, color: reason ? "status-warning" : "text-weak", help: reason ? summary : item.task || summary }),
       stamp ? ui.text(stamp, { key: "queue-time-" + index, size: 10, mono: true, color: "text-weak", noWrap: true, shrink: false }) : null
     ]));
   }
@@ -78,15 +86,19 @@ function queueCard(host, item, index) {
   return teamCards.miniCard("queue-item-" + index, children, {
     gap: 4, role: "button", focusable: true, cursor: "pointer", hover: "surface-hover", label: item.label + ", " + (item.statusText || ""),
     fill: selected ? "surface-selected" : "surface-2", border: selected ? "border-strong" : "border-weak",
-    onPress: function () {
-      host.state.teamSelection = item.kind === "worker" ? { kind: "worker", id: item.id } : { kind: "event", id: item.key };
-      teamCards.safeFire(host);
-    }
+    onPress: function () { selectItem(host, item); }
   });
 }
 
-/** @param {any} host @param {string} key @param {any[]} items @returns {any} */
+/** Arrow keys move between a lane's cards where the host has frames. @param {any} host @param {string} key @param {any[]} items @returns {any} */
 function laneList(host, key, items) {
+  var list = laneRows(host, key, items);
+  if (!items.length || typeof ui.frame !== "function") return list;
+  return ui.frame(/** @type {any} */ ({ key: key + "-roving", focusGroup: true, role: "list", w: "full", minW: 0 }), [list]);
+}
+
+/** @param {any} host @param {string} key @param {any[]} items @returns {any} */
+function laneRows(host, key, items) {
   if (!items.length) {
     return ui.text(teamCards.tr(host, "team.queue.emptyLane", "Nothing in this lane yet."), { key: key.replace("team-queue-list", "team-queue-empty"), size: 12, color: "text-weak", w: "full", minW: 0 });
   }
@@ -98,11 +110,38 @@ function laneList(host, key, items) {
   return ui.virtualList({
     key: key, w: "full", minW: 0, count: items.length, estimatedRowHeight: 58, scrollY: false, gap: 4,
     version: JSON.stringify([host.state.teamSelection, host.state.refreshedAt, items.map(function (item) {
-      return [item.key, item.label, item.statusText, item.task, item.durationMs];
+      return [item.key, item.label, item.statusText, item.task, item.durationMs, item.reason];
     })]),
     rowKey: function (/** @type {number} */ index) { var item = items[index]; return item ? item.key : "queue-item-" + index; },
     renderRow: renderRow
   });
+}
+
+/** Attention items stay visible while another lane is open. @param {any} host @param {any[]} items @returns {any} */
+function pinnedStrip(host, items) {
+  var title = teamCards.tr(host, "team.queue.needAttention", "{{count}} need attention", { count: items.length });
+  /** @type {any[]} */
+  var children = [ui.row({ key: "team-queue-pinned-head", gap: 4, align: "center", wrap: true, w: "full", minW: 0 }, [
+    ui.icon("warning", { key: "team-queue-pinned-icon", size: 14, color: "status-warning" }),
+    teamCards.clippedText("team-queue-pinned-title", title, { size: 12, weight: "semibold", color: "text-strong" }),
+    ui.button({
+      key: "team-queue-pinned-view", text: teamCards.tr(host, "team.queue.viewAttention", "View attention"), size: "small", variant: "ghost",
+      onPress: function () {
+        host.state.teamQueueLane = "attention";
+        teamCards.safeFire(host);
+      }
+    })
+  ])];
+  items.slice(0, PINNED_ITEMS).forEach(function (item, index) {
+    var key = "team-queue-pinned-item-" + index;
+    var text = [item.label, teamSeat.clip(item.reason, 120)].filter(Boolean).join(" · ");
+    children.push(ui.row({
+      key: key, w: "full", minW: 0, clip: true, pad: 4, radius: 6,
+      role: "button", focusable: true, cursor: "pointer", hover: "surface-hover", label: text, help: text,
+      onPress: function () { selectItem(host, item); }
+    }, [teamCards.clippedText(key + "-text", text, { size: 11, color: "text-strong" })]));
+  });
+  return teamCards.miniCard("team-queue-pinned", children, { gap: 2, border: "status-warning" });
 }
 
 /** Detail of a selected activity row, which has no worker to inspect. @param {any} host @param {string} sessionId @param {any} item @returns {any} */
@@ -184,12 +223,13 @@ function renderQueue(host, sessionId, layout) {
           ui.icon(laneIcon(lane), { key: key + "-icon", size: 14 }),
           teamCards.clippedText(key + "-title", laneLabel(host, lane), { size: 12, weight: "semibold", color: "text-strong" })
         ]),
-        ui.text(itemsText(host, lanes[lane].length), { key: key + "-count", size: 10, color: "text-weak" }),
+        ui.text(itemsText(host, lanes[lane].length), { key: key + "-count", size: 10, mono: true, color: "text-weak" }),
         laneList(host, "team-queue-list-" + lane, lanes[lane])
       ]);
     })));
   } else {
     var activeLane = LANES.indexOf(state.teamQueueLane) >= 0 ? state.teamQueueLane : "running";
+    if (activeLane !== "attention" && lanes.attention.length) children.push(pinnedStrip(host, lanes.attention));
     children.push(ui.tabs(/** @type {any} */ ({
       key: "team-queue-tabs", variant: "pill", size: "small", value: activeLane,
       items: LANES.map(function (lane) { return { id: lane, label: laneLabel(host, lane), icon: laneIcon(lane), badge: String(lanes[lane].length) }; }),

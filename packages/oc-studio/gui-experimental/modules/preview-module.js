@@ -10,6 +10,9 @@ var mediaPreviewers = require("./previewers-media.js");
 var docPreviewers = require("./previewers-docs.js");
 var quickPicksModule = require("./preview-quick-picks.js");
 var analysisModule = require("./preview-analysis.js");
+var filmstrip = require("./preview-filmstrip.js");
+var media = require("./media-quick-actions.js");
+var specSheet = require("./preview-spec-sheet.js");
 /** @type {any} */
 var builtinRegistry = null;
 /** @param {any} host @param {string} key @param {string} fallback @param {any} [args] @returns {string} */
@@ -145,6 +148,9 @@ function actionRow(host, sessionId) {
   }));
   buttons.push(btn("preview-pin", tr(host, "preview.pinTab", "Pin in Tab"), { icon: "eye" }, function () {
     try { if (host && typeof host.openInspect === "function") host.openInspect({ kind: "asset", path: path }); } catch (err) { logError(host, "pin in tab", err); }
+  }));
+  if (media.canAttachQuote(host)) buttons.push(btn("preview-quote", tr(host, "actions.attachQuote", "Attach to chat"), { icon: "speech-bubble" }, function () {
+    media.attachAssetQuote(host, path, helpers.baseName(path));
   }));
   return [ui.divider({ key: "preview-actions-divider" }), ui.row({ key: "preview-actions", gap: 6, wrap: true }, buttons)];
 }
@@ -294,7 +300,11 @@ function renderPreview(view, host, sessionId, layout) {
     if (state.embedId && state.embedUrl === state.previewPath && !(previewer && previewer.id === "web") && typeof ui.embed === "function") {
       body.push(ui.embed({ key: "preview-embed", embed: state.embedId, w: "full", h: 280, radius: 8 }));
     }
-    body.push(ui.text(path, { key: "preview-path", size: 12, mono: true, selectable: true, truncate: true }));
+    var strip = filmstrip.renderFilmstrip(h, sid, path, layout);
+    if (strip) body.push(strip);
+    body.push(media.pathLine(h, "preview-path", ui.text(path, { key: "preview-path", size: 12, mono: true, selectable: true, truncate: true }), path));
+    var spec = specSheet.renderSpecSheet(h, projectScope.findAsset(state, path), "preview-meta");
+    if (spec) body.push(spec);
     var analysis = safeAnalysis(h, sid, path);
     if (analysis) body.push(analysis);
     var target = { kind: "asset", asset: asset, path: path };
@@ -316,6 +326,7 @@ function renderPreview(view, host, sessionId, layout) {
   if (editor) {
     pathChildren.push(ui.field({
       key: "preview-path-field", editor: editor, grow: 1, shrink: true, minW: 0, placeholder: tr(h, "preview.pathPlaceholder", "Workspace path, e.g. out/key-visual.png"), icon: "folder", clearable: Boolean(typed),
+      onPaste: async function (/** @type {any} */ event) { await media.handlePaste(h, sid, event); },
       onSubmit: async function (/** @type {any} */ event) {
         var text = (event && event.text) || (typeof editor.Text === "function" ? editor.Text() : "");
         var target = projectScope.relativizePath(state, String(text || ""));

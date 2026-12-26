@@ -9,15 +9,15 @@ var helpers = require("../rpc-helpers.js");
 var mediaCache = require("../media-cache.js");
 var projectScope = require("../shell/project-scope.js");
 var assetsCards = require("./assets-cards.js");
-var pager = require("./assets-pager.js");
 var chrome = require("../shell/studio-chrome-helpers.js");
 var assetPaths = require("../shell/asset-paths.js");
 var assetsEmpty = require("./assets-empty.js");
+var media = require("./media-quick-actions.js");
 var ASSET_GROUP = "oc-studio-assets";
 /** @type {Record<string, number>} */
 var IMAGE_EXTS = { png: 1, jpg: 1, jpeg: 1, gif: 1, webp: 1, svg: 1, avif: 1, bmp: 1, ico: 1, tif: 1, tiff: 1, heic: 1, heif: 1 };
 /** @type {Record<string, number>} */
-var BUILTIN_MENU = { preview: 1, "compare-a": 1, "compare-b": 1, pin: 1, browser: 1, reveal: 1 };
+var BUILTIN_MENU = { preview: 1, "compare-a": 1, "compare-b": 1, pin: 1, browser: 1, reveal: 1, "copy-path": 1, "attach-quote": 1 };
 /** @type {any[]} */
 var FOLDERS = [
   { id: "all", key: "assets.folder.all", fallback: "All", icon: "folder" },
@@ -214,6 +214,8 @@ async function runDefaultAction(host, id, asset, sessionId) {
   if (id === "compare-b") { setCompare(host, state, "B", asset); return null; }
   if (id === "pin") return pinAsset(host, asset);
   if (id === "browser") return requestOpen(host, sessionId, assetPath(asset), "browser");
+  if (id === "copy-path") return media.copyPath(host, assetPath(asset));
+  if (id === "attach-quote") return media.attachAssetQuote(host, assetPath(asset), String((asset && asset.label) || ""));
   revealInFolder(host, id === "reveal" ? assetPath(asset) : ""); return null;
 }
 /** @param {any} host @param {string} sessionId @param {any} state @returns {any} */
@@ -273,6 +275,8 @@ async function openAssetMenu(host, sessionId, asset, event) {
     { id: "browser", title: label(host, "assets.menu.browser", "Open in Browser"), icon: "globe" },
     { id: "reveal", title: label(host, "assets.menu.reveal", "Reveal in Folder"), icon: "folder" }
   ];
+  if (media.canCopy(host)) items.push({ id: "copy-path", title: label(host, "actions.copyPath", "Copy path"), icon: "copy" });
+  if (media.canAttachQuote(host)) items.push({ id: "attach-quote", title: label(host, "actions.attachQuote", "Attach to chat"), icon: "speech-bubble" });
   /** @type {Record<string, any>} */
   var actions = {}; var external = []; var registry = host && host.registry;
   if (registry && typeof registry.actionsFor === "function") { try { external = registry.actionsFor(asset, host) || []; } catch (err) { logError(host, "actionsFor", err); } }
@@ -296,6 +300,8 @@ async function openAssetMenu(host, sessionId, asset, event) {
   if (BUILTIN_MENU[pick]) return runDefaultAction(host, pick, asset, sessionId);
   var action = actions[pick]; if (!action) return pick;
   var run = action.run || action.perform || action.onSelect;
+  var chosenItem = items.filter(function (/** @type {any} */ item) { return item.id === pick; })[0];
+  if (action.danger === true && !(await media.confirmDanger(host, String((chosenItem && chosenItem.title) || pick), path))) return null;
   if (typeof run === "function") { try { await run.call(action, asset, host); } catch (err) { logError(host, "action.run", err); } }
   return pick;
 }
@@ -442,19 +448,7 @@ function renderAssets(view, host, sessionId, layout) {
   } else if (viewMode === "grid") {
     rows.push(assetsCards.renderAssetGrid(host, sid, visible, lay, cardOps));
   } else {
-    // Render rows directly during render() instead of ui.virtualList.renderRow:
-    // Rune's ui.image throws outside an active plugin render() call.
-    var page = pager.pageWindow(state, "list", query, visible);
-    var shownList = page.items;
-    /** @type {any[]} */
-    var listChildren = [];
-    shownList.forEach(function (/** @type {any} */ asset, /** @type {number} */ index) {
-      listChildren.push(assetsCards.renderAssetRow(host, sid, asset, cardOps));
-      if (index < shownList.length - 1) listChildren.push(ui.divider({ key: "asset-divider-" + index }));
-    });
-    var footer = pager.renderPager(host, page, visible.length, cardOps.assetTotal, label);
-    if (footer) listChildren.push(footer);
-    rows.push(ui.col({ key: "assets-list", w: "full", minW: 0, gap: 4 }, listChildren));
+    rows.push(assetsCards.renderAssetList(host, sid, visible, cardOps, label));
   }
   return ui.col({ key: "assets-root-col", w: "full", minW: 0, shrink: false, gap: gap, pad: 0 }, rows);
 }

@@ -96,6 +96,11 @@ function formatStamp(raw) {
   return part[0] + "-" + part[1] + " " + part[2] + ":" + part[3];
 }
 
+/** Reported cause behind a missing result, or "". @param {any} worker @returns {string} */
+function seatReason(worker) {
+  return clip(worker.failureClass || worker.stallReason, 80);
+}
+
 /** Seats only: ideation, critique, then unreported; each by start time. @param {any[]} workers @returns {any[]} */
 function orderSeats(workers) {
   /** @param {any} worker @returns {number} */
@@ -109,6 +114,7 @@ module.exports = {
   clip: clip,
   formatStamp: formatStamp,
   orderSeats: orderSeats,
+  seatReason: seatReason,
   CREATIVE_LAB_SEAT_ID: CREATIVE_LAB_SEAT_ID,
   isSeat: isSeat,
   roleLabel: roleLabel,

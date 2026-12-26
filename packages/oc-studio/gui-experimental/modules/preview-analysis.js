@@ -6,6 +6,7 @@ var helpers = require("../rpc-helpers.js");
 var projectScope = require("../shell/project-scope.js");
 var qaStatus = require("../shell/qa-status.js");
 var docPreviewers = require("./previewers-docs.js");
+var specSheet = require("./preview-spec-sheet.js");
 var MAX_BYTES = require("../shell/media-actions.js").MAX_TEXT_PREVIEW_BYTES;
 var MAX_TRIES = 3, MAX_LINES = 3, MAX_LINE = 120;
 var CATEGORIES = ["qa", "ocr", "diff", "audio", "scene"];
@@ -201,6 +202,14 @@ function section(host, sessionId, entry, summary) {
   })]));
   return ui.col({ key: "preview-analysis-" + id, gap: 4, w: "full", minW: 0, clip: true }, children);
 }
+/** A file's own, not outdated audio/scene reports for version deltas. @param {any} host @param {string} sessionId @param {string} path @param {string} changed the file's modifiedAt @returns {{ pending: boolean, data: any[] }} */
+function ownReports(host, sessionId, path, changed) {
+  var results = candidatesFor(host.state, path, helpers.classifyPath(path)).filter(function (entry) {
+    var written = entry.stamp.split("|")[0];
+    return !entry.wide && (entry.category === "audio" || entry.category === "scene") && !(changed && written && written < changed);
+  }).slice(0, MAX_TRIES).map(function (entry) { return read(host, sessionId, entry); });
+  return { pending: results.some(function (r) { return r.pending; }), data: results.map(function (r) { return r.data; }).filter(Boolean) };
+}
 /** @param {any} host @param {string} sessionId @param {string} path workspace-relative preview path, or "" @returns {any} */
 function renderAnalysis(host, sessionId, path) {
   if (!host || !host.state) return null;
@@ -220,6 +229,8 @@ function renderAnalysis(host, sessionId, path) {
       if (summary) { summary.stale = proof === "stale"; sections.push(section(host, sessionId, matches[i], summary)); return; }
     }
   });
+  var delta = specSheet.renderDelta(host, path, function (target, changed) { return ownReports(host, sessionId, target, changed); });
+  if (delta) sections.unshift(delta);
   return sections.length ? ui.col({ key: "preview-analysis", gap: 8, pad: 8, border: "border-weak", radius: 8, w: "full", minW: 0, clip: true }, sections) : null;
 }
 module.exports = { renderAnalysis: renderAnalysis };

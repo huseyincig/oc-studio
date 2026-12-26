@@ -26,5 +26,7 @@ export declare function resultTextOf(result: Record<string, unknown>): string;
 export declare function attachClaimReceipt(event: AfterExecuteEventLike, opts: {
     ctx?: SessionWorkspaceContextLike;
     roles: Record<string, unknown>;
+    effortState?: object;
+    workerId?: string;
 }): Promise<void>;
 //# sourceMappingURL=delegation-receipt.d.ts.map

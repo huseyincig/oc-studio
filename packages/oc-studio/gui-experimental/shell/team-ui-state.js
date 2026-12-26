@@ -12,11 +12,18 @@ function defaults() {
     teamGraphCamera: null,
     teamGraphDrag: null,
     teamGraphFoldDone: false,
+    teamGraphCentered: "",
     teamTimelineView: { zoom: 1, start: 0 },
+    teamTimelineDrag: null,
+    teamChartHover: null,
     teamTimelineFilter: "all",
     teamQueueLane: "running",
     labDetailId: "",
     labReturnId: "",
+    labExpandedMedia: "",
+    labMediaShowAll: false,
+    filmCursor: "",
+    assetCursor: "",
     teamSections: {}
   };
 }
@@ -29,12 +36,17 @@ function resetTeamUiState(state) {
 /** @param {any} state */
 function resetProjectTeamUiState(state) {
   Object.assign(state, {
-    labDetailId: "", labReturnId: "", creativeLabDecision: null, creativeLabMeetings: [],
-    teamSelection: null, teamGraphCamera: null, teamGraphDrag: null
+    labDetailId: "", labReturnId: "", labExpandedMedia: "", labMediaShowAll: false,
+    filmCursor: "", assetCursor: "", creativeLabDecision: null, creativeLabMeetings: [],
+    teamSelection: null, teamGraphCamera: null, teamGraphDrag: null,
+    teamGraphCentered: "", teamTimelineDrag: null, teamChartHover: null
   });
 }
 
-/** @param {any} state @returns {any} plain snapshot without in-progress drag state */
+/** In-progress pointer/cursor state never survives a reload. */
+var TRANSIENT = ["teamGraphDrag", "teamTimelineDrag", "teamChartHover", "labExpandedMedia", "labMediaShowAll", "filmCursor", "assetCursor"];
+
+/** @param {any} state @returns {any} plain snapshot without in-progress drag or hover state */
 function snapshotTeamUiState(state) {
   /** @type {any} */
   var out = {
@@ -44,7 +56,7 @@ function snapshotTeamUiState(state) {
     activeProject: String(state.activeProject || "all")
   };
   Object.keys(defaults()).forEach(function (key) {
-    if (key !== "teamGraphDrag" && state[key] !== undefined) out[key] = JSON.parse(JSON.stringify(state[key]));
+    if (TRANSIENT.indexOf(key) < 0 && state[key] !== undefined) out[key] = JSON.parse(JSON.stringify(state[key]));
   });
   return out;
 }
@@ -57,7 +69,7 @@ function restoreTeamUiState(state, snap) {
       snap.server !== String(state.sessionServer || "") ||
       snap.activeProject !== String(state.activeProject || "all")) return false;
   Object.keys(defaults()).forEach(function (key) {
-    if (key !== "teamGraphDrag" && snap[key] !== undefined) state[key] = snap[key];
+    if (TRANSIENT.indexOf(key) < 0 && snap[key] !== undefined) state[key] = snap[key];
   });
   return true;
 }

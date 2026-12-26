@@ -13,6 +13,52 @@ var LABEL_W = 148;
 var HIT_W = 24;
 var MAX_SHAPES = 2048;
 var MAX_ROWS = 80;
+var WHEEL_PX = 100;
+var POINT_PAD_MS = 30 * 1000;
+
+/** @param {number} width @param {boolean} wide @returns {number} width of the time track */
+function trackWidth(width, wide) { return width - (wide ? LABEL_W : 0) - 2; }
+
+/** Drag and sideways wheel pan; a modified wheel zooms. @param {any} host @param {number} trackW @returns {any} */
+function panHandlers(host, trackW) {
+  var state = host.state;
+  /** @param {any} view @param {number} dx content movement in points */
+  function pan(view, dx) {
+    var next = scale.panView(view, (-2 * dx) / trackW);
+    if (next.start === scale.normalizeView(state.teamTimelineView).start) return;
+    state.teamTimelineView = next;
+    teamCards.safeFire(host);
+  }
+  return {
+    onPointerDown: function (/** @type {any} */ event) {
+      if (!event || !((event.buttons || 0) & 1)) return;
+      state.teamTimelineDrag = { x: event.x, view: scale.normalizeView(state.teamTimelineView), moved: false };
+    },
+    onPointerMove: function (/** @type {any} */ event) {
+      var drag = state.teamTimelineDrag;
+      if (!drag || !event) return;
+      if (!((event.buttons || 0) & 1)) { state.teamTimelineDrag = null; return; }
+      var dx = event.x - drag.x;
+      if (!drag.moved && Math.abs(dx) < 2) return;
+      drag.moved = true;
+      pan(drag.view, dx);
+    },
+    onPointerUp: function () { state.teamTimelineDrag = null; },
+    onScroll: function (/** @type {any} */ event) {
+      if (!event) return;
+      var dx = Number(event.dx) || 0, dy = Number(event.dy) || 0;
+      if (event.ctrl || event.mod || event.alt) {
+        if (!dy) return;
+        state.teamTimelineView = scale.zoomView(state.teamTimelineView, Math.pow(2, Math.max(-WHEEL_PX, Math.min(WHEEL_PX, dy)) / WHEEL_PX));
+        teamCards.safeFire(host);
+        return;
+      }
+      // A plain vertical wheel keeps scrolling the panel; Shift turns it sideways.
+      var sideways = event.shift && !dx ? dy : dx;
+      if (sideways) pan(state.teamTimelineView, sideways);
+    }
+  };
+}
 
 /** @param {number} ts @returns {string} local HH:mm:ss */
 function formatClock(ts) {
@@ -203,9 +249,9 @@ function chart(host, model, allRows, options) {
   var width = options.width, wide = options.wide;
   var labelW = wide ? LABEL_W : 0;
   var geo = {
-    trackX: labelW + 1, trackW: width - labelW - 2,
+    trackX: labelW + 1, trackW: trackWidth(width, wide),
     trackTop: wide ? 0 : 16, trackH: wide ? 32 : 22,
-    map: scale.createMapping(model, width - labelW - 2, options.view)
+    map: scale.createMapping(model, trackWidth(width, wide), options.view)
   };
   var rowH = geo.trackTop + geo.trackH;
   var height = AXIS_H + rows.length * rowH;
@@ -229,10 +275,10 @@ function chart(host, model, allRows, options) {
     children.push.apply(children, markerNodes(host, row.events, geo, top, selection.kind === "event" ? selection.id : "", shapes));
     return ui.box({ key: "team-trajectory-row-" + row.id, pin: { left: 0, top: top }, w: width, h: rowH }, children);
   });
-  var canvas = typeof ui.canvas === "function" ? ui.canvas(/** @type {any} */ ({
-    key: "team-trajectory-canvas", pin: { left: 0, top: 0 }, w: width, h: height, viewBox: [width, height],
+  var canvas = typeof ui.canvas === "function" ? ui.canvas(/** @type {any} */ (Object.assign({
+    key: "team-trajectory-canvas", pin: { left: 0, top: 0 }, w: width, h: height, viewBox: [width, height], cursor: "grab",
     shapes: shapes.slice(0, MAX_SHAPES), label: teamCards.tr(host, "team.timeline.axis", "Shared time axis")
-  })) : null;
+  }, panHandlers(host, geo.trackW)))) : null;
   var timeline = ui.box({ key: "team-trajectory-timeline", w: "full", h: height, minW: 0, clip: true }, [canvas].concat(rowNodes, axis));
   if (allRows.length === rows.length) return timeline;
   return ui.col({ key: "team-trajectory-bounded", gap: 4, w: "full", minW: 0 }, [timeline, overflowNote(host, "team-trajectory-overflow", allRows.length - rows.length)]);
@@ -258,8 +304,41 @@ function untimedSection(host, spans) {
   return ui.col({ key: "team-trajectory-untimed", gap: 2, w: "full", minW: 0 }, [title].concat(rows));
 }
 
-/** @param {any} host @param {string} sessionId @param {any} event @returns {any} */
-function detailCard(host, sessionId, event) {
+/** @param {any} model @param {any} event @returns {{ from: number, to: number }} the event's span, or a window around a point */
+function rangeOf(model, event) {
+  var item = event.source === "worker" ? model.items.filter(function (/** @type {any} */ entry) { return entry.span.id === event.id; })[0] : null;
+  if (item && scale.hasExtent(item)) return { from: item.start, to: item.end };
+  return { from: event.ts - POINT_PAD_MS, to: event.ts + POINT_PAD_MS };
+}
+
+/** Previous, next and focus controls. @param {any} host @param {any} event @param {{ model: any, sequence: any[], trackW: number }} nav @returns {any} */
+function stepRow(host, event, nav) {
+  var count = nav.sequence.length;
+  var at = nav.sequence.map(function (/** @type {any} */ entry) { return entry.id; }).indexOf(event.id);
+  /** @param {string} name @param {string} text @param {number} direction @returns {any} */
+  function step(name, text, direction) {
+    return ui.button({
+      key: "team-trajectory-detail-" + name, text: text, size: "small", variant: "ghost", disabled: count < 2,
+      onPress: function () { select(host, { kind: "event", id: nav.sequence[(at + direction + count) % count].id }); }
+    });
+  }
+  return ui.row({ key: "team-trajectory-detail-steps", gap: 4, align: "center", wrap: true, w: "full", minW: 0 }, [
+    step("prev", "‹ " + teamCards.tr(host, "team.timeline.prev", "Prev"), -1),
+    ui.text(at + 1 + " / " + count, { key: "team-trajectory-detail-position", size: 10, mono: true, color: "text-weak" }),
+    step("next", teamCards.tr(host, "team.timeline.next", "Next") + " ›", 1),
+    ui.button({
+      key: "team-trajectory-detail-focus", text: teamCards.tr(host, "team.timeline.focus", "Focus"), icon: "expand", size: "small", variant: "ghost",
+      onPress: function () {
+        var range = rangeOf(nav.model, event);
+        host.state.teamTimelineView = scale.zoomToSpan(nav.model, range.from, range.to, nav.trackW);
+        teamCards.safeFire(host);
+      }
+    })
+  ]);
+}
+
+/** @param {any} host @param {string} sessionId @param {any} event @param {{ model: any, sequence: any[], trackW: number }} nav @returns {any} */
+function detailCard(host, sessionId, event, nav) {
   /** @type {any[]} */
   var children = [
     ui.text(teamCards.tr(host, "team.trajectory.detailTitle", "Event details"), { key: "team-trajectory-detail-title", size: 12, weight: "semibold", color: "text-strong" }),
@@ -291,6 +370,7 @@ function detailCard(host, sessionId, event) {
     key: "team-trajectory-detail-clear", text: teamCards.tr(host, "team.trajectory.clear", "Clear"), icon: "close", size: "small", variant: "ghost",
     onPress: function () { select(host, null); }
   }));
+  children.push(stepRow(host, event, nav));
   children.push(ui.row({ key: "team-trajectory-detail-actions", gap: 4, wrap: true, w: "full", minW: 0 }, actions));
   return teamCards.card("team-trajectory-detail", children, { fill: "surface-2", pad: 8, gap: 5 });
 }
@@ -299,6 +379,7 @@ module.exports = {
   formatClock: formatClock,
   buildRows: buildRows,
   chart: chart,
+  trackWidth: trackWidth,
   untimedSection: untimedSection,
   detailCard: detailCard
 };

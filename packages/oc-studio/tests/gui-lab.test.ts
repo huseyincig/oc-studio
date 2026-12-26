@@ -186,23 +186,23 @@ describe("Creative Lab detail", () => {
     expect(byKey(setup({ labDetailId: "synthesis" }).render(), "team-lab-back")).toBeUndefined();
   });
 
-  it("opens the document and media on demand without touching state or thumbnails in render", () => {
+  it("opens the document and expands media in place without mutating state in render", () => {
     const env = setup({ workerDetails: [seat("a")], creativeLabDecision: decision, labDetailId: "synthesis" });
     const before = JSON.stringify(env.host.state);
     const tree = env.render();
     env.render(900);
     expect(JSON.stringify(env.host.state)).toBe(before);
-    expect(env.calls).toMatchObject({ thumbs: 0, fired: 0, open: [] });
-    expect(findAll(tree, (n) => n.kind === "image")).toHaveLength(0);
+    expect(env.calls).toMatchObject({ fired: 0, open: [] });
     expect(byKey(tree, "team-lab-detail-excerpt").props.text).toBe(decision.excerpt);
     expect(byKey(tree, "team-lab-detail-truncated").props.text).toBe(en["team.lab.truncated"]);
     byKey(tree, "team-lab-open-document").props.onPress();
     byKey(tree, "team-lab-media-1").props.onPress();
+    const expanded = env.render();
+    byKey(expanded, "team-lab-media-open").props.onPress();
     expect(env.calls.open).toEqual([
       { sessionId: "s1", path: "projects/p1/concepts.md", mode: "studio" },
       { sessionId: "s1", path: "projects/p1/b.mp4", mode: "studio" }
     ]);
-    expect(env.calls.thumbs).toBe(0);
   });
 
   it("localizes the synthesis title in Turkish", () => {

@@ -283,8 +283,8 @@ describe("team inspector and locales", () => {
     expect(findKey(tree, "team-inspector-status-icon").props.color).toBe("status-danger");
     expect(findKey(tree, "team-inspector-failure-value").props.text).toBe("timeout");
     expect(findKey(tree, "team-inspector-result-value").props.text).toBe("Partial");
-    expect(findKey(tree, "team-inspector-model-value").props.text).toBe("Not reported");
-    expect(findKey(tree, "team-inspector-range-value").props.text).toBe("Not reported → Not reported");
+    expect(findKey(tree, "team-inspector-model-value")).toBeUndefined();
+    expect(findKey(tree, "team-inspector-range-value")).toBeUndefined();
     expect(findKey(tree, "team-inspector-open-session")).toBeUndefined();
     findKey(tree, "team-inspector-inspect").props.onPress();
     findKey(tree, "team-inspector-close").props.onPress();

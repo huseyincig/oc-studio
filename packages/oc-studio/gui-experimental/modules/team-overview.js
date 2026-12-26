@@ -9,6 +9,7 @@ var teamData = require("./team-data.js");
 var teamDonut = require("./team-donut.js");
 var teamSeat = require("./team-seat.js");
 var workerLabel = require("./team-worker-label.js");
+var gantt = require("./team-trajectory-gantt.js");
 
 var tr = teamCards.tr;
 var roleLabel = workerLabel.roleLabel;
@@ -49,9 +50,23 @@ function activityChart(host, state) {
   for (var i = 0; i < count; i += 1) bins.push(0);
   times.forEach(function (time) { bins[Math.min(count - 1, Math.floor((time - first) / span * count))] += 1; });
   var title = tr(host, "team.overview.activityTitle", "Latest activity");
+  var index = state.teamChartHover;
+  var hovered = typeof index === "number" && index >= 0 && index < count ? index : undefined;
   return ui.col({ key: "team-chart", gap: 4, w: "full", minW: 0, clip: true }, [
     ui.text(title, { key: "team-chart-title", size: 11, color: "text-weak" }),
-    ui.chart(/** @type {any} */ ({ key: "team-activity-chart", kind: "bar", w: "full", minW: 0, height: 48, series: [{ name: title, values: bins, color: "accent" }], label: title }))
+    ui.chart(/** @type {any} */ ({
+      key: "team-activity-chart", kind: "bar", w: "full", minW: 0, height: 48, series: [{ name: title, values: bins, color: "accent" }], label: title,
+      hoveredIndex: hovered,
+      onHover: function (/** @type {any} */ event) {
+        var next = event && typeof event.index === "number" ? event.index : null;
+        if (next === (typeof state.teamChartHover === "number" ? state.teamChartHover : null)) return;
+        state.teamChartHover = next;
+        teamCards.safeFire(host);
+      }
+    })),
+    hovered === undefined ? null : clippedText("team-chart-detail", tr(host, "team.overview.bucket", "{{time}} — {{count}} events", {
+      time: gantt.formatClock(first + hovered * span / count), count: bins[hovered]
+    }), { size: 11, mono: true, color: "text-weak" }, STACKED)
   ]);
 }
 

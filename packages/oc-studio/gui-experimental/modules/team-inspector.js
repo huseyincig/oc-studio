@@ -6,6 +6,7 @@ var ui = require("@opencode/ui");
 var teamData = require("./team-data.js");
 var teamCards = require("./team-cards.js");
 var teamSeat = require("./team-seat.js");
+var artifacts = require("./team-inspector-artifacts.js");
 
 var SIDE_WIDTH = 300;
 var SIDE_BREAKPOINT = 900;
@@ -26,20 +27,25 @@ function selectedWorker(host, sessionId) {
   })[0] || null;
 }
 
-/** @param {string} key @param {string} label @param {string} value @param {boolean} [long] @returns {any} */
-function field(key, label, value, long) {
-  return ui.col({ key: key, gap: 1, w: "full", minW: 0, clip: true }, [
-    ui.text(label, { key: key + "-label", size: 10, color: "text-weak" }),
-    long
-      ? ui.text(value, { key: key + "-value", size: 12, color: "text-strong", selectable: true, w: "full", minW: 0 })
-      : teamCards.clippedText(key + "-value", value, { size: 12, color: "text-strong", selectable: true, help: value }, { w: "full", grow: 0 })
+/** Long values stack under their label; short ones sit beside it. @param {string} key @param {string} label @param {string} value @param {{ long?: boolean, mono?: boolean }} look @returns {any} */
+function field(key, label, value, look) {
+  var props = { size: 12, color: /** @type {"text-strong"} */ ("text-strong"), selectable: true, mono: Boolean(look.mono) };
+  if (look.long) {
+    return ui.col({ key: key, gap: 1, w: "full", minW: 0, clip: true }, [
+      ui.text(label, { key: key + "-label", size: 10, color: "text-weak" }),
+      ui.text(value, Object.assign({ key: key + "-value", w: /** @type {"full"} */ ("full"), minW: 0 }, props))
+    ]);
+  }
+  return ui.row({ key: key, gap: 6, align: "center", w: "full", minW: 0, clip: true }, [
+    ui.box({ key: key + "-label-box", w: 84, shrink: false, clip: true }, [ui.text(label, { key: key + "-label", size: 10, color: "text-weak", truncate: true })]),
+    teamCards.clippedText(key + "-value", value, Object.assign({ help: value }, props))
   ]);
 }
 
 /**
  * @param {any} host
  * @param {any} worker merged row
- * @param {{ sessionId?: string, attempts?: number, onClose?: () => void }} [options]
+ * @param {{ sessionId?: string, attempts?: number, runs?: any[], onClose?: () => void }} [options]
  * @returns {any} null without a worker
  */
 function renderInspector(host, worker, options) {
@@ -47,12 +53,9 @@ function renderInspector(host, worker, options) {
   var opts = options || {};
   /** @param {string} name @param {string} fallback @returns {string} */
   function say(name, fallback) { return teamCards.tr(host, "team.inspector." + name, fallback); }
-  var missing = say("notReported", "Not reported");
-  /** @param {any} value @returns {string} */
-  function shown(value) { return value ? String(value) : missing; }
-  /** @param {string} name @param {string} fallback @param {any} value @param {boolean} [long] @returns {any} */
-  function row(name, fallback, value, long) {
-    return field("team-inspector-" + name, say(name, fallback), shown(value), long);
+  /** @param {string} name @param {string} fallback @param {any} value @param {{ long?: boolean, mono?: boolean }} [look] @returns {any} null for unreported values */
+  function row(name, fallback, value, look) {
+    return value ? field("team-inspector-" + name, say(name, fallback), String(value), look || {}) : null;
   }
 
   var telemetry = teamData.telemetryOf(worker);
@@ -63,9 +66,11 @@ function renderInspector(host, worker, options) {
   }
   var status = telemetry.signal === "loop" ? teamCards.tr(host, "team.worker.loopDetected", "Loop detected")
     : telemetry.signal === "stalled" ? teamCards.tr(host, "team.worker.stalled", "Stalled")
-      : shown(worker.status);
+      : String(worker.status || "");
   var running = bucket === "running" && !worker.endedAt;
-  var end = running ? teamCards.tr(host, "team.trajectory.running", "Running") : shown(worker.endedAt);
+  var end = running && worker.startedAt ? teamCards.tr(host, "team.trajectory.running", "Running") : worker.endedAt;
+  var range = [worker.startedAt, end].filter(Boolean).join(" → ");
+  var activity = artifacts.activityFor(host.state || {}, worker);
   var start = teamData.parseTimestamp(worker.startedAt);
   var stop = teamData.parseTimestamp(worker.endedAt);
   var duration = worker.durationMs > 0 ? worker.durationMs : (Number.isFinite(start) && Number.isFinite(stop) ? stop - start : 0);
@@ -85,24 +90,28 @@ function renderInspector(host, worker, options) {
         }
       })
     ]),
-    ui.text(status, { key: "team-inspector-status", size: 12, color: look.dot, w: "full", minW: 0 }),
-    row("task", "Task", worker.task, true),
-    row("model", "Model", worker.model),
+    status ? ui.text(status, { key: "team-inspector-status", size: 12, color: look.dot, w: "full", minW: 0 }) : null,
+    row("task", "Task", worker.task, { long: true }),
+    row("duration", "Duration", teamData.formatDuration(duration), { mono: true }),
+    row("phase", "Phase", telemetry.phase ? teamCards.tr(host, "team.worker.phase." + telemetry.phase, telemetry.phase) : ""),
+    row("tools", "Tool calls", telemetry.toolCount, { mono: true }),
+    row("lastTool", "Last tool", telemetry.lastTool, { mono: true }),
+    worker.failureClass ? field("team-inspector-failure", say("failureClass", "Failure class"), String(worker.failureClass), {}) : null,
+    row("result", "Result", worker.resultExcerpt, { long: true }),
+    artifacts.filesSection(host, activity, opts.sessionId || ""),
+    artifacts.cadenceStrip(host, activity),
+    row("model", "Model", worker.model, { mono: true }),
     row("variant", "Variant", worker.variant),
     row("effort", "Effort", worker.effort),
-    field("team-inspector-range", say("range", "Start → End"), shown(worker.startedAt) + " → " + end),
-    row("duration", "Duration", teamData.formatDuration(duration)),
-    row("phase", "Phase", telemetry.phase ? teamCards.tr(host, "team.worker.phase." + telemetry.phase, telemetry.phase) : ""),
-    row("tools", "Tool calls", telemetry.toolCount),
-    row("lastTool", "Last tool", telemetry.lastTool),
-    field("team-inspector-failure", say("failureClass", "Failure class"), shown(worker.failureClass)),
-    row("result", "Result", worker.resultExcerpt, true)
+    row("range", "Start → End", range, { mono: true })
   ];
   if (teamSeat.isSeat(worker)) {
     var seat = teamSeat.seatMeta(host.t, worker);
-    children.push(row("seat", "Seat", seat.label), row("round", "Round", seat.round), row("lens", "Lens", seat.lens, true));
+    children.push(row("seat", "Seat", seat.label), row("round", "Round", seat.round), row("lens", "Lens", seat.lens, { long: true }));
   } else if (opts.attempts && opts.attempts > 1) {
-    children.push(row("attempts", "Attempts", opts.attempts));
+    children.push(opts.runs && opts.runs.length > 1
+      ? artifacts.attemptsSection(host, opts.runs, opts.attempts, worker.id)
+      : row("attempts", "Attempts", opts.attempts, { mono: true }));
   }
 
   /** @type {any[]} */

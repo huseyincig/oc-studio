@@ -137,7 +137,9 @@ function quickPickCard(host, sessionId, item, index, state) {
   var name = String((item.asset && (item.asset.label || item.asset.title)) || helpers.baseName(path) || path);
   var handle = quickThumbnail(host, item.asset, path, state);
   var thumb = handle
-    ? ui.image({ key: "preview-quick-pick-image-" + index, image: handle, label: name, fit: "cover", w: "full", h: 64, radius: 4 })
+    ? ui.box({ key: "preview-quick-pick-matte-" + index, fill: "surface-1", border: "border-weak", radius: 4, w: "full", minW: 0, h: 64, clip: true, align: "center", justify: "center" }, [
+        ui.image({ key: "preview-quick-pick-image-" + index, image: handle, label: name, fit: "contain", w: "full", h: 64, radius: 4 })
+      ])
     : ui.col({
         key: "preview-quick-pick-icon-" + index,
         fill: "surface-1",

@@ -28,6 +28,13 @@ function signalLabel(host, signal) {
   return teamCards.tr(host, "team.worker.stalled", "Stalled");
 }
 
+/** The reported cause behind a warning, or "". @param {any} host @param {any} worker @returns {string} */
+function blockerReason(host, worker) {
+  if (worker.phase === "completed") return "";
+  var signal = healthSignal(worker);
+  return String(worker.failureClass || worker.stallReason || (signal ? signalLabel(host, signal) : "")).trim();
+}
+
 /** Returns "" for idle workers, which belong to no lane. @param {any} worker @returns {string} */
 function workerLane(worker) {
   var role = normRole(worker.roleId || worker.role);
@@ -87,6 +94,7 @@ function collectQueue(state, host, sessionId) {
       label: worker.label || worker.roleId || worker.id, role: worker.roleId || "",
       status: worker.status, statusText: signal ? signalLabel(host, signal) : worker.status, phase: worker.phase, lane: lane,
       badge: signal ? (signal === "interrupted" ? "danger" : "warning") : "",
+      reason: lane === "attention" ? blockerReason(host, worker) : "",
       model: worker.model, variant: worker.variant, durationMs: teamCards.durationFor(worker),
       startedAt: worker.startedAt, endedAt: worker.endedAt, timestamp: String((worker.raw && worker.raw.timestamp) || ""),
       task: worker.task, path: "", childSessionId: worker.childSessionId,
@@ -129,6 +137,7 @@ function collectQueue(state, host, sessionId) {
     lanes[lane].push({
       key: key, kind: "activity", id: String(item.id || index),
       workerId: String(item.workerId || item.worker || ""), label: text, role: String(item.roleId || item.role || "").trim() || kind,
+      reason: lane === "attention" ? String(item.failureClass || "") : "",
       status: statusText, statusText: statusText, phase: phase, lane: lane, model: "", variant: "", durationMs: 0,
       startedAt: String(item.startedAt || ""), endedAt: String(item.endedAt || ""), timestamp: String(item.timestamp || ""),
       task: String(item.detail || item.description || ""), path: path, childSessionId: ""

@@ -478,7 +478,7 @@ export function createAfterExecuteHook(
         ? resultExcerptOf(resultTextOf(event.result))
         : undefined;
     attachCouncilIdNotice(event, councilId);
-    releaseDelegatedWorker(effortState, event, {
+    const workerId = releaseDelegatedWorker(effortState, event, {
       ...(resultExcerpt ? { resultExcerpt } : {}),
       ...(options.onWorkerChange ? { onWorkerChange: options.onWorkerChange } : {}),
       ...(failure
@@ -487,7 +487,7 @@ export function createAfterExecuteHook(
     });
     try {
       const config = unwrapConfig(options.getConfig?.() ?? options.config);
-      await attachClaimReceipt(event, { ctx: options.ctx, roles: config?.roles ?? {} });
+      await attachClaimReceipt(event, { ctx: options.ctx, roles: config?.roles ?? {}, effortState, ...(workerId ? { workerId } : {}) });
     } catch {
       // The receipt is informational; the worker slot is already released.
     }

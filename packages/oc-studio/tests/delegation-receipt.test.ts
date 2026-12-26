@@ -245,9 +245,10 @@ describe("createContextHook oc_qa_check visibility", () => {
 });
 
 describe("createAfterExecuteHook receipt", () => {
-  it("releases the worker and attaches the receipt for studio roles only", async () => {
+  it("releases the worker, attaches the receipt, and records verified deliverable activity for studio roles only", async () => {
+    const effortState = new EffortStateManager();
     const hook = createAfterExecuteHook({
-      effortState: new EffortStateManager(),
+      effortState,
       ctx: ctx(),
       getConfig: () => ({
         global: { defaultEffort: "auto", directorId: "creative-director", assetDirs: [] },
@@ -257,6 +258,16 @@ describe("createAfterExecuteHook receipt", () => {
     const studio = eventWith({ content: "Produced files:\nprojects/demo/hero.png" });
     await hook(studio);
     expect((studio.result as { content: string }).content).toContain("Receipt: 1 verified.");
+    expect(effortState.getActivity("s1")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: "export",
+          roleId: "copywriter",
+          path: "projects/demo/hero.png",
+          status: "completed",
+        }),
+      ]),
+    );
 
     const other = eventWith(
       { content: "Produced files:\nprojects/demo/hero.png" },
@@ -265,5 +276,32 @@ describe("createAfterExecuteHook receipt", () => {
     const before = other.result;
     await hook(other);
     expect(other.result).toBe(before);
+  });
+
+  it("does not record merely mentioned files as produced, and records all declared verified files up to MAX_PATHS", async () => {
+    const effortState = new EffortStateManager();
+    const hook = createAfterExecuteHook({
+      effortState,
+      ctx: ctx(),
+      getConfig: () => ({
+        global: { defaultEffort: "auto", directorId: "creative-director", assetDirs: [] },
+        roles: ROLES,
+      }),
+    });
+    const reviewer = eventWith({ content: "Reviewed projects/demo/hero.png and approved it." });
+    await hook(reviewer);
+    expect((reviewer.result as { content: string }).content).toContain("Receipt: 1 verified.");
+    expect(effortState.getActivity("s1")).toEqual([]);
+
+    const slides = Array.from({ length: 10 }, (_, index) => {
+      const rel = `projects/demo/slide-${index + 1}.png`;
+      writeFileSync(join(root, rel), "png");
+      return rel;
+    });
+    const carousel = eventWith({ content: `Produced files:\n${slides.join("\n")}` });
+    await hook(carousel);
+    const recorded = effortState.getActivity("s1").map((entry) => entry.path);
+    expect(recorded).toHaveLength(10);
+    expect(new Set(recorded)).toEqual(new Set(slides));
   });
 });

@@ -110,10 +110,29 @@ function collectMilestones(state, spans) {
 /** Timed workers and milestones in time order. @param {any} state @param {any} [host] @param {string} [sessionId] @returns {any[]} */
 function collectEvents(state, host, sessionId) {
   var spans = collectSpans(state, host, sessionId);
+  return sequenceOf(spans, collectMilestones(state, spans));
+}
+
+/** @param {any[]} spans @param {any[]} milestones @returns {any[]} */
+function sequenceOf(spans, milestones) {
   return spans.filter(function (span) { return span.timed; })
     .map(function (span) { return Object.assign({ source: "worker", ts: span.startedTs }, span); })
-    .concat(collectMilestones(state, spans))
+    .concat(milestones)
     .sort(function (a, b) { return a.ts - b.ts; });
+}
+
+/** @param {any} host @param {any} model @returns {any} one quiet line from real spans, or null */
+function concurrencyLine(host, model) {
+  var known = model.items.filter(scale.hasExtent);
+  if (known.length < 2) return null;
+  var text = teamCards.tr(host, "team.timeline.peak", "Peak concurrency: {{count}}", { count: scale.peakConcurrency(known) });
+  var tail = scale.tailAlone(model.items);
+  if (tail) {
+    var role = teamSeat.isSeat(tail.span) ? teamSeat.seatMeta(host.t, tail.span).label
+      : teamSeat.roleLabel(host.t, tail.span.roleId) || tail.span.label;
+    text += " · " + teamCards.tr(host, "team.timeline.tailAlone", "{{role}} alone at the end: {{duration}}", { role: role, duration: teamCards.formatDuration(tail.durationMs) });
+  }
+  return ui.text(text, { key: "team-trajectory-concurrency", size: 11, color: "text-weak", wrap: true, w: "full", minW: 0 });
 }
 
 /** @param {any} state @returns {string} */
@@ -153,7 +172,7 @@ function zoomBar(host) {
   }
   var controls = [
     button("zoom-out", { text: "−", label: teamCards.tr(host, "team.graph.zoomOut", "Zoom -"), disabled: view.zoom <= 1 }, scale.zoomView(view, 0.5)),
-    ui.badge({ key: "team-trajectory-zoom-value", text: view.zoom + "x", variant: "subtle", mono: true }),
+    ui.badge({ key: "team-trajectory-zoom-value", text: Math.round(view.zoom * 10) / 10 + "x", variant: "subtle", mono: true }),
     button("zoom-in", { text: "+", label: teamCards.tr(host, "team.graph.zoomIn", "Zoom +"), disabled: view.zoom >= scale.MAX_ZOOM }, scale.zoomView(view, 2)),
     button("earlier", { text: teamCards.tr(host, "team.timeline.earlier", "Earlier"), disabled: view.start <= 0 }, scale.panView(view, -1)),
     button("later", { text: teamCards.tr(host, "team.timeline.later", "Later"), disabled: view.start >= 1 - 1 / view.zoom }, scale.panView(view, 1)),
@@ -196,6 +215,8 @@ function renderTrajectory(host, sessionId, layout) {
     ui.badge({ key: "team-trajectory-count", text: teamCards.tr(host, "team.trajectory.events", "{{count}} events", { count: count }), variant: "subtle" }),
     windowBadge(model, events)
   ])];
+  var concurrency = concurrencyLine(host, model);
+  if (concurrency) children.push(concurrency);
   if (!count && !model.untimed.length) {
     children.push(ui.col({ key: "team-trajectory-empty", fill: "surface-2", border: "border-weak", radius: 8, pad: 8, gap: 4, w: "full", minW: 0 }, [
       ui.text(teamCards.tr(host, "team.trajectory.empty", "No timestamped production events yet."), { key: "team-trajectory-empty-text", size: 12, color: "text-strong", wrap: true }),
@@ -206,8 +227,9 @@ function renderTrajectory(host, sessionId, layout) {
 
   var selection = state.teamSelection;
   var worker = selection ? teamInspector.selectedWorker(host, sessionId) : null;
-  var event = selection && selection.kind === "event"
-    ? events.filter(function (item) { return item.id === selection.id; })[0] : null;
+  var sequence = sequenceOf(spans, events);
+  var picked = selection ? (selection.kind === "worker" ? "worker-" + selection.id : selection.id) : "";
+  var event = picked ? sequence.filter(function (item) { return item.id === picked; })[0] : null;
   var contentWidth = (layout && (layout.contentWidth || layout.width)) || 360;
   var mainWidth = worker && contentWidth >= 900 ? contentWidth - 308 : contentWidth;
 
@@ -218,6 +240,7 @@ function renderTrajectory(host, sessionId, layout) {
   var untimed = filter === "events" ? []
     : filter === "attention" ? model.untimed.filter(function (span) { return span.attention; }) : model.untimed;
 
+  var trackW = gantt.trackWidth(Math.max(160, Math.floor(mainWidth - 22)), mainWidth >= 560);
   children.push(filterPills(host));
   if (rows.length) {
     children.push(zoomBar(host));
@@ -230,7 +253,7 @@ function renderTrajectory(host, sessionId, layout) {
   if (!rows.length && !untimed.length) {
     children.push(ui.text(teamCards.tr(host, "team.trajectory.filterEmpty", "No events in this filter yet."), { key: "team-trajectory-filter-empty", size: 11, color: "text-weak", wrap: true }));
   }
-  if (event) children.push(gantt.detailCard(host, sessionId, event));
+  if (event) children.push(gantt.detailCard(host, sessionId, event, { model: model, sequence: sequence, trackW: trackW }));
   else if (!worker) {
     children.push(ui.text(teamCards.tr(host, "team.trajectory.hint", "Select an event to inspect details or open deliverables."), { key: "team-trajectory-hint", size: 11, color: "text-weak", wrap: true }));
   }

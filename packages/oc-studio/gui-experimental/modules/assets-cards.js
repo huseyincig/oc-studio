@@ -8,6 +8,7 @@ var ui = require("@opencode/ui");
 var projectScope = require("../shell/project-scope.js");
 var brandColors = require("./brand-colors.js");
 var pager = require("./assets-pager.js");
+var media = require("./media-quick-actions.js");
 
 var HEX_COLOR_RE = brandColors.HEX_COLOR_RE;
 /** @type {Record<string, [string, string]>} */
@@ -195,6 +196,18 @@ function markerBadges(host, state, asset, ops) {
   return badges;
 }
 
+/** @param {any} state @param {string} path the keyboard cursor gets the focus ring */
+function cursorBorder(state, path) { return state.assetCursor === path ? "border-focus" : "border-weak"; }
+
+/** Arrow keys move a visible cursor over the shown page; Enter previews it. @param {any} host @param {string} sessionId @param {any[]} shown @param {any} ops @param {boolean} vertical @param {any} node @returns {any} */
+function assetRoving(host, sessionId, shown, ops, vertical, node) {
+  return media.rovingFrame(host, {
+    key: "assets-roving", field: "assetCursor", ids: shown.map(function (/** @type {any} */ asset) { return ops.assetPath(asset); }),
+    vertical: vertical, focusGroup: vertical,
+    onOpen: function (/** @type {string} */ path) { return ops.requestOpen(host, sessionId, path, "studio"); }
+  }, node);
+}
+
 /**
  * Render one framed thumbnail card for the Assets grid.
  * @param {any} host
@@ -227,7 +240,7 @@ function renderAssetCard(host, sessionId, asset, ops) {
     key: "asset-card-" + path,
     w: "full",
     fill: "surface-1",
-    border: "border-weak",
+    border: cursorBorder(state, path),
     radius: 10,
     pad: 8,
     gap: 6,
@@ -333,7 +346,7 @@ function renderAssetRow(host, sessionId, asset, ops) {
     align: "center",
     wrap: true,
     fill: "surface-1",
-    border: "border-weak",
+    border: cursorBorder(state, path),
     radius: 8,
     pad: 8,
     hover: "surface-hover",
@@ -382,7 +395,7 @@ function renderAssetVisualCard(host, sessionId, asset, ops) {
   }
   children.push(ui.row({ key: "asset-card-actions", gap: 2, align: "center", wrap: true }, actions));
   var card = ui.col({
-    key: "asset-card-" + path, w: "full", fill: "surface-1", border: "border-weak", radius: 10, pad: 10, gap: 6,
+    key: "asset-card-" + path, w: "full", fill: "surface-1", border: cursorBorder(state, path), radius: 10, pad: 10, gap: 6,
     minW: 0, shrink: true, hover: "surface-hover", clip: true, role: "group",
     label: title + (role ? " (" + role + ")" : "")
   }, children);
@@ -401,9 +414,9 @@ function renderAssetCards(host, sessionId, assets, layout, ops) {
   var view = pager.pageWindow(state, "cards", ops.query, list);
   /** @type {any[]} */
   var children = [
-    ui.box({ key: "assets-cards-grid", w: "full", cols: cols, gap: 8, minW: 0 }, view.items.map(function (/** @type {any} */ asset) {
+    assetRoving(host, sessionId, view.items, ops, false, ui.box({ key: "assets-cards-grid", w: "full", cols: cols, gap: 8, minW: 0 }, view.items.map(function (/** @type {any} */ asset) {
       return renderAssetVisualCard(host, sessionId, asset, ops);
-    }))
+    })))
   ];
   var footer = pager.renderPager(host, view, list.length, ops.assetTotal, label);
   if (footer) children.push(footer);
@@ -430,7 +443,7 @@ function renderAssetGrid(host, sessionId, assets, layout, ops) {
     return renderAssetCard(host, sessionId, asset, ops);
   });
   /** @type {any[]} */
-  var children = [ui.box({ key: "assets-grid", w: "full", minW: 0, cols: collections, gap: 8 }, cards)];
+  var children = [assetRoving(host, sessionId, view.items, ops, false, ui.box({ key: "assets-grid", w: "full", minW: 0, cols: collections, gap: 8 }, cards))];
   var footer = pager.renderPager(host, view, list.length, ops.assetTotal, label, [
     ops.btn("assets-grid-list-switch", label(host, "assets.switchToList", "List view"), "bullet-list", function () {
       state.assetView = "list";
@@ -439,6 +452,21 @@ function renderAssetGrid(host, sessionId, assets, layout, ops) {
   ]);
   if (footer) children.push(footer);
   return ui.col({ key: "assets-grid-wrap", w: "full", minW: 0, gap: 8 }, children);
+}
+
+/** Render one page of list rows directly during render(): Rune's ui.image throws inside ui.virtualList.renderRow. @param {any} host @param {string} sessionId @param {any[]} assets @param {any} ops @param {any} translate @returns {any} */
+function renderAssetList(host, sessionId, assets, ops, translate) {
+  var state = host && host.state ? host.state : {};
+  var page = pager.pageWindow(state, "list", ops.query, assets);
+  /** @type {any[]} */
+  var children = [];
+  page.items.forEach(function (/** @type {any} */ asset, /** @type {number} */ index) {
+    children.push(renderAssetRow(host, sessionId, asset, ops));
+    if (index < page.items.length - 1) children.push(ui.divider({ key: "asset-divider-" + index }));
+  });
+  var footer = pager.renderPager(host, page, assets.length, ops.assetTotal, translate);
+  if (footer) children.push(footer);
+  return assetRoving(host, sessionId, page.items, ops, true, ui.col({ key: "assets-list", w: "full", minW: 0, gap: 4 }, children));
 }
 
 module.exports = {
@@ -450,5 +478,6 @@ module.exports = {
   renderAssetVisualCard: renderAssetVisualCard,
   renderAssetCards: renderAssetCards,
   renderAssetRow: renderAssetRow,
+  renderAssetList: renderAssetList,
   renderAssetGrid: renderAssetGrid
 };

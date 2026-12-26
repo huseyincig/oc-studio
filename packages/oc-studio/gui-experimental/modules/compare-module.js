@@ -6,6 +6,8 @@ var mediaCache = require("../media-cache.js");
 var projectScope = require("../shell/project-scope.js");
 var compareCurtain = require("./compare-curtain.js");
 var comparePairs = require("./compare-pairs.js");
+var media = require("./media-quick-actions.js");
+var specSheet = require("./preview-spec-sheet.js");
 var MIN_PANE_SIZE = 140, MIN_RATIO = 0.15, MAX_RATIO = 0.85;
 
 /** @param {any} host @param {string} key @param {any} [args] @param {string} [fallback] @returns {string} */
@@ -41,13 +43,6 @@ function findAsset(state, path) {
     if (asset && typeof asset === "object" && projectScope.relativizePath(state, String(asset.path || asset.file || asset.relativePath || "")) === target) return asset;
   }
   return null;
-}
-/** @param {number} bytes @returns {string} */
-function formatSize(bytes) {
-  if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0) return "";
-  if (bytes < 1024) return Math.round(bytes) + " B";
-  if (bytes < 1024 * 1024) return Number((bytes / 1024).toFixed(1)) + " KB";
-  return Number((bytes / (1024 * 1024)).toFixed(1)) + " MB";
 }
 /** @param {any} state @param {string} path @param {any} asset @returns {string} */
 function companionFor(state, path, asset) {
@@ -121,22 +116,17 @@ function paneMedia(host, slot, path) {
 function metadataStrip(host, state, slot, path) {
   var asset = findAsset(state, path);
   if (!asset) return null;
-  var kind = String(asset.kind || pathKind(host, path) || ""), sizeText = formatSize(asset.sizeBytes);
+  var kind = String(asset.kind || pathKind(host, path) || "");
   var companion = companionPath(asset.companionPreview);
   if (companion) companion = projectScope.relativizePath(state, companion);
   /** @type {any[]} */
-  var badges = [];
-  if (kind) badges.push(ui.badge({ key: "compare-meta-kind-" + slot, text: kind, variant: "subtle" }));
-  if (asset.assetRole) badges.push(ui.badge({ key: "compare-meta-role-" + slot, text: String(asset.assetRole), variant: "accent" }));
-  if (sizeText) badges.push(ui.badge({ key: "compare-meta-size-" + slot, text: sizeText, variant: "subtle" }));
-  /** @type {any[]} */
   var rows = [];
-  if (badges.length) rows.push(ui.row({ key: "compare-meta-row-" + slot, gap: 4, wrap: true, align: "center" }, badges));
-  if (asset.modifiedAt) rows.push(ui.text(safeT(host, "compare.modified", undefined, "Modified") + ": " + String(asset.modifiedAt), {
-    key: "compare-meta-modified-" + slot, size: 11, mono: true, selectable: true, truncate: true }));
+  if (kind) rows.push(ui.row({ key: "compare-meta-row-" + slot, gap: 4, wrap: true, align: "center" }, [ui.badge({ key: "compare-meta-kind-" + slot, text: kind, variant: "subtle" })]));
+  var sheet = specSheet.renderSpecSheet(host, asset, "compare-meta", slot);
+  if (sheet) rows.push(sheet);
   if (companion) rows.push(ui.text(safeT(host, "compare.companion", undefined, "Companion") + ": " + companion, {
     key: "compare-meta-companion-" + slot, size: 11, mono: true, selectable: true, truncate: true }));
-  return rows.length ? ui.col({ key: "compare-meta-" + slot, gap: 4 }, rows) : null;
+  return rows.length ? ui.col({ key: "compare-meta-" + slot, gap: 4, w: "full", minW: 0, clip: true }, rows) : null;
 }
 /** @param {any} host @param {string} slot @param {string} rawPath @returns {any} */
 function pane(host, slot, rawPath) {
@@ -154,7 +144,7 @@ function pane(host, slot, rawPath) {
       ui.text(safeT(host, titleKey), { key: "compare-title-" + slot, size: 13, weight: "semibold", color: "text-strong" })
     ])
   ];
-  if (path) children.push(ui.text(path, { key: "compare-path-" + slot, size: 12, mono: true, selectable: true, truncate: true, color: "text-weak" }));
+  if (path) children.push(media.pathLine(host, "compare-path-" + slot, ui.text(path, { key: "compare-path-" + slot, size: 12, mono: true, selectable: true, truncate: true, color: "text-weak" }), path));
   var meta = path ? metadataStrip(host, state, slot, path) : null;
   if (meta) children.push(meta);
   children.push(paneMedia(host, slot, path));
@@ -319,9 +309,10 @@ function renderCustomCompare(view, host, sessionId, layout, def, state) {
 }
 /** @param {any} host @param {any} state @param {any} layout @returns {any} */
 function renderSplitBody(host, state, layout) {
-  if (!state.compareA && !state.compareB) {
-    return ui.text(safeT(host, "compare.empty"), { key: "compare-empty", size: 13, color: "text-weak" });
-  }
+  var empty = !state.compareA && !state.compareB
+    ? ui.text(safeT(host, "compare.empty"), { key: "compare-empty", size: 13, color: "text-weak" }) : null;
+  // Without drop targets the empty panes would be dead space.
+  if (empty && typeof ui.dropZone !== "function") return empty;
   var width = layoutWidth(layout), minSize = MIN_PANE_SIZE, maxSize = Math.max(160, width - MIN_PANE_SIZE);
   var ratio = typeof state.compareRatio === "number" && Number.isFinite(state.compareRatio) ? clamp(state.compareRatio, MIN_RATIO, MAX_RATIO) : 0.5;
   var legacySize = typeof state.compareSplit === "number" && Number.isFinite(state.compareSplit) && state.compareSplit > 0 ? state.compareSplit : 0;
@@ -335,7 +326,10 @@ function renderSplitBody(host, state, layout) {
       state.compareSplit = 0;
     }
   };
-  return ui.splitPane(splitProps, [pane(host, "A", state.compareA || ""), pane(host, "B", state.compareB || "")]);
+  var split = ui.splitPane(splitProps, ["A", "B"].map(function (slot) {
+    return media.compareDropZone(host, slot, pane(host, slot, state["compare" + slot] || ""));
+  }));
+  return empty ? ui.col({ key: "compare-empty-col", gap: 6, w: "full", minW: 0, clip: true }, [empty, split]) : split;
 }
 /**
  * Render the Compare tab for a session.
@@ -410,10 +404,10 @@ function renderCompare(view, host, sessionId, layout) {
     ]),
     ui.row({ key: "compare-editors", gap: 6, wrap: true }, [
       ui.field({ key: "compare-field-a", editor: editorA, grow: 1, shrink: true, minW: 0, placeholder: safeT(host, "compare.a") + " — " + safeT(host, "compare.pathPlaceholder"),
-        clearable: Boolean(editorA && editorA.Text()),
+        clearable: Boolean(editorA && editorA.Text()), onPaste: async function (event) { await media.handlePaste(host, sessionId, event); },
         onSubmit: async function (event) { await submitComparePath("A", (event && event.text) || (editorA ? editorA.Text() : "")); } }),
       ui.field({ key: "compare-field-b", editor: editorB, grow: 1, shrink: true, minW: 0, placeholder: safeT(host, "compare.b") + " — " + safeT(host, "compare.pathPlaceholder"),
-        clearable: Boolean(editorB && editorB.Text()),
+        clearable: Boolean(editorB && editorB.Text()), onPaste: async function (event) { await media.handlePaste(host, sessionId, event); },
         onSubmit: async function (event) { await submitComparePath("B", (event && event.text) || (editorB ? editorB.Text() : "")); } })
     ]),
     ui.row({ key: "compare-actions", gap: 6, wrap: true }, [

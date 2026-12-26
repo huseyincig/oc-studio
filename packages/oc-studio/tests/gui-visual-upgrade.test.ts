@@ -322,7 +322,7 @@ describe("OC-Studio visual upgrade", () => {
       expect(card.props).toMatchObject({ fill: "surface-2", border: "border-weak", radius: 8, pad: 6, hover: "surface-hover", role: "button" });
     }
     const firstImage = findNode(cards[0], (n) => n.kind === "image");
-    expect(firstImage.props).toMatchObject({ w: "full", h: 64, fit: "cover", radius: 4 });
+    expect(firstImage.props).toMatchObject({ w: "full", h: 64, fit: "contain", radius: 4 });
     await cards[0].props.onPress();
     expect(opens[0]).toMatchObject({ sessionId: "s1", path: "projects/p1/exports/newest.png", mode: "studio" });
     const stage = findNode(tree, (n) => n.props.key === "preview-stage");

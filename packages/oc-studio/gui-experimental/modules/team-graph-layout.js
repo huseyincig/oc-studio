@@ -144,11 +144,31 @@ function clampCamera(camera, box, vw, vh) {
   };
 }
 
-/** Zoom around the viewport centre. @param {Camera} camera @param {number} factor @param {number} vw @param {number} vh @returns {Camera} */
-function zoomCamera(camera, factor, vw, vh) {
+/** Zoom around an anchor, the viewport centre by default. @param {Camera} camera @param {number} factor @param {number} vw @param {number} vh @param {number} [ax] @param {number} [ay] @returns {Camera} */
+function zoomCamera(camera, factor, vw, vh, ax, ay) {
   var s = clamp(camera.scale * factor, MIN_FIT, MAX_ZOOM);
   var ratio = s / camera.scale;
-  return { scale: s, x: vw / 2 - (vw / 2 - camera.x) * ratio, y: vh / 2 - (vh / 2 - camera.y) * ratio };
+  var x = typeof ax === "number" ? ax : vw / 2, y = typeof ay === "number" ? ay : vh / 2;
+  return { scale: s, x: x - (x - camera.x) * ratio, y: y - (y - camera.y) * ratio };
+}
+
+/**
+ * Centre an off-screen node on the axes where it is cut off; otherwise the same camera.
+ * @param {{ rects: Record<string, Rect> }} layout @param {Camera} camera @param {string} nodeId
+ * @param {{ w: number, h: number }} viewport @returns {Camera}
+ */
+function panToShow(layout, camera, nodeId, viewport) {
+  var rect = layout.rects[nodeId];
+  if (!rect) return camera;
+  var at = toScreen(rect, camera);
+  var hiddenX = at.x < 0 || at.x + at.w > viewport.w, hiddenY = at.y < 0 || at.y + at.h > viewport.h;
+  if (!hiddenX && !hiddenY) return camera;
+  var s = camera.scale;
+  return {
+    scale: s,
+    x: hiddenX ? viewport.w / 2 - (rect.x + rect.w / 2) * s : camera.x,
+    y: hiddenY ? viewport.h / 2 - (rect.y + rect.h / 2) * s : camera.y
+  };
 }
 
 /** @param {Rect} rect @param {Camera} camera @returns {Rect} */
@@ -209,6 +229,7 @@ module.exports = {
   fitCamera: fitCamera,
   clampCamera: clampCamera,
   zoomCamera: zoomCamera,
+  panToShow: panToShow,
   toScreen: toScreen,
   connectorPath: connectorPath,
   dotGrid: dotGrid

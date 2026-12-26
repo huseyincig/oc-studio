@@ -12,7 +12,7 @@ var STACKED = { grow: 0, w: "full" };
  * @param {string} id
  * @param {string} label
  * @param {string} value
- * @param {{ active: boolean, warning: boolean, help?: string }} look
+ * @param {{ active: boolean, warning: boolean, help?: string, percent?: number, overLimit?: boolean, multiSlot?: boolean }} look
  * @returns {any}
  */
 function tile(id, label, value, look) {
@@ -23,16 +23,34 @@ function tile(id, label, value, look) {
     ui.row({ key: key + "-value-row", gap: 4, align: "center", w: "full", minW: 0, clip: true }, [
       look.warning ? ui.icon("warning", { key: key + "-warning", size: 12, color: "status-warning" }) : null,
       teamCards.clippedText(key + "-value", value, { size: 15, weight: "semibold", mono: true, color: look.active || look.warning ? "text-strong" : "text-weak" })
-    ])
+    ]),
+    look.percent === undefined ? null : slotBar(key + "-bar", summary, look.percent, Boolean(look.overLimit), Boolean(look.multiSlot))
   ], { gap: 2, border: look.active || look.warning ? "accent" : "border-weak", label: summary, help: summary });
+}
+
+/** Share of job slots in use. Normal permitted usage stays accent; danger is reserved for active > limit. @param {string} key @param {string} label @param {number} percent @param {boolean} overLimit @param {boolean} multiSlot @returns {any} */
+function slotBar(key, label, percent, overLimit, multiSlot) {
+  var tone = overLimit ? "danger" : (multiSlot && percent >= 80 && percent < 100) ? "warning" : "accent";
+  if (typeof ui.progressBar === "function") {
+    return ui.progressBar({ key: key, value: percent, max: 100, tone: /** @type {any} */ (tone), w: "full", h: 4, minW: 0, label: label });
+  }
+  var fill = tone === "accent" ? "accent" : tone === "warning" ? "status-warning" : "status-danger";
+  return ui.row({ key: key, w: "full", h: 4, minW: 0, clip: true, radius: 2, fill: "surface-1", label: label }, [
+    ui.box({ key: key + "-fill", grow: percent, h: 4, minW: 0, fill: /** @type {any} */ (fill) }),
+    ui.box({ key: key + "-rest", grow: 100 - percent, h: 4, minW: 0 })
+  ]);
 }
 
 /** @param {any} host @param {string} id @param {string} fallback @param {{ active: number, limit: number | null }} pool @returns {any} */
 function poolTile(host, id, fallback, pool) {
   var limit = pool.limit === null ? "–" : pool.limit;
+  var overLimit = pool.limit !== null && pool.active > pool.limit;
   return tile(id, tr(host, "team.gate." + id, fallback), tr(host, "team.gate.usage", "{{active}} / {{limit}}", { active: pool.active, limit: limit }), {
     active: pool.active > 0,
-    warning: pool.limit !== null && pool.active > pool.limit
+    warning: overLimit,
+    overLimit: overLimit,
+    multiSlot: pool.limit !== null && pool.limit > 1,
+    percent: pool.limit !== null && pool.limit > 0 ? Math.min(100, Math.round((pool.active / pool.limit) * 100)) : undefined
   });
 }
 

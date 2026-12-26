@@ -190,7 +190,12 @@ export function resultTextOf(result: Record<string, unknown>): string {
  */
 export async function attachClaimReceipt(
   event: AfterExecuteEventLike,
-  opts: { ctx?: SessionWorkspaceContextLike; roles: Record<string, unknown> },
+  opts: {
+    ctx?: SessionWorkspaceContextLike;
+    roles: Record<string, unknown>;
+    effortState?: object;
+    workerId?: string;
+  },
 ): Promise<void> {
   try {
     const { input, result } = event;
@@ -208,6 +213,28 @@ export async function attachClaimReceipt(
     );
     if (!root) return;
     const verification = verifyClaims(root, claims);
+    const record = (opts.effortState as { recordActivity?: (sessionID: string, entry: Record<string, unknown>) => unknown } | undefined)?.recordActivity;
+    const declared = new Set(claims.declared);
+    const produced = verification.verified.filter((filePath) => declared.has(filePath));
+    if (typeof record === "function" && produced.length > 0 && event.sessionID) {
+      const timestamp = new Date().toISOString();
+      for (const filePath of produced) {
+        const name = filePath.slice(filePath.lastIndexOf("/") + 1) || filePath;
+        try {
+          record.call(opts.effortState, event.sessionID, {
+            kind: "export",
+            label: `Produced ${name}`,
+            roleId: agent,
+            ...(opts.workerId ? { workerId: opts.workerId } : {}),
+            path: filePath,
+            status: "completed",
+            timestamp,
+          });
+        } catch {
+          // Recording produced-file activity is best-effort only.
+        }
+      }
+    }
     const receipt = formatReceipt(verification);
     if (!receipt) return;
 

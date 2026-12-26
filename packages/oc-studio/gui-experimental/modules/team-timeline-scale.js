@@ -143,7 +143,59 @@ function clusterMarkers(markers) {
   return out;
 }
 
+/**
+ * View with the range centred on about 80% of the track.
+ * @param {any} model @param {number} from @param {number} to @param {number} trackW @returns {{ zoom: number, start: number }}
+ */
+function zoomToSpan(model, from, to, trackW) {
+  var once = createMapping(model, trackW, { zoom: 1, start: 0 });
+  var twice = createMapping(model, trackW, { zoom: 2, start: 0 });
+  // Width grows linearly with zoom; idle breaks keep their fixed width.
+  var one = once.x(to) - once.x(from);
+  var grow = twice.x(to) - twice.x(from) - one;
+  var zoom = grow > 0 ? (trackW * 0.8 - (one - grow)) / grow : MAX_ZOOM;
+  zoom = Math.max(1, Math.min(MAX_ZOOM, zoom));
+  var map = createMapping(model, trackW, { zoom: zoom, start: 0 });
+  var spare = map.x(model.max) - trackW;
+  if (!(zoom > 1 && spare > 0)) return { zoom: zoom, start: 0 };
+  var offset = (map.x(from) + map.x(to)) / 2 - trackW / 2;
+  return normalizeView({ zoom: zoom, start: (Math.max(0, Math.min(spare, offset)) / spare) * (1 - 1 / zoom) });
+}
+
+/** A marker or a zero-length open span has no reported extent. @param {any} item @returns {boolean} */
+function hasExtent(item) { return item.shape !== "marker" && item.end > item.start; }
+
+/** @param {any[]} items @returns {number} most spans running at one moment */
+function peakConcurrency(items) {
+  /** @type {number[][]} */
+  var edges = [];
+  items.filter(hasExtent).forEach(function (item) { edges.push([item.start, 1], [item.end, -1]); });
+  edges.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+  var running = 0, peak = 0;
+  edges.forEach(function (edge) {
+    running += edge[1];
+    peak = Math.max(peak, running);
+  });
+  return peak;
+}
+
+/**
+ * The span that outlasted concurrent work. Null when any extent is unknown.
+ * @param {any[]} items @returns {{ span: any, durationMs: number } | null}
+ */
+function tailAlone(items) {
+  if (items.length < 2 || !items.every(hasExtent)) return null;
+  var sorted = items.slice().sort(function (a, b) { return b.end - a.end; });
+  var last = sorted[0], previous = sorted[1].end;
+  var durationMs = last.end - previous;
+  return previous > last.start && durationMs > 0 ? { span: last.span, durationMs: durationMs } : null;
+}
+
 module.exports = {
+  zoomToSpan: zoomToSpan,
+  hasExtent: hasExtent,
+  peakConcurrency: peakConcurrency,
+  tailAlone: tailAlone,
   MAX_ZOOM: MAX_ZOOM,
   buildTimeline: buildTimeline,
   normalizeView: normalizeView,

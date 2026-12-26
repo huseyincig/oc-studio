@@ -15,6 +15,41 @@ var ROLES = [
 ];
 var DIRECTOR_ALIASES = ["creativedirector", "director"];
 
+var MAX_RUNS = 8;
+
+/** @param {any[]} runs @returns {any[]} newest attempts first */
+function runSummaries(runs) {
+  /** @param {any} run @returns {number} */
+  function time(run) { return teamCards.parseTimestamp(run.startedAt || run.updatedAt || run.endedAt) || 0; }
+  return runs.slice().sort(function (a, b) { return time(b) - time(a); }).slice(0, MAX_RUNS).map(function (/** @type {any} */ run) {
+    return {
+      id: run.id, status: run.status, phase: run.phase, startedAt: run.startedAt, endedAt: run.endedAt,
+      durationMs: teamCards.durationFor(run), failureClass: run.failureClass
+    };
+  });
+}
+
+/**
+ * The node with all its ancestors and descendants along recorded edges.
+ * @param {Array<{ from: string, to: string }>} edges @param {string} key @returns {Record<string, boolean>}
+ */
+function relatedNodeIds(edges, key) {
+  /** @type {Record<string, boolean>} */
+  var related = Object.create(null);
+  related[key] = true;
+  /** @param {string} at @param {"from" | "to"} near @param {"from" | "to"} far */
+  function walk(at, near, far) {
+    edges.forEach(function (edge) {
+      if (edge[near] !== at || related[edge[far]]) return;
+      related[edge[far]] = true;
+      walk(edge[far], near, far);
+    });
+  }
+  walk(key, "to", "from");
+  walk(key, "from", "to");
+  return related;
+}
+
 /** @param {any} value @returns {string} */
 function normRole(value) { return String(value || "").trim().toLowerCase().replace(/[\s_-]+/g, ""); }
 
@@ -120,6 +155,8 @@ function buildRunGraph(host, state, sessionId) {
     });
     node.statusLabel = statusLabel(host, node.phase);
     node.attemptCount = runs.length;
+    node.runs = runSummaries(runs);
+    node.runIds = runs.map(function (/** @type {any} */ run) { return run.id; });
     node.runningCount = runs.filter(function (/** @type {any} */ run) { return run.phase === "running"; }).length;
     nodes.push(node);
   }
@@ -172,4 +209,4 @@ function buildRunGraph(host, state, sessionId) {
   };
 }
 
-module.exports = { buildRunGraph: buildRunGraph };
+module.exports = { buildRunGraph: buildRunGraph, relatedNodeIds: relatedNodeIds };
