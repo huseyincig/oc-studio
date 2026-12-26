@@ -1,6 +1,6 @@
 import { isEffortTier } from "./config.js";
 import { coolRolePrimary, selectRoleModel } from "./model-fallback.js";
-import { assertIdeationModelFree, assertNotDirectSeatCall, assertSeatTool, filterSeatTools, readSeatRequest, resolveSeatTarget, seatPrompt, seatTracking, } from "./creative-lab-seat.js";
+import { assertIdeationModelFree, assertNotDirectSeatCall, assertSeatTool, attachCouncilIdNotice, councilIdOfCall, filterSeatTools, readSeatRequest, resolveSeatTarget, seatPrompt, seatTracking, } from "./creative-lab-seat.js";
 import { formatModelRef } from "./variants.js";
 import { activeWorkerCount, attachDelegatedChild, callerRoleOf, releaseDelegatedWorker, trackDelegatedWorker, } from "./delegation-workers.js";
 import { classifyFailure } from "./failure-classifier.js";
@@ -376,8 +376,10 @@ export function createAfterExecuteHook(options) {
         if (event.tool !== DELEGATE_TOOL_NAME && event.tool !== SUBAGENT_TOOL_NAME)
             return;
         const backgroundChild = backgroundChildOf(event);
+        const councilId = councilIdOfCall(effortState, event);
         if (backgroundChild) {
             attachDelegatedChild(effortState, event, backgroundChild, options.onWorkerChange);
+            attachCouncilIdNotice(event, councilId);
             return;
         }
         const failure = event.status === "error" ? classifyFailure(event.error ?? event.result) : undefined;
@@ -387,6 +389,7 @@ export function createAfterExecuteHook(options) {
         const resultExcerpt = !failure && isRecord(event.result) && !isUnfinished(event.result)
             ? resultExcerptOf(resultTextOf(event.result))
             : undefined;
+        attachCouncilIdNotice(event, councilId);
         releaseDelegatedWorker(effortState, event, {
             ...(resultExcerpt ? { resultExcerpt } : {}),
             ...(options.onWorkerChange ? { onWorkerChange: options.onWorkerChange } : {}),

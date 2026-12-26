@@ -85,6 +85,7 @@ export function trackDelegatedWorker(
     ...(tracking.model ? { model: tracking.model } : {}),
     ...(tracking.effort ? { effort: tracking.effort } : {}),
     ...(tracking.seatRound ? { seatRound: tracking.seatRound } : {}),
+    ...(tracking.councilId ? { councilId: tracking.councilId } : {}),
   };
   const list = tracker.bySession.get(sessionID) ?? [];
   if (callID) {
@@ -138,6 +139,14 @@ export function trackDelegatedWorker(
 export function runningSeatModels(effortState: object, sessionID: string, round: string): string[] {
   const list = trackers.get(effortState)?.bySession.get(sessionID) ?? [];
   return list.flatMap((entry) => (entry.seatRound === round && entry.model ? [entry.model] : []));
+}
+
+/** The one round shared by every running, not yet bound worker of the seat `agent`. */
+export function pendingUnboundSeatRound(effortState: object, agent: string): string | undefined {
+  const entries = [...(trackers.get(effortState)?.bySession.values() ?? [])].flat();
+  const unbound = entries.filter((e) => e.agent === agent && !(e.childSessionID ?? detailOf(effortState, e)?.childSessionID));
+  const rounds = new Set(unbound.flatMap((entry) => entry.seatRound ?? []));
+  return rounds.size === 1 ? [...rounds][0] : undefined;
 }
 
 /** Running workers of one role in every session; a child tracked twice counts once. */

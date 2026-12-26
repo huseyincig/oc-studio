@@ -133,11 +133,6 @@ export function buildCreativeLabMeetings(input: {
         (council.projectId === undefined || council.projectId === decision.projectId) &&
         decision.updatedAt >= council.startedAt,
     );
-  // An unknown or stale marker is dropped, so the document pairs like an unmarked one.
-  for (const document of documents) {
-    if (!namedOwner(document)) delete document.councilId;
-  }
-
   // A document naming its council goes there; `concepts.md` outranks older archived revisions.
   for (const document of documents) {
     const { updatedAt } = document.decision;
@@ -166,7 +161,7 @@ export function buildCreativeLabMeetings(input: {
   }
   // A rewritten `concepts.md` may revise a snapshot; archives only fill empty meetings.
   for (const document of documents) {
-    // A document naming a council is never paired with another one by time.
+    // A document naming a council, even an unknown or foreign one, is never paired by time.
     if (used.has(document) || document.councilId) continue;
     const isCurrent = current.includes(document);
     const owner = ownerOf(document.decision, meetings, decisions, ({ council, decision, named }) => {

@@ -1,5 +1,5 @@
 import type { OcStudioConfig, VariantsByEffort } from "./config.js";
-import type { BeforeExecuteEventLike, BeforeExecuteHookOptions, ContextHookEventLike } from "./delegation.js";
+import type { AfterExecuteEventLike, BeforeExecuteEventLike, BeforeExecuteHookOptions, ContextHookEventLike } from "./delegation.js";
 import type { ModelRefParts } from "./delegation-models.js";
 import type { AgentEditorLike, ResolvedPrompts } from "./roles.js";
 import type { ModelInfoLike } from "./variants.js";
@@ -36,6 +36,10 @@ export declare function resolveSeatTarget(seat: SeatRequest, options: Pick<Befor
 export declare function assertIdeationModelFree(seat: SeatRequest, effortState: object, sessionID: string, modelRef: string | undefined): void;
 /** Prefixes the assignment. The header never names a model or another seat. */
 export declare function seatPrompt(seat: SeatRequest, prompt: string): string;
+/** Council of a seat call; read it before the worker is released. */
+export declare function councilIdOfCall(effortState: object, event: AfterExecuteEventLike): string | undefined;
+/** Tells the chair which council id to stamp on its decision document. */
+export declare function attachCouncilIdNotice(event: AfterExecuteEventLike, councilId: string | undefined): void;
 /** Worker telemetry fields for a seat; assigns its council, so call it where the seat is tracked. */
 export declare function seatTracking(seat: SeatRequest | undefined, effortState: object, sessionID: string, modelRef: string | undefined, prompt: string): {};
 //# sourceMappingURL=creative-lab-seat.d.ts.map

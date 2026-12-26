@@ -311,7 +311,6 @@ describe("meeting identity", () => {
   });
 
   it.each([
-    ["unknown", "<!-- oc-council: council-fake -->\n"],
     ["fenced", "```\n<!-- oc-council: council-fake -->\n```\n"],
     ["quoted", "Write `<!-- oc-council: council-fake -->` on top.\n"],
     ["body", "a\nb\nc\nd\n<!-- oc-council: council-fake -->\n"],
@@ -324,7 +323,7 @@ describe("meeting identity", () => {
     expect(meetings(root, state)[0]?.decision?.path).toBe(DOC);
   });
 
-  it("ignores a marker naming a council that started after the document was written", () => {
+  it("attributes no council when the marker names one that started after the document", () => {
     const state = new EffortStateManager();
     const first = launch(state, "a/x", inAlpha);
     first.end(1);
@@ -332,7 +331,8 @@ describe("meeting identity", () => {
     second.end(21);
     const marker = `<!-- oc-council: ${second.councilId} -->\n`;
     const { root } = workspace({ [DOC]: [doc("Card A", marker), 10] }, ["alpha"]);
-    expect(meetings(root, state).find((meeting) => meeting.decision)?.id).toBe(first.councilId);
+    const attributed = meetings(root, state).filter((meeting) => meeting.decision);
+    expect(attributed.map((meeting) => meeting.id)).toEqual([`doc:${DOC}`]);
   });
 });
 

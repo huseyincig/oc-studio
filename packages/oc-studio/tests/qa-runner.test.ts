@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runBounded } from "../src/qa/qa-exec.js";
 import type { QaExecResult } from "../src/qa/qa-exec.js";
 import { hashFile } from "../src/qa/qa-hash.js";
+import { imageDecodeArgs } from "../src/qa/qa-media.js";
 import { runQaCheck } from "../src/qa/qa-runner.js";
 
 let root: string;
@@ -52,7 +53,7 @@ describe("argv and path safety", () => {
       expect(call.args).toContain(`file:${join(root, "a b.mp4")}`);
       expect(call.args[call.args.indexOf("-protocol_whitelist") + 1]).toBe("file,pipe");
       const formats = call.args[call.args.indexOf("-format_whitelist") + 1]!.split(",");
-      expect(formats).toContain("webp_anim");
+      expect(formats).toEqual(expect.arrayContaining(["apng", "webp_anim"]));
       for (const banned of ["concat", "hls", "dash"]) expect(formats).not.toContain(banned);
     }
     const decode = calls[1]!.args;
@@ -76,6 +77,15 @@ describe("argv and path safety", () => {
     expect(decode).not.toContain("-vf");
     expect(decode).not.toContain("-af");
     expect(result.findings).toEqual([]);
+  });
+
+  it.each([
+    ["gif", {}], ["apng", {}], ["webp_anim", {}], ["png_pipe", { nb_frames: "3" }],
+  ] as const)("decodes every frame of an animated image: %s %o", async (format_name, extra) => {
+    const stdout = JSON.stringify({ streams: [{ ...video, ...extra }], format: { format_name } });
+    const deps = fake({ stdout }, {}, [video]);
+    expect((await runQaCheck({ files: [put("a.png")] }, { workspaceRoot: root, ...deps })).status).toBe("pass");
+    expect(deps.calls[1]!.args).not.toContain("-frames:v");
   });
 
   it("blocks an image ffmpeg cannot decode, with probe limits", async () => {
@@ -377,12 +387,7 @@ describe("abort and bounded execution", () => {
 });
 
 const installed = ["ffmpeg", "ffprobe"].every((name) => {
-  try {
-    execFileSync(name, ["-version"], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
+  try { return Boolean(execFileSync(name, ["-version"])); } catch { return false; }
 });
 
 describe.skipIf(!installed)("real ffmpeg/ffprobe smoke", () => {
@@ -397,15 +402,17 @@ describe.skipIf(!installed)("real ffmpeg/ffprobe smoke", () => {
   const picture = ["-f", "lavfi", "-i", "testsrc=s=320x240:r=10:d=1"];
   const tone = ["-f", "lavfi", "-i", "sine=d=1"];
   const still = [...picture, "-frames:v", "1"];
+  const apng = [...picture, "-f", "apng"];
 
   it("accepts real media with the exact production flags", async () => {
     const made = ([
       ["a.mp4", [...picture, ...tone, "-shortest"]], ["a.mov", [...picture, ...tone, "-shortest"]],
       ["a.mkv", [...picture, ...tone, "-shortest"]], ["a.webm", [...picture, ...tone, "-shortest"]],
       ["a.mp3", tone], ["a.wav", tone], ["a.png", still], ["a.jpg", still], ["a.webp", still],
+      ["b.apng", apng], ["b.png", apng],
     ] as const).filter(([name, args]) => make(name, [...args])).map(([name]) => name);
     console.log(`qa smoke media: ${made.join(" ")}`);
-    expect(made).toEqual(expect.arrayContaining(["a.mp4", "a.wav", "a.png", "a.jpg"]));
+    expect(made).toEqual(expect.arrayContaining(["a.mp4", "a.wav", "a.png", "a.jpg", "b.apng", "b.png"]));
     const result = await runQaCheck({ files: made }, { workspaceRoot: root });
     expect(result.findings).toEqual([]);
     expect(result.status).toBe("pass");
@@ -451,6 +458,19 @@ describe.skipIf(!installed)("real ffmpeg/ffprobe smoke", () => {
     expect(result.status).toBe("fail");
   }, 60_000);
 
+  it.each(["indexOf", "lastIndexOf"] as const)("fails an APNG with a corrupt later frame (%s fdAT)", async (find) => {
+    expect(make("bad.apng", ["-f", "lavfi", "-i", "testsrc=s=320x240:r=10:d=5", "-f", "apng"])).toBe(true);
+    const bytes = readFileSync(join(root, "bad.apng"));
+    const at = bytes[find]("fdAT");
+    expect(at).toBeGreaterThan(0);
+    bytes.fill(0xff, at + 8, at + 4 + bytes.readUInt32BE(at - 4)); // keeps the fdAT sequence number
+    writeFileSync(join(root, "bad.apng"), bytes);
+    // FFmpeg reads ahead past the first frame, so only a late corruption proves a one-frame decode misses it.
+    if (find === "lastIndexOf") execFileSync("ffmpeg", imageDecodeArgs(join(root, "bad.apng")), { stdio: "pipe" });
+    const result = await runQaCheck({ files: ["bad.apng"] }, { workspaceRoot: root });
+    expect(result.findings.map((f) => [f.code, f.severity])).toEqual([["decode-failed", "blocker"]]);
+  }, 60_000);
+
   it("fails a truncated JPEG that still probes cleanly", async () => {
     expect(make("cut.jpg", still)).toBe(true);
     const bytes = readFileSync(join(root, "cut.jpg"));
@@ -472,8 +492,7 @@ describe.skipIf(!installed)("real ffmpeg/ffprobe smoke", () => {
     expect(make("part.wav", tone)).toBe(true);
     put("concat.mp4", "ffconcat version 1.0\nfile 'part.wav'\n");
     put("hls.mp4", "#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\npart.wav\n#EXT-X-ENDLIST\n");
-    expect(existsSync(join(root, "part.wav"))).toBe(true);
-    mkdirSync(join(root, "unused"));
+    expect(existsSync(join(root, "part.wav"))).toBe(true); mkdirSync(join(root, "unused"));
     const result = await runQaCheck({ files: ["concat.mp4", "hls.mp4"] }, { workspaceRoot: root });
     expect(result.status).toBe("fail");
     expect(result.findings.map((f) => f.code)).toEqual(["unreadable", "unreadable"]);

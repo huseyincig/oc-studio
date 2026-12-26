@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from "node:fs";
 import { dirname, isAbsolute, join, posix, relative, sep } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { extractClaimedPaths } from "./delegation-receipt.js";
 import { realpathOrUndefined } from "./path-containment.js";
 import { UNSAFE_CHARS } from "./result-excerpt.js";
 import { classifyAssetPath } from "./workspace-assets.js";
 const MAX_READ_BYTES = 32 * 1024;
+const MAX_HASH_BYTES = 4 * 1024 * 1024;
 const MAX_EXCERPT_CHARS = 4_000;
 const MAX_TITLE_CHARS = 160;
 const MAX_MEDIA_PATHS = 6;
@@ -30,6 +32,38 @@ function containedFileSize(rootReal, path) {
         return undefined;
     }
 }
+/** Hashes `head`, then the rest of `fd` in fixed-size chunks, normalized like the read text. */
+function hashDocument(fd, head, size) {
+    const hash = createHash("sha256");
+    const decoder = new StringDecoder("utf8");
+    let started = false;
+    let afterReturn = false;
+    const update = (decoded) => {
+        if (!decoded)
+            return;
+        let text = started ? decoded : decoded.replace(/^\uFEFF/, "");
+        started = true;
+        // A CRLF split between two chunks was already written as one newline.
+        if (afterReturn && text.startsWith("\n"))
+            text = text.slice(1);
+        afterReturn = decoded.endsWith("\r");
+        hash.update(text.replace(/\r\n?/g, "\n").replace(UNSAFE_CHARS, ""));
+    };
+    update(decoder.write(head));
+    let remaining = Math.min(size, MAX_HASH_BYTES) - head.length;
+    const chunk = Buffer.alloc(Math.max(0, Math.min(remaining, MAX_READ_BYTES)));
+    while (remaining > 0) {
+        const bytes = readSync(fd, chunk, 0, Math.min(chunk.length, remaining), null);
+        if (bytes <= 0)
+            break;
+        update(decoder.write(chunk.subarray(0, bytes)));
+        remaining -= bytes;
+    }
+    update(decoder.end());
+    if (size > MAX_HASH_BYTES)
+        hash.update(`:size=${size}`);
+    return hash.digest("hex");
+}
 function readDocument(rootReal, path) {
     if (containedFileSize(rootReal, path) === undefined)
         return undefined;
@@ -53,7 +87,8 @@ function readDocument(rootReal, path) {
         if (truncated)
             text = text.replace(/\uFFFD+$/, "");
         text = text.replace(/\r\n?/g, "\n").replace(UNSAFE_CHARS, "");
-        return { text, truncated, updatedAt: stat.mtime.toISOString() };
+        const contentHash = hashDocument(fd, buffer.subarray(0, offset), stat.size);
+        return { text, truncated, contentHash, updatedAt: stat.mtime.toISOString() };
     }
     catch {
         return undefined;
@@ -198,8 +233,7 @@ export function readDecisionRecord(rootReal, scope, path, projectId) {
         ...(document.truncated || source.length > MAX_EXCERPT_CHARS ? { truncated: true } : {}),
         ...(mediaPaths.length > 0 ? { mediaPaths } : {}),
     };
-    const contentHash = createHash("sha256").update(document.text).digest("hex");
     const councilId = councilIdOf(document.text);
-    return { decision, contentHash, ...(councilId ? { councilId } : {}) };
+    return { decision, contentHash: document.contentHash, ...(councilId ? { councilId } : {}) };
 }
 //# sourceMappingURL=creative-lab-record.js.map

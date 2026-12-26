@@ -17,6 +17,8 @@ import {
   assertIdeationModelFree,
   assertNotDirectSeatCall,
   assertSeatTool,
+  attachCouncilIdNotice,
+  councilIdOfCall,
   filterSeatTools,
   readSeatRequest,
   resolveSeatTarget,
@@ -461,8 +463,10 @@ export function createAfterExecuteHook(
     if (!event || typeof event !== "object") return;
     if (event.tool !== DELEGATE_TOOL_NAME && event.tool !== SUBAGENT_TOOL_NAME) return;
     const backgroundChild = backgroundChildOf(event);
+    const councilId = councilIdOfCall(effortState, event);
     if (backgroundChild) {
       attachDelegatedChild(effortState, event, backgroundChild, options.onWorkerChange);
+      attachCouncilIdNotice(event, councilId);
       return;
     }
     const failure =
@@ -473,6 +477,7 @@ export function createAfterExecuteHook(
       !failure && isRecord(event.result) && !isUnfinished(event.result)
         ? resultExcerptOf(resultTextOf(event.result))
         : undefined;
+    attachCouncilIdNotice(event, councilId);
     releaseDelegatedWorker(effortState, event, {
       ...(resultExcerpt ? { resultExcerpt } : {}),
       ...(options.onWorkerChange ? { onWorkerChange: options.onWorkerChange } : {}),

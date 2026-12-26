@@ -89,6 +89,7 @@ Submitters, models, lenses, and raw transcripts are withheld.
 ## 3. `projects/YYYY-MM-DD-slug/concepts.md`
 
 ```markdown
+<!-- oc-council: <councilId: the `Council ID` returned by oc_delegate> -->
 # Concept Frontier — <campaign slug>
 
 Brief: <compact brief link or summary> | Council mode: <Fast / Full> | Rounds used: <1 / 2>

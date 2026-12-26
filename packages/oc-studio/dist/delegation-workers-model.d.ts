@@ -54,6 +54,7 @@ export interface PendingWorker {
     model?: string;
     effort?: string;
     seatRound?: string;
+    councilId?: string;
 }
 export interface WorkerTracker {
     byCall: Map<string, PendingWorker>;

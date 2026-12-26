@@ -8,7 +8,7 @@ import type { QaExecOptions, QaExecResult } from "./qa-exec.js";
 import { QaOversizeError, hashFile } from "./qa-hash.js";
 import {
   PLAYLIST_PATTERN, blocker, decodeArgs, detectionFindings, expectationFindings,
-  imageDecodeArgs, mediaKindOf, parseProbe, probeArgs, warning,
+  imageDecodeArgs, isAnimatedImage, mediaKindOf, parseProbe, probeArgs, warning,
 } from "./qa-media.js";
 import type { QaCheckInput, QaExpect, QaFileResult, QaFinding, QaResult } from "./qa-types.js";
 
@@ -103,7 +103,7 @@ async function analyze(
   }
 
   const decode = image
-    ? await run("ffmpeg", imageDecodeArgs(realPath), PROBE_LIMITS)
+    ? await run("ffmpeg", imageDecodeArgs(realPath, isAnimatedImage(probe.stdout)), PROBE_LIMITS)
     : await run("ffmpeg", decodeArgs(realPath, Boolean(info.hasVideo), Boolean(info.hasAudio)), DECODE_LIMITS);
   if ("file" in decode) return { ...decode, findings: [...findings, ...decode.findings] };
   if (!decode.ok) {

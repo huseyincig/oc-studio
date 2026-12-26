@@ -5,11 +5,12 @@ export declare const mediaKindOf: (path: string) => QaMediaKind;
 export declare const probeArgs: (absPath: string) => string[];
 export declare function decodeArgs(absPath: string, hasVideo: boolean, hasAudio: boolean): string[];
 /**
- * Decodes one frame without detection filters; enough to expose a corrupt still.
+ * Decodes without detection filters: one frame is enough for a still, an animation needs all of them.
  * Warning level, because FFmpeg reports unsupported features only as warnings.
  */
-export declare const imageDecodeArgs: (absPath: string) => string[];
+export declare const imageDecodeArgs: (absPath: string, animated?: boolean) => string[];
 type StreamInfo = Pick<QaFileResult, "width" | "height" | "durationSec" | "hasVideo" | "hasAudio">;
+export declare function isAnimatedImage(stdout: string): boolean;
 /** Returns undefined when the probe output describes no streams. */
 export declare function parseProbe(stdout: string): StreamInfo | undefined;
 export declare const blocker: (asset: string, code: string, message: string) => QaFinding;

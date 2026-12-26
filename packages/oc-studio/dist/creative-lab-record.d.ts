@@ -2,7 +2,7 @@ import type { CreativeLabDecision } from "./rpc-creative-lab.js";
 /** A decision with the internal identity that never leaves the server. */
 export interface DecisionRecord {
     decision: CreativeLabDecision;
-    /** SHA-256 of the whole normalized document, within the read cap. */
+    /** SHA-256 of the whole normalized document; past the hash cap the size stands in for the rest. */
     contentHash: string;
     councilId?: string;
 }

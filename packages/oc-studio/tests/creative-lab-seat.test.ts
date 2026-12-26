@@ -175,6 +175,30 @@ describe("seat round skill", () => {
     await expect(load(hook, child, `oc-creative-${other}`)).rejects.toThrow(required);
   });
 
+  it.each([
+    ["ideation", "critique"],
+    ["critique", "ideation"],
+  ])("holds a not yet bound %s seat to its own skill, not the %s one", async (round, other) => {
+    const { hook } = makeHook();
+    await hook(seatEvent({ seatRound: round }));
+    const child = `round-unbound-${round}`;
+    await expect(load(hook, child, `oc-creative-${round}`)).resolves.toBeUndefined();
+    await expect(load(hook, child, `oc-creative-${other}`)).rejects.toThrow(
+      new RegExp(`only its round skill: oc-creative-${round}\\.$`),
+    );
+  });
+
+  it("does not guess or remember a round while unbound seats differ", async () => {
+    const { hook, effortState } = makeHook();
+    const ideation = seatEvent();
+    await hook(ideation);
+    await hook(seatEvent({ seatRound: "critique" }));
+    await expect(load(hook, "round-mixed", "oc-creative-ideation")).resolves.toBeUndefined();
+    await expect(load(hook, "round-mixed", "oc-creative-critique")).resolves.toBeUndefined();
+    releaseDelegatedWorker(effortState, ideation);
+    await expect(load(hook, "round-mixed", "oc-creative-ideation")).rejects.toThrow(/oc-creative-critique/);
+  });
+
   it("reads the round of a foreground seat bound only on its worker detail", async () => {
     const { hook, effortState } = makeHook();
     await hook(seatEvent({ seatRound: "critique" }));

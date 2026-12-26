@@ -4,7 +4,7 @@ import { findOnPath } from "../doctor/doctor-proc.js";
 import { resolveWorkspacePath } from "../path-containment.js";
 import { runBounded } from "./qa-exec.js";
 import { QaOversizeError, hashFile } from "./qa-hash.js";
-import { PLAYLIST_PATTERN, blocker, decodeArgs, detectionFindings, expectationFindings, imageDecodeArgs, mediaKindOf, parseProbe, probeArgs, warning, } from "./qa-media.js";
+import { PLAYLIST_PATTERN, blocker, decodeArgs, detectionFindings, expectationFindings, imageDecodeArgs, isAnimatedImage, mediaKindOf, parseProbe, probeArgs, warning, } from "./qa-media.js";
 const PROBE_LIMITS = { timeoutMs: 30_000, maxBytes: 1024 * 1024 };
 const DECODE_LIMITS = { timeoutMs: 600_000, maxBytes: 2 * 1024 * 1024 };
 const TOTAL_TIMEOUT_MS = 600_000;
@@ -80,7 +80,7 @@ async function analyze(target, file, expected, deps, deadline) {
         return skipped("too-large", "Image dimensions exceed the 64 MP safe decode limit; decode was skipped.");
     }
     const decode = image
-        ? await run("ffmpeg", imageDecodeArgs(realPath), PROBE_LIMITS)
+        ? await run("ffmpeg", imageDecodeArgs(realPath, isAnimatedImage(probe.stdout)), PROBE_LIMITS)
         : await run("ffmpeg", decodeArgs(realPath, Boolean(info.hasVideo), Boolean(info.hasAudio)), DECODE_LIMITS);
     if ("file" in decode)
         return { ...decode, findings: [...findings, ...decode.findings] };

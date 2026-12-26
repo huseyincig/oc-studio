@@ -98,6 +98,10 @@ seat labels/lenses/bare models, distinct-model count, and collapsed echo count. 
 visual mockups, name alternatives with matching clean stems (`concept-a.*`, `concept-b.*`) so
 they pair for comparison.
 
+**Council ID:** each seat result from `oc_delegate` ends with `Council ID: council-...`. Stamp
+`<!-- oc-council: <councilId> -->` on line 1 of `concepts.md`, so Creative Lab ties the document to
+this council and never to another session's. Copy the returned ID exactly; never invent one.
+
 **Durability:** before a new council in the same campaign overwrites
 `projects/YYYY-MM-DD-slug/concepts.md`, archive the existing `concepts.md` to
 `projects/YYYY-MM-DD-slug/concepts-YYYY-MM-DD-HHmmss.md` (add an optional `-2` suffix if two

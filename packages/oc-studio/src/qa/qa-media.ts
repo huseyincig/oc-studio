@@ -4,14 +4,14 @@ import type { QaExpect, QaFileResult, QaFinding, QaMediaKind } from "./qa-types.
 const KINDS: Record<string, QaMediaKind> = {
   mp4: "video", webm: "video", mov: "video", mkv: "video", avi: "video", m4v: "video", mpg: "video", mpeg: "video",
   mp3: "audio", wav: "audio", ogg: "audio", m4a: "audio", flac: "audio", aac: "audio", opus: "audio", aif: "audio", aiff: "audio",
-  png: "image", jpg: "image", jpeg: "image", webp: "image", gif: "image", bmp: "image", tif: "image", tiff: "image", avif: "image",
+  png: "image", jpg: "image", jpeg: "image", webp: "image", gif: "image", bmp: "image", tif: "image", tiff: "image", avif: "image", apng: "image",
 };
 
 export const PLAYLIST_PATTERN = /\.(?:m3u8?|concat|ffconcat|mpd|pls)$/i;
 
 /** Demuxers that read only the named file; playlist demuxers (concat, hls, dash) stay excluded. */
 const FORMATS = [
-  "mov", "matroska", "avi", "mpeg", "mp3", "wav", "ogg", "flac", "aac", "aiff", "gif",
+  "mov", "matroska", "avi", "mpeg", "mp3", "wav", "ogg", "flac", "aac", "aiff", "gif", "apng",
   "image2", "png_pipe", "jpeg_pipe", "webp_pipe", "webp_anim", "bmp_pipe", "tiff_pipe",
 ].join(",");
 
@@ -35,12 +35,12 @@ export function decodeArgs(absPath: string, hasVideo: boolean, hasAudio: boolean
 }
 
 /**
- * Decodes one frame without detection filters; enough to expose a corrupt still.
+ * Decodes without detection filters: one frame is enough for a still, an animation needs all of them.
  * Warning level, because FFmpeg reports unsupported features only as warnings.
  */
-export const imageDecodeArgs = (absPath: string): string[] => [
+export const imageDecodeArgs = (absPath: string, animated = false): string[] => [
   "-hide_banner", "-nostdin", "-nostats", "-xerror", "-v", "warning", "-err_detect", "explode",
-  ...inputArgs(absPath), "-frames:v", "1", "-f", "null", "-",
+  ...inputArgs(absPath), ...(animated ? [] : ["-frames:v", "1"]), "-sn", "-dn", "-f", "null", "-",
 ];
 
 type StreamInfo = Pick<QaFileResult, "width" | "height" | "durationSec" | "hasVideo" | "hasAudio">;
@@ -50,17 +50,30 @@ const positive = (value: unknown): number | undefined => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 };
 
-/** Returns undefined when the probe output describes no streams. */
-export function parseProbe(stdout: string): StreamInfo | undefined {
+const probeData = (stdout: string): { data: any; streams: any[]; video: any } => {
   let data: any;
   try {
     data = JSON.parse(stdout);
   } catch {
-    return undefined;
+    data = undefined;
   }
   const streams: any[] = Array.isArray(data?.streams) ? data.streams : [];
-  if (streams.length === 0) return undefined;
   const video = streams.find((stream) => stream?.codec_type === "video" && !stream.disposition?.attached_pic);
+  return { data, streams, video };
+};
+
+const ANIMATED_FORMATS = ["gif", "apng", "webp_anim"];
+
+export function isAnimatedImage(stdout: string): boolean {
+  const { data, video } = probeData(stdout);
+  const names = String(data?.format?.format_name ?? "").split(",");
+  return names.some((name) => ANIMATED_FORMATS.includes(name)) || Number(video?.nb_frames) > 1;
+}
+
+/** Returns undefined when the probe output describes no streams. */
+export function parseProbe(stdout: string): StreamInfo | undefined {
+  const { data, streams, video } = probeData(stdout);
+  if (streams.length === 0) return undefined;
   const rotation = video?.side_data_list?.find((entry: any) => entry?.rotation !== undefined)?.rotation ?? video?.tags?.rotate;
   const turned = Math.abs(Number(rotation) || 0) % 180 === 90;
   const width = positive(turned ? video?.height : video?.width);

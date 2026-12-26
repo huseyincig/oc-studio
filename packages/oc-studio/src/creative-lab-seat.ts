@@ -6,13 +6,21 @@ import { CREATIVE_LAB_SEAT_ID } from "./creative-lab-config.js";
 import { assignCouncil, hydrateCouncils } from "./creative-lab-council.js";
 import { bareModelKey, buildCouncilPool, usableCouncilPool } from "./creative-lab-models.js";
 import type {
+  AfterExecuteEventLike,
   BeforeExecuteEventLike,
   BeforeExecuteHookOptions,
   ContextHookEventLike,
 } from "./delegation.js";
 import { loadCatalogSafe, resolveModelRefParts, resolveTargetBase } from "./delegation-models.js";
 import type { ModelRefParts } from "./delegation-models.js";
-import { delegatingSessionOf, isTrackedChildOf, runningSeatModels } from "./delegation-workers.js";
+import { resultTextOf } from "./delegation-receipt.js";
+import { callIDOf, trackers } from "./delegation-workers-model.js";
+import {
+  delegatingSessionOf,
+  isTrackedChildOf,
+  pendingUnboundSeatRound,
+  runningSeatModels,
+} from "./delegation-workers.js";
 import { registerRoles } from "./roles.js";
 import { readSkillIds } from "./skill-scope.js";
 import type { AgentEditorLike, ResolvedPrompts } from "./roles.js";
@@ -126,7 +134,10 @@ function seatRoundOf(sessionID: string, effortState: object): SeatRound | undefi
   const parent = delegatingSessionOf(effortState, sessionID);
   const rows = parent ? [...(state.getWorkerDetails?.(parent) ?? []), ...(state.getWorkerHistory?.(parent) ?? [])] : [];
   const round = rows.find((row) => row.childSessionID === sessionID && row.seatRound)?.seatRound;
-  if (round !== "ideation" && round !== "critique") return seatRounds.get(sessionID);
+  if (round !== "ideation" && round !== "critique") {
+    // A just launched seat is not bound to its child yet; this guess is never cached.
+    return seatRounds.get(sessionID) ?? (pendingUnboundSeatRound(effortState, CREATIVE_LAB_SEAT_ID) as SeatRound | undefined);
+  }
   seatRounds.set(sessionID, round);
   if (seatRounds.size > MAX_SEAT_SESSIONS) seatRounds.delete(seatRounds.keys().next().value!);
   return round;
@@ -296,6 +307,24 @@ export function assertIdeationModelFree(
 export function seatPrompt(seat: SeatRequest, prompt: string): string {
   const lens = seat.lens ? ` Lens: ${seat.lens}` : "";
   return `[Council ${seat.round} seat] Load skill oc-creative-${seat.round}.${lens}\n\n${prompt}`;
+}
+
+/** Council of a seat call; read it before the worker is released. */
+export function councilIdOfCall(effortState: object, event: AfterExecuteEventLike): string | undefined {
+  const callID = callIDOf(event);
+  return callID ? trackers.get(effortState)?.byCall.get(`${event.sessionID}:${callID}`)?.councilId : undefined;
+}
+
+/** Tells the chair which council id to stamp on its decision document. */
+export function attachCouncilIdNotice(event: AfterExecuteEventLike, councilId: string | undefined): void {
+  const result = event.result as Record<string, unknown> | null | undefined;
+  if (!councilId || event.status === "error" || typeof result !== "object" || result === null) return;
+  const line = `Council ID: ${councilId} (stamp <!-- oc-council: ${councilId} --> on line 1 of concepts.md).`;
+  const content = Array.isArray(result.content)
+    ? [...result.content, { type: "text", text: line }]
+    : [resultTextOf(result), line].filter(Boolean).join("\n\n");
+  const metadata = result.metadata as Record<string, unknown> | undefined;
+  event.result = { ...result, content, metadata: { ...metadata, ocCouncilId: councilId } };
 }
 
 /** Worker telemetry fields for a seat; assigns its council, so call it where the seat is tracked. */
