@@ -33,6 +33,10 @@ function stemOf(path) {
   var name = helpers.baseName(path).toLowerCase().replace(/\.[^.]+$/, "");
   return name.split(/[-_. ]+/).filter(function (part) { return part && !NOISE.test(part); }).join("-");
 }
+/** @param {any} state @returns {string[]} */
+function listedPaths(state) {
+  return (state.assets || []).map(function (/** @type {any} */ item) { return projectScope.relativizePath(state, helpers.assetPathOf(item)); });
+}
 /** File-specific reports win; otherwise only generically named ones from the same project apply. @param {any} state @param {string} path @param {string} kind @returns {any[]} */
 function candidatesFor(state, path, kind) {
   var scope = projectScope.normalizeScope(state.activeProject);
@@ -41,6 +45,7 @@ function candidatesFor(state, path, kind) {
   var stem = path ? stemOf(path) : "", dir = path.slice(0, path.lastIndexOf("/") + 1);
   /** @type {any[]} */
   var found = [];
+  var listed = listedPaths(state);
   (Array.isArray(state.assets) ? state.assets : []).forEach(function (/** @type {any} */ item) {
     var rel = projectScope.relativizePath(state, helpers.assetPathOf(item));
     var category = rel ? categoryOf(rel) : "";
@@ -50,11 +55,14 @@ function candidatesFor(state, path, kind) {
     var wide = !path || (!own && PROJECT_WIDE_KINDS[category].indexOf(kind) >= 0 && (Boolean(project) || rel.indexOf(dir) === 0));
     if (path && categoryOf(path) && rel !== path) return;
     if (!exact && !wide) return;
-    found.push({ path: rel, category: category, wide: !exact, qa: item.qa, size: Number(item.sizeBytes) || 0, stamp: String(item.modifiedAt || "") + "|" + String(item.sizeBytes || "") });
+    // Annotated reports about other files rank last, so they cannot use up the MAX_TRIES reads first.
+    var files = item.qa && Array.isArray(item.qa.files) ? item.qa.files : [];
+    var rank = !path || !files.length ? 1 : qaStatus.coversPath(files.map(function (/** @type {any} */ file) { return file && file.path; }), path, rel, listed) ? 0 : 2;
+    found.push({ path: rel, category: category, wide: !exact, rank: rank, qa: item.qa, size: Number(item.sizeBytes) || 0, stamp: String(item.modifiedAt || "") + "|" + String(item.sizeBytes || "") });
   });
   /** Raw measurements rank below the summarized report. @param {any} entry @returns {number} */
   function raw(entry) { return Number(/measure/i.test(helpers.baseName(entry.path))); }
-  return found.sort(function (a, b) { return Number(a.wide) - Number(b.wide) || raw(a) - raw(b) || b.stamp.localeCompare(a.stamp) || a.path.localeCompare(b.path); });
+  return found.sort(function (a, b) { return Number(a.wide) - Number(b.wide) || (a.wide ? a.rank - b.rank : 0) || raw(a) - raw(b) || b.stamp.localeCompare(a.stamp) || a.path.localeCompare(b.path); });
 }
 /** Report JSON is untrusted: never coerce it. @param {any} value @returns {string} */
 function str(value) { return typeof value === "string" ? value : ""; }
@@ -206,7 +214,7 @@ function renderAnalysis(host, sessionId, path) {
       if (result.pending) return;
       // A project-wide report that lists what it checked says nothing about other files.
       var checked = matches[i].wide && path && result.data && Array.isArray(result.data.checked) ? result.data.checked : null;
-      if (checked && !qaStatus.coversPath(checked, path, matches[i].path, (host.state.assets || []).map(function (/** @type {any} */ item) { return projectScope.relativizePath(host.state, helpers.assetPathOf(item)); }))) continue;
+      if (checked && !qaStatus.coversPath(checked, path, matches[i].path, listedPaths(host.state))) continue;
       var proof = category === "qa" ? qaStatus.proofStatus(matches[i].qa, path, matches[i].path) : "";
       var summary = result.tooLarge ? { badges: proof === "stale" ? [{ text: tr(host, "preview.analysis.stale", "Outdated"), variant: "warning" }] : [], lines: [tr(host, "preview.analysis.tooLarge", "Report is too large to summarize here.")], more: 0 } : result.data ? describe(host, category, result.data, proof) : null;
       if (summary) { summary.stale = proof === "stale"; sections.push(section(host, sessionId, matches[i], summary)); return; }

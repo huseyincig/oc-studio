@@ -98,6 +98,11 @@ Map dependencies before starting:
   assignments to the same specialist type) within the session's injected `[Hardware budget]`,
   giving each concurrent assignment a disjoint source/output subfolder so siblings never
   overwrite; serialize only true dependencies or single-instance live-bridge tools.
+- **Pipelined review (no barrier):** start the pre-delivery review on each deliverable as soon
+  as it finishes, in parallel with remaining production, rather than waiting for the slowest
+  sibling; isolate each report at `projects/YYYY-MM-DD-slug/qa/<deliverable>/qa-report.json`,
+  route revisions to the producing session right away, and finish with a brief
+  cross-deliverable coherence check (palette, type, message, CTA).
 
 For every handoff, pass a self-contained package: objective, audience, key message, tone, exact
 format and dimensions, supplied assets, references, and the deliverable expected back. Avoid

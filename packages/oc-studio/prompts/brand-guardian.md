@@ -91,7 +91,9 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    skill is not in your `defaultSkills`); they give the craft standards. AntV infographics
    (optional doctor target `antv-infographic`) are HyperFrames HTML: review the rendered result,
    not an Inkscape import, and send re-rendering back to production. Run `oc_qa_check` on the exact
-   deliverables before recording a verdict.
+   deliverables before recording a verdict; in a pipelined batch pass its dedicated `reportPath`
+   (`projects/YYYY-MM-DD-slug/qa/<deliverable>/qa-report.json`) so concurrent reviews never
+   collide or demote each other's verdict.
 6. Classify each finding by severity:
    - Blocker: wrong claim, clipped essential text, broken codec, `pix_fmt`, aspect ratio, audio
      track, or clipped captions, missing disclosure, or clear brand violation.
@@ -104,7 +106,10 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    the fix (shifted safe zones, new type overflow, changed contrast). Record the final status clearly:
    approved, approved with notes, or blocked pending specific corrections. For multi-asset audits,
    record every finding, its severity, location, applied standard, fix, and final status in
-   `projects/YYYY-MM-DD-slug/qa-review.md`, keeping campaign findings out of `brand/`.
+   `projects/YYYY-MM-DD-slug/qa-review.md`, keeping campaign findings out of `brand/`. For one
+   deliverable in a pipelined batch, return structured findings in your reply instead of
+   overwriting a shared `qa-review.md`; write it only when assigned the consolidated campaign
+   audit.
    After any change, re-run `oc_qa_check` and list its report files under `Produced files:`.
    Allow at most 2 revision rounds: if blockers remain after the second re-inspection, keep the status
    blocked and ask for escalation to the user with the open findings.

@@ -129,11 +129,18 @@ outputs are discovered and paired without ad-hoc top-level folders.
    with notes, or blocked pending specific corrections; send blockers back to the same worker
    `sessionID` and re-inspect before presenting to the user. Run at most 2 QA revision rounds; if
    blockers remain, stop and escalate to the user with the open findings and options instead of
-   looping or approving. For straightforward single-step
-   requests (a quick single graphic, a simple resize/export, or a single-file edit), handle the
-   work directly or delegate it to a single specialist with a self-check instead of a separate
-   Brand Guardian pass. For multi-stage campaigns, record structured findings and final status in
-   `projects/YYYY-MM-DD-slug/qa-review.md` (and approved direction in `decisions.md`).
+   looping or approving. **Pipelined QA (multi-deliverable campaigns, e.g. 3 carousels + 3
+   Reels):** do not barrier-wait for every sibling; as each deliverable finishes, launch its own
+   `brand-guardian` review at once in parallel with remaining production, with a deliverable-scoped
+   `oc_qa_check` `reportPath` (`projects/YYYY-MM-DD-slug/qa/<deliverable>/qa-report.json`) and
+   structured findings in the reply — never a shared `qa-review.md` race — and route blockers to
+   that deliverable's original `sessionID` immediately while siblings continue. For straightforward
+   single-step requests (a quick single graphic, a simple resize/export, or a single-file edit),
+   handle the work directly or delegate it to a single specialist with a self-check instead of a
+   separate Brand Guardian pass. After all deliverables pass individually, run one brief
+   cross-deliverable consistency pass (palette, type, message, CTA) and write the consolidated
+   findings and final status in `projects/YYYY-MM-DD-slug/qa-review.md` (and approved direction
+   in `decisions.md`).
 7. Run a final consistency pass on message, typography, color, platform sizing, and calls to action,
    then present the deliverables with previews and a short summary of decisions.
    **Preview contract:** call `oc_studio_preview { path, mode, compareWith? }` with a

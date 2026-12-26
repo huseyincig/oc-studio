@@ -238,6 +238,28 @@ describe("Preview companion analysis", () => {
     expect(tree.children.map((n: any) => n.props.key)).toEqual(["preview-analysis-qa", "preview-analysis-ocr", "preview-analysis-diff"]);
   });
 
+  it("finds the oldest deliverable's own report among more per-deliverable reports than the read limit", async () => {
+    const ids = ["c1", "c2", "c3", "r1", "r2", "r3"];
+    const exportOf = (id: string) => `projects/p1/exports/${id}.png`;
+    const reportOf = (id: string) => `projects/p1/qa/${id}/qa-report.json`;
+    const files = Object.fromEntries(ids.map((id) => [reportOf(id), { pass: false, checked: [`exports/${id}.png`], findings: [`${id} logo too small`] }]));
+    const assets = [
+      ...ids.map((id) => asset(exportOf(id))),
+      ...ids.map((id, index) => asset(reportOf(id), {
+        modifiedAt: `2026-12-2${index + 1}T00:00:00Z`,
+        qa: { hashStatus: "verified", stale: false, files: [{ path: exportOf(id), hashStatus: "match" }] },
+      })),
+    ];
+    const env = makeEnv({ assets }, files);
+    const mod = env.load("modules/preview-analysis.js");
+    const render = () => mod.renderAnalysis(env.host, "s1", exportOf("c1"));
+    render();
+    await flush();
+    const text = textsOf(render());
+    for (const part of ["QA report", "Fail", "Hashes match", "c1 logo too small"]) expect(text).toContain(part);
+    expect(env.reads).toEqual([reportOf("c1")]);
+  });
+
   it("renders crafted JSON with hostile coercion hooks without throwing", async () => {
     const hostile = { toString: 0, valueOf: 0 };
     const env = await summarize("projects/p1/exports/hero.png", {

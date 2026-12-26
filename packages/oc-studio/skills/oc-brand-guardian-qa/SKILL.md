@@ -167,6 +167,13 @@ strings:
 - `ocr-report.json`: `text` (detected), `expected`, and `verified` (visual confirmation).
 - `diff-report.json`: `pass` only when judged, compared files, timestamps, and `warnings`.
 
+**Concurrent per-deliverable reviews:** when deliverables are checked in parallel, pass a
+dedicated `reportPath` per deliverable (`projects/YYYY-MM-DD-slug/qa/<deliverable>/qa-report.json`)
+to `oc_qa_check` so sibling checks never collide or demote an already-approved deliverable's
+verdict; return structured findings in the reply instead of overwriting a shared file. Keep the
+consolidated `projects/YYYY-MM-DD-slug/qa-review.md` single-owner — write it only for the final
+consolidated audit.
+
 ## 3. Classify findings by severity
 
 - **Blocker:** incorrect claim, clipped or unreadable essential text, wrong aspect ratio, broken
