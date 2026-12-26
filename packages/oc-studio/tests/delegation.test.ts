@@ -20,7 +20,13 @@ import type {
   DelegationContextLike,
   ToolEditorLike,
 } from "../src/delegation.js";
-import { registerCommands } from "../src/commands.js";
+import {
+  OC_EFFORT_COMMAND_DESCRIPTION,
+  OC_EFFORT_COMMAND_NAME,
+  parseEffortCommandArg,
+  registerCommands,
+} from "../src/commands.js";
+import { OC_CLIENT_INIT_TOOL_NAME } from "../src/client-workspace-tool.js";
 import type { CommandContextLike, CommandDefinitionLike, CommandEditorLike } from "../src/commands.js";
 import type { ModelInfoLike } from "../src/variants.js";
 import plugin from "../src/index.js";
@@ -280,8 +286,12 @@ function makeCommands() {
   const effortState = new EffortStateManager();
   const stateChanges: string[] = [];
   const switchCalls: Array<{ sessionID: string; model: unknown }> = [];
+  const turns: Array<{ sessionID: string; text: string; description?: string; resume?: boolean }> = [];
   const ctx: CommandContextLike = {
     session: {
+      synthetic: async (input: { sessionID: string; text: string }) => {
+        turns.push(input);
+      },
       get: async () => ({ model: { providerID: "openai", id: "gpt-test" } }),
       switchModel: async (input) => {
         switchCalls.push(input);
@@ -297,44 +307,142 @@ function makeCommands() {
       stateChanges.push(sessionID);
     },
   });
-  return { editor, effortState, stateChanges, switchCalls, names };
+  return { editor, effortState, stateChanges, switchCalls, turns, names };
 }
 
-describe("effort slash commands", () => {
-  it("registers /oc-low, /oc-balanced, /oc-deep, and /oc-auto", () => {
+describe("/oc-effort slash command", () => {
+  const run = (setup: ReturnType<typeof makeCommands>, text?: string) =>
+    setup.editor.defs.get("oc-effort")!.execute({ sessionID: "s1", ...(text === undefined ? {} : { prompt: { text } }) });
+
+  it("registers a single /oc-effort command with a bracket-free description", () => {
     const { editor, names } = makeCommands();
-    expect(names).toEqual(["oc-low", "oc-balanced", "oc-deep", "oc-auto"]);
-    expect([...editor.defs.keys()]).toEqual(names);
+    expect(names).toEqual(["oc-effort"]);
+    expect([...editor.defs.keys()]).toEqual(["oc-effort"]);
+    expect(OC_EFFORT_COMMAND_NAME).toBe("oc-effort");
+    expect(OC_EFFORT_COMMAND_DESCRIPTION).toContain("Example: /oc-effort low");
+    expect(OC_EFFORT_COMMAND_DESCRIPTION).not.toMatch(/[<>\[\]]/);
   });
 
-  it("execute pins the mode, switches to the verified variant, and notifies state change", async () => {
-    const cases: Array<[string, string, string]> = [["oc-low", "low", "low"], ["oc-balanced", "balanced", "medium"], ["oc-deep", "deep", "xhigh"]];
-    for (const [name, mode, variant] of cases) {
+  it("parses the first token case-insensitively", () => {
+    expect(parseEffortCommandArg("  DEEP please ")).toBe("deep");
+    expect(parseEffortCommandArg("Balanced")).toBe("balanced");
+    expect(parseEffortCommandArg("\nauto")).toBe("auto");
+    for (const text of [undefined, "", "   ", "turbo", "low,deep"]) expect(parseEffortCommandArg(text)).toBeUndefined();
+  });
+
+  it("pins the mode, switches to the verified variant, and spends no extra turn", async () => {
+    const cases: Array<[string, string, string]> = [["low", "low", "low"], ["balanced", "balanced", "medium"], ["  DeEp  ", "deep", "xhigh"]];
+    for (const [text, mode, variant] of cases) {
       const setup = makeCommands();
-      await setup.editor.defs.get(name)!.execute({ sessionID: "s1" });
+      await run(setup, text);
       expect(setup.effortState.getEffortSync("s1")).toBe(mode);
-      expect(setup.switchCalls).toEqual([
-        {
-          sessionID: "s1",
-          model: { id: "gpt-test", providerID: "openai", variant },
-        },
-      ]);
+      expect(setup.switchCalls).toEqual([{ sessionID: "s1", model: { id: "gpt-test", providerID: "openai", variant } }]);
       expect(setup.stateChanges).toEqual(["s1"]);
+      expect(setup.turns).toEqual([]);
     }
   });
 
-  it("/oc-auto restores auto and switches to the resolved default variant", async () => {
+  it("restores auto and switches to the resolved default variant", async () => {
     const setup = makeCommands();
     setup.effortState.setEffortSync("s1", "deep");
-    await setup.editor.defs.get("oc-auto")!.execute({ sessionID: "s1" });
+    await run(setup, "auto");
     expect(setup.effortState.getEffortSync("s1")).toBe("auto");
-    expect(setup.switchCalls).toEqual([
-      {
-        sessionID: "s1",
-        model: { id: "gpt-test", providerID: "openai", variant: "medium" },
-      },
-    ]);
+    expect(setup.switchCalls).toEqual([{ sessionID: "s1", model: { id: "gpt-test", providerID: "openai", variant: "medium" } }]);
     expect(setup.stateChanges).toEqual(["s1"]);
+  });
+
+  it("answers an empty or unknown argument with status and examples, changing nothing", async () => {
+    for (const text of [undefined, "", "   ", "turbo"]) {
+      const setup = makeCommands();
+      setup.effortState.setEffortSync("s1", "deep");
+      await run(setup, text);
+      expect(setup.effortState.getEffortSync("s1")).toBe("deep");
+      expect(setup.switchCalls).toEqual([]);
+      expect(setup.stateChanges).toEqual([]);
+      expect(setup.turns).toHaveLength(1);
+      expect(setup.turns[0]).toMatchObject({ sessionID: "s1", description: "oc-effort", resume: true });
+      expect(setup.turns[0]!.text).toContain("Current effort: deep");
+      for (const mode of ["low", "balanced", "deep", "auto"]) expect(setup.turns[0]!.text).toContain(`/oc-effort ${mode}`);
+      expect(setup.turns[0]!.text).not.toMatch(/[<>\[\]]/);
+    }
+  });
+
+  it("falls back to prompt() and never throws when the host cannot report", async () => {
+    const prompted: string[] = [];
+    const failing = async (): Promise<never> => { throw new Error("host boom"); };
+    const sessions: Array<Partial<CommandContextLike["session"]>> = [
+      { prompt: async (input: { text: string }) => { prompted.push(input.text); } },
+      { synthetic: failing },
+      { synthetic: failing, prompt: failing },
+      {},
+    ];
+    for (const extra of sessions) {
+      const editor = new MockCommandEditor();
+      registerCommands(editor, {
+        ctx: { session: { get: async () => ({}), switchModel: async () => undefined, ...extra } },
+        effortState: { getEffort: failing },
+      });
+      await expect(editor.defs.get("oc-effort")!.execute({ sessionID: "s1" })).resolves.toBeUndefined();
+    }
+    expect(prompted).toHaveLength(1);
+    expect(prompted[0]).toContain("/oc-effort low");
+  });
+});
+
+describe("oc_client_init trust boundary", () => {
+  const visible = (agent: string): boolean => {
+    const event = { agent, tools: { oc_client_init: {}, oc_doctor_apply: {}, read: {} } };
+    createContextHook(makeConfig())(event);
+    return "oc_client_init" in event.tools;
+  };
+  const call = (agent: string): Promise<void> =>
+    Promise.resolve(makeHook().hook({ tool: OC_CLIENT_INIT_TOOL_NAME, sessionID: "s1", agent, input: { mode: "current" } }));
+
+  it("stays visible and callable for the director and non-studio primary agents", async () => {
+    for (const agent of ["creative-director", "build", "plan"]) {
+      expect(visible(agent)).toBe(true);
+      await expect(call(agent)).resolves.toBeUndefined();
+    }
+  });
+
+  it("is hidden from and refused for delegated studio subagents", async () => {
+    for (const agent of ["art-director", "copywriter", "motion-designer", "brand-strategist", "brand-guardian"]) {
+      expect(visible(agent)).toBe(false);
+      await expect(call(agent)).rejects.toThrow(/oc_client_init is not available to the studio subagent/);
+    }
+  });
+
+  it("refuses a studio subagent session even when execute.before omits the agent", async () => {
+    const context = createContextHook(makeConfig());
+    const { hook } = makeHook();
+    const anonymous = (tool: string, sessionID: string): Promise<void> =>
+      Promise.resolve(hook({ tool, sessionID, input: {} } as unknown as BeforeExecuteEventLike));
+    const writers = [OC_CLIENT_INIT_TOOL_NAME, "oc_doctor_apply"];
+
+    context({ agent: "art-director", sessionID: "seen-child", tools: {} });
+    for (const tool of writers) {
+      await expect(anonymous(tool, "seen-child")).rejects.toThrow(/not available to the studio subagent "art-director"/);
+      await expect(anonymous(tool, "unseen-session")).resolves.toBeUndefined();
+    }
+
+    // The session's latest agent wins, so a switch to a primary agent lifts the refusal.
+    context({ agent: "build", sessionID: "seen-child", tools: {} });
+    for (const tool of writers) await expect(anonymous(tool, "seen-child")).resolves.toBeUndefined();
+  });
+
+  it("bounds the remembered studio subagent sessions", async () => {
+    const context = createContextHook(makeConfig());
+    for (let index = 0; index <= 512; index += 1) context({ agent: "copywriter", sessionID: `bounded-${index}`, tools: {} });
+    const { hook } = makeHook();
+    const call = (sessionID: string): Promise<void> =>
+      Promise.resolve(hook({ tool: OC_CLIENT_INIT_TOOL_NAME, sessionID, input: {} } as unknown as BeforeExecuteEventLike));
+    await expect(call("bounded-0")).resolves.toBeUndefined();
+    await expect(call("bounded-512")).rejects.toThrow(/studio subagent/);
+  });
+
+  it("is hidden from and refused for the Creative Lab seat", async () => {
+    expect(visible("creative-lab-seat")).toBe(false);
+    await expect(call("creative-lab-seat")).rejects.toThrow(/read-only.*oc_client_init/);
   });
 });
 
@@ -545,16 +653,15 @@ describe("plugin setup and dispose lifecycle", () => {
     expect([...host.agents.keys()].sort()).toEqual(["art-director", "brand-guardian", "brand-strategist", "copywriter", "creative-director", "creative-lab-seat", "motion-designer"]);
     expect(host.skills.size).toBe(30);
     expect([...host.commands.keys()]).toEqual([
-      "oc-low",
-      "oc-balanced",
-      "oc-deep",
-      "oc-auto",
+      "oc-effort",
       "oc-doctor",
-      "oc-init-client",
+      "oc-init",
+      "oc-client",
     ]);
     expect(host.tools.has("oc_delegate")).toBe(true);
     expect(host.tools.has("oc_doctor")).toBe(true);
     expect(host.tools.has("oc_doctor_apply")).toBe(true);
+    expect(host.tools.has("oc_client_init")).toBe(true);
     expect(host.hooks.map((entry) => `${entry.domain}:${entry.name}`)).toEqual([
       "session:context",
       "tool:execute.before",

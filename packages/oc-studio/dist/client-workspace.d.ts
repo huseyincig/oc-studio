@@ -31,9 +31,27 @@ export declare function resolveSharedLibraryDir(rawDir?: string, homeDir?: strin
  * and folders are reported in `skipped` and never overwritten.
  */
 export declare function initClientWorkspace(workspaceDir: string, options?: InitClientWorkspaceOptions): InitClientWorkspaceResult;
-export declare const OC_INIT_CLIENT_COMMAND_NAME = "oc-init-client";
-export declare const OC_INIT_CLIENT_COMMAND_DESCRIPTION = "Initialize the workspace with brand folders, starter brand memory files, and a projects folder without overwriting existing files.";
-export interface InitClientCommandSessionLike {
+/** Turkish-aware ASCII folder slug; returns `""` when nothing usable remains. */
+export declare function slugifyClientName(name: string): string;
+export interface CreateClientSubfolderResult extends InitClientWorkspaceResult {
+    targetDir: string;
+    relativeDir: string;
+    slug: string;
+    alreadyRoot?: boolean;
+}
+/**
+ * Creates `<workspace>/<slug>` and initializes it as a client workspace.
+ * `created` and `skipped` are relative to `targetDir`. A workspace that is
+ * already this client's initialized root is filled in place.
+ */
+export declare function createClientSubfolderWorkspace(workspaceDir: string, clientName: string, options?: {
+    language?: string;
+}): CreateClientSubfolderResult;
+export declare const OC_INIT_COMMAND_NAME = "oc-init";
+export declare const OC_INIT_COMMAND_DESCRIPTION = "Initialize the current workspace with brand, assets, and projects folders. Example: /oc-init Yuvana";
+export declare const OC_CLIENT_COMMAND_NAME = "oc-client";
+export declare const OC_CLIENT_COMMAND_DESCRIPTION = "Create a new client folder with brand, assets, and projects inside the workspace. Example: /oc-client Yuvana";
+export interface ClientWorkspaceCommandSessionLike {
     get?(input: {
         sessionID: string;
     }): Promise<unknown> | unknown;
@@ -48,20 +66,23 @@ export interface InitClientCommandSessionLike {
         text: string;
     }): Promise<unknown> | unknown;
 }
-export interface InitClientCommandContextLike {
-    session?: InitClientCommandSessionLike;
+export interface ClientWorkspaceCommandContextLike {
+    session?: ClientWorkspaceCommandSessionLike;
     location?: {
         directory?: string;
     };
 }
-export interface RegisterInitClientCommandOptions {
-    ctx: InitClientCommandContextLike;
+export interface RegisterClientWorkspaceCommandsOptions {
+    ctx: ClientWorkspaceCommandContextLike;
     workspaceDir: string;
-    clientName?: string;
     language?: string;
 }
-/** Builds the visible confirmation turn injected after `/oc-init-client`. */
-export declare function buildInitClientCommandText(result: InitClientWorkspaceResult): string;
-/** Registers `/oc-init-client`; execution initializes the session workspace. */
-export declare function registerInitClientCommand(editor: CommandEditorLike, options: RegisterInitClientCommandOptions): string[];
+/** Builds the visible confirmation turn injected after `/oc-init`. */
+export declare function buildInitCommandText(result: InitClientWorkspaceResult): string;
+/** Builds the visible confirmation turn injected after `/oc-client`. */
+export declare function buildClientSubfolderCommandText(result: CreateClientSubfolderResult): string;
+/** Injects a visible turn through `synthetic()`, falling back to `prompt()`. */
+export declare function injectCommandTurn(ctx: ClientWorkspaceCommandContextLike, sessionID: string, text: string, description: string): Promise<void>;
+/** Registers `/oc-init` and `/oc-client` against the session workspace. */
+export declare function registerClientWorkspaceCommands(editor: CommandEditorLike, options: RegisterClientWorkspaceCommandsOptions): string[];
 //# sourceMappingURL=client-workspace.d.ts.map

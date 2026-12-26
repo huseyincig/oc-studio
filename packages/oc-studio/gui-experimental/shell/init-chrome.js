@@ -189,28 +189,6 @@ function registerChrome(ctx, host, callbacks) {
     }
   });
 
-  /** @type {Array<[string, string, number]>} [mode, i18n key, order] */
-  var effortCommands = [
-    ["auto", "command.effortAuto", 20],
-    ["low", "command.effortLow", 21],
-    ["balanced", "command.effortBalanced", 22],
-    ["deep", "command.effortDeep", 23]
-  ];
-  effortCommands.forEach(function (entry) {
-    var mode = entry[0];
-    ctx.AddCommand({
-      id: "effort-" + mode,
-      title: host.t(entry[1]),
-      group: "OC-Studio",
-      order: entry[2],
-      requiresSession: true,
-      run: async function () {
-        var sessionId = routedSessionId();
-        if (sessionId) await host.setEffortMode(sessionId, mode);
-      }
-    });
-  });
-
   ctx.AddCommand({
     id: "paste-clipboard-image",
     title: host.t("command.pasteImage"),

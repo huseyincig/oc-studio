@@ -79,13 +79,18 @@ export declare function registerDelegationTool(editor: ToolEditorLike, config?: 
     seatSummary?: string;
 }): boolean;
 /**
- * Creates a session `context` hook that hides director-only tools
- * (`oc_delegate`, `oc_doctor_apply`) from every agent except the configured
- * director, `oc_icons`/`oc_infographic` from agents outside the director and visual roles,
- * and `oc_qa_check` from agents other than the director and Brand Guardian.
- * The installed host types expose a mutable `tools` record on the
- * context event, so hiding is a plain delete; when the record is absent the
- * hook is a clean no-op.
+ * Creates a session `context` hook that shapes tool visibility per agent:
+ *
+ * - `oc_delegate` is director-only.
+ * - `oc_doctor_apply` and `oc_client_init` are hidden from studio subagents;
+ *   the director and primary agents such as `build` keep them.
+ * - `oc_icons`/`oc_infographic` are limited to the director and visual roles.
+ * - `oc_qa_check` is limited to the director and Brand Guardian.
+ *
+ * It also remembers studio subagent sessions for the `execute.before` guard.
+ * The installed host types expose a mutable `tools` record on the context
+ * event, so hiding is a plain delete; when the record is absent nothing is
+ * hidden.
  */
 export declare function createContextHook(config?: ConfigLike | (() => ConfigLike | undefined)): ContextHook;
 /**

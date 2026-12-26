@@ -26,11 +26,11 @@ It is built for 4 GB VRAM machines: free/local tools are first-class, no local L
 
 - **Single npm package** — `oc-studio@0.1.1` bundles the server plugin, RPC surface, Rune Desktop Studio, 6 roles, 14 skills, and 4 MCP servers (50 tools); no separate MCP npm packages. All 4 MCP servers and all 30 bundled skills (14 agency + 16 MCP) register in memory from the loaded package (`ctx.mcp.transform` + `ctx.skill.transform`) — zero static npm-cache paths in `opencode.jsonc`, so `opencode plugin update` is completely upgrade-proof, while user `opencode.json` overrides and user `.opencode/skills/*` still win.
 - **Creative Lab council** — blind multi-model ideation, anonymized critique, and a Pareto `concepts.md` frontier before production; concrete requests skip it.
-- **Native Rune Studio** — Preview, Compare with Before/After curtain, Assets, Team, Inspect, and live HyperFrames/MakeMyClip editors; EN/TR locale parity (470 keys).
+- **Native Rune Studio** — Preview, Compare with Before/After curtain, Assets, Team, Inspect, and live HyperFrames/MakeMyClip editors; EN/TR locale parity (483 keys).
 - **Local-first toolchain** — Inkscape, GIMP 3, Krita 5+, Pixabay, HyperFrames (pinned upstream), MakeMyClip, FFmpeg/ffprobe, PySceneDetect, and central `whisper.cpp`; 4 GB VRAM friendly, zero API keys required for the core path.
 - **Hardware- & language-aware `/oc-doctor`** — one approved batch fix (single-approval first-run setup installs language-dependent tools in one confirmation), declarative `upstream-manifest.json` pins with SHA-256 verification, no silent background updates. Choices are presented as interactive checkboxes (`question` tool with `multiple: true` where several apply, numbered text fallback otherwise; nothing preselected, nothing applied if dismissed), and the doctor is upgrade-aware: it refreshes drifted `studio-isolation` policies and reports models missing from the live catalog or drifted from the current preset. Two-layer isolation is opt-in: the explicit-only `studio-isolation` doctor target writes project `skill.use` / `mcp.use` policies, and `global.skillScope` (`"all"` by default) can gate studio roles to studio skills at runtime.
 - **Turkish voiceover** — `seslen-tts` / `edge-tts` chain with central `whisper.cpp` captions and a local CMUdict pronunciation dictionary.
-- **Safe delegation** — Worker Watchdog with real-progress/loop detection, single-hop model fallback, and effort locks (`/oc-low`, `/oc-balanced`, `/oc-deep`, `/oc-auto`).
+- **Safe delegation** — Worker Watchdog with real-progress/loop detection, single-hop model fallback, and session effort via `/oc-effort` (for example `/oc-effort low`).
 
 ## Installation
 
@@ -71,7 +71,7 @@ The native Rune Desktop Studio (`gui-experimental/`, `plugin.toml` `contract = "
 - **Team** — the configured agency at a glance: Overview Donut, Canvas Flow Graph, Horizontal Timeline, Creative Lab seat status, and the Queue of delegated work. Its Overview also shows a compact 2×2 Resource Gate grid (Heavy jobs, Krita bridge, Static jobs, Queue) in narrow and wide sidebars.
 - **Inspect** — per-asset / per-worker / per-tab detail panels for session-owned state.
 - **Live Editors** — HyperFrames compositions and MakeMyClip timelines previewed in place (Desktop side Browser) before export.
-- **EN/TR parity** — `locales/en.json` and `locales/tr.json` keep identical key sets (470 keys); every status and counter reflects real backend/file state.
+- **EN/TR parity** — `locales/en.json` and `locales/tr.json` keep identical key sets (483 keys); every status and counter reflects real backend/file state.
 
 ## Agency Roles, Creative Lab & Skills
 
@@ -90,7 +90,7 @@ All six roles default to `balanced` effort (`low` / `balanced` / `deep` per dele
 
 **14 bundled skills** (`packages/oc-studio/skills/`, role-agnostic): `oc-creative-direction`, `oc-creative-lab`, `oc-creative-ideation`, `oc-creative-critique`, `oc-brand-strategy-research`, `oc-social-growth-research`, `oc-scene-analysis`, `oc-advertising-copywriting`, `oc-art-direction-design`, `oc-local-image-prep`, `oc-motion-video-production`, `oc-ffmpeg-production`, `oc-voiceover-captions`, `oc-brand-guardian-qa`.
 
-Work is organized in the 3-layer workspace: optional read-only `global.sharedLibraryDir` → the client/channel session workspace (durable `brand/` memory at the root; open this root, not a campaign subfolder) → `projects/YYYY-MM-DD-slug/` per campaign. Simple one-off tasks need no scaffolding; `/oc-init-client` creates the starter layout non-destructively.
+Work is organized in the 3-layer workspace: optional read-only `global.sharedLibraryDir` → the client/channel session workspace (durable `brand/` memory at the root; open this root, not a campaign subfolder) → `projects/YYYY-MM-DD-slug/` per campaign. Simple one-off tasks need no scaffolding; `/oc-init` initializes `brand/`, `assets/`, and `projects/` in the current workspace (for example `/oc-init Yuvana`), `/oc-client` creates a new ASCII-safe client subfolder with the same layout (for example `/oc-client Mis Süt`), and `oc_client_init` can do either when asked in natural language.
 
 ## Bundled Local MCP Servers & Production Tools
 
@@ -105,7 +105,7 @@ The four MCP servers are **bundled inside the single `oc-studio` npm package** �
 
 Total: **50 MCP tools + 16 MCP skills**, zero runtime dependencies.
 
-Plugin production tools: `oc_delegate` (role delegation with effort and skills), `oc_doctor` / `oc_doctor_apply` (read-only environment check / explicit approved batch fixes), `oc_fonts` (keyless font search/install with real `checkText` glyph checks), `oc_icons` (keyless Lucide SVGs), `oc_infographic` (offline AntV infographics), and `oc_qa_check` (technical delivery QA with SHA-256 proofs). Slash commands: `/oc-doctor`, `/oc-init-client`, `/oc-auto`, `/oc-low`, `/oc-balanced`, `/oc-deep`.
+Plugin production tools: `oc_delegate` (role delegation with effort and skills), `oc_doctor` / `oc_doctor_apply` (read-only environment check / explicit approved batch fixes), `oc_client_init` (workspace or client-folder setup from natural language; available to the director and primary sessions, blocked for delegated studio subagents and Creative Lab seats; use `mode: "current"` for the active workspace root or `mode: "subfolder"` with `clientName` for a new client folder), `oc_fonts` (keyless font search/install with real `checkText` glyph checks), `oc_icons` (keyless Lucide SVGs), `oc_infographic` (offline AntV infographics), and `oc_qa_check` (technical delivery QA with SHA-256 proofs). Slash commands (5): `/oc-studio` (opens the right-side OC-Studio panel), `/oc-doctor` (read-only environment, hardware, and wiring audit), `/oc-init` (initializes `brand/`, `assets/`, and `projects/` in the current workspace; for example `/oc-init Yuvana`), `/oc-client` (creates a new ASCII-safe client subfolder with `brand/`, `assets/`, and `projects/`; for example `/oc-client Mis Süt`), and `/oc-effort` (sets or inspects session effort as `low`, `balanced`, `deep`, or `auto`; for example `/oc-effort low`). The Desktop Command Palette registers only `Open OC-Studio` (`/oc-studio`) and `OC-Studio: Paste clipboard image`; the former palette effort commands were removed.
 
 Upstream tools are used directly, never forked: HyperFrames (version pinned in `upstream-manifest.json`, refresh with `npx hyperframes skills update`), MakeMyClip Editor (`@makemyclip/editor`, Node >= 24, reusing system FFmpeg and the central `whisper.cpp`), and system FFmpeg/ffprobe guided by `oc-ffmpeg-production`. PySceneDetect (`scenedetect-headless`) and `rembg` run CPU-only in doctor-managed isolated environments, while `realesrgan-ncnn-vulkan` uses a Vulkan GPU (≤ 4 GB VRAM) with GIMP scaling fallback.
 

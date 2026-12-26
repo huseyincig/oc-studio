@@ -269,7 +269,7 @@ describe("experimental.model.resolve hook", () => {
     };
     expect(await pinned(() => undefined)).toBe("high");
     expect(await pinned((state) => state.setEffortSync("child", "low"))).toBe("off");
-    // `/oc-low` runs in the director session that launched the child.
+    // `/oc-effort low` runs in the director session that launched the child.
     expect(
       await pinned((state) => {
         state.setEffortSync("root", "low");

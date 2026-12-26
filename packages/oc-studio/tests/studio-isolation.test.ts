@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { buildInitClientCommandText } from "../src/client-workspace.js";
+import { buildClientSubfolderCommandText, buildInitCommandText } from "../src/client-workspace.js";
 import { createDefaultConfig, loadConfig } from "../src/config.js";
 import { createBeforeExecuteHook } from "../src/delegation.js";
 import { parseJsonc } from "../src/doctor/doctor-config-patch.js";
@@ -95,9 +95,11 @@ describe("studio-isolation doctor target", () => {
     expect(existsSync(join(outside, "opencode.json"))).toBe(false);
   });
 
-  it("is offered by /oc-init-client", () => {
-    const text = buildInitClientCommandText({ workspaceRoot: "/w", created: [], skipped: [] });
-    expect(text).toContain('targets: ["studio-isolation"]');
+  it("is offered by /oc-init and /oc-client", () => {
+    const base = { workspaceRoot: "/w", created: [], skipped: [] };
+    expect(buildInitCommandText(base)).toContain('targets: ["studio-isolation"]');
+    const client = buildClientSubfolderCommandText({ ...base, targetDir: "/w/acme", relativeDir: "acme", slug: "acme" });
+    expect(client).toContain('targets: ["studio-isolation"]');
   });
 });
 

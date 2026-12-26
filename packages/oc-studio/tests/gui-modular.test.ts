@@ -87,7 +87,8 @@ describe("OC-Studio modular Studio bootstrap", () => {
     expect(studio.mobile).toEqual({ title: "studio.title", kind: "drawer", order: 40, icon: "photo" });
     expect(typeof studio.onClose).toBe("function"); expect(typeof inspect.list).toBe("function");
     expect(env.calls.provided).toEqual(["oc-studio.studio.v1"]);
-    expect(env.calls.commands.map((cmd: any) => cmd.id).sort()).toEqual(["effort-auto", "effort-balanced", "effort-deep", "effort-low", "open-studio", "paste-clipboard-image"]);
+    expect(env.calls.commands.map((cmd: any) => cmd.id).sort()).toEqual(["open-studio", "paste-clipboard-image"]);
+    expect(env.calls.commands.filter((cmd: any) => cmd.id.startsWith("effort-"))).toEqual([]);
     expect(env.calls.settings.id).toBe("studio"); expect(env.calls.mcp.name).toBe("oc_studio_preview");
     expect(typeof env.calls.contract.registerTab).toBe("function");
     studio.onFocus({ sessionId: "s1", directory: "/ws" });

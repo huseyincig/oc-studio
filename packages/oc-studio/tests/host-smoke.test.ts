@@ -286,16 +286,15 @@ describe("compiled dist artifacts", () => {
     expect(host.skills.size).toBe(30);
     expect([...host.mcpServers.keys()]).toEqual(["oc-inkscape", "oc-gimp", "oc-krita", "oc-pixabay"]);
     expect([...host.commands.keys()]).toEqual([
-      "oc-low",
-      "oc-balanced",
-      "oc-deep",
-      "oc-auto",
+      "oc-effort",
       "oc-doctor",
-      "oc-init-client",
+      "oc-init",
+      "oc-client",
     ]);
     expect(host.tools.has("oc_delegate")).toBe(true);
     expect(host.tools.has("oc_doctor")).toBe(true);
     expect(host.tools.has("oc_doctor_apply")).toBe(true);
+    expect(host.tools.has("oc_client_init")).toBe(true);
     expect(host.hooks).toEqual([
       "session:context",
       "tool:execute.before",

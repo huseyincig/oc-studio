@@ -35,6 +35,7 @@ import { classifyFailure } from "./failure-classifier.js";
 import type { FailureClass } from "./failure-classifier.js";
 import { applyReuseDecision, prepareReuseGate } from "./session-reuse-gate.js";
 import { OC_DOCTOR_APPLY_TOOL_NAME } from "./doctor/doctor-tools.js";
+import { OC_CLIENT_INIT_TOOL_NAME } from "./client-workspace-tool.js";
 import { OC_ICONS_TOOL_NAME } from "./icons/icons-tool.js";
 import { OC_INFOGRAPHIC_TOOL_NAME } from "./infographic/infographic-tool.js";
 import { OC_QA_CHECK_TOOL_NAME } from "./qa/qa-tool.js";
@@ -185,14 +186,33 @@ function isStudioSubagent(config: OcStudioConfig | undefined, agent: string): bo
   return Object.hasOwn(config?.roles ?? {}, agent) || Object.hasOwn(DEFAULT_ROLES, agent);
 }
 
+const MAX_STUDIO_SUBAGENT_SESSIONS = 512;
+/** Sessions last seen running a studio subagent, for tool events that omit the agent. */
+const studioSubagentSessions = new Map<string, string>();
+
+function rememberSessionAgent(config: OcStudioConfig | undefined, sessionID: unknown, agent: string): void {
+  if (typeof sessionID !== "string" || !sessionID || !agent) return;
+  studioSubagentSessions.delete(sessionID);
+  if (!isStudioSubagent(config, agent)) return;
+  studioSubagentSessions.set(sessionID, agent);
+  if (studioSubagentSessions.size > MAX_STUDIO_SUBAGENT_SESSIONS) {
+    studioSubagentSessions.delete(studioSubagentSessions.keys().next().value!);
+  }
+}
+
 /**
- * Creates a session `context` hook that hides director-only tools
- * (`oc_delegate`, `oc_doctor_apply`) from every agent except the configured
- * director, `oc_icons`/`oc_infographic` from agents outside the director and visual roles,
- * and `oc_qa_check` from agents other than the director and Brand Guardian.
- * The installed host types expose a mutable `tools` record on the
- * context event, so hiding is a plain delete; when the record is absent the
- * hook is a clean no-op.
+ * Creates a session `context` hook that shapes tool visibility per agent:
+ *
+ * - `oc_delegate` is director-only.
+ * - `oc_doctor_apply` and `oc_client_init` are hidden from studio subagents;
+ *   the director and primary agents such as `build` keep them.
+ * - `oc_icons`/`oc_infographic` are limited to the director and visual roles.
+ * - `oc_qa_check` is limited to the director and Brand Guardian.
+ *
+ * It also remembers studio subagent sessions for the `execute.before` guard.
+ * The installed host types expose a mutable `tools` record on the context
+ * event, so hiding is a plain delete; when the record is absent nothing is
+ * hidden.
  */
 export function createContextHook(
   config?: ConfigLike | (() => ConfigLike | undefined),
@@ -204,15 +224,21 @@ export function createContextHook(
         unwrapConfig(typeof config === "function" ? config() : config),
       );
       if (!event || typeof event !== "object") return;
+      rememberSessionAgent(
+        unwrapConfig(typeof config === "function" ? config() : config),
+        event.sessionID,
+        String(event.agent ?? ""),
+      );
       const tools: unknown = (event as ContextHookEventLike).tools;
       if (!tools || typeof tools !== "object" || Array.isArray(tools)) return;
       if (String(event.agent ?? "") !== directorId) {
         const record = tools as Record<string, unknown>;
         delete record[DELEGATE_TOOL_NAME];
-        // Only studio subagents lose the installer; build, plan and custom agents keep it.
+        // Only studio subagents lose these writers; build, plan and custom agents keep them.
         const agent = String(event.agent ?? "");
         if (!agent || isStudioSubagent(unwrapConfig(typeof config === "function" ? config() : config), agent)) {
           delete record[OC_DOCTOR_APPLY_TOOL_NAME];
+          delete record[OC_CLIENT_INIT_TOOL_NAME];
         }
         if (!ICON_ROLE_IDS.has(String(event.agent ?? ""))) {
           delete record[OC_ICONS_TOOL_NAME];
@@ -265,9 +291,12 @@ export function createBeforeExecuteHook(
     const config = unwrapConfig(options.getConfig?.() ?? options.config);
     const callerRole = callerRoleOf(event, effortState);
     assertSkillScope(event, config, callerRole);
-    // Hiding the tool is only visibility shaping; refuse the install here too.
-    if (event.tool === OC_DOCTOR_APPLY_TOOL_NAME && callerRole && isStudioSubagent(config, callerRole)) {
-      throw new Error(`${event.tool} is not available to the studio subagent "${callerRole}".`);
+    // Hiding the tool is only visibility shaping; refuse the write here too.
+    if (event.tool === OC_DOCTOR_APPLY_TOOL_NAME || event.tool === OC_CLIENT_INIT_TOOL_NAME) {
+      const effectiveRole = callerRole ?? studioSubagentSessions.get(event.sessionID);
+      if (effectiveRole && isStudioSubagent(config, effectiveRole)) {
+        throw new Error(`${event.tool} is not available to the studio subagent "${effectiveRole}".`);
+      }
     }
     if (event.tool !== DELEGATE_TOOL_NAME && event.tool !== SUBAGENT_TOOL_NAME) return;
     const callerAgent = typeof event.agent === "string" ? event.agent.trim() : "";

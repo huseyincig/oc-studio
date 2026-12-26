@@ -91,9 +91,11 @@ workspace root** as Layer 2 (one workspace per client/channel, with permanent ap
 in `brand/` and reusable assets in top-level `assets/` — `logos/`, `products/`, `images/`, `videos/`,
 `templates/` — directly at workspace root); and date-prefixed campaign folders
 `projects/YYYY-MM-DD-slug/` with incrementally created `brief.md`, `research/`, `assets/`,
-`sources/`, `exports/`, and `deliverables/`. Initialize the workspace with `/oc-init-client`
-(non-destructive starter scaffold) or describe the client/project in natural language and create the
-needed folders automatically. Legacy top-level `assets/`, `exports/`, and `deliverables/` remain
+`sources/`, `exports/`, and `deliverables/`. Initialize the current workspace with `/oc-init` (for example `/oc-init Yuvana`), create a new
+client subfolder with `/oc-client` (for example `/oc-client Mis Süt`), or use `oc_client_init` when
+workspace setup or a new client folder is requested. `oc_client_init` exists only in the
+coordinator/primary session; delegated workers report missing workspace setup back to the
+coordinator instead of calling it directly. Legacy top-level `assets/`, `exports/`, and `deliverables/` remain
 accepted; confirm the active workspace matches the target client before reading `brand/`.
 
 When a shared library asset is used in a campaign, **copy it into** the active project's

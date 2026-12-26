@@ -30,9 +30,11 @@ Organize work in three layers when a workspace serves multiple clients or campai
   (workspace identity plus the `client` field in `brand/profile.md`; ask when ambiguous).
   **Strict memory boundary:** only approved permanent brand facts enter `brand/`; campaign briefs,
   competitor research, drafts, and one-off creative decisions stay inside
-  `projects/YYYY-MM-DD-slug/`. Initialize the workspace with `/oc-init-client` (non-destructive
-  starter scaffold) or simply describe the client/project in natural language and create the needed
-  folders automatically.
+  `projects/YYYY-MM-DD-slug/`. Initialize the current workspace with `/oc-init` (for example
+  `/oc-init Yuvana`), create a new client subfolder with `/oc-client` (for example `/oc-client
+  Yuvana`), or use `oc_client_init` when workspace setup or a new client folder is requested.
+  `oc_client_init` exists only in the coordinator/primary session; delegated workers report
+  missing workspace setup back to the coordinator instead of calling it directly.
 - **Layer 3 — Per-Campaign Project Folder (`projects/YYYY-MM-DD-slug/`):** a date-prefixed ASCII-safe
   slug prevents same-month collisions, sorts chronologically, and stays OS-safe across
   Linux/macOS/Windows; actual copy stays UTF-8 in the target language (DE/TR/EN). Create subfolders

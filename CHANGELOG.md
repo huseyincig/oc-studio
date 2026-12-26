@@ -17,6 +17,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rune Desktop Creative Lab history: the last 3 meetings stay visible in the Creative Lab view, and the council skill now archives `concepts.md` to `concepts-YYYY-MM-DD-HHmm.md` before a new council overwrites it, so earlier syntheses remain visible.
 - Rune Desktop Preview: a `5 / 10 / 15` selector controls how many recent assets the Preview surface shows.
 - Rune Desktop Team Overview: the last 3 completed results stay visible on the Team Overview surface.
+- New `oc_client_init` tool for natural-language workspace setup: available to the director and primary sessions, blocked for delegated studio subagents and Creative Lab seats. Use `mode: "current"` to initialize the active workspace root, or `mode: "subfolder"` with `clientName` to create a new client folder inside the active workspace, so users can ask the director to set up the workspace or create a client folder in plain language.
+
+### Changed
+
+- Streamlined command surface (5 slash commands): `/oc-studio` opens the right-side OC-Studio panel in Desktop GUI, `/oc-doctor` remains the read-only environment, hardware, and wiring audit, `/oc-init` initializes `brand/`, `assets/`, and `projects/` directly in the currently open workspace root (for example `/oc-init Yuvana`), `/oc-client` creates a new ASCII-safe client subfolder with `brand/`, `assets/`, and `projects/` inside the current workspace (for example `/oc-client Yuvana` or `/oc-client Mis Süt`), and `/oc-effort` sets or inspects session effort as `low`, `balanced`, `deep`, or `auto` (for example `/oc-effort low`). The legacy `/oc-init-client`, `/oc-low`, `/oc-balanced`, `/oc-deep`, and `/oc-auto` commands were removed, and the Desktop Command Palette now registers only `Open OC-Studio` (`/oc-studio`) and `OC-Studio: Paste clipboard image` (the 4 redundant palette effort commands were removed).
 
 ### Fixed
 

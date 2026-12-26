@@ -538,7 +538,7 @@ describe("audit round 1 config, delegation, auto effort, and exports", () => {
     expect(loaded.warnings.filter((warning) => warning.includes("promptFile"))).toHaveLength(3);
   });
 
-  it("unpins the active session model when /oc-auto resolves no default variant", async () => {
+  it("unpins the active session model when /oc-effort auto resolves no default variant", async () => {
     const switchCalls: unknown[] = [];
     const options = {
       ctx: {

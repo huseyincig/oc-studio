@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { Plugin } from "@opencode/plugin";
 import { loadConfig, toolSurfaceOptions } from "./config.js";
 import { WorkerWatchdog } from "./worker-watchdog.js";
-import { registerInitClientCommand } from "./client-workspace.js";
+import { registerClientWorkspaceCommands } from "./client-workspace.js";
 import { EffortStateManager } from "./effort-state.js";
 import { loadRolePrompts } from "./roles.js";
 import { registerStudioAgents } from "./creative-lab-seat.js";
@@ -28,7 +28,8 @@ import { createResourceGate } from "./resource-gate.js";
 import { RESOURCE_GATE_UPDATED_EVENT } from "./rpc-resource-gate.js";
 export { OcStudioRpc, OcStudioRpcId } from "./rpc.js";
 export { BUILT_IN_ROLES, DEFAULT_ASSET_DIRS, DEFAULT_CONFIG, DEFAULT_ROLES, DEFAULT_WATCHDOG_CONFIG, createDefaultConfig, getGlobalConfigPath, getProjectConfigPath, isEffortMode, isEffortTier, loadConfig, resolveWatchdogConfig, } from "./config.js";
-export { OC_INIT_CLIENT_COMMAND_DESCRIPTION, OC_INIT_CLIENT_COMMAND_NAME, buildInitClientCommandText, initClientWorkspace, listWorkspaceProjects, registerInitClientCommand, resolveSharedLibraryDir, } from "./client-workspace.js";
+export { OC_CLIENT_COMMAND_DESCRIPTION, OC_CLIENT_COMMAND_NAME, OC_INIT_COMMAND_DESCRIPTION, OC_INIT_COMMAND_NAME, buildClientSubfolderCommandText, buildInitCommandText, createClientSubfolderWorkspace, initClientWorkspace, listWorkspaceProjects, registerClientWorkspaceCommands, resolveSharedLibraryDir, slugifyClientName, } from "./client-workspace.js";
+export { OC_CLIENT_INIT_INPUT_SCHEMA, OC_CLIENT_INIT_TOOL_NAME, registerClientWorkspaceTool } from "./client-workspace-tool.js";
 export { formatModelRef, getAvailableVariantIds, isPersistentVariant, loadModelCatalog, parseModelRef, resolveVariantForModel, } from "./variants.js";
 export { EffortStateManager, MAX_RECENT_PREVIEWS, createEffortState, effortStorageKey } from "./effort-state.js";
 export { MAX_ACTIVITY_ENTRIES, MAX_WORKER_HISTORY_ENTRIES, WorkerActivityTracker } from "./worker-activity.js";
@@ -40,7 +41,7 @@ export { loadBundledSkills, parseSkillFrontmatter, registerBundledSkills } from 
 export { ASSET_EXTENSIONS, MAX_ASSET_LIST_LIMIT, SKIP_DIRS, classifyAssetPath, escapesRelativePath, listWorkspaceAssets, listWorkspaceAssetsListing, resolveWorkspacePath, } from "./workspace-assets.js";
 export { DELEGATE_TOOL_NAME, OC_DELEGATE_INPUT_SCHEMA, SUBAGENT_TOOL_NAME, createAfterExecuteHook, createBeforeExecuteHook, createContextHook, findModelInfo, registerDelegationTool, resolveModelRefParts, } from "./delegation.js";
 export { clearDelegationWorkerTracking, createWorkerKey, releaseDelegatedWorker, trackDelegatedWorker, } from "./delegation-workers.js";
-export { OC_EFFORT_COMMANDS, applyEffortMode, registerCommands } from "./commands.js";
+export { OC_EFFORT_COMMAND_DESCRIPTION, OC_EFFORT_COMMAND_NAME, applyEffortMode, parseEffortCommandArg, registerCommands } from "./commands.js";
 export { DOCTOR_ALL_TARGETS, DOCTOR_OPTIONAL_TARGETS, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, createDoctorDeps, doctorTargetTitle, } from "./doctor/doctor-types.js";
 export { buildWindowsShimInvocation, findOnPath, getEnvValue, refreshWindowsPathDirs, resolveCommandOnPathSync, runCapture, runStream, scrubSecretEnv, } from "./doctor/doctor-proc.js";
 export { OPENCODE_MCP_SERVERS, applyOpenCodeConfigPatch, defaultMcpCommand, existingMcpSkillDirs, isOcStudioPluginReference, isUsableMcpEntry, parseJsonc, patchOpenCodeConfigText, repoRootOf, stripJsonc, writeFileAtomicSync, } from "./doctor/doctor-config-patch.js";
@@ -208,7 +209,7 @@ export default Plugin.define({
                     packageRoot,
                     deps: { listModels: listDoctorModels, hardwareConfig: () => getConfig().global.hardware, pluginOptions: ctx.options },
                 });
-                registerInitClientCommand(editor, {
+                registerClientWorkspaceCommands(editor, {
                     ctx: ctx,
                     workspaceDir,
                 });

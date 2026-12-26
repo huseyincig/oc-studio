@@ -1,3 +1,5 @@
+import { injectCommandTurn } from "./client-workspace.js";
+import type { ClientWorkspaceCommandSessionLike } from "./client-workspace.js";
 import { isEffortMode, isEffortTier } from "./config.js";
 import type { EffortMode, OcStudioConfig } from "./config.js";
 import { findModelInfo, resolveModelRefParts } from "./delegation.js";
@@ -5,43 +7,20 @@ import { variantsMapForModel } from "./model-fallback.js";
 import { formatModelRef, resolveEffortVariant } from "./variants.js";
 import type { ModelInfoLike } from "./variants.js";
 
-/** One slash command that pins a fixed effort tier for a session. */
-export interface OcEffortCommand {
-  /** Command name without the leading slash, for example `oc-low`. */
-  name: string;
-  mode: EffortMode;
-  description: string;
-}
+export const OC_EFFORT_COMMAND_NAME = "oc-effort";
+export const OC_EFFORT_COMMAND_DESCRIPTION = "Set or inspect session effort: low, balanced, deep, or auto. Example: /oc-effort low";
 
-/** The four effort slash commands, in display order. */
-export const OC_EFFORT_COMMANDS: readonly OcEffortCommand[] = [
-  {
-    name: "oc-low",
-    mode: "low",
-    description: "Pin oc-studio effort to low for this session (fast, catalog-verified variant).",
-  },
-  {
-    name: "oc-balanced",
-    mode: "balanced",
-    description: "Pin oc-studio effort to balanced for this session (catalog-verified variant).",
-  },
-  {
-    name: "oc-deep",
-    mode: "deep",
-    description: "Pin oc-studio effort to deep for this session (catalog-verified variant).",
-  },
-  {
-    name: "oc-auto",
-    mode: "auto",
-    description: "Restore automatic oc-studio effort calibration for this session.",
-  },
-];
+/** Reads the effort mode from the first word of the command argument. */
+export function parseEffortCommandArg(text?: string): EffortMode | undefined {
+  const token = text?.trim().split(/\s+/, 1)[0]?.toLowerCase();
+  return isEffortMode(token) ? token : undefined;
+}
 
 /** Structural view of one command definition accepted by the command editor. */
 export interface CommandDefinitionLike {
   name: string;
   description?: string;
-  execute: (input: { sessionID: string }) => Promise<void>;
+  execute: (input: { sessionID: string; prompt?: { text?: string } }) => Promise<void>;
 }
 
 /** Structural view of the host command editor used during transforms. */
@@ -54,6 +33,7 @@ export interface CommandEffortStateLike {
   setEffort?(sessionID: string, mode: EffortMode): Promise<unknown> | unknown;
   set?(sessionID: string, mode: EffortMode): Promise<unknown> | unknown;
   setEffortSync?(sessionID: string, mode: EffortMode): EffortMode | string;
+  getEffort?(sessionID: string): Promise<EffortMode | string> | EffortMode | string;
 }
 
 /** Model object accepted by `ctx.session.switchModel`. */
@@ -71,6 +51,8 @@ export interface CommandContextLike {
       sessionID: string;
       model: SwitchModelLike;
     }): Promise<unknown> | unknown;
+    synthetic?: ClientWorkspaceCommandSessionLike["synthetic"];
+    prompt?: ClientWorkspaceCommandSessionLike["prompt"];
   };
 }
 
@@ -163,7 +145,7 @@ async function loadCatalogSafe(
 /**
  * Persists the effort mode for a session and switches the session model to
  * the catalog-verified variant for that tier (or the resolved default variant
- * on `/oc-auto`, unpinning the base model when none resolves) on the session's
+ * on `auto`, unpinning the base model when none resolves) on the session's
  * active model. Switching is best-effort: failures are reported as a
  * `warning` instead of throwing, mirroring the RPC `setEffort` contract.
  */
@@ -228,28 +210,44 @@ async function applyEffortModeSerialized(
   };
 }
 
+/** Reports the current effort and usage; reporting failures are not command failures. */
+async function reportEffort(options: RegisterCommandsOptions, sessionID: string): Promise<void> {
+  try {
+    // An unreadable state only drops the "current" line; the usage still goes out.
+    const current = await Promise.resolve()
+      .then(() => options.effortState.getEffort?.(sessionID))
+      .catch(() => undefined);
+    const text = [
+      "The user ran /oc-effort without a recognized mode; nothing was changed.",
+      ...(current ? [`Current effort: ${current}`] : []),
+      "Relay this briefly. To change it, use one of:",
+      ...["low", "balanced", "deep", "auto"].map((mode) => `/oc-effort ${mode}`),
+    ].join("\n");
+    await injectCommandTurn(options.ctx, sessionID, text, OC_EFFORT_COMMAND_NAME);
+  } catch (error) {
+    console.warn(`[oc-studio] Could not report session effort: ${errorMessage(error)}`);
+  }
+}
+
 /**
- * Registers `/oc-low`, `/oc-balanced`, `/oc-deep`, and `/oc-auto` through the
- * command editor. Each command persists the session effort, switches the
- * session model when a fixed tier is chosen, and notifies `onStateChange` so
- * the RPC layer can emit `state.updated`. Returns the registered names.
+ * Registers `/oc-effort` through the command editor. A recognized mode
+ * persists the session effort, switches the session model, and notifies
+ * `onStateChange` so the RPC layer can emit `state.updated`; anything else
+ * reports the current effort. Returns the registered names.
  */
 export function registerCommands(
   editor: CommandEditorLike,
   options: RegisterCommandsOptions,
 ): string[] {
-  const registered: string[] = [];
-  for (const command of OC_EFFORT_COMMANDS) {
-    editor.add({
-      name: command.name,
-      description: command.description,
-      execute: async (input: { sessionID: string }): Promise<void> => {
-        const sessionID = input.sessionID;
-        await applyEffortMode(options, sessionID, command.mode);
-        await options.onStateChange?.(sessionID);
-      },
-    });
-    registered.push(command.name);
-  }
-  return registered;
+  editor.add({
+    name: OC_EFFORT_COMMAND_NAME,
+    description: OC_EFFORT_COMMAND_DESCRIPTION,
+    execute: async ({ sessionID, prompt }): Promise<void> => {
+      const mode = parseEffortCommandArg(prompt?.text);
+      if (!mode) return reportEffort(options, sessionID);
+      await applyEffortMode(options, sessionID, mode);
+      await options.onStateChange?.(sessionID);
+    },
+  });
+  return [OC_EFFORT_COMMAND_NAME];
 }

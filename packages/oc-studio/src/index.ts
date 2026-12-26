@@ -4,8 +4,8 @@ import { Plugin } from "@opencode/plugin";
 import { loadConfig, toolSurfaceOptions } from "./config.js";
 import { WorkerWatchdog } from "./worker-watchdog.js";
 import type { WorkerWatchdogContextLike } from "./worker-watchdog.js";
-import { registerInitClientCommand } from "./client-workspace.js";
-import type { InitClientCommandContextLike } from "./client-workspace.js";
+import { registerClientWorkspaceCommands } from "./client-workspace.js";
+import type { ClientWorkspaceCommandContextLike } from "./client-workspace.js";
 import { EffortStateManager } from "./effort-state.js";
 import { loadRolePrompts } from "./roles.js";
 import { registerStudioAgents } from "./creative-lab-seat.js";
@@ -43,13 +43,15 @@ export {
   loadConfig, resolveWatchdogConfig,
 } from "./config.js";
 export {
-  OC_INIT_CLIENT_COMMAND_DESCRIPTION, OC_INIT_CLIENT_COMMAND_NAME, buildInitClientCommandText,
-  initClientWorkspace, listWorkspaceProjects, registerInitClientCommand, resolveSharedLibraryDir,
+  OC_CLIENT_COMMAND_DESCRIPTION, OC_CLIENT_COMMAND_NAME, OC_INIT_COMMAND_DESCRIPTION, OC_INIT_COMMAND_NAME,
+  buildClientSubfolderCommandText, buildInitCommandText, createClientSubfolderWorkspace, initClientWorkspace,
+  listWorkspaceProjects, registerClientWorkspaceCommands, resolveSharedLibraryDir, slugifyClientName,
 } from "./client-workspace.js";
 export type {
-  InitClientCommandContextLike, InitClientWorkspaceOptions, InitClientWorkspaceResult,
-  RegisterInitClientCommandOptions, WorkspaceProjectSummary,
+  ClientWorkspaceCommandContextLike, CreateClientSubfolderResult, InitClientWorkspaceOptions,
+  InitClientWorkspaceResult, RegisterClientWorkspaceCommandsOptions, WorkspaceProjectSummary,
 } from "./client-workspace.js";
+export { OC_CLIENT_INIT_INPUT_SCHEMA, OC_CLIENT_INIT_TOOL_NAME, registerClientWorkspaceTool } from "./client-workspace-tool.js";
 export type {
   EffortMode, EffortTier, GlobalConfig, LoadedConfig, OcStudioConfig, RoleConfig, RoleFallback,
   RolePermission, RolePermissions, VariantsByEffort, WatchdogConfig, FallbackConfig, QaConfig, ToolSurfacesConfig,
@@ -115,11 +117,9 @@ export type {
 export {
   clearDelegationWorkerTracking, createWorkerKey, releaseDelegatedWorker, trackDelegatedWorker,
 } from "./delegation-workers.js";
-export { OC_EFFORT_COMMANDS, applyEffortMode, registerCommands } from "./commands.js";
-export type {
-  ApplyEffortResult, CommandContextLike, CommandDefinitionLike, CommandEditorLike,
-  OcEffortCommand, RegisterCommandsOptions,
-} from "./commands.js";
+export { OC_EFFORT_COMMAND_DESCRIPTION, OC_EFFORT_COMMAND_NAME, applyEffortMode, parseEffortCommandArg, registerCommands } from "./commands.js";
+export type { ApplyEffortResult, CommandContextLike, CommandDefinitionLike, CommandEditorLike,
+  RegisterCommandsOptions } from "./commands.js";
 export {
   DOCTOR_ALL_TARGETS,
   DOCTOR_OPTIONAL_TARGETS,
@@ -527,8 +527,8 @@ export default Plugin.define({
             packageRoot,
             deps: { listModels: listDoctorModels, hardwareConfig: () => getConfig().global.hardware, pluginOptions: ctx.options },
           });
-          registerInitClientCommand(editor, {
-            ctx: ctx as unknown as InitClientCommandContextLike,
+          registerClientWorkspaceCommands(editor, {
+            ctx: ctx as unknown as ClientWorkspaceCommandContextLike,
             workspaceDir,
           });
         }),

@@ -70,9 +70,8 @@ existing work just to match the fuller layout.
    `brand/profile.md`; ask when ambiguous) so another client's brand memory is never read or mixed
    in. **Strict memory boundary:** ONLY approved permanent brand facts go into `brand/`.
    Campaign-specific briefs, competitor research, drafts, and one-off creative decisions never
-   pollute `brand/`; they stay inside `projects/YYYY-MM-DD-slug/`. Initialize the workspace with
-   `/oc-init-client` (non-destructive starter scaffold) OR simply describe the client/project in
-   natural language and create the needed workspace folders automatically.
+   pollute `brand/`; they stay inside `projects/YYYY-MM-DD-slug/`. Initialize with `/oc-init` or `/oc-client`; as director, call `oc_client_init` when asked to set
+   up the workspace or create a client folder.
 3. **Layer 3 — Per-Campaign Project Folder (`projects/YYYY-MM-DD-slug/`):** date-prefixed ASCII-safe
    slug prevents same-month collisions, sorts chronologically, and stays OS-safe across
    Linux/macOS/Windows; actual copy and content stay UTF-8 in the target language (DE/TR/EN).
@@ -103,7 +102,7 @@ outputs are discovered and paired without ad-hoc top-level folders.
      overwrite. Serialize true dependencies (research -> copy/storyboard -> production -> QA)
      and single-bridge `oc-krita` live-canvas tasks.
    Call `oc_delegate { agent, description, prompt, effort }` with a calibrated `effort`; a user's
-   `/oc-low`, `/oc-balanced`, or `/oc-deep` lock or pinned role model variant outranks it.
+   `/oc-effort` lock or pinned role model variant outranks it.
    On fresh specialist `oc_delegate` calls (not council seats), pass `skills` (typically 1–3 matching
    skills, up to 5 for multi-discipline video jobs) so specialist models load the required
    methodology first; omit `skills` when reusing `sessionID` for revisions.

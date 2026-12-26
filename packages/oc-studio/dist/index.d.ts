@@ -1,8 +1,9 @@
 import { Plugin } from "@opencode/plugin";
 export { OcStudioRpc, OcStudioRpcId } from "./rpc.js";
 export { BUILT_IN_ROLES, DEFAULT_ASSET_DIRS, DEFAULT_CONFIG, DEFAULT_ROLES, DEFAULT_WATCHDOG_CONFIG, createDefaultConfig, getGlobalConfigPath, getProjectConfigPath, isEffortMode, isEffortTier, loadConfig, resolveWatchdogConfig, } from "./config.js";
-export { OC_INIT_CLIENT_COMMAND_DESCRIPTION, OC_INIT_CLIENT_COMMAND_NAME, buildInitClientCommandText, initClientWorkspace, listWorkspaceProjects, registerInitClientCommand, resolveSharedLibraryDir, } from "./client-workspace.js";
-export type { InitClientCommandContextLike, InitClientWorkspaceOptions, InitClientWorkspaceResult, RegisterInitClientCommandOptions, WorkspaceProjectSummary, } from "./client-workspace.js";
+export { OC_CLIENT_COMMAND_DESCRIPTION, OC_CLIENT_COMMAND_NAME, OC_INIT_COMMAND_DESCRIPTION, OC_INIT_COMMAND_NAME, buildClientSubfolderCommandText, buildInitCommandText, createClientSubfolderWorkspace, initClientWorkspace, listWorkspaceProjects, registerClientWorkspaceCommands, resolveSharedLibraryDir, slugifyClientName, } from "./client-workspace.js";
+export type { ClientWorkspaceCommandContextLike, CreateClientSubfolderResult, InitClientWorkspaceOptions, InitClientWorkspaceResult, RegisterClientWorkspaceCommandsOptions, WorkspaceProjectSummary, } from "./client-workspace.js";
+export { OC_CLIENT_INIT_INPUT_SCHEMA, OC_CLIENT_INIT_TOOL_NAME, registerClientWorkspaceTool } from "./client-workspace-tool.js";
 export type { EffortMode, EffortTier, GlobalConfig, LoadedConfig, OcStudioConfig, RoleConfig, RoleFallback, RolePermission, RolePermissions, VariantsByEffort, WatchdogConfig, FallbackConfig, QaConfig, ToolSurfacesConfig, } from "./config.js";
 export { formatModelRef, getAvailableVariantIds, isPersistentVariant, loadModelCatalog, parseModelRef, resolveVariantForModel, } from "./variants.js";
 export type { ModelInfoLike, ParsedModelRef } from "./variants.js";
@@ -26,8 +27,8 @@ export type { AssetKind, AssetRole, WorkspaceAsset, WorkspaceAssetListing } from
 export { DELEGATE_TOOL_NAME, OC_DELEGATE_INPUT_SCHEMA, SUBAGENT_TOOL_NAME, createAfterExecuteHook, createBeforeExecuteHook, createContextHook, findModelInfo, registerDelegationTool, resolveModelRefParts, } from "./delegation.js";
 export type { AfterExecuteEventLike, AfterExecuteHook, AfterExecuteHookOptions, BeforeExecuteEventLike, BeforeExecuteHook, BeforeExecuteHookOptions, ContextHook, ContextHookEventLike, DelegationContextLike, OcDelegateInput, ToolEditorLike, } from "./delegation.js";
 export { clearDelegationWorkerTracking, createWorkerKey, releaseDelegatedWorker, trackDelegatedWorker, } from "./delegation-workers.js";
-export { OC_EFFORT_COMMANDS, applyEffortMode, registerCommands } from "./commands.js";
-export type { ApplyEffortResult, CommandContextLike, CommandDefinitionLike, CommandEditorLike, OcEffortCommand, RegisterCommandsOptions, } from "./commands.js";
+export { OC_EFFORT_COMMAND_DESCRIPTION, OC_EFFORT_COMMAND_NAME, applyEffortMode, parseEffortCommandArg, registerCommands } from "./commands.js";
+export type { ApplyEffortResult, CommandContextLike, CommandDefinitionLike, CommandEditorLike, RegisterCommandsOptions } from "./commands.js";
 export { DOCTOR_ALL_TARGETS, DOCTOR_OPTIONAL_TARGETS, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, createDoctorDeps, doctorTargetTitle, } from "./doctor/doctor-types.js";
 export type { DoctorApplyAction, DoctorApplyActionStatus, DoctorApplyDiff, DoctorApplyResult, DoctorDeps, DoctorErrorCode, DoctorExec, DoctorExecOptions, DoctorExecResult, DoctorItem, DoctorReport, DoctorScope, DoctorStatus, DoctorTargetId, } from "./doctor/doctor-types.js";
 export { buildWindowsShimInvocation, findOnPath, getEnvValue, refreshWindowsPathDirs, resolveCommandOnPathSync, runCapture, runStream, scrubSecretEnv, } from "./doctor/doctor-proc.js";

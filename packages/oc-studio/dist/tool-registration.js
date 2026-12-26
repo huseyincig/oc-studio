@@ -1,3 +1,4 @@
+import { registerClientWorkspaceTool } from "./client-workspace-tool.js";
 import { registerDelegationTool } from "./delegation.js";
 import { registerDoctorTools } from "./doctor/doctor-tools.js";
 import { registerFontsTool } from "./fonts/fonts-tool.js";
@@ -13,6 +14,10 @@ export function registerStudioTools(editor, deps) {
         packageRoot,
         ctx: ctx,
         deps: { listModels, hardwareConfig: () => (deps.getConfig?.() ?? config).global.hardware },
+    });
+    registerClientWorkspaceTool(editor, {
+        workspaceDir,
+        ctx: ctx,
     });
     registerFontsTool(editor, {
         workspaceDir,

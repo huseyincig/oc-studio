@@ -126,10 +126,12 @@ single-project workspaces; no migration is required.
    Client-scoped reusable assets live in `assets/` (`logos/`, `products/`, `images/`, `videos/`,
    `templates/`). **Strict memory boundary:** only approved permanent brand facts go into `brand/`;
    campaign briefs, competitor research, drafts, and one-off creative decisions stay inside
-   `projects/YYYY-MM-DD-slug/`. Set up a client/channel with the registered `/oc-init-client` slash
-   command (non-destructive starter scaffold for `brand/`, `assets/` subfolders, and `projects/`,
-   plus starter brand memory files; existing files are never overwritten) or simply describe the
-   client/project in natural language and create the needed folders automatically.
+   `projects/YYYY-MM-DD-slug/`. Set up the current workspace with `/oc-init` (initializes `brand/`,
+   `assets/` subfolders, and `projects/` plus starter brand memory files in the open workspace root;
+   for example `/oc-init Yuvana`; existing files are never overwritten), create a new client subfolder
+   with `/oc-client` (for example `/oc-client Mis Süt`), or ask in natural language — the director
+   can call `oc_client_init` with `mode: "current"` for the active workspace root or
+   `mode: "subfolder"` with `clientName` for a new client folder.
 3. **Layer 3 — Per-Campaign Project Folder (`projects/YYYY-MM-DD-slug/`):** a date-prefixed ASCII-safe
    slug prevents same-month collisions, sorts chronologically, and stays OS-safe across
    Linux/macOS/Windows; actual copy and content stay UTF-8 in the target language and script
@@ -209,11 +211,17 @@ installers:
 
 ## Commands and desktop capabilities
 
-The agency workflow uses the plugin's own tools (`oc_delegate`, `oc_studio_preview`, `oc_fonts`,
-`oc_qa_check`, `oc_doctor`, `oc_doctor_apply`) alongside native OpenCode Desktop capabilities:
+The agency workflow uses the plugin's own tools (`oc_delegate`, `oc_client_init`, `oc_studio_preview`,
+`oc_fonts`, `oc_qa_check`, `oc_doctor`, `oc_doctor_apply`) alongside native OpenCode Desktop
+capabilities:
 
 - `oc_delegate`: assign a role a self-contained brief, selecting sequential or parallel execution
   and `effort: "low" | "balanced" | "deep"`.
+- `oc_client_init`: initialize the active workspace root or create a new client subfolder from
+  natural language (available to the director and primary sessions; blocked for delegated studio
+  subagents and Creative Lab seats). Use `mode: "current"` to initialize the active workspace root,
+  or `mode: "subfolder"` with `clientName` to create a new ASCII-safe client folder inside the
+  active workspace with `brand/`, `assets/`, and `projects/`.
 - `oc_studio_preview`: present deliverables in **Studio Preview**, **Split Compare** (candidate
   beside a brief, reference, or earlier version), or **Browser** mode.
 - `oc_fonts`: `list` / `search` / `install` keyless open-source Google Fonts / Fontsource families
@@ -237,16 +245,22 @@ The agency workflow uses the plugin's own tools (`oc_delegate`, `oc_studio_previ
   research, and live HTML, SVG, or HyperFrames previews.
 - `open_file`: open a produced file in the Desktop session.
 - `Session media`: attach and inspect visual or video media in the session.
-- `/oc-init-client`: an implemented registered slash command that non-destructively scaffolds
-  `brand/`, `assets/` (`logos/`, `products/`, `images/`, `videos/`, `templates/`), and `projects/`
-  plus starter `brand/profile.md`, `brand/brand-kit.json`, and `brand/brand-voice.md` in the session
-  workspace; existing files are preserved. Clients and campaigns can also be created through
-  natural-language requests without this command.
-- Slash commands (all six): `/oc-doctor` (environment check and wiring, see below), `/oc-init-client`
-  (above), and the effort locks `/oc-low`, `/oc-balanced`, `/oc-deep`, `/oc-auto`. An effort lock
-  takes precedence over a per-delegation `effort` (and switches the session model variant when
-  available); `/oc-auto` clears the lock. Without a lock, a `#variant` pinned on a role's `model`
-  wins over the delegation's `effort`, which wins over the role's `defaultEffort`.
+- `/oc-init`: initializes `brand/`, `assets/` (`logos/`, `products/`, `images/`, `videos/`,
+  `templates/`), and `projects/` plus starter `brand/profile.md`, `brand/brand-kit.json`, and
+  `brand/brand-voice.md` directly in the currently open workspace root without overwriting existing
+  files; an optional client name is accepted (for example `/oc-init Yuvana`).
+- `/oc-client`: creates a new ASCII-safe client subfolder with `brand/`, `assets/`, and `projects/`
+  inside the current workspace (for example `/oc-client Yuvana` or `/oc-client Mis Süt`). Clients
+  and campaigns can also be created through natural-language requests via `oc_client_init`.
+- Slash commands (5 total): `/oc-studio` (Desktop GUI: opens the right-side OC-Studio panel),
+  `/oc-doctor` (read-only environment, hardware, and wiring audit; see below), `/oc-init` and
+  `/oc-client` (above), and `/oc-effort` (sets or inspects session effort as `low`, `balanced`,
+  `deep`, or `auto`; for example `/oc-effort low`). An effort set with `/oc-effort` takes precedence
+  over a per-delegation `effort` (and switches the session model variant when available);
+  `/oc-effort auto` restores automatic effort. Without a lock, a `#variant` pinned on a role's
+  `model` wins over the delegation's `effort`, which wins over the role's `defaultEffort`. The
+  Desktop Command Palette registers only 2 commands (`Open OC-Studio` / `/oc-studio` and
+  `OC-Studio: Paste clipboard image`); the 4 redundant palette effort commands were removed.
 
 ### Which tool for which job
 

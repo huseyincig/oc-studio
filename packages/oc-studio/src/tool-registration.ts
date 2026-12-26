@@ -1,3 +1,5 @@
+import { registerClientWorkspaceTool } from "./client-workspace-tool.js";
+import type { ClientWorkspaceToolEditorLike } from "./client-workspace-tool.js";
 import type { OcStudioConfig } from "./config.js";
 import { registerDelegationTool } from "./delegation.js";
 import type { ToolEditorLike } from "./delegation.js";
@@ -32,6 +34,10 @@ export function registerStudioTools(editor: unknown, deps: StudioToolDeps): void
     packageRoot,
     ctx: ctx as DoctorToolHostContextLike,
     deps: { listModels, hardwareConfig: () => (deps.getConfig?.() ?? config).global.hardware },
+  });
+  registerClientWorkspaceTool(editor as ClientWorkspaceToolEditorLike, {
+    workspaceDir,
+    ctx: ctx as SessionWorkspaceContextLike,
   });
   registerFontsTool(editor as FontsToolEditorLike, {
     workspaceDir,

@@ -3,6 +3,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -15,13 +16,23 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  OC_INIT_CLIENT_COMMAND_DESCRIPTION,
-  OC_INIT_CLIENT_COMMAND_NAME,
+  OC_CLIENT_COMMAND_DESCRIPTION,
+  OC_CLIENT_COMMAND_NAME,
+  OC_INIT_COMMAND_DESCRIPTION,
+  OC_INIT_COMMAND_NAME,
+  buildClientSubfolderCommandText,
+  createClientSubfolderWorkspace,
   initClientWorkspace,
   listWorkspaceProjects,
-  registerInitClientCommand,
+  registerClientWorkspaceCommands,
   resolveSharedLibraryDir,
+  slugifyClientName,
 } from "../src/client-workspace.js";
+import {
+  OC_CLIENT_INIT_INPUT_SCHEMA,
+  OC_CLIENT_INIT_TOOL_NAME,
+  registerClientWorkspaceTool,
+} from "../src/client-workspace-tool.js";
 import { createDefaultConfig, DEFAULT_ASSET_DIRS, loadConfig } from "../src/config.js";
 import { EffortStateManager } from "../src/effort-state.js";
 import plugin from "../src/index.js";
@@ -182,7 +193,7 @@ describe("listWorkspaceProjects", () => {
   });
 });
 
-describe("initClientWorkspace and /oc-init-client", () => {
+describe("initClientWorkspace and /oc-init", () => {
   it("creates the folder scaffold and starter brand memory files", () => {
     const workspace = makeTempDir("oc-studio-init-");
     const result = initClientWorkspace(workspace, {
@@ -273,57 +284,263 @@ describe("initClientWorkspace and /oc-init-client", () => {
     expect([existsSync(join(outsideBrand, "profile.md")), existsSync(join(outsideBrand, "brand-kit.json")), existsSync(join(outsideBrand, "missing-assets"))]).toEqual([false, false, false]);
   });
 
-  it("registers and executes /oc-init-client against the session workspace", async () => {
-    const definitions = new Map<
-      string,
-      { name: string; description?: string; execute: (input: { sessionID: string }) => Promise<void> }
-    >();
-    const editor = { add: (definition: { name: string; description?: string; execute: (input: { sessionID: string }) => Promise<void> }) => { definitions.set(definition.name, definition); } };
-    const fallbackWorkspace = makeTempDir("oc-studio-cmd-fallback-");
-    const sessionWorkspace = makeTempDir("oc-studio-cmd-session-");
-    const synthetic: Array<{ sessionID: string; text: string; description?: string; resume?: boolean }> = [];
-    const ctx = {
-      session: {
-        get: async () => ({ data: { location: { directory: sessionWorkspace } } }),
-        synthetic: async (input: { sessionID: string; text: string; description?: string; resume?: boolean }) => {
-          synthetic.push(input);
-        },
-      },
-    };
-    const names = registerInitClientCommand(editor, {
-      ctx,
-      workspaceDir: fallbackWorkspace,
-      clientName: "Session Client",
-    });
-    expect(names).toEqual([OC_INIT_CLIENT_COMMAND_NAME]);
-    expect(OC_INIT_CLIENT_COMMAND_NAME).toBe("oc-init-client");
-    expect(OC_INIT_CLIENT_COMMAND_DESCRIPTION.length).toBeGreaterThan(10);
-    const command = definitions.get("oc-init-client")!;
-    await command.execute({ sessionID: "s1" });
-    expect(existsSync(join(sessionWorkspace, "projects"))).toBe(true);
-    expect(existsSync(join(fallbackWorkspace, "projects"))).toBe(false);
-    expect(readFileSync(join(sessionWorkspace, "brand", "profile.md"), "utf8")).toContain(
-      "Session Client",
-    );
-    expect(synthetic).toHaveLength(1);
-    expect(synthetic[0]).toMatchObject({ sessionID: "s1", description: "oc-init-client" });
-    expect(synthetic[0]!.text).toContain("Created:");
-    expect(synthetic[0]!.text).toContain("naturally in conversation");
+  it("registers and executes /oc-init against the session workspace", async () => {
+    const setup = makeClientCommands({ language: "Turkish" });
+    expect(setup.names).toEqual(["oc-init", "oc-client"]);
+    expect([OC_INIT_COMMAND_NAME, OC_CLIENT_COMMAND_NAME]).toEqual(["oc-init", "oc-client"]);
+    expect(OC_INIT_COMMAND_DESCRIPTION).toContain("Example: /oc-init Yuvana");
+    expect(OC_CLIENT_COMMAND_DESCRIPTION).toContain("Example: /oc-client Yuvana");
+    expect(`${OC_INIT_COMMAND_DESCRIPTION}${OC_CLIENT_COMMAND_DESCRIPTION}`).not.toMatch(/[<>\[\]]/);
 
-    writeFileSync(join(sessionWorkspace, "brand", "profile.md"), "keep me", "utf8");
-    await command.execute({ sessionID: "s1" });
-    expect(readFileSync(join(sessionWorkspace, "brand", "profile.md"), "utf8")).toBe("keep me");
-    expect(synthetic[1]!.text).toContain("Already present or preserved:");
-    expect(synthetic[1]!.text).toContain("brand/profile.md");
+    await setup.run("oc-init", "  Yuvana  ");
+    const profilePath = join(setup.session, "brand", "profile.md");
+    expect(readFileSync(profilePath, "utf8")).toContain("Yuvana");
+    expect(existsSync(join(setup.fallback, "projects"))).toBe(false);
+    expect(setup.synthetic).toHaveLength(1);
+    expect(setup.synthetic[0]).toMatchObject({ sessionID: "s1", description: "oc-init", resume: true });
+    expect(setup.synthetic[0]!.text).toContain("Created:");
+    expect(setup.synthetic[0]!.text).toContain("naturally in conversation");
 
+    writeFileSync(profilePath, "keep me", "utf8");
+    await setup.run("oc-init");
+    expect(readFileSync(profilePath, "utf8")).toBe("keep me");
+    expect(setup.synthetic[1]!.text).toContain("Already present or preserved:");
+    expect(setup.synthetic[1]!.text).toContain("brand/profile.md");
+  });
+
+  it("initializes without a client name", async () => {
+    const setup = makeClientCommands();
+    await setup.run("oc-init");
+    expect(readFileSync(join(setup.session, "brand", "profile.md"), "utf8")).toContain("# Client - Brand Profile");
+  });
+
+  it("is wired into the plugin next to /oc-doctor", async () => {
     const host = makeHostMock(tempDirs);
     const cleanup = await plugin.setup(host.ctx);
     try {
-      expect(host.commands.has("oc-init-client")).toBe(true);
-      expect(host.commands.has("oc-doctor")).toBe(true);
+      expect(["oc-init", "oc-client", "oc-doctor"].every((name) => host.commands.has(name))).toBe(true);
+      expect(host.commands.has("oc-init-client")).toBe(false);
+      expect(host.tools.has("oc_client_init")).toBe(true);
     } finally {
       if (typeof cleanup === "function") await cleanup();
     }
+  });
+});
+
+type Turn = { sessionID: string; text: string; description?: string; resume?: boolean };
+type ClientCommand = { execute: (input: { sessionID: string; prompt?: { text?: string } }) => Promise<void> };
+
+function makeClientCommands(options: { language?: string } = {}) {
+  const definitions = new Map<string, ClientCommand>();
+  const fallback = makeTempDir("oc-studio-cmd-fallback-");
+  const session = makeTempDir("oc-studio-cmd-session-");
+  const synthetic: Turn[] = [];
+  const names = registerClientWorkspaceCommands(
+    { add: (definition: ClientCommand & { name: string }) => { definitions.set(definition.name, definition); } },
+    {
+      ctx: {
+        session: {
+          get: async () => ({ data: { location: { directory: session } } }),
+          synthetic: async (input: Turn) => { synthetic.push(input); },
+        },
+      },
+      workspaceDir: fallback,
+      ...options,
+    },
+  );
+  const run = (name: string, text?: string) =>
+    definitions.get(name)!.execute({ sessionID: "s1", ...(text === undefined ? {} : { prompt: { text } }) });
+  return { names, run, session, fallback, synthetic };
+}
+
+describe("client subfolder workspaces and /oc-client", () => {
+  it("slugifies Turkish names into bounded ASCII", () => {
+    expect(slugifyClientName("Mis Süt")).toBe("mis-sut");
+    expect(slugifyClientName("İĞŞÖÜÇ ığşöüç I")).toBe("igsouc-igsouc-i");
+    expect(slugifyClientName("I\u0307pek Gu\u0308n")).toBe("ipek-gun");
+    expect(slugifyClientName("  Café -- Déjà_Vu!  ")).toBe("cafe-deja-vu");
+    expect(slugifyClientName("../../etc/passwd")).toBe("etc-passwd");
+    expect(slugifyClientName(`${"a".repeat(63)} b`)).toBe("a".repeat(63));
+    expect(slugifyClientName("x".repeat(90))).toHaveLength(64);
+    for (const name of ["", "   ", ".", "..", "!!!", "мир"]) expect(slugifyClientName(name)).toBe("");
+  });
+
+  it("creates the client folder from /oc-client without touching the root", async () => {
+    const setup = makeClientCommands({ language: "Turkish" });
+    await setup.run("oc-client", "Mis Süt");
+    const target = join(setup.session, "mis-sut");
+    expect(readFileSync(join(target, "brand", "profile.md"), "utf8")).toContain("Mis Süt");
+    expect(readFileSync(join(target, "brand", "brand-voice.md"), "utf8")).toContain("Mis Süt");
+    expect(JSON.parse(readFileSync(join(target, "brand", "brand-kit.json"), "utf8"))).toMatchObject({ client: "Mis Süt", language: "Turkish" });
+    expect(statSync(join(target, "projects")).isDirectory()).toBe(true);
+    expect(existsSync(join(setup.session, "brand"))).toBe(false);
+    expect(setup.synthetic[0]).toMatchObject({ sessionID: "s1", description: "oc-client", resume: true });
+    expect(setup.synthetic[0]!.text).toContain("mis-sut/");
+    expect(setup.synthetic[0]!.text).toContain("as the OpenCode workspace");
+    expect(setup.synthetic[0]!.text).toContain('targets: ["studio-isolation"]');
+
+    writeFileSync(join(target, "brand", "profile.md"), "keep me", "utf8");
+    await setup.run("oc-client", "Mis Süt");
+    expect(readFileSync(join(target, "brand", "profile.md"), "utf8")).toBe("keep me");
+  });
+
+  it("gives usage guidance for a missing or unusable name without throwing", async () => {
+    const setup = makeClientCommands();
+    for (const text of [undefined, "   ", "..", "!!!"]) await setup.run("oc-client", text);
+    expect(setup.synthetic).toHaveLength(4);
+    for (const turn of setup.synthetic) {
+      expect(turn.text).toContain("Example: /oc-client Yuvana");
+      expect(turn.text).not.toMatch(/[<>\[\]]/);
+    }
+    expect(readdirSync(setup.session)).toEqual([]);
+  });
+
+  it("reports the new folder and rejects blank names", () => {
+    const root = makeTempDir("oc-studio-client-");
+    const result = createClientSubfolderWorkspace(root, "Mis Süt");
+    expect(result).toMatchObject({ workspaceRoot: resolve(root), targetDir: join(resolve(root), "mis-sut"), relativeDir: "mis-sut", slug: "mis-sut", skipped: [] });
+    expect(result.alreadyRoot).toBeUndefined();
+    expect(result.created).toContain("brand/profile.md");
+    for (const name of ["", "  ", "..", "!!!"]) expect(() => createClientSubfolderWorkspace(root, name)).toThrow(/client name/i);
+    expect(() => createClientSubfolderWorkspace(" ", "Acme")).toThrow(/workspaceDir/);
+  });
+
+  it("refuses symlinked targets and a file in the way, and keeps traversal inside", () => {
+    const root = makeTempDir("oc-studio-client-link-");
+    const outside = makeTempDir("oc-studio-client-outside-");
+    symlinkSync(outside, join(root, "acme"));
+    symlinkSync(join(outside, "missing"), join(root, "dangling"));
+    writeFile(join(root, "taken"), "file");
+    for (const name of ["Acme", "Dangling"]) expect(() => createClientSubfolderWorkspace(root, name)).toThrow(/symlink|outside/i);
+    expect(() => createClientSubfolderWorkspace(root, "Taken")).toThrow(/not a folder/);
+    expect(readdirSync(outside)).toEqual([]);
+
+    const traversal = createClientSubfolderWorkspace(root, "../../escape");
+    expect(traversal.targetDir).toBe(join(resolve(root), "escape"));
+  });
+
+  it("does not nest slug/slug inside an initialized client root", () => {
+    const parent = makeTempDir("oc-studio-client-nest-");
+    const root = join(parent, "Yuvana");
+    mkdirSync(join(root, "brand"), { recursive: true });
+    const result = createClientSubfolderWorkspace(root, "Yuvana");
+    expect(result).toMatchObject({ alreadyRoot: true, relativeDir: ".", slug: "yuvana" });
+    expect(existsSync(join(root, "yuvana"))).toBe(false);
+    expect(existsSync(join(root, "brand", "profile.md"))).toBe(true);
+
+    const fresh = join(parent, "acme");
+    mkdirSync(fresh);
+    expect(createClientSubfolderWorkspace(fresh, "Acme").relativeDir).toBe("acme");
+  });
+
+  it("recognizes initialized roots with Turkish or spaced folder names", () => {
+    const parent = makeTempDir("oc-studio-client-nest-tr-");
+    for (const name of ["Mis Süt", "Işık", "Acme Co"]) {
+      const root = join(parent, name);
+      mkdirSync(join(root, "brand"), { recursive: true });
+      expect(createClientSubfolderWorkspace(root, name)).toMatchObject({ alreadyRoot: true, relativeDir: "." });
+      expect(existsSync(join(root, slugifyClientName(name)))).toBe(false);
+    }
+  });
+
+  it("rejects structural and Windows device names", async () => {
+    const reserved = ["Projects", "Brand", "Assets", "CON", "prn", "AUX", "NUL", "COM0", "COM1", "LPT9"];
+    const root = makeTempDir("oc-studio-client-reserved-");
+    for (const name of reserved) expect(() => createClientSubfolderWorkspace(root, name)).toThrow(/reserved/);
+    expect(readdirSync(root)).toEqual([]);
+
+    const setup = makeClientCommands();
+    for (const name of reserved) await setup.run("oc-client", name);
+    expect(readdirSync(setup.session)).toEqual([]);
+    expect(setup.synthetic).toHaveLength(reserved.length);
+    for (const turn of setup.synthetic) {
+      expect(turn.text).toContain("reserved");
+      expect(turn.text).toContain("Example: /oc-client Yuvana");
+      expect(turn.text).not.toMatch(/[<>\[\]]/);
+    }
+    expect(createClientSubfolderWorkspace(root, "Brand Studio").slug).toBe("brand-studio");
+    expect(createClientSubfolderWorkspace(root, "COM10").slug).toBe("com10");
+  });
+
+  it("defers the isolation offer until the new client folder is the workspace", async () => {
+    const setup = makeClientCommands();
+    await setup.run("oc-client", "Acme");
+    expect(setup.synthetic[0]!.text).toContain("only after acme/ is opened as the workspace");
+
+    await setup.run("oc-init");
+    expect(setup.synthetic[1]!.text).toContain('targets: ["studio-isolation"]');
+    expect(setup.synthetic[1]!.text).not.toContain("is opened as the workspace");
+
+    const rooted = buildClientSubfolderCommandText({
+      workspaceRoot: "/w/acme", targetDir: "/w/acme", relativeDir: ".", slug: "acme", alreadyRoot: true, created: [], skipped: [],
+    });
+    expect(rooted).toContain('targets: ["studio-isolation"]');
+    expect(rooted).not.toContain("is opened as the workspace");
+  });
+});
+
+describe("oc_client_init tool", () => {
+  type Tool = {
+    name: string;
+    input: Record<string, unknown>;
+    options?: Record<string, unknown>;
+    execute: (input: unknown, context?: { sessionID?: string; signal?: AbortSignal }) => Promise<{ content: string; output: Record<string, unknown> }>;
+  };
+
+  function makeTool() {
+    const session = makeTempDir("oc-studio-tool-session-");
+    const fallback = makeTempDir("oc-studio-tool-fallback-");
+    let tool: Tool | undefined;
+    registerClientWorkspaceTool(
+      { add: (definition: unknown) => { tool = definition as Tool; } },
+      { workspaceDir: fallback, ctx: { session: { get: async () => ({ location: { directory: session } }) } } },
+    );
+    return { tool: tool!, session, fallback };
+  }
+
+  it("is a direct tool with a strict input schema", () => {
+    const { tool } = makeTool();
+    expect(tool.name).toBe(OC_CLIENT_INIT_TOOL_NAME);
+    expect(tool.options).toEqual({ codemode: false });
+    expect(tool.input).toBe(OC_CLIENT_INIT_INPUT_SCHEMA);
+    expect(OC_CLIENT_INIT_INPUT_SCHEMA).toMatchObject({
+      type: "object",
+      additionalProperties: false,
+      required: ["mode"],
+      properties: {
+        mode: { enum: ["current", "subfolder"] },
+        clientName: { type: "string", minLength: 1, maxLength: 80 },
+        language: { type: "string", maxLength: 40 },
+      },
+    });
+  });
+
+  it("initializes the current session workspace", async () => {
+    const { tool, session, fallback } = makeTool();
+    const result = await tool.execute({ mode: "current", clientName: "Acme", language: "Turkish" }, { sessionID: "s1" });
+    expect(result.output).toMatchObject({ ok: true, mode: "current", workspaceRoot: session, targetDir: session, relativeDir: "." });
+    expect(result.output).not.toHaveProperty("slug");
+    expect(result.output.created).toContain("brand/profile.md");
+    expect(result.output.nextStep).toEqual(expect.any(String));
+    expect(result.content).toContain(session);
+    expect(existsSync(join(fallback, "brand"))).toBe(false);
+  });
+
+  it("creates a client subfolder", async () => {
+    const { tool, session } = makeTool();
+    const result = await tool.execute({ mode: "subfolder", clientName: "Mis Süt" }, { sessionID: "s1" });
+    expect(result.output).toMatchObject({ ok: true, mode: "subfolder", workspaceRoot: session, targetDir: join(session, "mis-sut"), relativeDir: "mis-sut", slug: "mis-sut", skipped: [] });
+    expect(result.output).not.toHaveProperty("alreadyRoot");
+    expect(readFileSync(join(session, "mis-sut", "brand", "profile.md"), "utf8")).toContain("Mis Süt");
+  });
+
+  it("rejects invalid input and aborted calls before writing", async () => {
+    const { tool, session } = makeTool();
+    for (const input of [null, {}, { mode: "other" }, { mode: "subfolder" }, { mode: "subfolder", clientName: "  " }]) {
+      await expect(tool.execute(input, { sessionID: "s1" })).rejects.toThrow(/oc_client_init|client name/i);
+    }
+    await expect(tool.execute({ mode: "current" }, { sessionID: "s1", signal: AbortSignal.abort() })).rejects.toThrow();
+    expect(readdirSync(session)).toEqual([]);
   });
 });
 

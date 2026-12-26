@@ -1,6 +1,6 @@
 import { lstatSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { canonicalizeWithExistingParents, isCanonicalPathInside, isLexicallyInside, realpathOrUndefined } from "./path-containment.js";
 import { resolveSessionWorkspaceRoot } from "./session-workspace.js";
 import { SKIP_DIRS, classifyAssetPath } from "./workspace-assets.js";
@@ -303,26 +303,122 @@ export function initClientWorkspace(workspaceDir, options = {}) {
     }
     return { workspaceRoot: root, created, skipped };
 }
-export const OC_INIT_CLIENT_COMMAND_NAME = "oc-init-client";
-export const OC_INIT_CLIENT_COMMAND_DESCRIPTION = "Initialize the workspace with brand folders, starter brand memory files, and a projects folder without overwriting existing files.";
-/** Builds the visible confirmation turn injected after `/oc-init-client`. */
-export function buildInitClientCommandText(result) {
-    const workspace = result.workspaceRoot.replace(/[\u0000-\u001F\u007F]+/g, " ");
+const MAX_SLUG_LENGTH = 64;
+const TURKISH_ASCII = { "İ": "i", I: "i", "ı": "i", "Ğ": "g", "ğ": "g", "Ş": "s", "ş": "s", "Ö": "o", "ö": "o", "Ü": "u", "ü": "u", "Ç": "c", "ç": "c" };
+/** Turkish-aware ASCII folder slug; returns `""` when nothing usable remains. */
+export function slugifyClientName(name) {
+    if (typeof name !== "string")
+        return "";
+    return name
+        .normalize("NFC")
+        .replace(/[İIıĞğŞşÖöÜüÇç]/g, (letter) => TURKISH_ASCII[letter])
+        .normalize("NFKD")
+        .replace(/\p{M}+/gu, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+/, "")
+        .slice(0, MAX_SLUG_LENGTH)
+        .replace(/-+$/, "");
+}
+/** Workspace structural folders and Windows device names cannot be client folders. */
+const RESERVED_CLIENT_SLUG = /^(?:brand|assets|projects|con|prn|aux|nul|com[0-9]|lpt[0-9])$/;
+/**
+ * Creates `<workspace>/<slug>` and initializes it as a client workspace.
+ * `created` and `skipped` are relative to `targetDir`. A workspace that is
+ * already this client's initialized root is filled in place.
+ */
+export function createClientSubfolderWorkspace(workspaceDir, clientName, options = {}) {
+    if (typeof workspaceDir !== "string" || workspaceDir.trim().length === 0)
+        throw new TypeError("workspaceDir must be a non-empty path.");
+    const slug = slugifyClientName(clientName);
+    if (!slug)
+        throw new TypeError("A client name containing letters or digits is required.");
+    if (RESERVED_CLIENT_SLUG.test(slug))
+        throw new TypeError(`The client name "${slug}" is reserved; choose a different client name.`);
+    const initOptions = {
+        clientName,
+        ...(options.language !== undefined ? { language: options.language } : {}),
+    };
+    const root = resolve(workspaceDir);
+    mkdirSync(root, { recursive: true });
+    const rootReal = realpathOrUndefined(root);
+    if (!rootReal)
+        throw new Error("Unable to resolve workspace root.");
+    if (slugifyClientName(basename(rootReal)) === slug && statOrUndefined(join(rootReal, "brand"))?.isDirectory()) {
+        const result = initClientWorkspace(rootReal, initOptions);
+        return { ...result, workspaceRoot: root, targetDir: rootReal, relativeDir: ".", slug, alreadyRoot: true };
+    }
+    const targetDir = hasSymlinkComponentBelow(root, slug) ? undefined : containedTarget(root, rootReal, slug);
+    if (!targetDir)
+        throw new Error(`Refusing client folder "${slug}": it is a symlink or resolves outside the workspace.`);
+    const existing = statOrUndefined(targetDir);
+    if (existing && !existing.isDirectory())
+        throw new Error(`Cannot create client folder "${slug}": the path exists and is not a folder.`);
+    mkdirSync(targetDir, { recursive: true });
+    // Re-check what is on disk now: the path may have been swapped since the checks above.
+    const targetReal = realpathOrUndefined(targetDir);
+    if (!statOrUndefined(targetDir)?.isDirectory() || !targetReal || !isCanonicalPathInside(rootReal, targetReal)) {
+        throw new Error(`Refusing client folder "${slug}": it is a symlink or resolves outside the workspace.`);
+    }
+    const result = initClientWorkspace(targetReal, initOptions);
+    return { ...result, workspaceRoot: root, targetDir, relativeDir: slug, slug };
+}
+export const OC_INIT_COMMAND_NAME = "oc-init";
+export const OC_INIT_COMMAND_DESCRIPTION = "Initialize the current workspace with brand, assets, and projects folders. Example: /oc-init Yuvana";
+export const OC_CLIENT_COMMAND_NAME = "oc-client";
+export const OC_CLIENT_COMMAND_DESCRIPTION = "Create a new client folder with brand, assets, and projects inside the workspace. Example: /oc-client Yuvana";
+const ISOLATION_OFFER = 'Optionally offer studio isolation for this project only: it hides non-studio skills and MCP servers through .opencode/opencode.json policies. Apply it only after explicit approval with oc_doctor_apply (targets: ["studio-isolation"], confirm: true).';
+const CLIENT_USAGE_TEXT = [
+    "The user ran /oc-client without a usable client name, so nothing was created.",
+    "Tell the user to add the client name after the command. Example: /oc-client Yuvana",
+    "The name needs at least one Latin or Turkish letter or a digit.",
+].join("\n");
+const CLIENT_RESERVED_TEXT = [
+    "The user ran /oc-client with a reserved name, so nothing was created.",
+    "Workspace folder names such as brand, assets, and projects, and Windows device names, are reserved.",
+    "Tell the user to choose a different client name. Example: /oc-client Yuvana",
+].join("\n");
+function changeLines(result) {
     const list = (entries) => entries.length > 0 ? entries.map((entry) => `- ${entry}`).join("\n") : "- (none)";
     return [
-        "The user ran /oc-init-client (non-destructive client workspace setup).",
-        `Workspace: ${workspace}`, "", "Created:", list(result.created),
+        "Created:", list(result.created),
         "Already present or preserved:", list(result.skipped), "",
         "Existing brand profiles, kits, and voice files were never overwritten.",
-        "Clients and campaign projects can also be created naturally in conversation; use /oc-init-client only when missing folders or starter brand files are needed.",
-        'Optionally offer studio isolation for this project only: it hides non-studio skills and MCP servers through .opencode/opencode.json policies. Apply it only after explicit approval with oc_doctor_apply (targets: ["studio-isolation"], confirm: true).',
+    ];
+}
+const printablePath = (path) => path.replace(/[\u0000-\u001F\u007F]+/g, " ");
+/** Builds the visible confirmation turn injected after `/oc-init`. */
+export function buildInitCommandText(result) {
+    return [
+        "The user ran /oc-init (non-destructive client workspace setup).",
+        `Workspace: ${printablePath(result.workspaceRoot)}`, "",
+        ...changeLines(result),
+        "Clients and campaign projects can also be created naturally in conversation; use /oc-init only when missing folders or starter brand files are needed.",
+        ISOLATION_OFFER,
     ].join("\n");
 }
-async function injectInitClientTurn(ctx, sessionID, text) {
+/** Builds the visible confirmation turn injected after `/oc-client`. */
+export function buildClientSubfolderCommandText(result) {
+    return [
+        "The user ran /oc-client (non-destructive client folder setup).",
+        `Workspace: ${printablePath(result.workspaceRoot)}`,
+        result.alreadyRoot
+            ? `This workspace is already the "${result.slug}" client folder, so it was completed in place.`
+            : `Client folder: ${result.relativeDir}/`,
+        "",
+        ...changeLines(result),
+        ...(result.alreadyRoot ? [] : [`Opening ${result.slug}/ as the OpenCode workspace focuses brand memory and project discovery on this client.`]),
+        result.alreadyRoot
+            ? ISOLATION_OFFER
+            : `Do not apply studio isolation from this session: it is still on the parent folder. Offer it only after ${result.relativeDir}/ is opened as the workspace, then apply it on explicit approval with oc_doctor_apply (targets: ["studio-isolation"], confirm: true).`,
+    ].join("\n");
+}
+/** Injects a visible turn through `synthetic()`, falling back to `prompt()`. */
+export async function injectCommandTurn(ctx, sessionID, text, description) {
     const session = ctx.session;
     if (typeof session?.synthetic === "function") {
         try {
-            await session.synthetic({ sessionID, text, description: OC_INIT_CLIENT_COMMAND_NAME, resume: true });
+            await session.synthetic({ sessionID, text, description, resume: true });
             return;
         }
         catch (error) {
@@ -336,21 +432,33 @@ async function injectInitClientTurn(ctx, sessionID, text) {
     }
     throw new Error("Host session does not expose synthetic() or prompt().");
 }
-/** Registers `/oc-init-client`; execution initializes the session workspace. */
-export function registerInitClientCommand(editor, options) {
+/** Registers `/oc-init` and `/oc-client` against the session workspace. */
+export function registerClientWorkspaceCommands(editor, options) {
+    const language = options.language !== undefined ? { language: options.language } : {};
+    const workspaceOf = (sessionID) => resolveSessionWorkspaceRoot(options.ctx, sessionID, options.workspaceDir);
     editor.add({
-        name: OC_INIT_CLIENT_COMMAND_NAME,
-        description: OC_INIT_CLIENT_COMMAND_DESCRIPTION,
-        execute: async (input) => {
-            const sessionID = typeof input?.sessionID === "string" ? input.sessionID : "";
-            const sessionWorkspace = await resolveSessionWorkspaceRoot(options.ctx, sessionID, options.workspaceDir);
-            const result = initClientWorkspace(sessionWorkspace, {
-                ...(options.clientName !== undefined ? { clientName: options.clientName } : {}),
-                ...(options.language !== undefined ? { language: options.language } : {}),
-            });
-            await injectInitClientTurn(options.ctx, sessionID, buildInitClientCommandText(result));
+        name: OC_INIT_COMMAND_NAME,
+        description: OC_INIT_COMMAND_DESCRIPTION,
+        execute: async ({ sessionID, prompt }) => {
+            const clientName = prompt?.text?.trim();
+            const result = initClientWorkspace(await workspaceOf(sessionID), { ...(clientName ? { clientName } : {}), ...language });
+            await injectCommandTurn(options.ctx, sessionID, buildInitCommandText(result), OC_INIT_COMMAND_NAME);
         },
     });
-    return [OC_INIT_CLIENT_COMMAND_NAME];
+    editor.add({
+        name: OC_CLIENT_COMMAND_NAME,
+        description: OC_CLIENT_COMMAND_DESCRIPTION,
+        execute: async ({ sessionID, prompt }) => {
+            const clientName = prompt?.text?.trim() ?? "";
+            const slug = slugifyClientName(clientName);
+            const text = !slug
+                ? CLIENT_USAGE_TEXT
+                : RESERVED_CLIENT_SLUG.test(slug)
+                    ? CLIENT_RESERVED_TEXT
+                    : buildClientSubfolderCommandText(createClientSubfolderWorkspace(await workspaceOf(sessionID), clientName, language));
+            await injectCommandTurn(options.ctx, sessionID, text, OC_CLIENT_COMMAND_NAME);
+        },
+    });
+    return [OC_INIT_COMMAND_NAME, OC_CLIENT_COMMAND_NAME];
 }
 //# sourceMappingURL=client-workspace.js.map
