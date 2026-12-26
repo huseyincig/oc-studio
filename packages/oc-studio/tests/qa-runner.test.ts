@@ -52,6 +52,7 @@ describe("argv and path safety", () => {
       expect(call.args).toContain(`file:${join(root, "a b.mp4")}`);
       expect(call.args[call.args.indexOf("-protocol_whitelist") + 1]).toBe("file,pipe");
       const formats = call.args[call.args.indexOf("-format_whitelist") + 1]!.split(",");
+      expect(formats).toContain("webp_anim");
       for (const banned of ["concat", "hls", "dash"]) expect(formats).not.toContain(banned);
     }
     const decode = calls[1]!.args;

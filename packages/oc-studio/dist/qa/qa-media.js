@@ -7,7 +7,7 @@ export const PLAYLIST_PATTERN = /\.(?:m3u8?|concat|ffconcat|mpd|pls)$/i;
 /** Demuxers that read only the named file; playlist demuxers (concat, hls, dash) stay excluded. */
 const FORMATS = [
     "mov", "matroska", "avi", "mpeg", "mp3", "wav", "ogg", "flac", "aac", "aiff", "gif",
-    "image2", "png_pipe", "jpeg_pipe", "webp_pipe", "bmp_pipe", "tiff_pipe",
+    "image2", "png_pipe", "jpeg_pipe", "webp_pipe", "webp_anim", "bmp_pipe", "tiff_pipe",
 ].join(",");
 export const mediaKindOf = (path) => KINDS[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? "other";
 const inputArgs = (absPath) => ["-protocol_whitelist", "file,pipe", "-format_whitelist", FORMATS, "-i", `file:${absPath}`];
