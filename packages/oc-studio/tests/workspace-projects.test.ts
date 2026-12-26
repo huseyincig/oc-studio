@@ -38,6 +38,7 @@ import { EffortStateManager } from "../src/effort-state.js";
 import plugin from "../src/index.js";
 import { OcStudioRpc } from "../src/rpc.js";
 import { createServerHandlers } from "../src/server-handlers.js";
+import { createToolSurfaceManager } from "../src/tool-surfaces.js";
 import { listWorkspaceAssets } from "../src/workspace-assets.js";
 import { makeHostMock } from "./host-mock.js";
 
@@ -86,6 +87,7 @@ function makeHandlers(workspace: string, config = createDefaultConfig()) {
     effortState: new EffortStateManager(),
     getModelCatalog: async () => [],
     workspaceDir: workspace,
+    toolSurfaces: createToolSurfaceManager({ workspaceDir: workspace, findOnPath: () => undefined }),
     emitState: async () => undefined,
     emitPreview: async () => undefined,
   });
