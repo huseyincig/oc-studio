@@ -21,5 +21,7 @@ type TargetDocumentResult = {
 };
 export declare function readTargetDocument(deps: DoctorDeps, targetPath: string): TargetDocumentResult;
 /** Applies catalog-verified recommended role model presets to the target config file. */
-export declare function applyOcStudioModels(deps: DoctorDeps, scope?: DoctorScope): Promise<DoctorApplyAction>;
+export declare function applyOcStudioModels(deps: DoctorDeps, scope?: DoctorScope, options?: {
+    overwriteModels?: boolean;
+}): Promise<DoctorApplyAction>;
 //# sourceMappingURL=doctor-models.d.ts.map

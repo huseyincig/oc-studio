@@ -106,15 +106,15 @@ function catalogIdentity(entry: ModelInfoLike): CatalogIdentity | undefined {
   return { modelID, providerID };
 }
 
-function findCatalogModel(
-  catalog: readonly ModelInfoLike[],
-  ref: ParsedModelRef,
-): ModelInfoLike | undefined {
+function catalogCandidates(catalog: readonly ModelInfoLike[], ref: ParsedModelRef): ModelInfoLike[] {
   const wantedModel = ref.modelID.trim();
   const wantedProvider = ref.providerID.trim().toLowerCase();
-  const candidates = catalog.filter((entry) => {
+  return catalog.filter((entry) => {
     const identity = catalogIdentity(entry);
-    if (!identity || identity.modelID !== wantedModel) return false;
+    if (!identity) return false;
+    // Some providers use slashes inside the model id, so the unsplit id matches too.
+    const ids = [identity.modelID, nonEmptyString(entry.modelID), nonEmptyString(entry.id)];
+    if (!ids.includes(wantedModel)) return false;
     const provider = identity.providerID.trim().toLowerCase();
     return (
       provider.length === 0 ||
@@ -122,6 +122,20 @@ function findCatalogModel(
       provider === wantedProvider
     );
   });
+}
+
+/** False only when the reference is readable and no catalog entry offers it. */
+export function catalogOffers(catalog: readonly ModelInfoLike[], model: string): boolean {
+  const ref = parseModelRef(model);
+  return !ref || catalogCandidates(catalog, ref).length > 0;
+}
+
+function findCatalogModel(
+  catalog: readonly ModelInfoLike[],
+  ref: ParsedModelRef,
+): ModelInfoLike | undefined {
+  const wantedProvider = ref.providerID.trim().toLowerCase();
+  const candidates = catalogCandidates(catalog, ref);
   if (candidates.length === 0) return undefined;
   if (wantedProvider.length > 0) {
     const exact = candidates.find((entry) => {

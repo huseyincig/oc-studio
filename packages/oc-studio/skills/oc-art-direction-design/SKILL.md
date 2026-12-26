@@ -108,6 +108,9 @@ Campaign assets are judged together:
   rewriting approved text.
 - Treat photos consistently in crop, color temperature, and retouching level.
 
+**Parallel static work:** Inkscape and GIMP run isolated per-call processes, safe across disjoint
+folders within the `[Hardware]` static limit; Krita's single managed bridge: serialize live jobs.
+
 ## 5. Prepare practical deliverables
 
 - Export at the requested aspect ratios and resolution into `projects/YYYY-MM-DD-slug/exports/` for

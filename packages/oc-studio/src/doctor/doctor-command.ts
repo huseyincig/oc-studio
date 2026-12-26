@@ -1,4 +1,5 @@
 import type { CommandEditorLike } from "../commands.js";
+import { buildDoctorChoices } from "./doctor-choices.js";
 import { runDoctor } from "./doctor-probes-env.js";
 import { formatDoctorReport } from "./doctor-tools.js";
 import { DOCTOR_OPTIONAL_TARGETS, DOCTOR_TARGET_IDS, createDoctorDeps } from "./doctor-types.js";
@@ -93,6 +94,16 @@ function sanitizeReportForTurn(report: DoctorReport): DoctorReport {
   };
 }
 
+function choiceLines(report: DoctorReport): string[] {
+  const groups = buildDoctorChoices(report);
+  if (groups.length === 0) return [];
+  return [
+    "Present these choice groups with the native `question` tool if available (multiple: true where marked); otherwise show the same choices as one numbered text list. Preselect nothing, and make no apply call if dismissed or nothing is selected.",
+    ...groups.map((group) =>
+      `- ${group.id}${group.multiple ? " (multiple: true)" : ""}: ${group.options.map((entry) => `${entry.id} = ${entry.label}`).join("; ")}`),
+  ];
+}
+
 /** Builds the synthetic user-turn instruction injected by `/oc-doctor`. */
 export function buildDoctorCommandText(report: DoctorReport): string {
   const reportText = formatDoctorReport(sanitizeReportForTurn(report));
@@ -116,6 +127,7 @@ export function buildDoctorCommandText(report: DoctorReport): string {
     `- Which actionable missing/outdated targets to install or fix: all actionable targets (targets: ["all"]) or selected target ids from: ${DOCTOR_TARGET_IDS.join(", ")}.`,
     "- If oc-studio-models is fixable: whether to also apply the explicit-only recommended role model & variant preset to the project (.opencode/oc-studio.json) or global (~/.config/opencode/oc-studio.json) oc-studio.json config (targets: [\"oc-studio-models\"]).",
     ...languageLines,
+    ...choiceLines(report),
     `After explicit approval, call oc_doctor_apply once with confirm: true and either targets: ["all"] or the selected target ids. "all" excludes ${DOCTOR_OPTIONAL_TARGETS.join(", ")}, studio-isolation, repo-update and oc-studio-models (explicit-only; offer the optional tools only when the task needs OCR, offline Turkish TTS, English pronunciation or infographic templates${configured ? ", or languagePlan recommends them" : ""}).`,
     "Mention that on Windows a UAC prompt or new session may be needed for PATH changes, and restart Krita only if it is already open while the bridge plugin is updated, or if auto-launch fails.",
     "",

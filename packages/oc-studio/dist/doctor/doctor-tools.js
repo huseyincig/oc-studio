@@ -1,4 +1,5 @@
 import { normalizeProductionLanguages } from "../language-config.js";
+import { buildDoctorChoices } from "./doctor-choices.js";
 import { applyDoctor } from "./doctor-installers.js";
 import { readProductionLanguages, saveProductionLanguages } from "./doctor-languages.js";
 import { runDoctor } from "./doctor-probes-env.js";
@@ -40,6 +41,8 @@ const REPORT_ITEM_SCHEMA = {
         hint: { type: "string" },
         errorCode: { type: "string" },
         installCommand: { type: "string" },
+        replaceable: { type: "boolean" },
+        replaceScope: { type: "string", enum: ["global", "project"] },
     },
     required: ["id", "title", "status", "summary", "fixable"],
 };
@@ -85,6 +88,7 @@ const REPORT_SCHEMA = {
                         maxHeavyConcurrentJobs: { type: "number" },
                         whisperThreads: { type: "number" },
                         hyperframesConcurrency: { type: "number" },
+                        maxParallelStaticJobs: { type: "number" },
                     },
                     required: ["videoEncoder", "realesrganTileSize", "maxHeavyConcurrentJobs", "whisperThreads", "hyperframesConcurrency"],
                 },
@@ -151,6 +155,10 @@ export const OC_DOCTOR_APPLY_INPUT_SCHEMA = {
             type: "string",
             enum: [...DOCTOR_SCOPES],
             description: "Which OpenCode config scope opencode-config may patch: all, project, or global.",
+        },
+        overwriteModels: {
+            type: "boolean",
+            description: "Replace configured role models with the current preset; only when the user chose it, with \"oc-studio-models\" in targets.",
         },
     },
     required: ["confirm"],
@@ -227,7 +235,18 @@ function validateApplyInput(input) {
             throw new TypeError(`invalid-targets: unknown target ${String(target)}`);
         }
     }
-    return { targets: [...new Set(targets)], scope: validateScope(input.scope), ...(productionLanguages ? { productionLanguages } : {}) };
+    const overwriteModels = input.overwriteModels;
+    if (overwriteModels !== undefined && typeof overwriteModels !== "boolean") {
+        throw new TypeError("invalid-targets: overwriteModels must be a boolean.");
+    }
+    if (overwriteModels === true && !targets.includes("oc-studio-models")) {
+        throw new TypeError('invalid-targets: overwriteModels requires "oc-studio-models" in targets ("all" is not enough).');
+    }
+    return {
+        targets: [...new Set(targets)], scope: validateScope(input.scope),
+        ...(productionLanguages ? { productionLanguages } : {}),
+        ...(overwriteModels ? { overwriteModels } : {}),
+    };
 }
 /** A save with no targets installs nothing, so one probe serves as both `before` and `after`. */
 function saveOnlyResult(scope, report) {
@@ -265,6 +284,9 @@ export function formatDoctorReport(report) {
             lines.push(`language note: ${note}`);
     }
     lines.push(...languageChoiceLines(report));
+    if (buildDoctorChoices(report).length > 0) {
+        lines.push("choices: offer them with the native question tool when available (multiple: true where several apply), else as one numbered list; apply nothing if dismissed.");
+    }
     if (report.missing.length > 0)
         lines.push(`missing targets: ${report.missing.join(", ")}`);
     if (report.outdated.length > 0)
@@ -370,6 +392,7 @@ export function registerDoctorTools(editor, options) {
                     confirm: true, targets: parsed.targets.filter((target) => target !== RECOMMENDED), scope: parsed.scope,
                     includeRecommended: parsed.targets.includes(RECOMMENDED) ||
                         (parsed.targets.includes("all") && parsed.productionLanguages !== undefined),
+                    ...(parsed.overwriteModels ? { overwriteModels: true } : {}),
                     ...(context?.signal ? { signal: context.signal } : {}),
                 });
             // Re-read: an install such as oc-studio-models can change what the loader resolves.

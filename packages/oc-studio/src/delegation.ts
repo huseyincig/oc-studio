@@ -25,6 +25,7 @@ import {
 } from "./creative-lab-seat.js";
 import { formatModelRef } from "./variants.js";
 import {
+  activeWorkerCount,
   attachDelegatedChild,
   callerRoleOf,
   releaseDelegatedWorker,
@@ -316,6 +317,10 @@ export function createBeforeExecuteHook(
       }
       const requestedChild = stringValue(input.sessionID);
       const gate = await reuseGate(requestedChild, agent, sessionID);
+      // Primes the synchronous `workerLine` below; a failed probe only drops the advice.
+      if (agent === "motion-designer" || agent === "art-director") {
+        await options.hardware?.limits().catch(() => undefined);
+      }
       // No await from here to tracking: parallel calls must see each other.
       if (seat) assertIdeationModelFree(seat, effortState, sessionID, resolvedModelRef);
       event.tool = SUBAGENT_TOOL_NAME;
@@ -330,6 +335,11 @@ export function createBeforeExecuteHook(
       event.input = rewritten;
       if (gate) applyReuseDecision(gate(), rewritten, effortState, sessionID, agent);
       const childSessionID = stringValue(rewritten.sessionID);
+      if (!childSessionID) {
+        const active = activeWorkerCount(effortState, "motion-designer") + (agent === "motion-designer" ? 1 : 0);
+        const hardwareLine = options.hardware?.workerLine(agent, active);
+        if (hardwareLine) rewritten.prompt = `${hardwareLine}\n\n${String(rewritten.prompt)}`;
+      }
       // Revision turns already loaded them; repeating the line would churn the child's context.
       if (skills.length > 0 && !childSessionID) {
         rewritten.prompt = `[Task skills] Call the skill tool first for: ${skills.join(", ")}.\n\n${String(rewritten.prompt)}`;

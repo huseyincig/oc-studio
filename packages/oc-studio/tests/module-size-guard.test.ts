@@ -13,7 +13,7 @@ const DEBT: Record<string, number> = {
   "packages/oc-studio/src/doctor/doctor-local-tools.ts": 648,
   "packages/oc-studio/src/doctor/doctor-video-tools.ts": 551,
   "packages/oc-studio/src/fonts/fonts-install.ts": 732,
-  "packages/oc-studio/src/index.ts": 606,
+  "packages/oc-studio/src/index.ts": 604,
   "packages/oc-studio/src/rpc-tool-surfaces.ts": 533,
   "packages/oc-studio/src/tool-surfaces.ts": 674,
 };

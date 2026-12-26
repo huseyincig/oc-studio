@@ -24,7 +24,7 @@ function formatClock(ts) {
 
 /** @param {any} host @param {any} span @returns {string} */
 function spanLabel(host, span) {
-  return teamSeat.isSeat(span) ? teamSeat.seatMeta(host.t, span).label : span.label;
+  return teamSeat.isSeat(span) ? teamSeat.seatMeta(host.t, span).label : span.displayLabel || span.label;
 }
 
 /** @param {any} host @param {any} item @returns {string} built only from reported data */

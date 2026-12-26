@@ -265,6 +265,11 @@ describe("oc-studio-models doctor target", () => {
     const preservedRoleId = "art-director";
     const preservedModel = "example-vendor/custom-model#high";
     const { fx, projectPath } = makeModelsFixture({
+      // The custom role's model must be offered, or it is reported as missing from the catalog.
+      listModels: async () => [
+        ...buildCatalog(ADVERTISED_VARIANTS),
+        catalogEntry("example-vendor/custom-role", []),
+      ],
       existingProject: {
         global: {
           defaultEffort: "deep",

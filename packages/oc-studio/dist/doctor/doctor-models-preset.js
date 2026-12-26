@@ -73,18 +73,31 @@ function catalogIdentity(entry) {
     const providerID = nonEmptyString(entry.providerID) ?? parsed?.providerID ?? "";
     return { modelID, providerID };
 }
-function findCatalogModel(catalog, ref) {
+function catalogCandidates(catalog, ref) {
     const wantedModel = ref.modelID.trim();
     const wantedProvider = ref.providerID.trim().toLowerCase();
-    const candidates = catalog.filter((entry) => {
+    return catalog.filter((entry) => {
         const identity = catalogIdentity(entry);
-        if (!identity || identity.modelID !== wantedModel)
+        if (!identity)
+            return false;
+        // Some providers use slashes inside the model id, so the unsplit id matches too.
+        const ids = [identity.modelID, nonEmptyString(entry.modelID), nonEmptyString(entry.id)];
+        if (!ids.includes(wantedModel))
             return false;
         const provider = identity.providerID.trim().toLowerCase();
         return (provider.length === 0 ||
             wantedProvider.length === 0 ||
             provider === wantedProvider);
     });
+}
+/** False only when the reference is readable and no catalog entry offers it. */
+export function catalogOffers(catalog, model) {
+    const ref = parseModelRef(model);
+    return !ref || catalogCandidates(catalog, ref).length > 0;
+}
+function findCatalogModel(catalog, ref) {
+    const wantedProvider = ref.providerID.trim().toLowerCase();
+    const candidates = catalogCandidates(catalog, ref);
     if (candidates.length === 0)
         return undefined;
     if (wantedProvider.length > 0) {

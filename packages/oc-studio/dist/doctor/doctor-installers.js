@@ -11,7 +11,7 @@ import { FLATHUB_REPO_URL, planInstallTarget, planNativeLinuxFallback } from "./
 import { applyRealesrganInstall, installEdgeTts, planUvPipxToolInstall } from "./doctor-local-tools.js";
 import { pathApiFor } from "./doctor-path.js";
 import { scrubInstallerEnv } from "./doctor-proc.js";
-import { applyOcStudioModels } from "./doctor-models.js";
+import { applyModelsWithReload } from "./doctor-models-apply.js";
 import { completeWindowsTesseract, inspectTesseract } from "./doctor-optional-tools.js";
 import { runDoctor } from "./doctor-probes-env.js";
 import { linkSeslenTts } from "./doctor-seslen-tts.js";
@@ -201,21 +201,6 @@ function planFailureAction(target, outcome, planManualCommand) {
         : ` Manual command: ${manualCommand}`;
     return failedAction(target, `Installer failed: ${failureDetail(result)}.${manual}`, errorCode, [command.file, ...command.args], result.status);
 }
-async function applyModelsWithReload(deps, scope) {
-    const action = await applyOcStudioModels(deps, scope);
-    if (action.status !== "fixed")
-        return action;
-    if (typeof deps.reloadAgent !== "function") {
-        return { ...action, restartRequired: true };
-    }
-    try {
-        await deps.reloadAgent();
-        return action;
-    }
-    catch {
-        return { ...action, restartRequired: true };
-    }
-}
 async function applyWindowsTesseract(deps, signal, executedOnce) {
     const target = "tesseract";
     // winget fails on an already installed package, so only run it when the binary is absent.
@@ -230,7 +215,7 @@ async function applyWindowsTesseract(deps, signal, executedOnce) {
     }
     return completeWindowsTesseract(deps, signal);
 }
-async function applyInstallTarget(deps, target, before, scope, signal, executedOnce) {
+async function applyInstallTarget(deps, target, before, scope, signal, executedOnce, overwriteModels) {
     if (target === "repo-update")
         return applyRepoUpdate(deps, signal);
     if (target === "opencode-config")
@@ -238,7 +223,7 @@ async function applyInstallTarget(deps, target, before, scope, signal, executedO
     if (target === "studio-isolation")
         return applyStudioIsolation(deps);
     if (target === "oc-studio-models")
-        return applyModelsWithReload(deps, scope);
+        return applyModelsWithReload(deps, scope, overwriteModels);
     if (target === "krita-bridge")
         return applyKritaBridge(deps, before);
     if (target === "realesrgan")
@@ -397,7 +382,8 @@ export async function applyDoctor(deps, options) {
             continue;
         }
         try {
-            actions.push(await applyInstallTarget(activeDeps, target, before, scope, signal, executedOnce));
+            const overwrite = options.overwriteModels === true && explicitTargets.has("oc-studio-models");
+            actions.push(await applyInstallTarget(activeDeps, target, before, scope, signal, executedOnce, overwrite));
         }
         catch (error) {
             actions.push(failedAction(target, `Unexpected error: ${error instanceof Error ? error.message : String(error)}`, "unknown"));

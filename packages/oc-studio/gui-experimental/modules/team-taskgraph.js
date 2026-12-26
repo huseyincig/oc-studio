@@ -30,6 +30,11 @@ function nodeCard(host, graph, node, rect, dense, selected) {
     teamCards.clippedText(key + "-label", node.label, { size: 11, weight: "semibold", color: "text-strong", help: node.label })
   ];
   if (seat && !dense) head.push(status);
+  var concurrent = node.runningCount > 1;
+  if (concurrent) {
+    var active = teamCards.tr(host, "worker.active", "{{count}} active", { count: node.runningCount });
+    head.push(ui.badge({ key: "team-graph-running-" + node.key, text: node.runningCount + "×", label: active, help: active, variant: "accent", icon: dense ? undefined : "status-active", mono: true }));
+  }
   /** @type {any[]} */
   var children = [ui.row({ key: key + "-head", gap: 4, align: "center", w: "full", minW: 0 }, head)];
   if (seat && !dense) {
@@ -38,7 +43,7 @@ function nodeCard(host, graph, node, rect, dense, selected) {
     /** @type {any[]} */
     var meta = [status];
     if (!dense) {
-      if (node.attemptCount > 1) meta.push(ui.badge({ key: "team-graph-attempts-" + node.key, text: node.attemptCount + "×", variant: "subtle", mono: true }));
+      if (!concurrent && node.attemptCount > 1) meta.push(ui.badge({ key: "team-graph-attempts-" + node.key, text: node.attemptCount + "×", variant: "subtle", mono: true }));
       if (node.kind === "custom" && node.roleId) meta.push(ui.badge({ key: key + "-role", text: teamCards.capText(node.roleId, 24), label: node.roleId, variant: "subtle" }));
       if (node.model) meta.push(ui.badge({ key: "team-graph-model-" + node.key, text: teamCards.capText(node.model, 28), label: node.model, variant: "subtle", mono: true }));
       if (node.variant) meta.push(ui.badge({ key: "team-graph-variant-" + node.key, text: teamCards.capText(node.variant, 16), label: node.variant, variant: "accent", mono: true }));

@@ -10,7 +10,7 @@ import {
   resolveWatchdogConfig,
 } from "../src/config.js";
 import type { WatchdogConfig } from "../src/config.js";
-import { releaseDelegatedWorker, trackDelegatedWorker } from "../src/delegation-workers.js";
+import { activeWorkerCount, releaseDelegatedWorker, trackDelegatedWorker } from "../src/delegation-workers.js";
 import { EffortStateManager } from "../src/effort-state.js";
 import { SESSION_LIFECYCLE_EVENT_TYPES, watchSessionLifecycle } from "../src/lifecycle.js";
 import {
@@ -2040,5 +2040,37 @@ describe("watchdog parallel council seats", () => {
     await createSeat(harness, "child-1", "a", "x");
     expect(keys.map((key) => childOf(harness, key))).toEqual([undefined, undefined]);
     expect(harness.effortState.getWorkerDetails("root-1")).toHaveLength(2);
+  });
+});
+
+describe("watchdog parallel same-role instances", () => {
+  it("keeps three art-directors and two motion-designers distinct", async () => {
+    const harness = createHarness();
+    const roles = ["art-director", "art-director", "art-director", "motion-designer", "motion-designer"];
+    const workers = roles.map((agent, index) => {
+      const child = `child-${index}`;
+      trackDelegatedWorker(harness.effortState, { sessionID: "root-1", id: `call-${index}` }, agent, child);
+      return { agent, child, id: `${agent}:${child}:call-${index}` };
+    });
+    for (const worker of workers) await startChild(harness, { child: worker.child, agent: worker.agent });
+    await settle();
+    const ids = () => harness.effortState.getWorkerDetails("root-1").map((detail) => detail.id).sort();
+    expect(ids()).toEqual(workers.map((worker) => worker.id).sort());
+    expect(activeWorkerCount(harness.effortState, "art-director")).toBe(3);
+    expect(activeWorkerCount(harness.effortState, "motion-designer")).toBe(2);
+
+    for (const [index, worker] of workers.entries()) {
+      harness.clock.now += 500;
+      await emit(harness, "session.reasoning.delta", { sessionID: worker.child, delta: distinctReasoning(index + 1) });
+      await settle();
+      expect(harness.updates.at(-1)?.workerId).toBe(worker.id);
+    }
+
+    releaseDelegatedWorker(harness.effortState, { sessionID: "root-1", id: "call-1" });
+    expect(activeWorkerCount(harness.effortState, "art-director")).toBe(2);
+    expect(activeWorkerCount(harness.effortState, "motion-designer")).toBe(2);
+    expect(harness.effortState.getActiveWorkers("root-1")).toHaveLength(4);
+    expect(harness.effortState.getActiveWorkers("root-1")).not.toContain(workers[1]!.id);
+    expect(harness.interrupts).toEqual([]);
   });
 });

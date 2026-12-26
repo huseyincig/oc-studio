@@ -35,6 +35,7 @@ export interface HardwareReport extends HardwareFacts {
         maxHeavyConcurrentJobs: number;
         whisperThreads: number;
         hyperframesConcurrency: number;
+        maxParallelStaticJobs: number;
     };
     notes: string[];
 }

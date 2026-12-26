@@ -41,6 +41,7 @@ export interface HardwareReport extends HardwareFacts {
     maxHeavyConcurrentJobs: number;
     whisperThreads: number;
     hyperframesConcurrency: number;
+    maxParallelStaticJobs: number;
   };
   notes: string[];
 }
@@ -146,6 +147,7 @@ export function buildHardwareReport(facts: HardwareFacts, config: HardwareConfig
   const byTier = <T>(compact: T, standard: T, workstation: T): T =>
     tier === "compact" ? compact : tier === "standard" ? standard : workstation;
   const compactTile = dedicatedVramMiB(gpus) >= 3_584 ? 200 : 128;
+  const bigWorkstation = tier === "workstation" && facts.threads >= 16 && facts.totalMemMiB >= 23_040;
   const notes: string[] = [];
   return {
     ...facts,
@@ -160,7 +162,9 @@ export function buildHardwareReport(facts: HardwareFacts, config: HardwareConfig
       maxHeavyConcurrentJobs: config.maxHeavyConcurrentJobs ?? byTier(1, 2, 3),
       whisperThreads: config.whisperThreads ?? clamp(Math.floor(facts.threads / 2), 1, byTier(4, 8, 8)),
       hyperframesConcurrency:
-        config.hyperframesConcurrency ?? clamp(Math.floor(facts.threads / 4), 1, byTier(1, 2, 4)),
+        config.hyperframesConcurrency ??
+        (bigWorkstation ? 6 : clamp(Math.floor(facts.threads / 4), 1, byTier(1, 2, 4))),
+      maxParallelStaticJobs: config.maxParallelStaticJobs ?? byTier(2, 3, bigWorkstation ? 4 : 3),
     },
     notes,
   };
@@ -186,5 +190,6 @@ export function formatHardwareSummary(report: HardwareReport): string {
     `heavy jobs ${use.maxHeavyConcurrentJobs}`,
     `whisper threads ${use.whisperThreads}`,
     `hyperframes concurrency ${use.hyperframesConcurrency}`,
+    `static jobs ${use.maxParallelStaticJobs}`,
   ].join("; ");
 }

@@ -75,6 +75,13 @@ export declare const OC_DOCTOR_OUTPUT_SCHEMA: {
                     readonly installCommand: {
                         readonly type: "string";
                     };
+                    readonly replaceable: {
+                        readonly type: "boolean";
+                    };
+                    readonly replaceScope: {
+                        readonly type: "string";
+                        readonly enum: readonly ["global", "project"];
+                    };
                 };
                 readonly required: readonly ["id", "title", "status", "summary", "fixable"];
             };
@@ -179,6 +186,9 @@ export declare const OC_DOCTOR_OUTPUT_SCHEMA: {
                             readonly type: "number";
                         };
                         readonly hyperframesConcurrency: {
+                            readonly type: "number";
+                        };
+                        readonly maxParallelStaticJobs: {
                             readonly type: "number";
                         };
                     };
@@ -288,6 +298,10 @@ export declare const OC_DOCTOR_APPLY_INPUT_SCHEMA: {
             readonly type: "string";
             readonly enum: readonly ["all", "project", "global"];
             readonly description: "Which OpenCode config scope opencode-config may patch: all, project, or global.";
+        };
+        readonly overwriteModels: {
+            readonly type: "boolean";
+            readonly description: "Replace configured role models with the current preset; only when the user chose it, with \"oc-studio-models\" in targets.";
         };
     };
     readonly required: readonly ["confirm"];
@@ -401,6 +415,13 @@ export declare const OC_DOCTOR_APPLY_OUTPUT_SCHEMA: {
                             readonly installCommand: {
                                 readonly type: "string";
                             };
+                            readonly replaceable: {
+                                readonly type: "boolean";
+                            };
+                            readonly replaceScope: {
+                                readonly type: "string";
+                                readonly enum: readonly ["global", "project"];
+                            };
                         };
                         readonly required: readonly ["id", "title", "status", "summary", "fixable"];
                     };
@@ -505,6 +526,9 @@ export declare const OC_DOCTOR_APPLY_OUTPUT_SCHEMA: {
                                     readonly type: "number";
                                 };
                                 readonly hyperframesConcurrency: {
+                                    readonly type: "number";
+                                };
+                                readonly maxParallelStaticJobs: {
                                     readonly type: "number";
                                 };
                             };
@@ -643,6 +667,13 @@ export declare const OC_DOCTOR_APPLY_OUTPUT_SCHEMA: {
                             readonly installCommand: {
                                 readonly type: "string";
                             };
+                            readonly replaceable: {
+                                readonly type: "boolean";
+                            };
+                            readonly replaceScope: {
+                                readonly type: "string";
+                                readonly enum: readonly ["global", "project"];
+                            };
                         };
                         readonly required: readonly ["id", "title", "status", "summary", "fixable"];
                     };
@@ -747,6 +778,9 @@ export declare const OC_DOCTOR_APPLY_OUTPUT_SCHEMA: {
                                     readonly type: "number";
                                 };
                                 readonly hyperframesConcurrency: {
+                                    readonly type: "number";
+                                };
+                                readonly maxParallelStaticJobs: {
                                     readonly type: "number";
                                 };
                             };

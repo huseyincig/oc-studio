@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Hardware-aware parallel budgets: `global.hardware.maxParallelStaticJobs` (1–8; defaults `compact: 2`, `standard: 3`, `workstation: 3`, and `4` on a high-core `workstation` with >= 16 threads and >= 23 GiB RAM, where the HyperFrames total rises to 6 workers alongside 3 heavy jobs) plus lazy, prompt-cache-stable automatic `[Hardware budget]` (director) and `[Hardware]` (per-job, launch-order-independent HyperFrames share) directives. `hyperframesConcurrency` is a machine-wide total that concurrent motion jobs share safely, rather than a per-job allowance.
+- Same-role parallel wave orchestration guidance in `creative-director.md` and the production skills (`oc-creative-direction`, `oc-motion-video-production`, `oc-art-direction-design`), with disjoint subfolder assignment per sibling and serialized `oc-krita` bridge note, plus Rune Desktop GUI parallel-worker polish: an active `N×` concurrency badge on the Graph (including dense mode) and distinguishable `Role · Task` labels on Overview and Timeline.
+- Upgrade-aware `/oc-doctor` with an interactive checkbox selection flow (`question` tool with `multiple: true` where several choices apply, and a numbered text fallback): it detects drifted project `studio-isolation` policies and refreshes missing patterns in-place after the managed `*` deny; it detects configured models missing from the live catalog and neutral preset drift, with explicit opt-in `overwriteModels: true` (layer-aware `scope: "project"` vs global). Nothing is preselected, and nothing is applied if the prompt is dismissed.
+
+### Fixed
+
+- Fixed `oc-pixabay` on-demand hot-reload for `~/.config/opencode/oc-pixabay.json` (from commit `623bd80`): a key file created or rotated mid-session is picked up without a restart, removal or corruption falls back to the demo key, and `PIXABAY_API_KEY` still wins over the file.
+
 ## [0.1.1] - 2026-12-26
 
 Second npm release of OC-Studio as a single package (`oc-studio@0.1.1`, npm-only; no GitHub Release): a native OpenCode V2 multi-agent media production studio verified on OpenCode `v2.6.7` with Rune Desktop GUI contract `1.23`, with **2,558 passed / 3 skipped / 0 failed automated tests across 135 files in 5 workspaces** (`oc-studio` 94 files / 2,088 passed; `oc-gimp` 10 files / 128 passed, 1 skipped; `oc-inkscape` 13 files / 166 passed, 1 skipped; `oc-krita` 15 files / 141 passed, 1 skipped; `oc-pixabay` 3 files / 35 passed) and **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`). This release is verified by automated tests plus live OpenCode `v2.6.7` plugin/transform/policy checks; a live Windows `0.1.0 -> 0.1.1` upgrade was **not** run for this release and is reported as `NOT_RUN` (the upgrade path below is covered by automated tests).

@@ -27,14 +27,16 @@ export interface HardwareConfig {
   maxHeavyConcurrentJobs?: number;
   whisperThreads?: number;
   hyperframesConcurrency?: number;
+  maxParallelStaticJobs?: number;
 }
 
 const CONCURRENCY_LIMITS: NumericLimits<
-  Pick<HardwareConfig, "maxHeavyConcurrentJobs" | "whisperThreads" | "hyperframesConcurrency">
+  Pick<HardwareConfig, "maxHeavyConcurrentJobs" | "whisperThreads" | "hyperframesConcurrency" | "maxParallelStaticJobs">
 > = {
   maxHeavyConcurrentJobs: [1, 8],
   whisperThreads: [1, 32],
   hyperframesConcurrency: [1, 8],
+  maxParallelStaticJobs: [1, 8],
 };
 
 const PROFILES: readonly string[] = ["auto", "compact", "standard", "workstation"];

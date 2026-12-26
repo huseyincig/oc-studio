@@ -12,6 +12,7 @@ export interface HardwareConfig {
     maxHeavyConcurrentJobs?: number;
     whisperThreads?: number;
     hyperframesConcurrency?: number;
+    maxParallelStaticJobs?: number;
 }
 /** Merges one raw layer onto `base` per field; an invalid field warns and keeps the previous value. */
 export declare function normalizeHardwareConfig(raw: unknown, base?: HardwareConfig, warnings?: string[], label?: string): HardwareConfig;

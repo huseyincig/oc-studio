@@ -120,6 +120,7 @@ function buildRunGraph(host, state, sessionId) {
     });
     node.statusLabel = statusLabel(host, node.phase);
     node.attemptCount = runs.length;
+    node.runningCount = runs.filter(function (/** @type {any} */ run) { return run.phase === "running"; }).length;
     nodes.push(node);
   }
 

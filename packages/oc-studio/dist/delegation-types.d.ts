@@ -1,6 +1,7 @@
 /** Structural contracts of the delegation tool and its hooks. */
 import type { EffortMode, EffortTier, LoadedConfig, OcStudioConfig } from "./config.js";
 import type { WorkerChangeHandler } from "./delegation-workers.js";
+import type { HardwareBudget } from "./hardware-budget.js";
 import type { ModelCooldownStore } from "./model-fallback.js";
 import type { ChildReuseState } from "./session-reuse-fitness.js";
 import type { ModelInfoLike } from "./variants.js";
@@ -46,6 +47,10 @@ export interface ContextHookEventLike {
         description?: string;
         input?: unknown;
     }>;
+    system?: Array<{
+        type: "text";
+        text: string;
+    }>;
 }
 /** Structural view of the tool `execute.before` hook event. */
 export interface BeforeExecuteEventLike {
@@ -69,7 +74,7 @@ export interface AfterExecuteEventLike {
     error?: unknown;
 }
 /** Session context hook callback shape. */
-export type ContextHook = (event: ContextHookEventLike) => void;
+export type ContextHook = (event: ContextHookEventLike) => void | Promise<void>;
 /** Tool `execute.before` hook callback shape. */
 export type BeforeExecuteHook = (event: BeforeExecuteEventLike) => Promise<void>;
 /** Tool `execute.after` hook callback shape. */
@@ -112,6 +117,8 @@ export interface BeforeExecuteHookOptions {
     getCouncilModels?: () => readonly string[];
     /** Models to avoid for now; shared with the fallback hooks. */
     cooldowns?: ModelCooldownStore;
+    /** Adds the machine's concurrency advice to fresh visual assignments. */
+    hardware?: Pick<HardwareBudget, "limits" | "workerLine">;
 }
 /** Options accepted by `createAfterExecuteHook`. */
 export interface AfterExecuteHookOptions {

@@ -318,16 +318,9 @@ function lastSignificantIndex(text, start, end) {
     }
     return last;
 }
-/**
- * Rewrites string items of an array in place: `undefined` keeps an item, a string
- * replaces it, and `null` removes it. Other items and comments are preserved.
- */
-export function mapJsonArrayStrings(text, prop, map) {
-    const open = skipJsonTrivia(text, prop.valueStart);
-    if (text[open] !== "[")
-        return text;
+function scanJsonArrayItems(text, prop) {
     const items = [];
-    let index = skipJsonTrivia(text, open + 1);
+    let index = skipJsonTrivia(text, skipJsonTrivia(text, prop.valueStart) + 1);
     while (index < prop.valueEnd - 1) {
         const end = scanValueEnd(text, index);
         const next = skipJsonTrivia(text, end);
@@ -335,6 +328,31 @@ export function mapJsonArrayStrings(text, prop, map) {
         items.push({ start: index, end, ...(comma !== undefined ? { comma } : {}) });
         index = comma !== undefined ? skipJsonTrivia(text, comma + 1) : next;
     }
+    return items;
+}
+/** Inserts values after the array item at `position`, keeping that line's trailing comment with it. */
+export function insertJsonArrayItemsAfter(text, prop, position, values) {
+    const item = scanJsonArrayItems(text, prop)[position];
+    if (!item || values.length === 0)
+        return text;
+    const eol = detectEol(text);
+    const indent = lineIndentAt(text, item.start) || `${lineIndentAt(text, prop.keyStart)}  `;
+    const rendered = values.map((value) => formatJsonLiteral(value, indent, eol)).join(`,${eol}${indent}`);
+    const comma = item.comma ?? item.end;
+    const source = item.comma === undefined ? `${text.slice(0, comma)},${text.slice(comma)}` : text;
+    const restOfLine = /^[ \t]*(?:\/\/[^\r\n]*)?(?=[\r\n])/.exec(source.slice(comma + 1))?.[0] ?? "";
+    const at = comma + 1 + restOfLine.length;
+    const trailing = item.comma === undefined ? "" : ",";
+    return `${source.slice(0, at)}${eol}${indent}${rendered}${trailing}${source.slice(at)}`;
+}
+/**
+ * Rewrites string items of an array in place: `undefined` keeps an item, a string
+ * replaces it, and `null` removes it. Other items and comments are preserved.
+ */
+export function mapJsonArrayStrings(text, prop, map) {
+    if (text[skipJsonTrivia(text, prop.valueStart)] !== "[")
+        return text;
+    const items = scanJsonArrayItems(text, prop);
     const edits = items.map((item) => text[item.start] === '"' ? map(JSON.parse(text.slice(item.start, item.end))) : undefined);
     let result = text;
     // Back to front so earlier offsets stay valid.

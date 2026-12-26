@@ -10,6 +10,8 @@ import {
   resolvePresetRole,
 } from "./doctor-models-preset.js";
 import type { ResolvedPresetRole } from "./doctor-models-preset.js";
+import { classifyRoleModels, driftSources, presetDifferences } from "./doctor-models-status.js";
+import type { ConfigLayerRoles } from "./doctor-models-status.js";
 import { isProjectConfigPathConfined } from "./doctor-opencode-config.js";
 import { pathApiFor } from "./doctor-path.js";
 import { doctorTargetTitle } from "./doctor-types.js";
@@ -78,6 +80,30 @@ function rawTargetRoles(deps: DoctorDeps, scope: DoctorScope): Record<string, un
   return loaded.ok && isRecord(loaded.doc.roles) ? loaded.doc.roles : {};
 }
 
+/** Layers that can sit above a written file, highest precedence first. */
+function overridingLayers(deps: DoctorDeps): ConfigLayerRoles[] {
+  const options = isRecord(deps.pluginOptions) ? deps.pluginOptions : {};
+  const wrapped = isRecord(options.config) && !isRecord(options.global) && !isRecord(options.roles);
+  const plugin = wrapped ? (options.config as Record<string, unknown>) : options;
+  return [
+    { name: "plugin options", roles: isRecord(plugin.roles) ? plugin.roles : {} },
+    { name: "project", roles: rawTargetRoles(deps, "project") },
+  ];
+}
+
+/** Names the layers that still override a written preset, and what would replace them. */
+function overrideWarning(deps: DoctorDeps, resolved: readonly ResolvedPresetRole[]): string {
+  const sources = driftSources(effectiveConfigFor(deps).config.roles, resolved, overridingLayers(deps));
+  if (sources.size === 0) return "";
+  const parts = [...sources].map(([name, roleIds]) => {
+    const roles = roleIds.join(", ");
+    if (name === "plugin options") return `plugin options (${roles}); edit them in your OpenCode config`;
+    const layer = name === "project" ? `the project config ${studioConfigPath(deps, "project")}` : "the global config";
+    return `${layer} (${roles}); rerun with scope: "${name}" to replace them`;
+  });
+  return ` Warning: another config layer still overrides the preset: ${parts.join("; ")}.`;
+}
+
 function acceptsPresetFallback(targetRole: unknown, effectiveFallback: unknown): boolean {
   // Any fallback, including `null` or a malformed one, is the user's choice.
   return effectiveFallback === undefined && !(isRecord(targetRole) && targetRole.fallback !== undefined);
@@ -106,22 +132,53 @@ export async function probeOcStudioModels(
 ): Promise<DoctorItem> {
   const base = baseItem(deps, scope);
   const preset = loadOcStudioModelsPreset(deps);
-  if (!preset || Object.keys(preset.roles).length === 0) {
-    return { ...base, hint: NO_OVERRIDES_HINT };
-  }
   const effective = effectiveConfigFor(deps);
-  const unconfigured = Object.entries(preset.roles).filter(
+  const catalog = await loadLiveCatalog(deps).catch(() => []);
+  const { missing, differences } = classifyRoleModels(effective.config.roles, preset, catalog);
+  const unconfigured = Object.entries(preset?.roles ?? {}).filter(
     ([roleId]) => !hasExplicitModel(effective.config.roles[roleId]?.model),
   );
-  if (unconfigured.length === 0) {
-    return { ...base, summary: ALL_ASSIGNED_SUMMARY };
-  }
-  const catalog = await loadLiveCatalog(deps);
   const matched = unconfigured
     .map(([roleId, role]) => resolvePresetRole(roleId, role, catalog))
     .filter((entry): entry is ResolvedPresetRole => entry !== undefined);
-  if (matched.length === 0) {
-    return { ...base, hint: NO_OVERRIDES_HINT };
+  const sources = differences.length > 0
+    ? driftSources(
+      effective.config.roles,
+      Object.entries(preset?.roles ?? {})
+        .map(([roleId, role]) => resolvePresetRole(roleId, role, catalog))
+        .filter((entry): entry is ResolvedPresetRole => entry !== undefined),
+      overridingLayers(deps),
+    )
+    : undefined;
+  const replaceScope = sources?.has("project") ? "project" : sources?.has("global") ? "global" : undefined;
+  const advice = [
+    ...(replaceScope
+      ? [`To replace them, call oc_doctor_apply with targets: ["oc-studio-models"], overwriteModels: true and scope: "${replaceScope}".`]
+      : []),
+    ...(sources?.has("plugin options")
+      ? ["Values set in plugin options can only be changed in your OpenCode config."]
+      : []),
+  ];
+  const note = differences.length > 0
+    ? `Role configuration differs from current preset: ${differences.join("; ")}. ${advice.join(" ")}`
+    : undefined;
+  const replacement = replaceScope ? { replaceable: true, replaceScope } as const : {};
+  const missingSummary = missing.length > 0
+    ? `Configured model(s) not in the live catalog: ${missing.map((entry) => `${entry.roleId} (${entry.model})`).join(", ")}.`
+    : undefined;
+  if (!preset || matched.length === 0) {
+    const assigned = Object.keys(preset?.roles ?? {}).length > 0 && unconfigured.length === 0;
+    if (missingSummary) {
+      return {
+        ...base,
+        ...replacement,
+        status: "warning",
+        summary: missingSummary,
+        hint: note ?? "Pick an available model for these roles in oc-studio.json.",
+      };
+    }
+    if (!assigned) return { ...base, hint: NO_OVERRIDES_HINT };
+    return { ...base, ...replacement, summary: ALL_ASSIGNED_SUMMARY, ...(note ? { hint: note } : {}) };
   }
   const lab = effective.config.global.creativeLab === undefined
     ? resolvePresetCreativeLab(preset.creativeLab, catalog)
@@ -137,12 +194,16 @@ export async function probeOcStudioModels(
     ...base,
     status: "warning",
     fixable: true,
-    summary: `Recommended role model presets are available for ${matched.length} unconfigured role(s): ${matched.map((entry) => entry.roleId).join(", ")}.`,
+    ...replacement,
+    summary: [
+      `Recommended role model presets are available for ${matched.length} unconfigured role(s): ${matched.map((entry) => entry.roleId).join(", ")}.`,
+      ...(missingSummary ? [missingSummary] : []),
+    ].join(" "),
     detail: [
       ...matched.map(describe),
       ...(lab ? [`creativeLab -> ${lab.models!.join(", ")}`] : []),
     ].join("\n"),
-    hint: PRESET_HINT,
+    hint: note ? `${PRESET_HINT} ${note}` : PRESET_HINT,
   };
 }
 
@@ -260,7 +321,9 @@ export function readTargetDocument(deps: DoctorDeps, targetPath: string): Target
 export async function applyOcStudioModels(
   deps: DoctorDeps,
   scope: DoctorScope = "all",
+  options: { overwriteModels?: boolean } = {},
 ): Promise<DoctorApplyAction> {
+  const overwrite = options.overwriteModels === true;
   const target = MODEL_TARGET;
   const targetPath = targetConfigPathFor(deps, scope);
   const refused = unsafeProjectTarget(deps, scope, targetPath);
@@ -281,17 +344,43 @@ export async function applyOcStudioModels(
     if (isRecord(targetRole) && hasExplicitModel(targetRole.model)) return false;
     return !hasExplicitModel(effective.config.roles[roleId]?.model);
   });
-  if (unconfigured.length === 0) {
-    return {
-      target,
-      status: "already_ok",
-      message: `All agency roles already have explicit model assignments in ${targetPath}.`,
-    };
-  }
+  const alreadyAssigned: DoctorApplyAction = {
+    target,
+    status: "already_ok",
+    message: `All agency roles already have explicit model assignments in ${targetPath}.`,
+  };
+  if (!overwrite && unconfigured.length === 0) return alreadyAssigned;
   const catalog = await loadLiveCatalog(deps);
-  const matched = unconfigured
+  const resolve = (entries: typeof unconfigured) => entries
     .map(([roleId, role]) => resolvePresetRole(roleId, role, catalog))
     .filter((entry): entry is ResolvedPresetRole => entry !== undefined);
+  const changes: string[] = [];
+  const replaced = new Set<string>();
+  const matched = resolve(overwrite ? Object.entries(preset.roles) : unconfigured).filter((match) => {
+    if (!overwrite) return true;
+    const own = isRecord(targetRoles[match.roleId]) ? (targetRoles[match.roleId] as Record<string, unknown>) : {};
+    const other = effective.config.roles[match.roleId];
+    if (own.disabled === true || other?.disabled === true) return false;
+    const differences = presetDifferences({
+      model: own.model ?? other?.model,
+      variantsByEffort: own.variantsByEffort ?? other?.variantsByEffort,
+      fallback: own.fallback !== undefined ? own.fallback : other?.fallback,
+    }, match);
+    if (differences.length === 0) return false;
+    // Nothing to write when this file already holds the preset and only another layer differs.
+    const fallback = own.fallback === undefined && other?.fallback === null ? null : own.fallback;
+    if (presetDifferences({ ...own, fallback }, match).length === 0) return false;
+    changes.push(...differences);
+    if (unconfigured.every(([roleId]) => roleId !== match.roleId)) replaced.add(match.roleId);
+    return true;
+  });
+  const available = overwrite ? resolve(Object.entries(preset.roles)) : [];
+  if (matched.length === 0 && available.length > 0) {
+    const warning = overrideWarning(deps, available);
+    return warning
+      ? { ...alreadyAssigned, message: `${targetPath} already holds the preset values; nothing was written.${warning}` }
+      : alreadyAssigned;
+  }
   if (matched.length === 0) {
     return failedModelAction(
       "not-found: none of the preset models are available in the active OpenCode catalog; no file was written. See examples/oc-studio.example.json for manual role model configuration.",
@@ -320,12 +409,22 @@ export async function applyOcStudioModels(
       ? (nextRoles[match.roleId] as Record<string, unknown>)
       : {};
     const nextRole: Record<string, unknown> = { ...existing, model: match.model };
-    if (existing.defaultEffort === undefined) nextRole.defaultEffort = match.defaultEffort;
-    if (existing.variantsByEffort === undefined && match.variantsByEffort) {
-      nextRole.variantsByEffort = match.variantsByEffort;
+    if (!replaced.has(match.roleId) && existing.defaultEffort === undefined) {
+      nextRole.defaultEffort = match.defaultEffort;
     }
-    if (match.fallback && acceptsPresetFallback(existing, effective.config.roles[match.roleId]?.fallback)) {
-      nextRole.fallback = match.fallback;
+    if (overwrite) {
+      // Variants belong to a model, so they are replaced together with it.
+      if (match.variantsByEffort) nextRole.variantsByEffort = match.variantsByEffort;
+      else delete nextRole.variantsByEffort;
+      const disabled = existing.fallback === null || effective.config.roles[match.roleId]?.fallback === null;
+      if (match.fallback && !disabled) nextRole.fallback = match.fallback;
+    } else {
+      if (existing.variantsByEffort === undefined && match.variantsByEffort) {
+        nextRole.variantsByEffort = match.variantsByEffort;
+      }
+      if (match.fallback && acceptsPresetFallback(existing, effective.config.roles[match.roleId]?.fallback)) {
+        nextRole.fallback = match.fallback;
+      }
     }
     nextRoles[match.roleId] = nextRole;
     applied.push(match.roleId);
@@ -343,9 +442,7 @@ export async function applyOcStudioModels(
       "config-io-error",
     );
   }
-  return {
-    target,
-    status: "fixed",
-    message: `Applied role model presets to ${targetPath} for ${applied.join(", ")}.`,
-  };
+  let message = `Applied role model presets to ${targetPath} for ${applied.join(", ")}.`;
+  if (overwrite) message += ` Changes: ${changes.join("; ")}.${overrideWarning(deps, available)}`;
+  return { target, status: "fixed", message };
 }

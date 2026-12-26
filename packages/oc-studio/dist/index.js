@@ -21,6 +21,8 @@ import { resolveDirectorVariant } from "./server-state.js";
 import { createToolSurfaceManager } from "./tool-surfaces.js";
 import { loadModelCatalog } from "./variants.js";
 import { registerDoctorCommand } from "./doctor/doctor-command.js";
+import { createDoctorDeps } from "./doctor/doctor-types.js";
+import { createHardwareBudget } from "./hardware-budget.js";
 export { OcStudioRpc, OcStudioRpcId } from "./rpc.js";
 export { BUILT_IN_ROLES, DEFAULT_ASSET_DIRS, DEFAULT_CONFIG, DEFAULT_ROLES, DEFAULT_WATCHDOG_CONFIG, createDefaultConfig, getGlobalConfigPath, getProjectConfigPath, isEffortMode, isEffortTier, loadConfig, resolveWatchdogConfig, } from "./config.js";
 export { OC_INIT_CLIENT_COMMAND_DESCRIPTION, OC_INIT_CLIENT_COMMAND_NAME, buildInitClientCommandText, initClientWorkspace, listWorkspaceProjects, registerInitClientCommand, resolveSharedLibraryDir, } from "./client-workspace.js";
@@ -50,8 +52,8 @@ export { ALLOWED_FONT_HOSTS, DEFAULT_INSTALL_WEIGHTS, MAX_CATALOG_BYTES, MAX_CSS
 export { installGoogleFont, listLocalFonts, resolveUserFontsDir, } from "./fonts/fonts-install.js";
 export { OC_DOCTOR_APPLY_INPUT_SCHEMA, OC_DOCTOR_APPLY_OUTPUT_SCHEMA, OC_DOCTOR_APPLY_TOOL_NAME, OC_DOCTOR_INPUT_SCHEMA, OC_DOCTOR_OUTPUT_SCHEMA, OC_DOCTOR_TOOL_NAME, formatDoctorApplyResult, formatDoctorReport, registerDoctorTools, } from "./doctor/doctor-tools.js";
 export { OC_DOCTOR_COMMAND_DESCRIPTION, OC_DOCTOR_COMMAND_NAME, buildDoctorCommandText, registerDoctorCommand, } from "./doctor/doctor-command.js";
-export { applyDoctor, planInstallTarget, } from "./doctor/doctor-installers.js";
-export { applyOcStudioModels, loadOcStudioModelsPreset, probeOcStudioModels, } from "./doctor/doctor-models.js";
+export { applyDoctor, planInstallTarget } from "./doctor/doctor-installers.js";
+export { applyOcStudioModels, loadOcStudioModelsPreset, probeOcStudioModels } from "./doctor/doctor-models.js";
 export { detectMakeMyClipConfig, distNeedsRebuild, inspectOpenCodeConfig, isProjectConfigPath, normalizeMcpEntries, probeEnvironment, probeOcStudioConfig, probeOpenCodeConfig, probeOpenCodeMcp, probeRepoUpdate, runDoctor, staleWorkspacePackages, } from "./doctor/doctor-probes-env.js";
 export { applyRealesrganInstall, edgeTtsVenvDir, installEdgeTts, planEdgeTtsInstall, planRembgInstall, planUvPipxToolInstall, probeEdgeTts, realesrganInstallDir, rembgVenvDir, } from "./doctor/doctor-local-tools.js";
 export { MAX_WHISPER_CPP_DOWNLOAD_BYTES, MAX_WHISPER_MODEL_DOWNLOAD_BYTES, MAKEMYCLIP_MIN_NODE_MAJOR, WHISPER_CPP_RELEASE_SHA256, WHISPER_CPP_RELEASE_TAG, WHISPER_CPP_RELEASE_URLS, WHISPER_MODEL_MIN_BYTES, WHISPER_MODEL_OVERRIDE_MIN_BYTES, WHISPER_SMALL_MODEL_BYTES, WHISPER_SMALL_MODEL_SHA256, WHISPER_SMALL_MODEL_URL, probeMakeMyClip, probeMakeMyClipSkills, probeScenedetect, probeWhisperCpp, probeWhisperModel, scenedetectVenvDir, whisperCppReleaseSha256, whisperCppReleaseUrl, whisperInstallDir, whisperModelDir, whisperModelPath, } from "./doctor/doctor-video-tools.js";
@@ -209,13 +211,16 @@ export default Plugin.define({
             }));
             const onWorkerChange = (event) => emitAuxEvent("worker.updated", { ...event });
             const cooldowns = new ModelCooldownStore();
+            const hardware = createHardwareBudget({
+                deps: createDoctorDeps({ workspaceDir, packageRoot }), getConfig, signal: controller.signal,
+            });
             const delegationOptions = {
-                ctx, config, getConfig, effortState, getModelCatalog, cooldowns,
+                ctx, config, getConfig, effortState, getModelCatalog, cooldowns, hardware,
                 onWorkerChange,
                 getChildReuseState: (id) => watchdog?.getChildReuseState(id),
                 getCouncilModels: seats.councilModels,
             };
-            handles.push(await ctx.session.hook("context", createContextHook(getConfig)));
+            handles.push(await ctx.session.hook("context", hardware.withDirectorHint(createContextHook(getConfig))));
             handles.push(await ctx.tool.hook("execute.before", createBeforeExecuteHook(delegationOptions)));
             handles.push(await ctx.tool.hook("execute.after", createAfterExecuteHook(delegationOptions)));
             await registerModelFallbackHooks(ctx.session, delegationOptions, handles);

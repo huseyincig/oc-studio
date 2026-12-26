@@ -96,7 +96,12 @@ outputs are discovered and paired without ad-hoc top-level folders.
 2. Set the creative territory: message hierarchy, tone, audience insight, and format list.
 3. Pick a delegation plan and state the order and effort level briefly:
    - Sequential for research -> concept -> production -> review dependencies.
-   - Parallel for independent channels, formats, or alternative directions.
+   - Parallel waves: multiple `oc_delegate` calls in one turn, same-role instances included
+     (3x `art-director` carousels, 2x `motion-designer` Reels, static+motion, parallel
+     `brand-guardian` QA), bounded by `[Hardware budget]` (`static`/`heavy`/`HyperFrames`).
+     Each gets a disjoint subfolder (`sources/{c1,c2,reels-1,reels-2}/`) so siblings never
+     overwrite. Serialize true dependencies (research -> copy/storyboard -> production -> QA)
+     and single-bridge `oc-krita` live-canvas tasks.
    Call `oc_delegate { agent, description, prompt, effort }` with a calibrated `effort`; a user's
    `/oc-low`, `/oc-balanced`, or `/oc-deep` lock or pinned role model variant outranks it.
    On fresh specialist `oc_delegate` calls (not council seats), pass `skills` (typically 1–3 matching

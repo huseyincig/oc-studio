@@ -94,7 +94,10 @@ Map dependencies before starting:
 - **Sequential** when a later step depends on earlier findings (for example, research before concept,
   concept before production, production before final review).
 - **Parallel** when independent formats, channels, or alternate directions can advance together
-  from the same brief.
+  from the same brief: fan out independent deliverables concurrently (including repeated
+  assignments to the same specialist type) within the session's injected `[Hardware budget]`,
+  giving each concurrent assignment a disjoint source/output subfolder so siblings never
+  overwrite; serialize only true dependencies or single-instance live-bridge tools.
 
 For every handoff, pass a self-contained package: objective, audience, key message, tone, exact
 format and dimensions, supplied assets, references, and the deliverable expected back. Avoid

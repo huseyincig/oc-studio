@@ -3,14 +3,15 @@
 // Team Overview cards: status summary, active work and the latest result.
 
 var ui = require("@opencode/ui");
-var helpers = require("../rpc-helpers.js");
 var projectScope = require("../shell/project-scope.js");
 var teamCards = require("./team-cards.js");
 var teamData = require("./team-data.js");
 var teamDonut = require("./team-donut.js");
 var teamSeat = require("./team-seat.js");
+var workerLabel = require("./team-worker-label.js");
 
 var tr = teamCards.tr;
+var roleLabel = workerLabel.roleLabel;
 var clippedText = teamCards.clippedText;
 var STACKED = { grow: 0, w: "full" };
 var MAX_ACTIVE = 4;
@@ -18,17 +19,6 @@ var MAX_BINS = 12;
 var EXCERPT_MAX = 220;
 /** @type {Record<string, number>} */
 var BUCKET_ORDER = { attention: 0, running: 1, waiting: 2 };
-
-/** @param {any} host @param {any} worker @returns {string} */
-function roleLabel(host, worker) {
-  if (teamSeat.isSeat(worker.roleId)) return teamSeat.seatMeta(host.t, worker).label;
-  var role = (Array.isArray(host.state.roles) ? host.state.roles : []).filter(function (/** @type {any} */ entry) {
-    return entry && entry.id === worker.roleId;
-  })[0];
-  var fallback = String((role && role.label) || worker.roleId || worker.label || worker.id);
-  var key = helpers.ROLE_I18N_KEYS[worker.roleId];
-  return key ? tr(host, key, fallback) : fallback;
-}
 
 /** @param {any} host @param {string} id */
 function selectWorker(host, id) {
@@ -87,10 +77,9 @@ function statusVariant(status) {
   return "subtle";
 }
 
-/** @param {any} host @param {any} worker @param {number} index @returns {any} */
-function activeRow(host, worker, index) {
+/** @param {any} host @param {any} worker @param {number} index @param {string} label @returns {any} */
+function activeRow(host, worker, index, label) {
   var seat = teamSeat.isSeat(worker.roleId);
-  var label = seat ? roleLabel(host, worker) : String(worker.label || worker.id);
   var status = String(worker.status || "active");
   var selected = host.state.teamSelection && host.state.teamSelection.id === worker.id;
   /** @type {any[]} */
@@ -146,7 +135,8 @@ function activeCard(host, sessionId, workers) {
   if (!active.length) {
     children.push(ui.text(tr(host, "team.noWorkers", "No workers are running right now."), { key: "workers-empty", size: 12, color: "text-weak", w: "full", minW: 0 }));
   }
-  active.slice(0, MAX_ACTIVE).forEach(function (worker, index) { children.push(activeRow(host, worker, index)); });
+  var labelOf = workerLabel.createLabeler(host, workers);
+  active.slice(0, MAX_ACTIVE).forEach(function (worker, index) { children.push(activeRow(host, worker, index, labelOf(worker))); });
   if (active.length > MAX_ACTIVE) {
     children.push(ui.button({
       key: "team-active-more", text: tr(host, "preview.analysis.more", "+{{count}} more", { count: active.length - MAX_ACTIVE }), icon: "task", size: "small", variant: "ghost",

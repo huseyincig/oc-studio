@@ -15,6 +15,7 @@ const CONCURRENCY_LIMITS = {
     maxHeavyConcurrentJobs: [1, 8],
     whisperThreads: [1, 32],
     hyperframesConcurrency: [1, 8],
+    maxParallelStaticJobs: [1, 8],
 };
 const PROFILES = ["auto", "compact", "standard", "workstation"];
 const isTileSize = (value) => typeof value === "number" && Number.isInteger(value) && (value === 0 || (value >= 32 && value <= 1024));

@@ -297,7 +297,11 @@ zero GPU/API/LLM requirement). Auto-Editor is intentionally excluded: licensing 
 `/oc-doctor` (or `oc_doctor`) runs a read-only check of local applications and MCPs. A direct
 `oc_doctor` report surfaces the first-run production language question when
 `global.productionLanguages` is unset. Missing or outdated items are presented in the user's
-language with one choice: install/fix all or selected targets. A single `oc_doctor_apply`
+language as interactive checkbox choice groups — via the native `question` tool with
+`multiple: true` where several choices apply (installs and production languages), otherwise a
+numbered text fallback — covering installs/fixes, production languages, a `studio-isolation`
+refresh, and model keep/fill/replace. Nothing is preselected, and nothing is applied if the
+prompt is dismissed. A single `oc_doctor_apply`
 (`confirm: true`) then performs the batch install/fix silently (including installing Krita's
 bundled PyKrita bridge source) and automatically re-verifies the environment. The four bundled
 `oc-inkscape`, `oc-gimp`, `oc-krita`, and `oc-pixabay` servers and all 30 bundled skills are
@@ -355,10 +359,21 @@ the catalog. Apply it explicitly with
 roles, already-configured role models, and any `fallback` (including `null`) are preserved.
 `"all"` never includes `oc-studio-models`.
 
-**Migrating from the earlier preset:** the doctor does not upgrade roles that already have a model; it
-reports `already_ok` when all of them do. To adopt the current distribution, copy `model`,
-`variantsByEffort`, `fallback`, and `global.creativeLab` from the preset into your `oc-studio.json`, or
-remove those keys and apply `oc-studio-models` again.
+The probe also reports configured models that are missing from the live catalog and neutral
+preset drift (model, `variantsByEffort`, and `fallback` differences against the current preset;
+`defaultEffort` and an explicit `null` fallback are not drift). Replacing already-configured
+models is never automatic: it requires the explicit-only call
+`oc_doctor_apply` with `targets: ["oc-studio-models"]` and `overwriteModels: true` (`"all"` is
+not enough). Overwrite is layer-aware — use `scope: "project"` when project overrides differ
+from the global file — replaces each preset role's model together with its variants, keeps an
+explicit `null` fallback disabled, and leaves custom roles untouched; if another config layer
+still overrides the written values, the apply result warns about it.
+
+**Migrating from the earlier preset:** by default the doctor does not upgrade roles that already
+have a model; it reports `already_ok` when all of them do. To adopt the current distribution,
+either apply `oc-studio-models` with `overwriteModels: true` (above), copy `model`,
+`variantsByEffort`, `fallback`, and `global.creativeLab` from the preset into your
+`oc-studio.json`, or remove those keys and apply `oc-studio-models` again.
 
 `repo-update` is a second explicit-only doctor target
 (`oc_doctor_apply` with `targets: ["repo-update"], confirm: true`), never included in `"all"`. For
@@ -375,7 +390,9 @@ Cross-plugin / cross-skill isolation is always opt-in and has two independent la
   V2 last-match-wins `policies` (`skill.use` and `mcp.use`: deny all, then allow the studio ids) into
   the project `.opencode/opencode.json` only — never the global config and never a blanket
   `plugin.use` deny. Reload OpenCode to apply them. To disable one specific foreign plugin, add a
-  manual `"-<plugin-id>"` exclusion yourself.
+  manual `"-<plugin-id>"` exclusion yourself. On upgrade, if an older managed block is missing
+  current allow patterns, the doctor reports it as outdated and the refresh inserts the missing
+  patterns in place after the managed `*` deny, so later user rules still win.
 - **Layer 2 — `global.skillScope`** (`{ mode: "all" | "studio", extraAllowed?: string[] }`, default
   `"all"`): a studio-role-only runtime gate. In `"studio"` mode a studio role's `skill` calls and
   `oc_delegate` skill lists may use `oc-*` skills, HyperFrames/MakeMyClip studio skills, the role's
@@ -431,9 +448,16 @@ concurrency and automatic tile size, `0`, letting Real-ESRGAN choose). Call `oc_
 `{ section: "hardware" }` once before the
 first encode or upscale for the fast-path resolved profile — verified
 `ffmpegInputArgs`/`ffmpegVideoArgs`, `maxHeavyConcurrentJobs`, `whisperThreads`,
-`hyperframesConcurrency`, and `realesrganTileSize` — and reuse it for the session; when it is
-unavailable, fall back to `libx264` and one heavy job at a time. `maxHeavyConcurrentJobs` (1–8),
-`whisperThreads` (1–32), and `hyperframesConcurrency` (1–8) override the tier-derived values.
+`hyperframesConcurrency`, `maxParallelStaticJobs`, and `realesrganTileSize` — and reuse it for
+the session; when it is unavailable, fall back to `libx264` and one heavy job at a time.
+`maxHeavyConcurrentJobs` (1–8),
+`whisperThreads` (1–32), `hyperframesConcurrency` (1–8), and `maxParallelStaticJobs` (1–8)
+override the tier-derived values. `maxParallelStaticJobs` defaults by tier to `compact: 2`,
+`standard: 3`, `workstation: 3`, rising to `4` on a high-core `workstation` (>= 16 threads and
+>= 23 GiB RAM, where the HyperFrames total also rises to 6). `hyperframesConcurrency` is a
+machine-wide total, not a per-job allowance: concurrent motion jobs share it safely through the
+per-job `[Hardware]` HyperFrames share, under the director's machine-wide `[Hardware budget]`
+directive.
 
 ### Optional limits
 
@@ -446,7 +470,8 @@ warning.
 | `global.watchdog.maxAlternationRepeats` | `5` | 2–10 | Cap on A-B repeats before an alternating tool cycle counts; `maxIdenticalToolCalls` applies when lower |
 | `global.hardware.maxHeavyConcurrentJobs` | by tier | 1–8 | Recommended concurrent heavy jobs |
 | `global.hardware.whisperThreads` | by CPU and tier | 1–32 | Recommended `whisper.cpp` threads |
-| `global.hardware.hyperframesConcurrency` | by CPU and tier | 1–8 | Recommended HyperFrames concurrency |
+| `global.hardware.hyperframesConcurrency` | by CPU and tier | 1–8 | Machine-wide HyperFrames total, divided safely across concurrent motion jobs |
+| `global.hardware.maxParallelStaticJobs` | `compact: 2`, `standard: 3`, `workstation: 3–4` | 1–8 | Recommended concurrent independent static jobs |
 | `global.toolSurfaces.launchTimeoutMs` | `15000` | 3000–120000 | Preview tool launch timeout |
 | `global.toolSurfaces.listTimeoutMs` | `6000` | 1000–60000 | Tool status, list, and stop command timeout |
 | `global.toolSurfaces.maxManagedClipProcesses` | `4` | 1–8 | Concurrent managed MakeMyClip processes |
@@ -513,7 +538,9 @@ The `gui-experimental` surface provides the Studio experience for reviewing crea
 - **Browser**: open live HTML/SVG or motion previews in the Desktop side Browser.
 - **Session media**: surface media produced during a session for quick review and handoff.
 - **Assets**: list captures under Research and badge icons for quick review.
-- **Team**: show the configured agency team view, including read-only shared-library metadata.
+- **Team**: show the configured agency team view, including read-only shared-library metadata,
+  an active `N×` concurrency badge on the Graph (including dense mode), and distinguishable
+  `Role · Task` labels on Overview and Timeline for parallel same-role workers.
 
 Studio capabilities are declared in `gui-experimental/plugin.toml` (which publishes the
 `oc-studio.studio.v1` cross-plugin contract, with fallback `oc-studio.studio`), and the Studio's

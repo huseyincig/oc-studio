@@ -22,6 +22,8 @@ export interface ResolvedPresetRole extends OcStudioModelsPresetRole {
 /** Loads the recommended preset declaratively from the package examples directory. */
 export declare function loadOcStudioModelsPreset(deps: DoctorDeps): OcStudioModelsPreset | undefined;
 export declare function loadLiveCatalog(deps: DoctorDeps): Promise<ModelInfoLike[]>;
+/** False only when the reference is readable and no catalog entry offers it. */
+export declare function catalogOffers(catalog: readonly ModelInfoLike[], model: string): boolean;
 /** Undefined when the primary is unavailable; a fallback never stands in for it. */
 export declare function resolvePresetRole(roleId: string, role: OcStudioModelsPresetRole, catalog: readonly ModelInfoLike[]): ResolvedPresetRole | undefined;
 export declare function resolvePresetCreativeLab(lab: CreativeLabConfig | undefined, catalog: readonly ModelInfoLike[]): CreativeLabConfig | undefined;

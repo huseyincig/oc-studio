@@ -10,6 +10,7 @@ import type { HardwareReport } from "./hardware-profile.js";
 import { OPENCODE_MCP_SERVERS } from "./doctor-config-patch.js";
 import { pathApiFor } from "./doctor-path.js";
 import { getEnvValue } from "./doctor-proc.js";
+import { probeStudioIsolation } from "../studio-isolation.js";
 import { probeApps, probeFfmpeg } from "./doctor-probes-apps.js";
 import { probeKritaBridge } from "./doctor-krita-bridge.js";
 import { probeEdgeTts } from "./doctor-local-tools.js";
@@ -356,7 +357,9 @@ export async function runDoctor(
   }
   const apps = await probeApps(deps);
   const ffmpeg = apps.find((entry) => entry.id === "ffmpeg") ?? (await probeFfmpeg(deps));
+  const isolation = probeStudioIsolation(deps, scope);
   const items: DoctorItem[] = [
+    ...(isolation ? [isolation] : []),
     ...apps,
     await probeKritaBridge(deps),
     await probeScenedetect(deps),

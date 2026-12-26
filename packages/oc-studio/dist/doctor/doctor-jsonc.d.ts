@@ -29,6 +29,8 @@ export declare function insertJsonProperty(text: string, scan: JsonObjectScan, k
 export declare function setJsonPropertyValue(text: string, scan: JsonObjectScan, key: string, value: unknown): string;
 /** Deletes a property span, fixing the neighboring comma so the result stays valid. */
 export declare function deleteJsonProperty(text: string, scan: JsonObjectScan, prop: JsonPropertySpan): string;
+/** Inserts values after the array item at `position`, keeping that line's trailing comment with it. */
+export declare function insertJsonArrayItemsAfter(text: string, prop: JsonPropertySpan, position: number, values: unknown[]): string;
 /**
  * Rewrites string items of an array in place: `undefined` keeps an item, a string
  * replaces it, and `null` removes it. Other items and comments are preserved.

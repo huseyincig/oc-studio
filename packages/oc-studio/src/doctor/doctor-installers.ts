@@ -12,7 +12,7 @@ import type { DoctorInstallPlan, DoctorInstallStep } from "./doctor-install-cata
 import { applyRealesrganInstall, installEdgeTts, planUvPipxToolInstall } from "./doctor-local-tools.js";
 import { pathApiFor } from "./doctor-path.js";
 import { scrubInstallerEnv } from "./doctor-proc.js";
-import { applyOcStudioModels } from "./doctor-models.js";
+import { applyModelsWithReload } from "./doctor-models-apply.js";
 import { completeWindowsTesseract, inspectTesseract } from "./doctor-optional-tools.js";
 import { runDoctor } from "./doctor-probes-env.js";
 import { linkSeslenTts } from "./doctor-seslen-tts.js";
@@ -24,21 +24,13 @@ import {
   DOCTOR_ALL_TARGETS, DOCTOR_OPTIONAL_TARGETS, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, doctorTargetTitle,
 } from "./doctor-types.js";
 import type {
-  DoctorApplyAction, DoctorApplyResult, DoctorDeps, DoctorExecResult,
+  DoctorApplyAction, DoctorApplyOptions, DoctorApplyResult, DoctorDeps, DoctorExecResult,
   DoctorItem, DoctorReport, DoctorScope, DoctorTargetId,
 } from "./doctor-types.js";
 
 export { planInstallTarget } from "./doctor-install-catalog.js";
 export type { DoctorInstallPlan, DoctorInstallStep } from "./doctor-install-catalog.js";
-
-export interface DoctorApplyOptions {
-  confirm?: boolean;
-  targets: readonly string[];
-  scope?: DoctorScope;
-  signal?: AbortSignal;
-  /** Also install what the saved production languages call for. */
-  includeRecommended?: boolean;
-}
+export type { DoctorApplyOptions } from "./doctor-types.js";
 
 function mergeCommandEnv(base: NodeJS.ProcessEnv, override: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const keys = new Set(Object.keys(override).map((key) => key.toLowerCase()));
@@ -270,20 +262,6 @@ function planFailureAction(
   );
 }
 
-async function applyModelsWithReload(deps: DoctorDeps, scope: DoctorScope): Promise<DoctorApplyAction> {
-  const action = await applyOcStudioModels(deps, scope);
-  if (action.status !== "fixed") return action;
-  if (typeof deps.reloadAgent !== "function") {
-    return { ...action, restartRequired: true };
-  }
-  try {
-    await deps.reloadAgent();
-    return action;
-  } catch {
-    return { ...action, restartRequired: true };
-  }
-}
-
 async function applyWindowsTesseract(
   deps: DoctorDeps,
   signal: AbortSignal | undefined,
@@ -309,11 +287,12 @@ async function applyInstallTarget(
   scope: DoctorScope,
   signal: AbortSignal | undefined,
   executedOnce: Set<string>,
+  overwriteModels: boolean,
 ): Promise<DoctorApplyAction> {
   if (target === "repo-update") return applyRepoUpdate(deps, signal);
   if (target === "opencode-config") return applyOpencodeConfig(deps, scope);
   if (target === "studio-isolation") return applyStudioIsolation(deps);
-  if (target === "oc-studio-models") return applyModelsWithReload(deps, scope);
+  if (target === "oc-studio-models") return applyModelsWithReload(deps, scope, overwriteModels);
   if (target === "krita-bridge") return applyKritaBridge(deps, before);
   if (target === "realesrgan") return applyRealesrganInstall(deps, signal);
   if (target === "edge-tts") return installEdgeTts(deps, signal);
@@ -460,7 +439,8 @@ export async function applyDoctor(
       continue;
     }
     try {
-      actions.push(await applyInstallTarget(activeDeps, target, before, scope, signal, executedOnce));
+      const overwrite = options.overwriteModels === true && explicitTargets.has("oc-studio-models");
+      actions.push(await applyInstallTarget(activeDeps, target, before, scope, signal, executedOnce, overwrite));
     } catch (error) {
       actions.push(failedAction(target, `Unexpected error: ${error instanceof Error ? error.message : String(error)}`, "unknown"));
     }

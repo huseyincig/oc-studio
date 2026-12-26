@@ -80,8 +80,11 @@ describe("buildHardwareReport tiering", () => {
       realesrganTileSize: 0,
       maxHeavyConcurrentJobs: 3,
       whisperThreads: 8,
-      hyperframesConcurrency: 4,
+      hyperframesConcurrency: 6,
+      maxParallelStaticJobs: 4,
     });
+    const { hyperframesConcurrency, maxHeavyConcurrentJobs } = report.recommendations;
+    expect(hyperframesConcurrency % maxHeavyConcurrentJobs).toBe(0);
   });
 
   it("never sums VRAM across GPUs", () => {

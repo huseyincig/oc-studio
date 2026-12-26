@@ -25,6 +25,20 @@ export interface DoctorItem {
     hint?: string;
     errorCode?: DoctorErrorCode;
     installCommand?: string;
+    /** Configured values differ from a preset that could replace them on explicit request. */
+    replaceable?: boolean;
+    /** The `scope` that replacement has to be applied with to take effect. */
+    replaceScope?: "global" | "project";
+}
+export interface DoctorApplyOptions {
+    confirm?: boolean;
+    targets: readonly string[];
+    scope?: DoctorScope;
+    signal?: AbortSignal;
+    /** Also install what the saved production languages call for. */
+    includeRecommended?: boolean;
+    /** Replace configured role models with the preset; needs an explicit "oc-studio-models" target. */
+    overwriteModels?: boolean;
 }
 export interface LanguageDownloadEstimate {
     target: DoctorTargetId;

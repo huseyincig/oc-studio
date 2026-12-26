@@ -139,6 +139,18 @@ export function runningSeatModels(effortState: object, sessionID: string, round:
   return list.flatMap((entry) => (entry.seatRound === round && entry.model ? [entry.model] : []));
 }
 
+/** Running workers of one role in every session; a child tracked twice counts once. */
+export function activeWorkerCount(effortState: object, agent: string): number {
+  const workers = new Set<string>();
+  for (const list of trackers.get(effortState)?.bySession.values() ?? []) {
+    for (const entry of list) {
+      if (entry.agent !== agent) continue;
+      workers.add(entry.childSessionID ?? detailOf(effortState, entry)?.childSessionID ?? entry.workerKey);
+    }
+  }
+  return workers.size;
+}
+
 /** True while a pending delegated call is bound to this child session. */
 export function isChildTracked(effortState: object, childSessionID: string): boolean {
   for (const list of trackers.get(effortState)?.bySession.values() ?? []) {

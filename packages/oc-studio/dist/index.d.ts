@@ -54,9 +54,9 @@ export { OC_DOCTOR_APPLY_INPUT_SCHEMA, OC_DOCTOR_APPLY_OUTPUT_SCHEMA, OC_DOCTOR_
 export type { DoctorToolContextLike, DoctorToolDefinitionLike, DoctorToolEditorLike, DoctorToolHostContextLike, DoctorToolResultLike, RegisterDoctorToolsOptions, } from "./doctor/doctor-tools.js";
 export { OC_DOCTOR_COMMAND_DESCRIPTION, OC_DOCTOR_COMMAND_NAME, buildDoctorCommandText, registerDoctorCommand, } from "./doctor/doctor-command.js";
 export type { DoctorCommandContextLike, DoctorCommandSessionLike, RegisterDoctorCommandOptions, } from "./doctor/doctor-command.js";
-export { applyDoctor, planInstallTarget, } from "./doctor/doctor-installers.js";
+export { applyDoctor, planInstallTarget } from "./doctor/doctor-installers.js";
 export type { DoctorApplyOptions, DoctorInstallPlan, DoctorInstallStep, } from "./doctor/doctor-installers.js";
-export { applyOcStudioModels, loadOcStudioModelsPreset, probeOcStudioModels, } from "./doctor/doctor-models.js";
+export { applyOcStudioModels, loadOcStudioModelsPreset, probeOcStudioModels } from "./doctor/doctor-models.js";
 export type { OcStudioModelsPreset, OcStudioModelsPresetRole, } from "./doctor/doctor-models.js";
 export { detectMakeMyClipConfig, distNeedsRebuild, inspectOpenCodeConfig, isProjectConfigPath, normalizeMcpEntries, probeEnvironment, probeOcStudioConfig, probeOpenCodeConfig, probeOpenCodeMcp, probeRepoUpdate, runDoctor, staleWorkspacePackages, } from "./doctor/doctor-probes-env.js";
 export type { DoctorMcpEntry, OpenCodeConfigFindings } from "./doctor/doctor-probes-env.js";

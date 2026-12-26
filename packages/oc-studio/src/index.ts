@@ -28,6 +28,8 @@ import type { ToolSurfaceManager } from "./tool-surfaces.js";
 import { loadModelCatalog } from "./variants.js";
 import type { ModelInfoLike } from "./variants.js";
 import { registerDoctorCommand } from "./doctor/doctor-command.js";
+import { createDoctorDeps } from "./doctor/doctor-types.js";
+import { createHardwareBudget } from "./hardware-budget.js";
 import type { DoctorCommandContextLike } from "./doctor/doctor-command.js";
 
 export { OcStudioRpc, OcStudioRpcId } from "./rpc.js";
@@ -269,20 +271,13 @@ export type {
   DoctorCommandSessionLike,
   RegisterDoctorCommandOptions,
 } from "./doctor/doctor-command.js";
-export {
-  applyDoctor,
-  planInstallTarget,
-} from "./doctor/doctor-installers.js";
+export { applyDoctor, planInstallTarget } from "./doctor/doctor-installers.js";
 export type {
   DoctorApplyOptions,
   DoctorInstallPlan,
   DoctorInstallStep,
 } from "./doctor/doctor-installers.js";
-export {
-  applyOcStudioModels,
-  loadOcStudioModelsPreset,
-  probeOcStudioModels,
-} from "./doctor/doctor-models.js";
+export { applyOcStudioModels, loadOcStudioModelsPreset, probeOcStudioModels } from "./doctor/doctor-models.js";
 export type {
   OcStudioModelsPreset,
   OcStudioModelsPresetRole,
@@ -544,13 +539,16 @@ export default Plugin.define({
       );
       const onWorkerChange = (event: WorkerUpdatedEvent) => emitAuxEvent("worker.updated", { ...event });
       const cooldowns = new ModelCooldownStore();
+      const hardware = createHardwareBudget({
+        deps: createDoctorDeps({ workspaceDir, packageRoot }), getConfig, signal: controller.signal,
+      });
       const delegationOptions = {
-        ctx, config, getConfig, effortState, getModelCatalog, cooldowns,
+        ctx, config, getConfig, effortState, getModelCatalog, cooldowns, hardware,
         onWorkerChange,
         getChildReuseState: (id: string) => watchdog?.getChildReuseState(id),
         getCouncilModels: seats.councilModels,
       };
-      handles.push(await ctx.session.hook("context", createContextHook(getConfig)));
+      handles.push(await ctx.session.hook("context", hardware.withDirectorHint(createContextHook(getConfig))));
       handles.push(
         await ctx.tool.hook("execute.before", createBeforeExecuteHook(delegationOptions)),
       );

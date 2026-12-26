@@ -7,6 +7,7 @@ var ui = require("@opencode/ui");
 var teamCards = require("./team-cards.js");
 var teamData = require("./team-data.js");
 var teamSeat = require("./team-seat.js");
+var workerLabel = require("./team-worker-label.js");
 var teamInspector = require("./team-inspector.js");
 var projectScope = require("../shell/project-scope.js");
 var scale = require("./team-timeline-scale.js");
@@ -29,7 +30,9 @@ function uniqueEventId(raw, seen) {
 function collectSpans(state, host, sessionId) {
   /** @type {Record<string, number>} */
   var seen = {};
-  var spans = teamCards.mergeWorkers(state, host, sessionId).map(function (/** @type {any} */ worker) {
+  var workers = teamCards.mergeWorkers(state, host, sessionId);
+  var labelOf = workerLabel.createLabeler(host, workers);
+  var spans = workers.map(function (/** @type {any} */ worker) {
     var startedTs = teamCards.parseTimestamp(worker.startedAt);
     // Live telemetry phases (thinking, tool, …) are not lifecycle states.
     var phase = String(worker.phase || "");
@@ -37,6 +40,7 @@ function collectSpans(state, host, sessionId) {
     return Object.assign(teamSeat.normalizeSeatFields(worker), {
       id: uniqueEventId("worker-" + (worker.id || worker.label || "worker"), seen), workerId: String(worker.id || ""),
       label: String(worker.label || worker.roleId || worker.id || "Worker"),
+      displayLabel: labelOf(worker),
       roleId: String(worker.roleId || ""), status: String(worker.status || "active"), phase: phase,
       startedTs: startedTs, endedTs: teamCards.parseTimestamp(worker.endedAt),
       lastEventTs: teamCards.parseTimestamp(worker.lastEventAt),
