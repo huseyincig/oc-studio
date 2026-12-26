@@ -1,24 +1,22 @@
 /** Pure decision on whether a child session may be reused for a new delegation. */
+import { CREATIVE_LAB_SEAT_ID } from "./creative-lab-config.js";
 /** Placeholder role name that says nothing about the real agent. */
 const GENERIC_AGENT = "subagent";
 const REASONS = {
     "child-deleted": "it was deleted",
     "child-interrupted": "the watchdog interrupted it",
-    "child-active": "it is still running",
     "agent-mismatch": "it belongs to a different specialist",
     "root-mismatch": "it belongs to a different conversation",
 };
 function known(value) {
     return !!value && value !== GENERIC_AGENT;
 }
-function blockOf(facts) {
+function blockOf(facts, childAgent) {
     if (facts.deleted)
         return "child-deleted";
     if (facts.interrupted)
         return "child-interrupted";
-    if (facts.active)
-        return "child-active";
-    const { requestedAgent, childAgent, childRootID, callerRootID } = facts;
+    const { requestedAgent, childRootID, callerRootID } = facts;
     if (known(requestedAgent) && known(childAgent) && requestedAgent !== childAgent) {
         return "agent-mismatch";
     }
@@ -30,14 +28,39 @@ function sanitizeId(value) {
     const cleaned = value.replace(/[\r\n\t\x00-\x1f\x7f]+/g, " ").trim();
     return cleaned.length > 64 ? `${cleaned.slice(0, 61)}...` : cleaned || "unknown";
 }
-/** Unknown facts never block reuse. */
+/** A running child is steered only on positive identity, and never replaced by a duplicate. */
+function assessActive(facts, childAgent) {
+    const child = sanitizeId(facts.childID);
+    if ([facts.requestedAgent, facts.childAgent, facts.trackedAgent].includes(CREATIVE_LAB_SEAT_ID)) {
+        return {
+            action: "block",
+            reason: "creative-lab-seat",
+            message: `Session ${child} is an active Creative Lab seat and cannot be steered; wait for it to finish. ` +
+                `No duplicate worker was started.`,
+        };
+    }
+    const { requestedAgent, childRootID, callerRootID } = facts;
+    const sameAgent = known(requestedAgent) && known(childAgent) && requestedAgent === childAgent;
+    if (!sameAgent || !childRootID || childRootID !== callerRootID) {
+        return {
+            action: "block",
+            reason: "unverified-identity",
+            message: `Session ${child} is still active but its role or conversation could not be verified; ` +
+                `it was not steered and no duplicate worker was started. Wait for it to finish, then delegate again.`,
+        };
+    }
+    const note = `Steered active ${sanitizeId(requestedAgent)} (${child})`;
+    return { action: "steer", childID: facts.childID, note };
+}
+/** Unknown facts never block reuse of an idle child. */
 export function assessSessionReuse(facts) {
-    const reason = blockOf(facts);
+    const childAgent = known(facts.childAgent) ? facts.childAgent : facts.trackedAgent;
+    const reason = blockOf(facts, childAgent);
     if (!reason)
-        return { action: "reuse" };
-    const plain = REASONS[reason];
+        return facts.active ? assessActive(facts, childAgent) : { action: "reuse" };
     const agent = sanitizeId(facts.requestedAgent);
     const child = sanitizeId(facts.childID);
+    const plain = REASONS[reason];
     return {
         action: "fresh",
         reason,

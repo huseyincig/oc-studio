@@ -1,5 +1,5 @@
 import type { LoadedConfig, OcStudioConfig } from "./config.js";
-import type { AfterExecuteHook, AfterExecuteHookOptions, BeforeExecuteHook, BeforeExecuteHookOptions, ContextHook, ToolEditorLike } from "./delegation-types.js";
+import type { AfterExecuteHook, AfterExecuteHookOptions, BeforeExecuteHook, BeforeExecuteHookOptions, ContextHook, DelegationToolOptions, ToolEditorLike } from "./delegation-types.js";
 export { findModelInfo, resolveModelRefParts } from "./delegation-models.js";
 export type { ModelRefParts } from "./delegation-models.js";
 export type * from "./delegation-types.js";
@@ -42,7 +42,7 @@ export declare const OC_DELEGATE_INPUT_SCHEMA: {
         };
         readonly sessionID: {
             readonly type: "string";
-            readonly description: "Child to reuse for its own revision; omit for new work or watchdog recovery.";
+            readonly description: "Child to reuse for revision or steer while active; omit for new work or watchdog recovery.";
         };
         readonly seatModel: {
             readonly type: "string";
@@ -75,9 +75,7 @@ type ConfigLike = OcStudioConfig | LoadedConfig;
  * active the fallback `execute` fails with a clear diagnostic instead of
  * silently doing nothing. Returns true when the tool was added.
  */
-export declare function registerDelegationTool(editor: ToolEditorLike, config?: ConfigLike, options?: {
-    seatSummary?: string;
-}): boolean;
+export declare function registerDelegationTool(editor: ToolEditorLike, config?: ConfigLike, options?: DelegationToolOptions): boolean;
 /**
  * Creates a session `context` hook that shapes tool visibility per agent:
  *

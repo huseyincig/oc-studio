@@ -193,6 +193,46 @@ describe("runtime resilience wiring", () => {
     });
   });
 
+  it("steers follow-ups into a running child instead of starting duplicate workers", async () => {
+    const env = createHost();
+    await env.setup();
+    await env.background(await env.before("c1", "motion-designer"), "ses_child_1");
+    await startChild(env, "ses_child_1", "motion-designer");
+    const tool = env.host.tools.get("oc_delegate") as {
+      execute(input: unknown, context: unknown): Promise<State>;
+    };
+    for (const callID of ["c2", "c3"]) {
+      const event = await env.before(callID, "motion-designer", {
+        sessionID: "ses_child_1",
+        prompt: `revise ${callID}`,
+      });
+      expect(event.tool).toBe("oc_delegate");
+      expect(event.input.sessionID).toBe("ses_child_1");
+      const context = { sessionID: "root", id: callID, signal: new AbortController().signal };
+      const result = await tool.execute(event.input, context);
+      expect(result).not.toHaveProperty("output");
+      expect(result.metadata).toMatchObject({ steered: true, sessionID: "ses_child_1" });
+      await env.host.toolHookCallbacks.get("execute.after")!({ ...event, status: "completed", result });
+    }
+    await settle();
+    expect(env.host.promptCalls).toEqual(
+      ["c2", "c3"].map((callID) => ({
+        sessionID: "ses_child_1",
+        delivery: "steer",
+        text: `revise ${callID}`,
+      })),
+    );
+    const state = await env.state();
+    expect(state.workerDetails).toMatchObject([
+      { childSessionID: "ses_child_1", roleId: "motion-designer", status: "running" },
+    ]);
+    expect((state.activity as State[]).filter((item) => item.status === "steered")).toHaveLength(2);
+    expect(violations(stateSchema, state)).toEqual([]);
+
+    await env.emit("session.execution.succeeded", { sessionID: "ses_child_1" });
+    expect((await env.state()).workerDetails).toEqual([]);
+  });
+
   it("verifies the files of a finished background worker once", async () => {
     const env = createHost();
     await env.setup();

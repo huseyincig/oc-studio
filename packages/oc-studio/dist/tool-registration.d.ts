@@ -8,6 +8,9 @@ export interface StudioToolDeps {
     getConfig?: () => OcStudioConfig;
     listModels: () => Promise<unknown> | unknown;
     seatSummary: string;
+    /** The delegation hooks' state, so `oc_delegate` can deliver their pending steers. */
+    effortState?: object;
+    onSteered?: (sessionID: string) => void;
 }
 /** Adds every studio tool to the host editor. Synchronous: it runs inside `tool.transform`. */
 export declare function registerStudioTools(editor: unknown, deps: StudioToolDeps): void;

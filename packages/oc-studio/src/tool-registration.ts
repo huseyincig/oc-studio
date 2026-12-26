@@ -2,7 +2,7 @@ import { registerClientWorkspaceTool } from "./client-workspace-tool.js";
 import type { ClientWorkspaceToolEditorLike } from "./client-workspace-tool.js";
 import type { OcStudioConfig } from "./config.js";
 import { registerDelegationTool } from "./delegation.js";
-import type { ToolEditorLike } from "./delegation.js";
+import type { DelegationContextLike, ToolEditorLike } from "./delegation.js";
 import { registerDoctorTools } from "./doctor/doctor-tools.js";
 import type { DoctorToolEditorLike, DoctorToolHostContextLike } from "./doctor/doctor-tools.js";
 import { registerFontsTool } from "./fonts/fonts-tool.js";
@@ -23,12 +23,21 @@ export interface StudioToolDeps {
   getConfig?: () => OcStudioConfig;
   listModels: () => Promise<unknown> | unknown;
   seatSummary: string;
+  /** The delegation hooks' state, so `oc_delegate` can deliver their pending steers. */
+  effortState?: object;
+  onSteered?: (sessionID: string) => void;
 }
 
 /** Adds every studio tool to the host editor. Synchronous: it runs inside `tool.transform`. */
 export function registerStudioTools(editor: unknown, deps: StudioToolDeps): void {
   const { workspaceDir, packageRoot, ctx, config, listModels, seatSummary } = deps;
-  registerDelegationTool(editor as ToolEditorLike, config, { seatSummary });
+  const { effortState, onSteered } = deps;
+  registerDelegationTool(editor as ToolEditorLike, config, {
+    seatSummary,
+    ctx: ctx as DelegationContextLike,
+    ...(effortState ? { effortState } : {}),
+    ...(onSteered ? { onSteered } : {}),
+  });
   registerDoctorTools(editor as DoctorToolEditorLike, {
     workspaceDir,
     packageRoot,

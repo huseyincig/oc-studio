@@ -188,7 +188,7 @@ export default Plugin.define({
                     workspaceDir,
                     packageRoot,
                     ctx,
-                    config: getConfig(), getConfig,
+                    config: getConfig(), getConfig, effortState, onSteered: (sessionID) => void emitState(sessionID),
                     listModels: listDoctorModels,
                     seatSummary: seats.summary(),
                 });

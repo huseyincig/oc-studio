@@ -8,7 +8,13 @@ import { registerQaTool } from "./qa/qa-tool.js";
 /** Adds every studio tool to the host editor. Synchronous: it runs inside `tool.transform`. */
 export function registerStudioTools(editor, deps) {
     const { workspaceDir, packageRoot, ctx, config, listModels, seatSummary } = deps;
-    registerDelegationTool(editor, config, { seatSummary });
+    const { effortState, onSteered } = deps;
+    registerDelegationTool(editor, config, {
+        seatSummary,
+        ctx: ctx,
+        ...(effortState ? { effortState } : {}),
+        ...(onSteered ? { onSteered } : {}),
+    });
     registerDoctorTools(editor, {
         workspaceDir,
         packageRoot,

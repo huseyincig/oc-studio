@@ -1,6 +1,6 @@
 /** Gathers child session facts from the host before a delegation reuses it. */
 import { safeCall } from "./delegation-workers-model.js";
-import { isChildTracked } from "./delegation-workers.js";
+import { callerRoleOf, delegatingSessionOf, isChildTracked } from "./delegation-workers.js";
 import { assessSessionReuse } from "./session-reuse-fitness.js";
 const LOOKUP_DEADLINE_MS = 2_000;
 const MAX_PARENT_HOPS = 8;
@@ -40,7 +40,23 @@ async function lookupFacts(input, lookup) {
         : childRootID && callerSessionID
             ? await rootOf(lookup, callerSessionID)
             : undefined;
-    return { childAgent, childRootID, callerRootID };
+    return { childAgent, childRootID, callerRootID, hasParent: !!parent };
+}
+/** Fills what the host did not tell us from the tracker; read in the decision tick. */
+function withTrackedFacts(input, found, active) {
+    const { effortState, childID, callerSessionID } = input;
+    const { hasParent, ...facts } = found;
+    const trackedAgent = callerRoleOf({ sessionID: childID }, effortState);
+    // Without a parent the record cannot place a running child in a conversation.
+    if (active && !hasParent)
+        delete facts.childRootID;
+    const launchedHere = !!callerSessionID && delegatingSessionOf(effortState, childID) === callerSessionID;
+    if (launchedHere && (!hasParent || !facts.childRootID || !facts.callerRootID)) {
+        const root = (hasParent ? (facts.childRootID ?? facts.callerRootID) : undefined) ?? callerSessionID;
+        facts.childRootID = root;
+        facts.callerRootID = root;
+    }
+    return { ...facts, ...(trackedAgent ? { trackedAgent } : {}) };
 }
 /** Turns a `fresh` decision into a new-session call and records it in the feed. */
 export function applyReuseDecision(decision, input, effortState, sessionID, agent) {
@@ -57,6 +73,133 @@ export function applyReuseDecision(decision, input, effortState, sessionID, agen
         roleId: agent,
         status: "rotated",
     }));
+}
+const MAX_PENDING_STEERS = 128;
+const steers = new WeakMap();
+/** The child is part of the key because Code Mode calls can share one call ID. */
+function steerKey(sessionID, callID, childID) {
+    return JSON.stringify([sessionID ?? "", callID ?? "", childID]);
+}
+function takeSteer(pending, key) {
+    const queue = pending.get(key);
+    const steer = queue?.shift();
+    if (queue?.length === 0)
+        pending.delete(key);
+    return steer;
+}
+function trimSteers({ pending, afterSteer }) {
+    let total = 0;
+    for (const queue of pending.values())
+        total += queue.length;
+    for (; total > MAX_PENDING_STEERS; total -= 1)
+        takeSteer(pending, pending.keys().next().value);
+    while (afterSteer.size > MAX_PENDING_STEERS)
+        afterSteer.delete(afterSteer.keys().next().value);
+}
+export function registerPendingSteer(effortState, event, entry) {
+    let registry = steers.get(effortState);
+    if (!registry) {
+        registry = { pending: new Map(), afterSteer: new Map() };
+        steers.set(effortState, registry);
+    }
+    const key = steerKey(entry.sessionID, event.id ?? event.callID, entry.childID);
+    registry.pending.set(key, [...(registry.pending.get(key) ?? []), entry]);
+    registry.afterSteer.set(key, (registry.afterSteer.get(key) ?? 0) + 1);
+    trimSteers(registry);
+}
+/** Queues a steer for the tool to deliver, or refuses when the host cannot steer. */
+export function queueSteer(host, event, { childID, note }, request) {
+    const { agent, sessionID, prompt, text: steerText } = request;
+    if (typeof host.ctx.session?.prompt !== "function") {
+        throw new Error(`Session ${childID} (${agent}) is still active and cannot be steered on this host; ` +
+            `wait for it to finish instead of starting a duplicate worker.`);
+    }
+    if (!prompt.trim())
+        throw new Error(`Cannot steer active ${agent} (${childID}) with an empty prompt.`);
+    const checkActive = () => host.getChildReuseState?.(childID);
+    registerPendingSteer(host.effortState, event, {
+        childID, agent, note, sessionID, text: steerText, checkActive, supervised: checkActive()?.active === true,
+    });
+}
+/**
+ * A supervisor that never saw the child running (disabled, or not started yet)
+ * reports it inactive; that only counts once no pending call holds the child.
+ */
+function hasEnded(effortState, steer) {
+    const state = steer.checkActive?.();
+    if (!state)
+        return false;
+    if (state.deleted || state.interrupted)
+        return true;
+    return !state.active && (steer.supervised === true || !isChildTracked(effortState, steer.childID));
+}
+/** Delivers the steer queued for this `oc_delegate` call; `undefined` when there is none. */
+export async function executePendingSteer(effortState, ctx, input, context, onSteered) {
+    const registry = effortState && steers.get(effortState);
+    const childID = isRecord(input) ? text(input.sessionID) : undefined;
+    if (!registry || !childID)
+        return undefined;
+    const key = steerKey(context?.sessionID, context?.id ?? context?.callID, childID);
+    const steer = takeSteer(registry.pending, key);
+    if (!steer)
+        return undefined;
+    const signal = context?.signal;
+    if (signal?.aborted)
+        throw new DOMException("The steering call was aborted.", "AbortError");
+    if (hasEnded(effortState, steer)) {
+        throw new Error(`Target ${steer.agent} (${steer.childID}) is no longer active; delegate again instead of steering.`);
+    }
+    const target = `active ${steer.agent} (${steer.childID})`;
+    try {
+        if (typeof ctx?.session?.prompt !== "function")
+            throw new Error("the host cannot steer sessions");
+        const message = { sessionID: steer.childID, delivery: "steer", text: steer.text };
+        await ctx.session.prompt(message, signal ? { signal } : undefined);
+    }
+    catch (error) {
+        if (signal?.aborted || error?.name === "AbortError")
+            throw error;
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new Error(`Failed to steer ${target}: ${reason} — wait for it to finish or inspect its status before retrying.`, { cause: error });
+    }
+    if (steer.sessionID) {
+        const state = effortState;
+        safeCall(() => state.recordActivity?.(steer.sessionID, {
+            kind: "delegation",
+            label: steer.note,
+            roleId: steer.agent,
+            status: "steered",
+        }));
+    }
+    safeCall(() => onSteered?.(steer.sessionID));
+    return {
+        content: `Delivered steering update to active ${steer.agent} session ${steer.childID} (delivery: steer). ` +
+            `No duplicate worker was started; wait for ${steer.childID} to finish before reading outputs or sending another task.`,
+        metadata: { title: `Steered ${steer.agent}`, steered: true, sessionID: steer.childID, agent: steer.agent },
+    };
+}
+/** True once for a steered call, which neither started a worker nor ends one. */
+export function consumeSteeredAfterCall(effortState, event) {
+    // A host may report either name for a rewritten call.
+    if (event.tool !== "oc_delegate" && event.tool !== "subagent")
+        return false;
+    const marked = isRecord(event.result) && isRecord(event.result.metadata) && event.result.metadata.steered === true;
+    const registry = steers.get(effortState);
+    const childID = isRecord(event.input) ? text(event.input.sessionID) : undefined;
+    if (!registry || !childID)
+        return marked;
+    const key = steerKey(event.sessionID, event.id ?? event.callID, childID);
+    const count = registry.afterSteer.get(key);
+    if (!count)
+        return marked;
+    if (count > 1)
+        registry.afterSteer.set(key, count - 1);
+    else
+        registry.afterSteer.delete(key);
+    // Drops the steer of a call that ended without ever delivering it.
+    if ((registry.pending.get(key)?.length ?? 0) >= count)
+        takeSteer(registry.pending, key);
+    return true;
 }
 /**
  * Resolves host facts, then returns a synchronous decision. Call it in the same
@@ -92,12 +235,13 @@ export async function prepareReuseGate(input) {
     }
     return () => {
         const state = input.getChildReuseState?.(childID);
+        const active = state?.active === true || isChildTracked(effortState, childID);
         return assessSessionReuse({
-            ...facts,
+            ...withTrackedFacts(input, facts, active),
             ...state,
             childID,
             requestedAgent,
-            active: state?.active === true || isChildTracked(effortState, childID),
+            active,
         });
     };
 }

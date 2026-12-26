@@ -4,7 +4,7 @@ import { assertIdeationModelFree, assertNotDirectSeatCall, assertSeatTool, attac
 import { formatModelRef } from "./variants.js";
 import { activeWorkerCount, attachDelegatedChild, callerRoleOf, releaseDelegatedWorker, trackDelegatedWorker, } from "./delegation-workers.js";
 import { classifyFailure } from "./failure-classifier.js";
-import { applyReuseDecision, prepareReuseGate } from "./session-reuse-gate.js";
+import { applyReuseDecision, consumeSteeredAfterCall, executePendingSteer, prepareReuseGate, queueSteer } from "./session-reuse-gate.js";
 import { OC_DOCTOR_APPLY_TOOL_NAME } from "./doctor/doctor-tools.js";
 import { OC_CLIENT_INIT_TOOL_NAME } from "./client-workspace-tool.js";
 import { OC_ICONS_TOOL_NAME } from "./icons/icons-tool.js";
@@ -29,7 +29,7 @@ export const OC_DELEGATE_INPUT_SCHEMA = {
         prompt: { type: "string", minLength: 1, description: "Self-contained assignment." },
         skills: { type: "array", items: { type: "string", minLength: 1 }, maxItems: 5, description: "Optional skills to load first." },
         effort: { type: "string", enum: ["low", "balanced", "deep"], description: "Session lock or pinned role variant wins; default: role's." },
-        sessionID: { type: "string", description: "Child to reuse for its own revision; omit for new work or watchdog recovery." },
+        sessionID: { type: "string", description: "Child to reuse for revision or steer while active; omit for new work or watchdog recovery." },
         seatModel: { type: "string", description: "Seat only: listed council model." },
         seatRound: { type: "string", enum: ["ideation", "critique"], description: "Seat round." },
         seatLens: { type: "string", maxLength: 120, description: "Seat view." },
@@ -104,7 +104,10 @@ export function registerDelegationTool(editor, config, options) {
         description,
         input: OC_DELEGATE_INPUT_SCHEMA,
         options: { codemode: false },
-        execute: async (input) => {
+        execute: async (input, context) => {
+            const steered = await executePendingSteer(options?.effortState, options?.ctx, input, context, options?.onSteered);
+            if (steered)
+                return steered;
             const agent = isRecord(input) && typeof input.agent === "string" ? input.agent : "unknown";
             throw new Error(`oc_delegate for agent "${agent}" was not rewritten to the subagent tool: ` +
                 `the execute.before delegation hook is not active. ` +
@@ -275,20 +278,28 @@ export function createBeforeExecuteHook(options) {
                 await options.hardware?.limits().catch(() => undefined);
             }
             // No await from here to tracking: parallel calls must see each other.
+            const decision = gate?.();
+            const prompt = stringValue(input.prompt) ?? "";
+            const childPrompt = seat ? seatPrompt(seat, prompt) : prompt;
+            const skillLine = skills.length > 0 ? `[Task skills] Call the skill tool first for: ${skills.join(", ")}.\n\n` : "";
+            // A steer keeps `oc_delegate`: its execute delivers into the running child and no worker starts.
+            if (decision?.action === "block")
+                throw new Error(decision.message);
+            if (decision?.action === "steer")
+                return queueSteer(options, event, decision, { agent, sessionID, prompt, text: `${skillLine}${prompt}` });
             if (seat)
                 assertIdeationModelFree(seat, effortState, sessionID, resolvedModelRef);
             event.tool = SUBAGENT_TOOL_NAME;
-            const prompt = stringValue(input.prompt) ?? "";
             const rewritten = {
                 agent,
                 description: stringValue(input.description) ?? "",
-                prompt: seat ? seatPrompt(seat, prompt) : prompt,
+                prompt: childPrompt,
                 ...(resolvedModelRef ? { model: resolvedModelRef } : {}),
                 ...(requestedChild ? { sessionID: requestedChild } : {}),
             };
             event.input = rewritten;
-            if (gate)
-                applyReuseDecision(gate(), rewritten, effortState, sessionID, agent);
+            if (decision)
+                applyReuseDecision(decision, rewritten, effortState, sessionID, agent);
             const childSessionID = stringValue(rewritten.sessionID);
             if (!childSessionID) {
                 const active = activeWorkerCount(effortState, "motion-designer") + (agent === "motion-designer" ? 1 : 0);
@@ -297,9 +308,8 @@ export function createBeforeExecuteHook(options) {
                     rewritten.prompt = `${hardwareLine}\n\n${String(rewritten.prompt)}`;
             }
             // Revision turns already loaded them; repeating the line would churn the child's context.
-            if (skills.length > 0 && !childSessionID) {
-                rewritten.prompt = `[Task skills] Call the skill tool first for: ${skills.join(", ")}.\n\n${String(rewritten.prompt)}`;
-            }
+            if (!childSessionID)
+                rewritten.prompt = `${skillLine}${String(rewritten.prompt)}`;
             trackDelegatedWorker(effortState, event, agent, childSessionID, {
                 ...(options.onWorkerChange ? { onWorkerChange: options.onWorkerChange } : {}),
                 ...modelMetadata(resolvedModelRef, base, pinWins ? undefined : tier, parentIdOf(input)),
@@ -333,8 +343,19 @@ export function createBeforeExecuteHook(options) {
         }
         const role = agent || "subagent";
         const gate = await reuseGate(stringValue(input.sessionID), role, sessionID);
-        if (gate)
-            applyReuseDecision(gate(), input, effortState, sessionID, role);
+        const decision = gate?.();
+        if (decision?.action === "block")
+            throw new Error(decision.message);
+        if (decision?.action === "steer") {
+            const text = stringValue(input.prompt) ?? "";
+            queueSteer(options, event, decision, { agent: role, sessionID, prompt: text, text });
+            event.tool = DELEGATE_TOOL_NAME;
+            const description = stringValue(input.description) ?? "Steer active worker";
+            event.input = { agent: role, description, prompt: text, sessionID: decision.childID };
+            return;
+        }
+        if (decision)
+            applyReuseDecision(decision, input, effortState, sessionID, role);
         trackDelegatedWorker(effortState, event, role, stringValue(input.sessionID), {
             ...(options.onWorkerChange ? { onWorkerChange: options.onWorkerChange } : {}),
             ...modelMetadata(modelRef, base, modelRef ? effort : undefined, parentIdOf(input)),
@@ -374,6 +395,8 @@ export function createAfterExecuteHook(options) {
     const { effortState } = options;
     return async (event) => {
         if (!event || typeof event !== "object")
+            return;
+        if (consumeSteeredAfterCall(effortState, event))
             return;
         if (event.tool !== DELEGATE_TOOL_NAME && event.tool !== SUBAGENT_TOOL_NAME)
             return;
