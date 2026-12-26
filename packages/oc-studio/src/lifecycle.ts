@@ -1,4 +1,5 @@
 import type { Plugin } from "@opencode/plugin";
+import { isAutomationSessionID } from "./automation-session.js";
 import {
   clearDelegationWorkerTracking,
   noteDelegatedChildStarted,
@@ -25,6 +26,10 @@ export const SESSION_LIFECYCLE_EVENT_TYPES = [
   "session.tool.input.started",
   "session.tool.input.delta",
   "session.step.started",
+  "session.step.first-token",
+  "session.step.streamed",
+  "session.step.ended",
+  "session.usage.updated",
   "session.tool.called",
   "session.tool.progress",
   "session.tool.success",
@@ -68,6 +73,16 @@ export interface SessionLifecycleOptions {
   onEvent?: (event: { type: string; data?: unknown }) => void;
   /** The stream is back after a drop; events sent in between are lost. */
   onReconnect?: () => void;
+  /** The host named the child that one tool call of a parent session created. */
+  onChildBoundByCall?: (parentSessionID: string, callID: string, childSessionID: string) => void;
+  /** An execution ended. */
+  onTerminalSession?: (
+    sessionID: string,
+    status: "completed" | "failed" | "interrupted",
+    event: { type: string; data?: unknown },
+  ) => void;
+  onExecutionStarted?: (sessionID: string) => void;
+  onSessionDeleted?: (sessionID: string) => void;
   /** Resubscribe when the stream fails or ends without an abort. Off by default. */
   reconnect?: boolean | SessionLifecycleReconnectOptions;
 }
@@ -96,6 +111,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function sessionIDOf(event: unknown): string {
   const data = (event as { data?: unknown }).data;
   return isRecord(data) && typeof data.sessionID === "string" ? data.sessionID : "";
+}
+
+function notifyChildBinding(parentID: string, data: unknown, options: SessionLifecycleOptions): void {
+  if (!isRecord(data) || !isRecord(data.metadata)) return;
+  const childID = data.metadata.sessionID;
+  const callID = data.id ?? data.callID;
+  if (typeof childID !== "string" || !childID || childID === parentID || isAutomationSessionID(childID)) return;
+  if (typeof callID !== "string" || !callID) return;
+  try { options.onChildBoundByCall?.(parentID, callID, childID); } catch { /* Best-effort binding. */ }
 }
 
 /**
@@ -166,7 +190,7 @@ async function handleLifecycleEvent(
     return;
   }
   const sid = sessionIDOf(event);
-  if (!sid) return;
+  if (!sid || isAutomationSessionID(sid)) return;
   if (options.watchdog) {
     try {
       const pending = options.watchdog.handleEvent(event);
@@ -177,14 +201,20 @@ async function handleLifecycleEvent(
       // Watchdog supervision is best-effort and must never stop lifecycle cleanup.
     }
   }
+  if (event.type === "session.tool.progress") {
+    notifyChildBinding(sid, event.data, options);
+    return;
+  }
   if (event.type === "session.execution.started") {
     noteDelegatedChildStarted(options.effortState, sid);
+    try { options.onExecutionStarted?.(sid); } catch { /* Observers must never stop the stream. */ }
     return;
   }
   if (event.type === "session.deleted") {
     releaseBackgroundChild(options.effortState, sid, "interrupted", options.onWorkerChange);
     await options.effortState.clearSession(sid);
     clearDelegationWorkerTracking(options.effortState, sid);
+    try { options.onSessionDeleted?.(sid); } catch { /* Best-effort campaign cleanup. */ }
     return;
   }
   if (
@@ -198,6 +228,7 @@ async function handleLifecycleEvent(
         : event.type === "session.execution.failed"
           ? "failed"
           : "interrupted";
+    try { options.onTerminalSession?.(sid, status, event); } catch { /* Best-effort campaign update. */ }
     const parents = releaseBackgroundChild(
       options.effortState,
       sid,

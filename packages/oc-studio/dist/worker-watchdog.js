@@ -4,6 +4,7 @@ import { ingestEvent } from "./watchdog/ingest.js";
 import { RecoveryLedger } from "./watchdog/recovery.js";
 import { retireFallbackDetail } from "./watchdog/telemetry.js";
 import { runLivenessCheck } from "./watchdog/tick.js";
+import { UsageTelemetry } from "./watchdog/usage-telemetry.js";
 export { WATCHDOG_LOOKUP_RETRY_MS, WATCHDOG_LOOKUP_TIMEOUT_MS, WATCHDOG_RECOVERY_INSTRUCTION_KEY, WORKER_DETAIL_EMIT_INTERVAL_MS, } from "./watchdog/types.js";
 /**
  * AOM-grade smart liveness and loop supervisor for delegated child sessions.
@@ -21,6 +22,9 @@ export class WorkerWatchdog {
     sessionMeta = new Map();
     recovery;
     interruptedChildren = new Set();
+    usage = new UsageTelemetry();
+    childCallBindings = new Map();
+    preserveRecoveryEntries;
     resourceWaiting = new Set();
     lookupInFlight = new Set();
     lookupFailedAt = new Map();
@@ -37,6 +41,7 @@ export class WorkerWatchdog {
         this.currentConfig = resolveWatchdogConfig(this.configSource);
         this.now = typeof options.now === "function" ? options.now : Date.now;
         this.signal = options.signal;
+        this.preserveRecoveryEntries = options.preserveRecoveryEntries === true;
         this.recovery = new RecoveryLedger(() => options.ctx.session?.instructions?.entry);
         this.runtime = this.createRuntime(options);
         this.startTimer();
@@ -72,6 +77,11 @@ export class WorkerWatchdog {
             workers: this.workers,
             sessionMeta: this.sessionMeta,
             recovery: this.recovery,
+            usage: this.usage,
+            childCallBindings: this.childCallBindings,
+            onChildBoundByCall: options.onChildBoundByCall,
+            onWorkerCompleted: options.onWorkerCompleted,
+            onWorkerInterrupted: options.onWorkerInterrupted,
             interruptedChildren: this.interruptedChildren,
             resourceWaiting: this.resourceWaiting,
             lookupInFlight: this.lookupInFlight,
@@ -158,11 +168,15 @@ export class WorkerWatchdog {
             state.nudgeSentAt = now;
     }
     /** Stops the periodic timer and releases all in-memory state. Idempotent. */
-    dispose() {
+    dispose(options) {
         if (this.disposed)
             return;
         this.disposed = true;
-        this.recovery.dispose();
+        this.recovery.dispose({
+            preserveEntries: options?.preserveEntries ?? this.preserveRecoveryEntries,
+        });
+        this.usage.clear();
+        this.childCallBindings.clear();
         if (this.timer) {
             clearInterval(this.timer);
         }
@@ -193,6 +207,20 @@ export class WorkerWatchdog {
             // The watchdog is best-effort supervision; malformed events are ignored.
         }
         return Promise.resolve();
+    }
+    /** Token, cost and latency figures of any session, root or child. */
+    getSessionUsage(sessionID) {
+        return this.usage.get(sessionID);
+    }
+    getWorkerUsage(childSessionID) {
+        return this.usage.get(childSessionID);
+    }
+    /** Call before `dispose`, which forgets the stamps. */
+    snapshotRecovery() {
+        return this.recovery.snapshotStamps();
+    }
+    hydrateRecovery(stamps) {
+        this.recovery.hydrateStamps(stamps);
     }
     /** True while a supervised child session is still executing. */
     isChildActive(sessionID) {

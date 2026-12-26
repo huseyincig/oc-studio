@@ -88,11 +88,12 @@ describe("cooldownDurationFor", () => {
     ["transient", 1, undefined, undefined],
     ["transient", 2, undefined, 2 * minute],
     ["model-deprecated", 1, undefined, 60 * minute],
+    ["quota", 1, 5, 30 * minute],
   ] as const)("%s attempt %s retryAfter %s", (failureClass, attempt, retryAfterMs, expected) => {
     expect(cooldownDurationFor(failureClass, { attempt, retryAfterMs })).toBe(expected);
   });
 
-  it.each(["quota", "payment", "account-disabled", "auth", "cancelled", "task"] as const)(
+  it.each(["payment", "account-disabled", "auth", "cancelled", "task"] as const)(
     "never falls back on %s",
     (failureClass) => {
       expect(cooldownDurationFor(failureClass, { attempt: 5, retryAfterMs: 1 })).toBeUndefined();
@@ -222,7 +223,7 @@ describe("retry hook", () => {
   });
 
   it.each([
-    ["quota", { error: { type: "provider.quota", message: "quota" } }],
+    ["payment", { error: { message: "payment required", status: 402 } }],
     ["auth", { error: { type: "provider.auth", message: "no", status: 401 } }],
     ["a first transient error", { error: { type: "provider.transport", message: "reset" } }],
     ["the fallback model failing", { model: { providerID: "go", id: "backup" } }],
@@ -578,7 +579,7 @@ describe("background worker failure", () => {
 });
 
 describe("plugin wiring", () => {
-  it("registers the fallback hooks and disposes them first", async () => {
+  it("registers the fallback hooks and disposes them right after the idle observer", async () => {
     const host = makeHostMock(tempDirs);
     const cleanup = await plugin.setup(host.ctx);
     expect(host.hooks).toEqual([
@@ -587,9 +588,11 @@ describe("plugin wiring", () => {
       "tool:execute.after",
       "session:retry",
       "session:experimental.model.resolve",
+      "session:experimental.idle",
     ]);
     await (cleanup as () => Promise<void>)();
-    expect(host.disposed.slice(1, 3)).toEqual([
+    expect(host.disposed.slice(1, 4)).toEqual([
+      "session.hook:experimental.idle",
       "session.hook:experimental.model.resolve",
       "session.hook:retry",
     ]);

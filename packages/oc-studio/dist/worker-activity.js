@@ -1,4 +1,17 @@
 import { randomUUID } from "node:crypto";
+const USAGE_FIELDS = [
+    "inputTokens", "outputTokens", "reasoningTokens", "cacheReadTokens", "costUsd", "ttftMs", "tps",
+];
+/** Costs and rates are fractional, so these are not rounded like the counts. */
+function usageFields(input) {
+    const kept = {};
+    for (const key of USAGE_FIELDS) {
+        const value = input[key];
+        if (typeof value === "number" && Number.isFinite(value) && value >= 0)
+            kept[key] = value;
+    }
+    return kept;
+}
 /** Maximum activity entries retained per session (newest first). */
 export const MAX_ACTIVITY_ENTRIES = 100;
 /** Maximum worker history records retained per session (newest first). */
@@ -94,6 +107,7 @@ function normalizeWorkerDetail(input) {
         ...(seatLens ? { seatLens } : {}),
         ...(councilId ? { councilId } : {}),
         ...(resultExcerpt ? { resultExcerpt } : {}),
+        ...usageFields(input),
     };
 }
 function normalizeActivity(input) {
@@ -229,7 +243,10 @@ export class WorkerActivityTracker {
         const entry = normalizeActivity(input);
         if (!entry)
             return this.getActivity(sessionID);
-        const next = [entry, ...(this.activity.get(sessionID) ?? [])].slice(0, MAX_ACTIVITY_ENTRIES);
+        // The foreground receipt and the watchdog both report a produced file.
+        const repeated = (old) => entry.kind === "export" && !!entry.path && old.kind === "export" &&
+            old.path === entry.path && old.roleId === entry.roleId;
+        const next = [entry, ...(this.activity.get(sessionID) ?? []).filter((old) => !repeated(old))].slice(0, MAX_ACTIVITY_ENTRIES);
         this.activity.set(sessionID, next);
         return [...next];
     }

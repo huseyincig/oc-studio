@@ -8,6 +8,7 @@ var teamCards = require("./team-cards.js");
 var teamData = require("./team-data.js");
 var teamDonut = require("./team-donut.js");
 var teamSeat = require("./team-seat.js");
+var telemetry = require("./team-telemetry-strip.js");
 var workerLabel = require("./team-worker-label.js");
 var gantt = require("./team-trajectory-gantt.js");
 
@@ -76,11 +77,17 @@ function statusCard(host, workers, layout) {
     ui.text(tr(host, "team.overview.statusTitle", "Worker status"), { key: "team-status-title", size: 13, weight: "semibold", color: "text-strong" }),
     ui.badge({ key: "team-status-scope", text: tr(host, "team.overview.thisSession", "This session"), variant: "subtle" })
   ];
-  return teamCards.card("team-status-card", [
+  var status = teamCards.card("team-status-card", [
     ui.row({ key: "team-status-head", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, head),
     teamDonut.renderDonut(host, teamData.summarizeWorkers(workers), layout),
     activityChart(host, host.state)
   ]);
+  // Notices lead; usage follows the status. Without any of them the card stands alone.
+  var notices = [telemetry.fallbackNotice(host), telemetry.continuityBar(host)].filter(Boolean);
+  var usage = telemetry.usageCard(host);
+  if (!notices.length && !usage) return status;
+  return ui.col({ key: "team-status-stack", gap: layout && layout.isCompact ? 8 : 10, w: "full", minW: 0, clip: true },
+    notices.concat([status, usage]));
 }
 
 /** @param {string} status @returns {"success" | "danger" | "warning" | "subtle"} */

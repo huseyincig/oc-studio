@@ -2,10 +2,20 @@ import type { ClassifiedFailure } from "../failure-classifier.js";
 import type { WatchdogState, WorkerWatchdogInstructionsEntryLike } from "./types.js";
 /** Parallel council seats share one role, so their model keeps their recovery apart. */
 export declare function recoveryKey(state: WatchdogState): string;
+/** Retry budgets and installed notes, as plain JSON for persistence across reloads. */
+export interface RecoveryStamps {
+    sequence: number;
+    roots: Array<{
+        rootSessionID: string;
+        installed: boolean;
+        interrupted: Array<[string, number]>;
+    }>;
+}
 export declare class RecoveryLedger {
     private readonly entryOf;
     private readonly roots;
     private disposed;
+    private preserve;
     private sequence;
     constructor(entryOf: () => WorkerWatchdogInstructionsEntryLike | undefined);
     /** Orders child turns against interrupts, independently of the clock. */
@@ -25,7 +35,13 @@ export declare class RecoveryLedger {
     resetAgent(rootSessionID: string, key: string): void;
     /** The root session is gone. */
     forget(rootSessionID: string): void;
-    dispose(): void;
+    snapshotStamps(): RecoveryStamps;
+    /** Merges a persisted snapshot; malformed parts are skipped. */
+    hydrateStamps(stamps: unknown): void;
+    /** `preserveEntries` leaves notes in the host, for a reload that follows. */
+    dispose(options?: {
+        preserveEntries?: boolean;
+    }): void;
     private rootFor;
     private evictIdleRoot;
     private put;

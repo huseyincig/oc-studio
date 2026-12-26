@@ -352,6 +352,9 @@ describe("watchdog config", () => {
       maxRepeatedClauses: 4,
       maxInterruptAttempts: 2,
       maxAlternationRepeats: 5,
+      maxSteersPerTurn: 4,
+      maxIdenticalToolInputCalls: 4,
+      deadStreamMinReasoningChars: 60_000,
     });
     expect(createDefaultConfig().global.watchdog).toBeUndefined();
     expect(resolveWatchdogConfig(undefined)).toEqual(DEFAULT_WATCHDOG_CONFIG);
@@ -407,6 +410,9 @@ describe("watchdog config", () => {
       maxRepeatedClauses: 20,
       maxInterruptAttempts: 2,
       maxAlternationRepeats: 5,
+      maxSteersPerTurn: 4,
+      maxIdenticalToolInputCalls: 4,
+      deadStreamMinReasoningChars: 60_000,
     });
     expect(loaded.warnings.join(" ")).toContain("watchdog");
     expect(loaded.warnings.join(" ")).toContain("invalid");
@@ -1452,8 +1458,13 @@ describe("watchdog review regressions", () => {
       agent: "copywriter",
     });
     let details = harness.effortState.getWorkerDetails("root-1");
-    // Both children are ambiguous between the two tracked entries: no third or fourth entry.
-    expect(details.map((detail) => detail.id).sort()).toEqual(["copywriter:call-a", "copywriter:call-b"]);
+    // Both children are ambiguous between the two tracked entries: each reports provisionally.
+    expect(details.map((detail) => [detail.id, detail.childSessionID]).sort()).toEqual([
+      ["copywriter:call-a", undefined],
+      ["copywriter:call-b", undefined],
+      ["copywriter:child-a", childA],
+      ["copywriter:child-b", childB],
+    ]);
 
     const trackerA = details.find((detail) => detail.id === "copywriter:call-a")!;
     harness.effortState.upsertWorkerDetail("root-1", {
@@ -2039,7 +2050,10 @@ describe("watchdog parallel council seats", () => {
     const keys = trackSeats(harness, ["a/x", "a/x"]);
     await createSeat(harness, "child-1", "a", "x");
     expect(keys.map((key) => childOf(harness, key))).toEqual([undefined, undefined]);
-    expect(harness.effortState.getWorkerDetails("root-1")).toHaveLength(2);
+    expect(harness.effortState.getWorkerDetails("root-1").map((detail) => detail.id)).toEqual([
+      ...keys,
+      `${SEAT}:child-1`,
+    ]);
   });
 });
 

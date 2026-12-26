@@ -1,5 +1,6 @@
 import { normalizeProductionLanguages } from "../language-config.js";
 import { buildDoctorChoices } from "./doctor-choices.js";
+import { withSkillEngineCoexistence } from "./doctor-coexistence.js";
 import { applyDoctor } from "./doctor-installers.js";
 import { readProductionLanguages, saveProductionLanguages } from "./doctor-languages.js";
 import { runDoctor } from "./doctor-probes-env.js";
@@ -441,10 +442,11 @@ export function registerDoctorTools(
         "Read-only environment doctor for oc-studio. Checks Inkscape, GIMP 3, Krita 5+, the Krita bridge, FFmpeg/ffprobe, Node.js, HyperFrames CLI and skills, PySceneDetect (scenedetect-headless), MakeMyClip Editor CLI/MCP and upstream skill, the CMUdict pronunciation dictionary, Whisper.cpp (whisper-cli) and its multilingual model (ggml-small.bin), Edge TTS (multilingual voiceover & captions), yt-dlp, Real-ESRGAN NCNN Vulkan, rembg, OpenCode MCP/config, optional role model presets, optional Tesseract OCR, EMA Lightning and Seslen Turkish TTS, AntV Infographic, and checkout freshness (local git checkouts only). Reports missing or outdated items with target ids; never installs or edits files. Before the first video encode or upscale, call once with section: \"hardware\" for verified FFmpeg encoder arguments and tile size/concurrency limits.",
       input: OC_DOCTOR_INPUT_SCHEMA,
       output: OC_DOCTOR_OUTPUT_SCHEMA,
-      options: { codemode: { idempotent: true } },
+      options: { codemode: { pinned: true, idempotent: true } },
       execute: async (input: unknown, context?: DoctorToolContextLike) => {
         const parsed = validateDoctorInput(input);
-        const report = await runDoctor(depsFor(context), parsed);
+        const deps = depsFor(context);
+        const report = withSkillEngineCoexistence(deps, await runDoctor(deps, parsed));
         return { content: formatDoctorReport(report), output: report };
       },
     },

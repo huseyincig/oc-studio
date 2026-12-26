@@ -1,6 +1,7 @@
 import { Rpc } from "@opencode/plugin/rpc";
 import { creativeLabDecisionSchema, creativeLabMeetingsSchema } from "./rpc-creative-lab.js";
 import { RESOURCE_GATE_RPC_EVENTS, resourceGateSnapshotSchema } from "./rpc-resource-gate.js";
+import { CampaignContinuitySchema, FallbackStatusSchema, SessionUsageSchema, workerDetailSchema } from "./rpc-telemetry.js";
 import { TOOL_SURFACE_RPC_EVENTS, TOOL_SURFACE_RPC_METHODS, toolSurfaceInfoSchema, } from "./rpc-tool-surfaces.js";
 /** Effort modes accepted over RPC. */
 export const EFFORT_MODE_VALUES = ["auto", "low", "balanced", "deep"];
@@ -76,40 +77,6 @@ const projectSummarySchema = {
         modifiedAt: stringSchema,
     },
     required: ["id", "path", "hasBrief", "assetCount"],
-    additionalProperties: false,
-};
-const workerDetailSchema = {
-    type: "object",
-    properties: {
-        id: stringSchema,
-        roleId: stringSchema,
-        label: stringSchema,
-        status: stringSchema,
-        childSessionID: stringSchema,
-        startedAt: stringSchema,
-        taskSummary: stringSchema,
-        endedAt: stringSchema,
-        durationMs: { type: "number" },
-        model: stringSchema,
-        variant: stringSchema,
-        effort: stringSchema,
-        parentId: stringSchema,
-        phase: stringSchema,
-        health: stringSchema,
-        stallReason: stringSchema,
-        reasoningChars: { type: "number" },
-        outputChars: { type: "number" },
-        toolCount: { type: "number" },
-        lastTool: stringSchema,
-        lastEventAt: stringSchema,
-        failureClass: stringSchema,
-        seatLabel: stringSchema,
-        seatRound: stringSchema,
-        seatLens: stringSchema,
-        councilId: stringSchema,
-        resultExcerpt: { type: "string", maxLength: 2000 },
-    },
-    required: ["id", "roleId", "label", "status"],
     additionalProperties: false,
 };
 const activitySchema = {
@@ -215,6 +182,9 @@ export const OcStudioRpc = Rpc.define({
                     creativeLabDecision: creativeLabDecisionSchema,
                     creativeLabMeetings: creativeLabMeetingsSchema,
                     resourceGate: resourceGateSnapshotSchema,
+                    usage: SessionUsageSchema,
+                    fallback: FallbackStatusSchema,
+                    continuity: CampaignContinuitySchema,
                 },
                 required: [
                     "effortMode",

@@ -18,13 +18,14 @@ import {
 import { processStreamOutput, scanStream } from "./stream-loops.js";
 import { maybePublishDetail } from "./telemetry.js";
 import {
+  addProducedFiles,
   handleToolCalled,
   handleToolFailed,
   handleToolProgress,
   handleToolSuccess,
 } from "./tool-events.js";
 import { phaseAfterWork, touch } from "./turns.js";
-import { MAX_TOOL_NAMES, TAIL_MAX_CHARS } from "./types.js";
+import { MAX_TOOL_NAMES, RETRY_GRACE_MAX_MS, TAIL_MAX_CHARS } from "./types.js";
 import type { WatchdogRuntime, WatchdogState } from "./types.js";
 import { isRecord, nonEmpty } from "./util.js";
 
@@ -63,6 +64,7 @@ export function dispatchChildEvent(
       state.executionStarted = true;
       touch(state, now, isMeaningfulDelta(delta));
       if (isMeaningfulDelta(delta)) {
+        state.retryUntil = undefined;
         state.reasoningChars += delta.length;
         state.reasoningTail = appendBoundedTail(state.reasoningTail, delta, TAIL_MAX_CHARS);
         processStreamOutput(rt, state, "reasoning", delta, now);
@@ -101,6 +103,7 @@ export function dispatchChildEvent(
         state.finalText = (state.finalText + delta).slice(0, TAIL_MAX_CHARS);
       }
       if (isMeaningfulDelta(delta)) {
+        state.retryUntil = undefined;
         state.outputChars += delta.length;
         state.textTail = appendBoundedTail(state.textTail, delta, TAIL_MAX_CHARS);
         processStreamOutput(rt, state, "text", delta, now);
@@ -140,6 +143,7 @@ export function dispatchChildEvent(
       state.executionStarted = true;
       touch(state, now, isMeaningfulDelta(delta));
       state.toolInputChars += delta.length;
+      if (isMeaningfulDelta(delta)) state.retryUntil = undefined;
       if (
         state.nudgeSentAt !== undefined &&
         state.nudgeReason === "silent" &&
@@ -215,8 +219,18 @@ export function dispatchChildEvent(
       maybePublishDetail(rt, state, now);
       return;
     }
+    case "session.step.ended": {
+      if (Array.isArray(data.files)) addProducedFiles(state, data.files);
+      touch(state, now, true);
+      maybePublishDetail(rt, state, now, true);
+      return;
+    }
     case "session.retry.scheduled": {
       if (state.phase === "starting") state.phase = "thinking";
+      const at = data.at;
+      if (typeof at === "number" && Number.isFinite(at) && at > now) {
+        state.retryUntil = Math.max(state.retryUntil ?? 0, Math.min(at, now + RETRY_GRACE_MAX_MS));
+      }
       touch(state, now, true);
       maybePublishDetail(rt, state, now);
       return;

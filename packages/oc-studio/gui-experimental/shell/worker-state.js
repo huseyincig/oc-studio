@@ -23,6 +23,76 @@ function text(value, max) {
   return typeof value === "string" ? value.slice(0, max) : "";
 }
 
+var WORKER_TELEMETRY = ["inputTokens", "outputTokens", "reasoningTokens", "cacheReadTokens", "costUsd", "ttftMs", "tps"];
+var USAGE_TOTALS = ["inputTokens", "outputTokens", "reasoningTokens", "cacheReadTokens", "cacheWriteTokens", "costUsd", "stepCount", "updatedAt"];
+var USAGE_TIMINGS = ["lastTtftMs", "avgTtftMs", "lastTps", "avgTps"];
+var COOLING_MAX = 8;
+
+/** @param {any} value @returns {boolean} */
+function isMetric(value) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+/** Copy reported numbers only; absent or invalid metrics stay absent. @param {any} target @param {any} source @param {string[]} keys @returns {any} */
+function copyMetrics(target, source, keys) {
+  keys.forEach(function (key) { if (isMetric(source[key])) target[key] = source[key]; });
+  return target;
+}
+
+/** @param {any} target @param {any} source @param {string[]} keys @returns {any} */
+function copyTexts(target, source, keys) {
+  keys.forEach(function (key) {
+    var value = text(source[key], ID_MAX).trim();
+    if (value) target[key] = value;
+  });
+  return target;
+}
+
+/** @param {any} raw getState `usage` @returns {any} null when not reported */
+function normalizeUsage(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  /** @type {any} */
+  var out = {};
+  USAGE_TOTALS.forEach(function (key) { out[key] = isMetric(raw[key]) ? raw[key] : 0; });
+  return copyTexts(copyMetrics(out, raw, USAGE_TIMINGS), raw, ["lastModel"]);
+}
+
+/** @param {any} raw getState `fallback` or `continuity.fallbackState` @returns {any} */
+function normalizeFallback(raw) {
+  if (!raw || typeof raw !== "object" || typeof raw.active !== "boolean") return null;
+  var out = copyTexts(copyMetrics({ active: raw.active }, raw, ["untilMs"]), raw, ["primaryModel", "activeModel", "reason"]);
+  var cooling = (Array.isArray(raw.coolingModels) ? raw.coolingModels : []).filter(function (/** @type {any} */ row) {
+    return row && text(row.model, ID_MAX).trim() && isMetric(row.untilMs);
+  }).slice(0, COOLING_MAX).map(function (/** @type {any} */ row) {
+    return copyTexts({ untilMs: row.untilMs }, row, ["model", "reason"]);
+  });
+  if (cooling.length) out.coolingModels = cooling;
+  return out;
+}
+
+/** @param {any} raw getState `continuity` @returns {any} null when not reported */
+function normalizeContinuity(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  var out = copyTexts({
+    verifiedCount: positiveCount(raw.verifiedCount),
+    interruptedCount: positiveCount(raw.interruptedCount)
+  }, raw, ["activeProject", "councilId", "reconciledAt"]);
+  var failure = raw.directorFailure;
+  if (failure && typeof failure === "object") {
+    var failureClass = text(failure.failureClass, ID_MAX).trim();
+    var summary = text(failure.summary, 300).trim() || failureClass;
+    if (summary) {
+      out.directorFailure = {
+        failureClass: failureClass, summary: summary, at: text(failure.at, 40),
+        activeWorkerCount: positiveCount(failure.activeWorkerCount)
+      };
+    }
+  }
+  var fallbackState = normalizeFallback(raw.fallbackState);
+  if (fallbackState) out.fallbackState = fallbackState;
+  return out;
+}
+
 /**
  * Normalize detailed worker rows for the Team/activity surfaces.
  * @param {any} rows
@@ -38,7 +108,7 @@ function normalizeWorkerDetails(rows) {
     var id = String(row.id || row.workerId || row.sessionId || row.role || row.name || "");
     var label = String(row.label || row.name || row.title || row.role || id);
     if (!id && !label) return;
-    result.push(Object.assign(teamSeat.normalizeSeatFields(row), {
+    result.push(Object.assign(teamSeat.normalizeSeatFields(row), copyMetrics({}, row, WORKER_TELEMETRY), {
       id: id || label,
       label: label || id,
       role: String(row.role || row.roleId || row.agent || ""),
@@ -190,6 +260,9 @@ function scopeCreativeLabMeetings(raw, held, activeProject) {
 }
 
 module.exports = {
+  normalizeUsage: normalizeUsage,
+  normalizeFallback: normalizeFallback,
+  normalizeContinuity: normalizeContinuity,
   normalizeCreativeLabMeetings: normalizeCreativeLabMeetings,
   scopeCreativeLabMeetings: scopeCreativeLabMeetings,
   normalizeWorkerDetails: normalizeWorkerDetails,

@@ -41,6 +41,14 @@ export interface WorkerDetail {
   councilId?: string;
   /** Public excerpt of a completed worker's reply. */
   resultExcerpt?: string;
+  /** Token, cost and latency figures of the worker's child session. */
+  inputTokens?: number;
+  outputTokens?: number;
+  reasoningTokens?: number;
+  cacheReadTokens?: number;
+  costUsd?: number;
+  ttftMs?: number;
+  tps?: number;
 }
 
 /** Input accepted when upserting a worker detail; required fields default safely. */
@@ -72,6 +80,27 @@ export interface WorkerDetailInput {
   seatLens?: string;
   councilId?: string;
   resultExcerpt?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  reasoningTokens?: number;
+  cacheReadTokens?: number;
+  costUsd?: number;
+  ttftMs?: number;
+  tps?: number;
+}
+
+const USAGE_FIELDS = [
+  "inputTokens", "outputTokens", "reasoningTokens", "cacheReadTokens", "costUsd", "ttftMs", "tps",
+] as const;
+
+/** Costs and rates are fractional, so these are not rounded like the counts. */
+function usageFields(input: WorkerDetailInput): Partial<WorkerDetail> {
+  const kept: Partial<Record<(typeof USAGE_FIELDS)[number], number>> = {};
+  for (const key of USAGE_FIELDS) {
+    const value = input[key];
+    if (typeof value === "number" && Number.isFinite(value) && value >= 0) kept[key] = value;
+  }
+  return kept;
 }
 
 /** Patch applied when completing/releasing a worker detail. */
@@ -197,6 +226,7 @@ function normalizeWorkerDetail(input: WorkerDetailInput): WorkerDetail | undefin
     ...(seatLens ? { seatLens } : {}),
     ...(councilId ? { councilId } : {}),
     ...(resultExcerpt ? { resultExcerpt } : {}),
+    ...usageFields(input),
   };
 }
 
@@ -340,7 +370,11 @@ export class WorkerActivityTracker {
   record(sessionID: string, input: ActivityEntryInput): ActivityEntry[] {
     const entry = normalizeActivity(input);
     if (!entry) return this.getActivity(sessionID);
-    const next = [entry, ...(this.activity.get(sessionID) ?? [])].slice(
+    // The foreground receipt and the watchdog both report a produced file.
+    const repeated = (old: ActivityEntry): boolean =>
+      entry.kind === "export" && !!entry.path && old.kind === "export" &&
+      old.path === entry.path && old.roleId === entry.roleId;
+    const next = [entry, ...(this.activity.get(sessionID) ?? []).filter((old) => !repeated(old))].slice(
       0,
       MAX_ACTIVITY_ENTRIES,
     );

@@ -11,7 +11,7 @@ import type {
   WorkerRecoveryInstruction,
   WorkerWatchdogInstructionsEntryLike,
 } from "./types.js";
-import { errorText, logWarning, safeCall, secondsSince } from "./util.js";
+import { errorText, isRecord, logWarning, safeCall, secondsSince } from "./util.js";
 
 const MAX_RECOVERY_RECORDS = 4;
 const MAX_RECOVERY_ROOTS = 200;
@@ -53,9 +53,27 @@ function buildRecord(state: WatchdogState, now: number): WorkerRecoveryInstructi
     toolCount: state.toolCount,
     lastTool: state.lastTool ?? "none",
     instruction: "",
+    ...(state.producedFiles.length ? { producedFiles: [...state.producedFiles] } : {}),
   };
   recordKeys.set(record, recoveryKey(state));
   return record;
+}
+
+/** Points a replacement at existing work; the names are quoted as data. */
+function filesNote({ producedFiles }: WorkerRecoveryInstruction): string {
+  return producedFiles?.length
+    ? ` Files already produced: ${JSON.stringify(producedFiles)}; inspect and reuse them instead of regenerating.`
+    : "";
+}
+
+/** Retry budgets and installed notes, as plain JSON for persistence across reloads. */
+export interface RecoveryStamps {
+  sequence: number;
+  roots: Array<{
+    rootSessionID: string;
+    installed: boolean;
+    interrupted: Array<[string, number]>;
+  }>;
 }
 
 function compose(records: WorkerRecoveryInstruction[]): Record<string, unknown> {
@@ -74,6 +92,7 @@ function compose(records: WorkerRecoveryInstruction[]): Record<string, unknown> 
 export class RecoveryLedger {
   private readonly roots = new Map<string, RootRecovery>();
   private disposed = false;
+  private preserve = false;
   private sequence = 0;
 
   constructor(
@@ -98,6 +117,7 @@ export class RecoveryLedger {
       !isRetry
         ? `${head} (${record.reason}). Start at most 1 fresh delegation to ${record.agent} WITHOUT reusing sessionID "${state.childID}", or report a concise blocker to the user.`
         : `${head} again (${record.reason}). Do NOT start another delegation to ${record.agent}; report a concise blocker to the user.`;
+    record.instruction += filesNote(record);
     this.put(state.rootSessionID, root, record);
   }
 
@@ -106,6 +126,7 @@ export class RecoveryLedger {
     const root = this.rootFor(state.rootSessionID);
     const record = buildRecord(state, now);
     record.instruction = `Worker ${record.agent} (${state.childID}) is stuck and could not be interrupted (${record.reason}). Do not start a replacement while it may still be running; report a concise blocker to the user.`;
+    record.instruction += filesNote(record);
     this.put(state.rootSessionID, root, record);
   }
 
@@ -116,7 +137,7 @@ export class RecoveryLedger {
     record.reason = failure.summary;
     record.failureClass = failure.failureClass;
     let offerFallback = false;
-    if (hasFallback && failure.failureClass === "model-deprecated") {
+    if (hasFallback && (failure.failureClass === "model-deprecated" || failure.failureClass === "quota")) {
       // Offered once: a later turn failing the same way must not loop.
       const key = fallbackKey(recoveryKey(state));
       const offered = root.interrupted.get(key);
@@ -124,7 +145,7 @@ export class RecoveryLedger {
       if (offered === undefined) root.interrupted.set(key, this.stamp());
     }
     const guidance = formatFailureGuidance(failure, { hasFallback: offerFallback });
-    record.instruction = `Worker ${record.agent} (${state.childID}) failed: ${failure.summary}. ${guidance}`;
+    record.instruction = `Worker ${record.agent} (${state.childID}) failed: ${failure.summary}. ${guidance}${filesNote(record)}`;
     this.put(state.rootSessionID, root, record);
   }
 
@@ -149,7 +170,7 @@ export class RecoveryLedger {
   /** The root turn ended: retract the note but remember who was interrupted. */
   clearRecords(rootSessionID: string): void {
     const root = this.roots.get(rootSessionID);
-    if (!root?.records.size) return;
+    if (!root || (!root.records.size && !root.installed)) return;
     root.records.clear();
     this.changed(rootSessionID, root);
   }
@@ -170,11 +191,45 @@ export class RecoveryLedger {
     this.changed(rootSessionID, root);
   }
 
-  dispose(): void {
+  snapshotStamps(): RecoveryStamps {
+    const roots: RecoveryStamps["roots"] = [];
+    for (const [rootSessionID, root] of this.roots) {
+      const installed = root.installed || root.inFlight;
+      if (!installed && root.interrupted.size === 0) continue;
+      roots.push({ rootSessionID, installed, interrupted: [...root.interrupted] });
+    }
+    return { sequence: this.sequence, roots };
+  }
+
+  /** Merges a persisted snapshot; malformed parts are skipped. */
+  hydrateStamps(stamps: unknown): void {
+    if (this.disposed || !isRecord(stamps) || !Array.isArray(stamps.roots)) return;
+    const advance = (value: unknown): void => {
+      if (Number.isSafeInteger(value) && (value as number) > this.sequence) this.sequence = value as number;
+    };
+    advance(stamps.sequence);
+    for (const saved of stamps.roots.slice(-MAX_RECOVERY_ROOTS)) {
+      if (!isRecord(saved) || typeof saved.rootSessionID !== "string" || !saved.rootSessionID) continue;
+      const root = this.rootFor(saved.rootSessionID);
+      root.installed ||= saved.installed === true;
+      if (!Array.isArray(saved.interrupted)) continue;
+      for (const pair of saved.interrupted.slice(0, 64)) {
+        if (!Array.isArray(pair)) continue;
+        const [key, stamp] = pair as unknown[];
+        if (typeof key !== "string" || !Number.isSafeInteger(stamp)) continue;
+        advance(stamp);
+        root.interrupted.set(key, Math.min(root.interrupted.get(key) ?? Infinity, stamp as number));
+      }
+    }
+  }
+
+  /** `preserveEntries` leaves notes in the host, for a reload that follows. */
+  dispose(options?: { preserveEntries?: boolean }): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.preserve = options?.preserveEntries === true;
     for (const [rootSessionID, root] of this.roots) {
-      if (root.installed || root.inFlight) this.remove(rootSessionID);
+      if (!this.preserve && (root.installed || root.inFlight)) this.remove(rootSessionID);
     }
     this.roots.clear();
   }
@@ -250,7 +305,7 @@ export class RecoveryLedger {
     }
     root.inFlight = false;
     if (this.disposed) {
-      this.remove(rootSessionID);
+      if (!this.preserve) this.remove(rootSessionID);
       return;
     }
     if (root.version !== version) void this.flush(rootSessionID, root);

@@ -404,6 +404,9 @@ function applyServerState(state, data, now, translate, options) {
   state.creativeLabMeetings = workerState.scopeCreativeLabMeetings(data.creativeLabMeetings, state.creativeLabMeetings, activeProject);
   state.toolHealth = normalizeToolHealth(data.toolHealth);
   state.resourceGate = normalizeResourceGate(data.resourceGate);
+  state.usage = workerState.normalizeUsage(data.usage);
+  state.fallback = workerState.normalizeFallback(data.fallback);
+  state.continuity = workerState.normalizeContinuity(data.continuity);
   var retained = embedReconcile.retainRegistrySurfaces(previousSurfaces, normalizeToolSurfaces(data.toolSurfaces),
     options && typeof options.registrySurfaces === "function" ? options.registrySurfaces() : []);
   state.toolSurfaces = retained.rows;

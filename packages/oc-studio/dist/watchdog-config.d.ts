@@ -11,6 +11,12 @@ export interface WatchdogConfig {
     maxInterruptAttempts: number;
     /** Cap on A-B repeats before an alternating cycle counts; `maxIdenticalToolCalls` applies below it. */
     maxAlternationRepeats: number;
+    /** Watchdog steers allowed per worker turn. */
+    maxSteersPerTurn: number;
+    /** Consecutive same-input tool calls before a soft reminder. */
+    maxIdenticalToolInputCalls: number;
+    /** Reasoning without any output before a soft reminder; high so deep reasoning is left alone. */
+    deadStreamMinReasoningChars: number;
 }
 /** Validated Worker Watchdog defaults. */
 export declare const DEFAULT_WATCHDOG_CONFIG: Readonly<WatchdogConfig>;

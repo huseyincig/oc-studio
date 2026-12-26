@@ -301,6 +301,7 @@ describe("compiled dist artifacts", () => {
       "tool:execute.after",
       "session:retry",
       "session:experimental.model.resolve",
+      "session:experimental.idle",
     ]);
     expect(host.rpcId).toBe("oc-studio");
 
@@ -330,6 +331,7 @@ describe("compiled dist artifacts", () => {
     await cleanup();
     expect(host.disposed).toEqual([
       "rpc.register",
+      "session.hook:experimental.idle",
       "session.hook:experimental.model.resolve",
       "session.hook:retry",
       "tool.hook:execute.after",

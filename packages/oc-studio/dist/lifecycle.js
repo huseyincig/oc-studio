@@ -1,3 +1,4 @@
+import { isAutomationSessionID } from "./automation-session.js";
 import { clearDelegationWorkerTracking, noteDelegatedChildStarted, releaseBackgroundChild, releaseIdleSessionWorkers, } from "./delegation-workers.js";
 /** Session lifecycle and watchdog telemetry events consumed by the plugin. */
 export const SESSION_LIFECYCLE_EVENT_TYPES = [
@@ -16,6 +17,10 @@ export const SESSION_LIFECYCLE_EVENT_TYPES = [
     "session.tool.input.started",
     "session.tool.input.delta",
     "session.step.started",
+    "session.step.first-token",
+    "session.step.streamed",
+    "session.step.ended",
+    "session.usage.updated",
     "session.tool.called",
     "session.tool.progress",
     "session.tool.success",
@@ -53,6 +58,20 @@ function isRecord(value) {
 function sessionIDOf(event) {
     const data = event.data;
     return isRecord(data) && typeof data.sessionID === "string" ? data.sessionID : "";
+}
+function notifyChildBinding(parentID, data, options) {
+    if (!isRecord(data) || !isRecord(data.metadata))
+        return;
+    const childID = data.metadata.sessionID;
+    const callID = data.id ?? data.callID;
+    if (typeof childID !== "string" || !childID || childID === parentID || isAutomationSessionID(childID))
+        return;
+    if (typeof callID !== "string" || !callID)
+        return;
+    try {
+        options.onChildBoundByCall?.(parentID, callID, childID);
+    }
+    catch { /* Best-effort binding. */ }
 }
 /**
  * Watches terminal execution events and session deletions. Terminal execution
@@ -126,7 +145,7 @@ async function handleLifecycleEvent(event, options) {
         return;
     }
     const sid = sessionIDOf(event);
-    if (!sid)
+    if (!sid || isAutomationSessionID(sid))
         return;
     if (options.watchdog) {
         try {
@@ -139,14 +158,26 @@ async function handleLifecycleEvent(event, options) {
             // Watchdog supervision is best-effort and must never stop lifecycle cleanup.
         }
     }
+    if (event.type === "session.tool.progress") {
+        notifyChildBinding(sid, event.data, options);
+        return;
+    }
     if (event.type === "session.execution.started") {
         noteDelegatedChildStarted(options.effortState, sid);
+        try {
+            options.onExecutionStarted?.(sid);
+        }
+        catch { /* Observers must never stop the stream. */ }
         return;
     }
     if (event.type === "session.deleted") {
         releaseBackgroundChild(options.effortState, sid, "interrupted", options.onWorkerChange);
         await options.effortState.clearSession(sid);
         clearDelegationWorkerTracking(options.effortState, sid);
+        try {
+            options.onSessionDeleted?.(sid);
+        }
+        catch { /* Best-effort campaign cleanup. */ }
         return;
     }
     if (event.type === "session.execution.succeeded" ||
@@ -157,6 +188,10 @@ async function handleLifecycleEvent(event, options) {
             : event.type === "session.execution.failed"
                 ? "failed"
                 : "interrupted";
+        try {
+            options.onTerminalSession?.(sid, status, event);
+        }
+        catch { /* Best-effort campaign update. */ }
         const parents = releaseBackgroundChild(options.effortState, sid, status, options.onWorkerChange);
         const keptRunningChildren = releaseIdleSessionWorkers(options.effortState, sid, status, (childID) => options.watchdog?.isChildActive?.(childID) === true);
         if (!keptRunningChildren)

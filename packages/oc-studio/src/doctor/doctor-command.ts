@@ -1,5 +1,6 @@
 import type { CommandEditorLike } from "../commands.js";
 import { buildDoctorChoices } from "./doctor-choices.js";
+import { withSkillEngineCoexistence } from "./doctor-coexistence.js";
 import { runDoctor } from "./doctor-probes-env.js";
 import { formatDoctorReport } from "./doctor-tools.js";
 import { DOCTOR_OPTIONAL_TARGETS, DOCTOR_TARGET_IDS, createDoctorDeps } from "./doctor-types.js";
@@ -179,7 +180,7 @@ export function registerDoctorCommand(
     name: OC_DOCTOR_COMMAND_NAME,
     description: OC_DOCTOR_COMMAND_DESCRIPTION,
     execute: async (input: { sessionID: string }): Promise<void> => {
-      const report = await runDoctor(baseDeps, { scope: "all" });
+      const report = withSkillEngineCoexistence(baseDeps, await runDoctor(baseDeps, { scope: "all" }));
       await injectDoctorTurn(options.ctx, input.sessionID, buildDoctorCommandText(report));
     },
   });

@@ -1,8 +1,21 @@
 /** Layer 4: the periodic liveness check. */
 import { detectAlternatingCycle } from "./alternation.js";
-import { clearWarning, hasSubstantialOutputProgressSinceNudge, triggerInterrupt, triggerNudge, } from "./escalation.js";
+import { clearWarning, hasSubstantialOutputProgressSinceNudge, softSteer, triggerInterrupt, triggerNudge, } from "./escalation.js";
 import { scanStream } from "./stream-loops.js";
 import { secondsSince } from "./util.js";
+/** Long reasoning that has produced nothing concrete yet gets one reminder. */
+function remindDeadStream(rt, state, current) {
+    if (state.deadStreamSteered || state.nudgeSentAt !== undefined)
+        return;
+    if (state.reasoningChars < rt.config.deadStreamMinReasoningChars)
+        return;
+    if (state.outputChars > 0 || state.toolCount > 0 || state.toolInputChars > 0)
+        return;
+    // A quiet stream is the silent-stall check's business.
+    if (current - state.lastProgressAt >= rt.config.silentWarnMs)
+        return;
+    state.deadStreamSteered = softSteer(rt, state, "silent", "reasoning without output", "[OC-Studio Watchdog] Long reasoning with no output yet. When ready, emit a concrete tool call or your final answer.", current);
+}
 export function runLivenessCheck(rt, current) {
     for (const state of [...rt.workers.values()]) {
         if (!state.active || state.interrupted || state.interruptInFlight)
@@ -15,17 +28,24 @@ export function runLivenessCheck(rt, current) {
             continue;
         if (state.phase === "starting" && !state.executionStarted)
             continue;
+        if (state.retryUntil !== undefined && current < state.retryUntil)
+            continue;
+        // The quiet window restarts when the provider retry is due.
+        const retryFloor = state.retryUntil ?? 0;
+        const quietSince = Math.max(state.lastProgressAt, retryFloor);
         const activeWork = state.activeToolIds.size > 0 || state.activeShellIds.size > 0 || state.compacting;
+        if (!activeWork)
+            remindDeadStream(rt, state, current);
         const multiplier = activeWork ? rt.config.activeToolMultiplier : 1;
         if (state.nudgeSentAt === undefined) {
             const effectiveSilentWarnMs = rt.config.silentWarnMs * multiplier;
-            if (current - state.lastProgressAt >= effectiveSilentWarnMs) {
-                const elapsedMs = Math.max(0, current - state.lastProgressAt);
+            if (current - quietSince >= effectiveSilentWarnMs) {
+                const elapsedMs = Math.max(0, current - quietSince);
                 if (!activeWork && state.silentNudgeCount >= 2) {
                     triggerInterrupt(rt, state, "stall", `repeated silent stall after ${state.silentNudgeCount} nudges`, current);
                 }
                 else {
-                    triggerNudge(rt, state, "silent", `no progress for ${secondsSince(current, state.lastProgressAt)}s while ${state.phase}`, current, elapsedMs);
+                    triggerNudge(rt, state, "silent", `no progress for ${secondsSince(current, quietSince)}s while ${state.phase}`, current, elapsedMs);
                 }
             }
             continue;
@@ -51,7 +71,7 @@ export function runLivenessCheck(rt, current) {
         if (state.nudgeReason !== "silent" && hasSubstantialOutputProgressSinceNudge(state)) {
             continue;
         }
-        if (current - state.nudgeSentAt < rt.config.graceAfterNudgeMs)
+        if (current - Math.max(state.nudgeSentAt, retryFloor) < rt.config.graceAfterNudgeMs)
             continue;
         triggerInterrupt(rt, state, "stall", `silent freeze persisted ${secondsSince(current, state.nudgeSentAt)}s after nudge with no substantial progress`, current);
     }

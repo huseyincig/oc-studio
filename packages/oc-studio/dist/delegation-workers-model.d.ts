@@ -55,9 +55,12 @@ export interface PendingWorker {
     effort?: string;
     seatRound?: string;
     councilId?: string;
+    taskSummary?: string;
 }
 export interface WorkerTracker {
     byCall: Map<string, PendingWorker>;
+    /** Call keys shared by several workers, which therefore name none of them. */
+    ambiguous: Set<string>;
     bySession: Map<string, PendingWorker[]>;
     /** Recently ended sessions, so a child that ends before `execute.after` is not left running. */
     finished: Map<string, string>;
@@ -75,6 +78,27 @@ export declare function notifyWorker(sessionID: string, workerId: string, roleId
 export declare function taskSummaryOf(input: unknown): string | undefined;
 /** Builds a unique worker key so parallel same-role workers never collapse. */
 export declare function createWorkerKey(agent: string, childSessionID?: string, callID?: string): string;
+/** Records a new worker's call. A reused call ID never replaces the earlier entry. */
+export declare function registerWorker(tracker: WorkerTracker, entry: PendingWorker, callID: string | undefined): void;
+/** Forgets the call keys of one session that no remaining worker uses. */
+export declare function pruneCalls(tracker: WorkerTracker, sessionID: string): void;
+/** The one candidate, told apart by its task if need be; never a guess by list order. */
+export declare function soleWorker(candidates: PendingWorker[], input: unknown): PendingWorker | undefined;
+/** The worker a background launch belongs to; one bound to another child is never taken over. */
+export declare function attachTargetOf(tracker: WorkerTracker, event: DelegationCallEventLike, childSessionID: string): PendingWorker | undefined;
+/**
+ * Binds the child the host named for one delegation call. An entry already bound
+ * to another child is left alone, as Code Mode children share one call ID.
+ */
+export declare function bindChildToCall(effortState: object, parentSessionID: string, callID: string, childSessionID: string): boolean;
+/** Tracks a background child found still running after a reload, so its terminal event releases it. */
+export declare function adoptBackgroundWorker(effortState: object, sessionID: string, worker: {
+    workerKey: string;
+    agent: string;
+    childSessionID: string;
+    startedAt: string;
+    councilId?: string;
+}): void;
 export declare function removeEntry(list: PendingWorker[], entry: PendingWorker): void;
 export declare function detailOf(effortState: object, entry: PendingWorker): WorkerDetailInput | undefined;
 //# sourceMappingURL=delegation-workers-model.d.ts.map

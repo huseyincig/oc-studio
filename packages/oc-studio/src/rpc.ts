@@ -4,6 +4,8 @@ import { creativeLabDecisionSchema, creativeLabMeetingsSchema } from "./rpc-crea
 import type { CreativeLabDecision, CreativeLabMeeting } from "./rpc-creative-lab.js";
 import { RESOURCE_GATE_RPC_EVENTS, resourceGateSnapshotSchema } from "./rpc-resource-gate.js";
 import type { ResourceGateSnapshot } from "./rpc-resource-gate.js";
+import { CampaignContinuitySchema, FallbackStatusSchema, SessionUsageSchema, workerDetailSchema } from "./rpc-telemetry.js";
+import type { CampaignContinuityStatus, FallbackStatus, SessionUsageSnapshot } from "./rpc-telemetry.js";
 import type { ActivityEntry, WorkerDetail } from "./worker-activity.js";
 import {
   TOOL_SURFACE_RPC_EVENTS,
@@ -30,6 +32,7 @@ export type {
 } from "./rpc-tool-surfaces.js";
 export type { CreativeLabDecision, CreativeLabMeeting } from "./rpc-creative-lab.js";
 export type { ResourceGateSnapshot } from "./rpc-resource-gate.js";
+export type { CampaignContinuityStatus, FallbackStatus, SessionUsageSnapshot } from "./rpc-telemetry.js";
 
 /** Effort modes accepted over RPC. */
 export const EFFORT_MODE_VALUES = ["auto", "low", "balanced", "deep"] as const;
@@ -115,41 +118,6 @@ const projectSummarySchema = {
     modifiedAt: stringSchema,
   },
   required: ["id", "path", "hasBrief", "assetCount"],
-  additionalProperties: false,
-} as const;
-
-const workerDetailSchema = {
-  type: "object",
-  properties: {
-    id: stringSchema,
-    roleId: stringSchema,
-    label: stringSchema,
-    status: stringSchema,
-    childSessionID: stringSchema,
-    startedAt: stringSchema,
-    taskSummary: stringSchema,
-    endedAt: stringSchema,
-    durationMs: { type: "number" },
-    model: stringSchema,
-    variant: stringSchema,
-    effort: stringSchema,
-    parentId: stringSchema,
-    phase: stringSchema,
-    health: stringSchema,
-    stallReason: stringSchema,
-    reasoningChars: { type: "number" },
-    outputChars: { type: "number" },
-    toolCount: { type: "number" },
-    lastTool: stringSchema,
-    lastEventAt: stringSchema,
-    failureClass: stringSchema,
-    seatLabel: stringSchema,
-    seatRound: stringSchema,
-    seatLens: stringSchema,
-    councilId: stringSchema,
-    resultExcerpt: { type: "string", maxLength: 2000 },
-  },
-  required: ["id", "roleId", "label", "status"],
   additionalProperties: false,
 } as const;
 
@@ -259,6 +227,9 @@ export interface GetStateOutput {
   creativeLabDecision?: CreativeLabDecision;
   creativeLabMeetings?: CreativeLabMeeting[];
   resourceGate?: ResourceGateSnapshot;
+  usage?: SessionUsageSnapshot;
+  fallback?: FallbackStatus;
+  continuity?: CampaignContinuityStatus;
 }
 
 /** Input for the `setEffort` method. */
@@ -374,6 +345,9 @@ export const OcStudioRpc = Rpc.define({
           creativeLabDecision: creativeLabDecisionSchema,
           creativeLabMeetings: creativeLabMeetingsSchema,
           resourceGate: resourceGateSnapshotSchema,
+          usage: SessionUsageSchema,
+          fallback: FallbackStatusSchema,
+          continuity: CampaignContinuitySchema,
         },
         required: [
           "effortMode",

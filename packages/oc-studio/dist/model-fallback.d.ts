@@ -6,15 +6,30 @@ import type { ModelInfoLike } from "./variants.js";
 export declare const MAX_MODEL_COOLDOWNS = 16;
 /** Lowercased `provider/model` identity used for cooldowns and comparisons. */
 export declare function modelKey(providerID: string, modelID: string): string;
+export interface CooldownSnapshot {
+    model: string;
+    untilMs: number;
+    trippedAtMs: number;
+    reason?: FailureClass;
+}
 /** Bounded per-setup memory of models to avoid; entries expire lazily, without timers. */
 export declare class ModelCooldownStore {
     private readonly now;
-    private readonly until;
+    private readonly entries;
     constructor(now?: () => number);
     isCooling(key: string): boolean;
     /** An active cooldown is never extended, so repeated failures cannot pin a model out. */
-    mark(key: string, durationMs: number): void;
+    mark(key: string, durationMs: number, reason?: FailureClass): void;
+    /**
+     * Clears a cooldown after a verified success. `at` should be when the successful run
+     * started: a run that began before the trip says nothing about the model since then.
+     */
+    recordSuccess(key: string, at?: number): boolean;
+    /** Active cooldowns only, at most {@link MAX_MODEL_COOLDOWNS}. */
+    snapshot(): CooldownSnapshot[];
 }
+/** Quota only falls back to a different model; billing and credential failures never do. */
+export declare function isFallbackEligibleForFailure(role: RoleConfig | undefined, failureClass: FailureClass): boolean;
 /** How long to avoid a model after a failure; undefined means the failure must not fall back. */
 export declare function cooldownDurationFor(failureClass: FailureClass, { attempt, retryAfterMs, config }: {
     attempt: number;

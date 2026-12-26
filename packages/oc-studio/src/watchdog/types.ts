@@ -8,7 +8,9 @@ import type {
   ToolCallEntry,
   ToolCallHistory,
 } from "../worker-watchdog-detectors.js";
+import type { EmissionGuard } from "./emission-guard.js";
 import type { RecoveryLedger } from "./recovery.js";
+import type { UsageTelemetry } from "./usage-telemetry.js";
 
 /** Instruction-entry key carrying watchdog recovery guidance to a parent. */
 export const WATCHDOG_RECOVERY_INSTRUCTION_KEY = "oc-studio-worker-recovery";
@@ -34,6 +36,9 @@ export const MAX_LOOKUP_QUEUE = 32;
 export const MAX_INTERRUPTED_TOMBSTONES = 200;
 export const LOOP_SCAN_MIN_CHARS = 256;
 export const LOOP_SCAN_INTERVAL_MS = 2_000;
+export const RETRY_GRACE_MAX_MS = 5 * 60_000;
+export const MAX_PRODUCED_FILES = 16;
+export const MAX_CHILD_CALL_BINDINGS = 1_000;
 
 export const TERMINAL_EXECUTION_EVENTS: ReadonlySet<string> = new Set([
   "session.execution.succeeded",
@@ -131,6 +136,30 @@ export interface WorkerRecoveryInstruction extends Record<string, unknown> {
   lastTool: string;
   instruction: string;
   failureClass?: FailureClass;
+  producedFiles?: string[];
+}
+
+export interface WorkerCompletionInfo {
+  rootSessionID: string;
+  childSessionID: string;
+  agent: string;
+  workerKey?: string;
+  finalText: string;
+  producedFiles: string[];
+}
+
+export interface WorkerInterruptionInfo {
+  rootSessionID: string;
+  childSessionID: string;
+  agent: string;
+  workerKey?: string;
+  reason: string;
+  producedFiles: string[];
+}
+
+export interface ChildCallBinding {
+  parentSessionID: string;
+  callID: string;
 }
 
 export interface WorkerWatchdogOptions {
@@ -147,6 +176,14 @@ export interface WorkerWatchdogOptions {
   signal?: AbortSignal;
   onWorkerChange?: (event: WorkerWatchdogUpdateEvent) => unknown;
   emitState?: (sessionID: string) => Promise<void> | void;
+  /** The host named the exact child that one parent tool call created or resumed. */
+  onChildBoundByCall?: (parentSessionID: string, callID: string, childSessionID: string) => unknown;
+  /** A supervised child finished successfully. */
+  onWorkerCompleted?: (info: WorkerCompletionInfo) => unknown;
+  /** A supervised child ended interrupted, by the watchdog or anyone else. */
+  onWorkerInterrupted?: (info: WorkerInterruptionInfo) => unknown;
+  /** Keep pending recovery notes in the host when the watchdog is disposed. */
+  preserveRecoveryEntries?: boolean;
 }
 
 export interface SessionMeta {
@@ -186,6 +223,8 @@ export interface PendingTool {
   distinctFromPrevious: boolean;
   /** Set by `tool.called`; an early `tool.progress` only leaves a placeholder. */
   called?: boolean;
+  /** Output paths named by the call input; counted only if the call succeeds. */
+  files?: string[];
 }
 
 export interface WatchdogState {
@@ -254,6 +293,14 @@ export interface WatchdogState {
   lastEmittedStatus?: string;
   active: boolean;
   failureClass?: FailureClass;
+  /** `session.created` title: the launching call's description. */
+  title?: string;
+  /** A scheduled provider retry; silence before it is not a stall. */
+  retryUntil?: number;
+  producedFiles: string[];
+  inputStreak?: { hash: string; count: number };
+  deadStreamSteered: boolean;
+  guard: EmissionGuard;
 }
 
 /** Shared context the watchdog facade hands to its stateless modules. */
@@ -270,6 +317,12 @@ export interface WatchdogRuntime {
   readonly workers: Map<string, WatchdogState>;
   readonly sessionMeta: Map<string, SessionMeta>;
   readonly recovery: RecoveryLedger;
+  readonly usage: UsageTelemetry;
+  /** Exact child session to parent tool call, as reported by the host. */
+  readonly childCallBindings: Map<string, ChildCallBinding>;
+  readonly onChildBoundByCall: WorkerWatchdogOptions["onChildBoundByCall"];
+  readonly onWorkerCompleted: WorkerWatchdogOptions["onWorkerCompleted"];
+  readonly onWorkerInterrupted: WorkerWatchdogOptions["onWorkerInterrupted"];
   /** Children the watchdog interrupted and that have not completed a turn since. */
   readonly interruptedChildren: Set<string>;
   /** Sessions queued at the resource gate; their silence is not a stall. */

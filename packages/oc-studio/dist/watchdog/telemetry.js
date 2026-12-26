@@ -2,7 +2,7 @@
 import { CREATIVE_LAB_SEAT_ID } from "../creative-lab-config.js";
 import { bareModelKey } from "../creative-lab-models.js";
 import { createWorkerKey } from "../delegation-workers-model.js";
-import { WORKER_DETAIL_EMIT_INTERVAL_MS } from "./types.js";
+import { MAX_CHILD_CALL_BINDINGS, WORKER_DETAIL_EMIT_INTERVAL_MS } from "./types.js";
 import { iso, safeCall } from "./util.js";
 export function recordWatchdogActivity(rt, state, label, now) {
     const workerId = state.workerKey ?? state.fallbackWorkerKey;
@@ -30,13 +30,75 @@ export function retireFallbackDetail(rt, state, status = "superseded") {
     state.fallbackWorkerKey = undefined;
     state.fallbackDetailRootSessionID = undefined;
 }
-/** Returns undefined while the child cannot be told apart from already tracked workers. */
+/** Records which child one parent tool call owns, as reported by `tool.progress`. */
+export function bindChildByCall(rt, parentSessionID, callID, childSessionID) {
+    if (!childSessionID.startsWith("ses_") || childSessionID.startsWith("ses_aut_"))
+        return;
+    if (childSessionID === parentSessionID)
+        return;
+    const meta = rt.sessionMeta.get(childSessionID);
+    if (meta?.deleted || (meta?.parentID && meta.parentID !== parentSessionID))
+        return;
+    const bindings = rt.childCallBindings;
+    const previous = bindings.get(childSessionID);
+    if (previous?.parentSessionID === parentSessionID && previous.callID === callID)
+        return;
+    bindings.delete(childSessionID);
+    bindings.set(childSessionID, { parentSessionID, callID });
+    if (bindings.size > MAX_CHILD_CALL_BINDINGS)
+        bindings.delete(bindings.keys().next().value);
+    safeCall(() => rt.onChildBoundByCall?.(parentSessionID, callID, childSessionID));
+    const state = rt.workers.get(childSessionID);
+    if (state)
+        publishDetail(rt, state, true);
+}
+/**
+ * The tracked worker the host's own call binding points at. Code Mode children
+ * share one call ID, which then identifies nothing.
+ */
+function exactCallKey(rt, state, details) {
+    const binding = rt.childCallBindings.get(state.childID);
+    if (!binding)
+        return undefined;
+    for (const [child, other] of rt.childCallBindings) {
+        if (child !== state.childID &&
+            other.callID === binding.callID &&
+            other.parentSessionID === binding.parentSessionID) {
+            return undefined;
+        }
+    }
+    const matches = details.filter((detail) => detail.id !== state.fallbackWorkerKey && detail.id.endsWith(`:${binding.callID}`));
+    return matches.length === 1 ? matches[0].id : undefined;
+}
+/** True when the host bound this worker's call to some other child. */
+function claimedByOtherChild(rt, state, workerKey) {
+    for (const [child, binding] of rt.childCallBindings) {
+        if (child !== state.childID && workerKey.endsWith(`:${binding.callID}`))
+            return true;
+    }
+    return false;
+}
+/**
+ * Parallel same-role workers are never paired by order: a child that cannot be
+ * identified exactly reports under its own provisional key until it can.
+ */
 function resolveWorkerKey(rt, state) {
     const effort = rt.effortState;
     const details = effort?.getWorkerDetails?.(state.rootSessionID) ?? [];
     const active = effort?.getActiveWorkers?.(state.rootSessionID) ?? [];
-    let trackerKey;
-    if (state.workerKey) {
+    let trackerKey = exactCallKey(rt, state, details);
+    if (trackerKey) {
+        // The host's binding overrides an earlier, weaker match held by another row.
+        for (const detail of details) {
+            if (detail.id === trackerKey || detail.id === state.fallbackWorkerKey)
+                continue;
+            if (detail.childSessionID !== state.childID)
+                continue;
+            const { childSessionID: _stale, ...unbound } = detail;
+            safeCall(() => effort?.upsertWorkerDetail?.(state.rootSessionID, unbound));
+        }
+    }
+    if (!trackerKey && state.workerKey) {
         const existing = details.find((detail) => detail.id === state.workerKey);
         if (existing && (!existing.childSessionID || existing.childSessionID === state.childID)) {
             trackerKey = existing.id;
@@ -59,9 +121,10 @@ function resolveWorkerKey(rt, state) {
         if (activeMatch)
             trackerKey = activeMatch;
     }
-    let ambiguous = false;
     if (!trackerKey) {
-        const unresolved = details.filter((detail) => !detail.childSessionID && detail.id !== state.fallbackWorkerKey);
+        const unresolved = details.filter((detail) => !detail.childSessionID &&
+            detail.id !== state.fallbackWorkerKey &&
+            !claimedByOtherChild(rt, state, detail.id));
         let sameRole = unresolved.filter((detail) => detail.roleId === state.agent);
         // Parallel council seats share one role; the child's model identifies its worker.
         if (sameRole.length > 1 && state.agent === CREATIVE_LAB_SEAT_ID && state.model) {
@@ -69,19 +132,26 @@ function resolveWorkerKey(rt, state) {
             if (sameModel.length === 1)
                 sameRole = sameModel;
         }
+        const anonymous = !state.agent || state.agent === "subagent";
         if (sameRole.length === 1) {
             trackerKey = sameRole[0].id;
         }
-        else if ((!state.agent || state.agent === "subagent") && unresolved.length === 1) {
+        else if (anonymous && unresolved.length === 1) {
             const match = unresolved[0];
             trackerKey = match.id;
             if (match.roleId)
                 state.agent = match.roleId;
         }
         else {
-            ambiguous =
-                sameRole.length > 1 ||
-                    ((!state.agent || state.agent === "subagent") && unresolved.length > 1);
+            // Task summaries are capped at 200 characters when the call is tracked.
+            const title = state.title?.trim().slice(0, 200).trim();
+            const pool = sameRole.length > 1 ? sameRole : anonymous ? unresolved : [];
+            const sameTitle = title ? pool.filter((detail) => detail.taskSummary === title) : [];
+            if (sameTitle.length === 1) {
+                trackerKey = sameTitle[0].id;
+                if (anonymous && sameTitle[0].roleId)
+                    state.agent = sameTitle[0].roleId;
+            }
         }
     }
     if (trackerKey) {
@@ -95,8 +165,6 @@ function resolveWorkerKey(rt, state) {
         state.workerKey = trackerKey;
         return trackerKey;
     }
-    if (ambiguous && !state.fallbackWorkerKey)
-        return undefined;
     const fallback = state.fallbackWorkerKey ?? createWorkerKey(state.agent || "subagent", state.childID);
     state.fallbackWorkerKey = fallback;
     state.fallbackDetailRootSessionID = state.rootSessionID;
@@ -152,6 +220,18 @@ function buildWorkerDetail(rt, state, workerKey) {
         next.resultExcerpt = state.resultExcerpt;
     else
         delete next.resultExcerpt;
+    const usage = rt.usage.get(state.childID);
+    if (usage) {
+        next.inputTokens = usage.inputTokens;
+        next.outputTokens = usage.outputTokens;
+        next.reasoningTokens = usage.reasoningTokens;
+        next.cacheReadTokens = usage.cacheReadTokens;
+        next.costUsd = usage.costUsd;
+        if (usage.lastTtftMs !== undefined)
+            next.ttftMs = usage.lastTtftMs;
+        if (usage.lastTps !== undefined)
+            next.tps = usage.lastTps;
+    }
     return next;
 }
 export function emitUpdate(rt, state, workerKey, roleId, transition) {
@@ -175,8 +255,6 @@ export function emitUpdate(rt, state, workerKey, roleId, transition) {
 }
 export function publishDetail(rt, state, transition) {
     const workerKey = resolveWorkerKey(rt, state);
-    if (!workerKey)
-        return;
     const detail = buildWorkerDetail(rt, state, workerKey);
     if (state.fallbackWorkerKey === workerKey && !state.workerKey) {
         state.fallbackDetailRootSessionID = state.rootSessionID;

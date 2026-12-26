@@ -8,29 +8,64 @@ export function modelKey(providerID, modelID) {
 /** Bounded per-setup memory of models to avoid; entries expire lazily, without timers. */
 export class ModelCooldownStore {
     now;
-    until = new Map();
+    entries = new Map();
     constructor(now = Date.now) {
         this.now = now;
     }
     isCooling(key) {
         const id = key.toLowerCase();
-        const until = this.until.get(id);
-        if (until === undefined)
+        const entry = this.entries.get(id);
+        if (entry === undefined)
             return false;
-        if (until > this.now())
+        if (entry.until > this.now())
             return true;
-        this.until.delete(id);
+        this.entries.delete(id);
         return false;
     }
     /** An active cooldown is never extended, so repeated failures cannot pin a model out. */
-    mark(key, durationMs) {
+    mark(key, durationMs, reason) {
         const id = key.toLowerCase();
         if (this.isCooling(id))
             return;
-        this.until.set(id, this.now() + durationMs);
-        if (this.until.size > MAX_MODEL_COOLDOWNS)
-            this.until.delete(this.until.keys().next().value);
+        const trippedAt = this.now();
+        this.entries.set(id, { until: trippedAt + durationMs, trippedAt, reason });
+        if (this.entries.size > MAX_MODEL_COOLDOWNS)
+            this.entries.delete(this.entries.keys().next().value);
     }
+    /**
+     * Clears a cooldown after a verified success. `at` should be when the successful run
+     * started: a run that began before the trip says nothing about the model since then.
+     */
+    recordSuccess(key, at = this.now()) {
+        const id = key.toLowerCase();
+        if (!this.isCooling(id) || !(at > this.entries.get(id).trippedAt))
+            return false;
+        this.entries.delete(id);
+        return true;
+    }
+    /** Active cooldowns only, at most {@link MAX_MODEL_COOLDOWNS}. */
+    snapshot() {
+        return [...this.entries.keys()]
+            .filter((id) => this.isCooling(id))
+            .map((id) => {
+            const { until, trippedAt, reason } = this.entries.get(id);
+            return { model: id, untilMs: until, trippedAtMs: trippedAt, ...(reason ? { reason } : {}) };
+        });
+    }
+}
+/** Quota only falls back to a different model; billing and credential failures never do. */
+export function isFallbackEligibleForFailure(role, failureClass) {
+    const fallback = parseModelRef(role?.fallback?.model);
+    if (!fallback)
+        return false;
+    if (failureClass === "rate-limit" || failureClass === "transient" || failureClass === "model-deprecated") {
+        return true;
+    }
+    if (failureClass !== "quota")
+        return false;
+    const primary = parseModelRef(role?.model);
+    return (!!primary &&
+        modelKey(primary.providerID, primary.modelID) !== modelKey(fallback.providerID, fallback.modelID));
 }
 /** How long to avoid a model after a failure; undefined means the failure must not fall back. */
 export function cooldownDurationFor(failureClass, { attempt, retryAfterMs, config }) {
@@ -45,6 +80,8 @@ export function cooldownDurationFor(failureClass, { attempt, retryAfterMs, confi
     }
     if (failureClass === "model-deprecated")
         return config?.deprecatedCooldownMs ?? 60 * MINUTE_MS;
+    if (failureClass === "quota")
+        return config?.quotaCooldownMs ?? 30 * MINUTE_MS;
     return undefined;
 }
 /**
@@ -52,17 +89,16 @@ export function cooldownDurationFor(failureClass, { attempt, retryAfterMs, confi
  * Does nothing unless `ran` is that primary: a failing fallback must not count against it.
  */
 export function coolRolePrimary(config, cooldowns, { agent, ran, failureClass }) {
-    if (failureClass !== "rate-limit" && failureClass !== "model-deprecated")
-        return;
     const role = config?.roles?.[agent];
     const primary = parseModelRef(role?.model);
     const used = parseModelRef(ran);
-    if (!role?.fallback || !primary || !used)
+    if (!primary || !used || !isFallbackEligibleForFailure(role, failureClass))
         return;
     const key = modelKey(primary.providerID, primary.modelID);
+    // A single delegated attempt, so a transient failure never qualifies here.
     const duration = cooldownDurationFor(failureClass, { attempt: 1, config: config?.global?.fallback });
     if (duration && modelKey(used.providerID, used.modelID) === key)
-        cooldowns?.mark(key, duration);
+        cooldowns?.mark(key, duration, failureClass);
 }
 /** Exact provider and model id match; an id offered by another provider does not count. */
 export function hasExactCatalogModel(catalog, providerID, modelID) {

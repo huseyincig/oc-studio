@@ -75,6 +75,7 @@ function renderInspector(host, worker, options) {
   var stop = teamData.parseTimestamp(worker.endedAt);
   var duration = worker.durationMs > 0 ? worker.durationMs : (Number.isFinite(start) && Number.isFinite(stop) ? stop - start : 0);
   var title = teamSeat.isSeat(worker) ? teamSeat.seatMeta(host.t, worker).label : String(worker.label || worker.id);
+  var stats = teamCards.workerStats(host, worker);
 
   /** @type {any[]} */
   var children = [
@@ -96,6 +97,10 @@ function renderInspector(host, worker, options) {
     row("phase", "Phase", telemetry.phase ? teamCards.tr(host, "team.worker.phase." + telemetry.phase, telemetry.phase) : ""),
     row("tools", "Tool calls", telemetry.toolCount, { mono: true }),
     row("lastTool", "Last tool", telemetry.lastTool, { mono: true }),
+    row("inputTokens", "Input tokens", stats.input, { mono: true }),
+    row("outputTokens", "Output tokens", stats.output, { mono: true }),
+    row("ttft", "TTFT", stats.ttft, { mono: true }),
+    row("tps", "TPS", stats.tps, { mono: true }),
     worker.failureClass ? field("team-inspector-failure", say("failureClass", "Failure class"), String(worker.failureClass), {}) : null,
     row("result", "Result", worker.resultExcerpt, { long: true }),
     artifacts.filesSection(host, activity, opts.sessionId || ""),

@@ -1,3 +1,9 @@
+/**
+ * Admission control for heavy shell jobs and the single Krita bridge. Heavy
+ * work is only ever delayed; a Krita call is refused, retryably, rather than
+ * run on top of another one.
+ */
+import { isAutomationSessionID } from "./automation-session.js";
 import { classifyToolCall, shellCommandOf } from "./resource-gate-classify.js";
 import { createResourceSlots } from "./resource-gate-slots.js";
 export { MAX_QUEUED_JOBS } from "./resource-gate-slots.js";
@@ -34,7 +40,7 @@ export function createResourceGate(options) {
         releaseWhere((lease) => lease.shellID === shellID);
     };
     const handleJob = (info) => {
-        if (!isRecord(info) || info.kind !== "shell")
+        if (!isRecord(info) || info.kind !== "shell" || isAutomationSessionID(info.sessionID))
             return;
         const sessionID = text(info.sessionID);
         const shellID = text(info.shellID);
@@ -57,6 +63,8 @@ export function createResourceGate(options) {
         if (disposed || !isRecord(event) || !isRecord(event.data))
             return;
         const { type, data } = event;
+        if (isAutomationSessionID(data.sessionID))
+            return;
         const sessionID = text(data.sessionID);
         const at = typeof event.created === "number" ? event.created : Number.POSITIVE_INFINITY;
         const own = (lease) => lease.sessionID === sessionID && lease.requestedAt <= at;
@@ -72,7 +80,8 @@ export function createResourceGate(options) {
                 return;
             }
             case "session.execution.succeeded":
-                releaseWhere((lease) => own(lease) && !lease.codemode && !lease.background);
+                // Code Mode calls cannot outlive a finished execution either.
+                releaseWhere((lease) => own(lease) && !lease.background);
                 return;
             case "session.execution.failed":
             case "session.execution.interrupted":
@@ -118,6 +127,17 @@ export function createResourceGate(options) {
         if (lease.shellID && ended.has(lease.shellID))
             release(lease);
     };
+    const reconcileIdle = (sessionID, background) => {
+        if (disposed || isAutomationSessionID(sessionID))
+            return 0;
+        const shells = background.filter((job) => job.kind === "shell");
+        const running = new Set(shells.map((job) => job.shellID));
+        // A lease that never learned its shell ID may be any of the listed shells.
+        const gone = (lease) => (lease.shellID ? !running.has(lease.shellID) : shells.length === 0);
+        const stale = [...active].filter((lease) => lease.background && lease.sessionID === sessionID && gone(lease));
+        stale.forEach(release);
+        return stale.length;
+    };
     const dispose = () => {
         if (disposed)
             return;
@@ -133,6 +153,8 @@ export function createResourceGate(options) {
     return {
         wrapBefore: (baseHook) => async (event) => {
             await baseHook(event);
+            if (isAutomationSessionID(event.sessionID))
+                return;
             const pool = classifyToolCall(event);
             if (!pool)
                 return;
@@ -147,10 +169,12 @@ export function createResourceGate(options) {
             });
         },
         wrapAfter: (baseHook) => async (event) => {
-            completed(event);
+            if (!isAutomationSessionID(event.sessionID))
+                completed(event);
             await baseHook(event);
         },
         handleEvent,
+        reconcileIdle,
         onReconnect: slots.onReconnect,
         snapshot: slots.snapshot,
         dispose,

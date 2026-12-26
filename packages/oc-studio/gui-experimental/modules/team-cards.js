@@ -156,6 +156,39 @@ function clampNumber(value, min, max, fallback) {
   return Math.max(min, Math.min(max, n));
 }
 
+/** @param {any} host @param {any} ms @returns {string} "" when not measured */
+function formatLatency(host, ms) {
+  if (!(typeof ms === "number" && Number.isFinite(ms) && ms > 0)) return "";
+  if (Math.round(ms) < 1000) return tr(host, "team.telemetry.milliseconds", "{{value}} ms", { value: Math.round(ms) });
+  return tr(host, "team.telemetry.seconds", "{{value}} s", { value: Math.round(ms / 100) / 10 });
+}
+
+/** @param {any} host @param {any} tps @returns {string} "" when not measured */
+function formatTps(host, tps) {
+  if (!(typeof tps === "number" && Number.isFinite(tps) && tps > 0)) return "";
+  return tr(host, "team.telemetry.tpsValue", "{{value}} tok/s", { value: tps < 10 ? Math.round(tps * 10) / 10 : Math.round(tps) });
+}
+
+/** Reported token and speed figures of one worker; merged rows keep them on `raw`. @param {any} host @param {any} worker */
+function workerStats(host, worker) {
+  var source = (worker && worker.raw) || worker || {};
+  return {
+    input: formatCharCount(source.inputTokens), output: formatCharCount(source.outputTokens),
+    ttft: formatLatency(host, source.ttftMs), tps: formatTps(host, source.tps)
+  };
+}
+
+/** @param {any} host @param {any} worker @returns {string} "" without reported figures */
+function workerStatsLine(host, worker) {
+  var stats = workerStats(host, worker);
+  return [
+    stats.input ? tr(host, "team.telemetry.inShort", "{{value}} in", { value: stats.input }) : "",
+    stats.output ? tr(host, "team.telemetry.outShort", "{{value}} out", { value: stats.output }) : "",
+    stats.ttft ? tr(host, "team.telemetry.ttftShort", "TTFT {{value}}", { value: stats.ttft }) : "",
+    stats.tps
+  ].filter(Boolean).join(" · ");
+}
+
 /**
  * Compact live status row for a worker card: phase, counters, watchdog health
  * badge and short stall reason. Returns null when no telemetry is present.
@@ -166,7 +199,8 @@ function clampNumber(value, min, max, fallback) {
  */
 function workerTelemetryRow(host, worker, index) {
   var t = telemetryOf(worker);
-  if (!t.present) return null;
+  var statsLine = workerStatsLine(host, worker);
+  if (!t.present && !statsLine) return null;
   /** @type {any[]} */
   var rows = [];
   /** @type {string[]} */
@@ -206,6 +240,9 @@ function workerTelemetryRow(host, worker, index) {
   if (t.stallReason) {
     var reason = t.stallReason.length > 120 ? t.stallReason.slice(0, 119).trim() + "…" : t.stallReason;
     rows.push(clippedText("worker-stall-reason-" + index, reason, { size: 11, color: "text-weak", selectable: true, help: t.stallReason }, { w: "full", grow: 0 }));
+  }
+  if (statsLine) {
+    rows.push(clippedText("worker-usage-" + index, statsLine, { size: 11, mono: true, color: "text-weak", help: statsLine }, { w: "full", grow: 0 }));
   }
   if (t.lastEventAt) {
     rows.push(clippedText("worker-last-event-" + index, tr(host, "team.worker.lastEvent", "last event {{time}}", { time: t.lastEventAt }),
@@ -293,6 +330,9 @@ module.exports = {
   formatCharCount: formatCharCount,
   telemetryOf: telemetryOf,
   workerTelemetryRow: workerTelemetryRow,
+  formatLatency: formatLatency,
+  formatTps: formatTps,
+  workerStats: workerStats,
   mergeWorkers: teamData.mergeWorkers,
   sessionContext: teamData.sessionContext,
   durationFor: teamData.durationFor,

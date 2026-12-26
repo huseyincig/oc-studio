@@ -2,6 +2,7 @@ import type { Plugin } from "@opencode/plugin";
 import type { LoadedConfig, OcStudioConfig } from "./config.js";
 import type { EffortStateManager } from "./effort-state.js";
 import type { ResourceGateSnapshot, ToolHealthSummary, ToolSurfaceUpdatedEvent } from "./rpc.js";
+import type { CampaignContinuityStatus, FallbackStatus, SessionUsageSnapshot } from "./rpc-telemetry.js";
 import type { ToolSurfaceManager } from "./tool-surfaces.js";
 import type { ModelInfoLike } from "./variants.js";
 type HostContext = Plugin.Context;
@@ -21,6 +22,9 @@ export interface ServerHandlerOptions {
     emitToolSurfaceUpdated?: (data: ToolSurfaceUpdatedEvent) => Promise<void>;
     onRegisterToolHealthInvalidator?: (invalidate: () => void) => void;
     getResourceGateSnapshot?: () => ResourceGateSnapshot;
+    getSessionUsage?: (sessionID: string) => SessionUsageSnapshot | undefined;
+    getFallbackStatus?: (sessionID: string) => FallbackStatus | undefined;
+    getContinuitySnapshot?: (sessionID: string) => Promise<CampaignContinuityStatus | undefined>;
     /** Plugin lifecycle; aborts in-flight asset scans on disposal. */
     signal?: AbortSignal;
 }
@@ -70,6 +74,9 @@ export declare function createServerHandlers(options: ServerHandlerOptions): {
         creativeLabDecision?: import("./rpc-creative-lab.js").CreativeLabDecision | undefined;
         creativeLabMeetings?: import("./rpc-creative-lab.js").CreativeLabMeeting[] | undefined;
         resourceGate?: ResourceGateSnapshot | undefined;
+        usage?: import("./worker-watchdog.js").SessionUsage | undefined;
+        fallback?: FallbackStatus | undefined;
+        continuity?: CampaignContinuityStatus | undefined;
     }>;
     setEffort: (input: unknown) => Promise<{
         effortMode: import("./config.js").EffortMode;

@@ -4,10 +4,16 @@ import { classifyFailure } from "../failure-classifier.js";
 import { dispatchChildEvent } from "./dispatch.js";
 import { recoveryKey } from "./recovery.js";
 import { kickRootResolution, queuePendingLookupEvent, rememberMeta, resolveRootChainSync, scheduleMissingLookup, } from "./sessions.js";
-import { maybePublishDetail, retireFallbackDetail } from "./telemetry.js";
+import { toolCallIdOf } from "./payload.js";
+import { bindChildByCall, maybePublishDetail, retireFallbackDetail } from "./telemetry.js";
 import { createState, finishWorker, resetTurn } from "./turns.js";
 import { TERMINAL_EXECUTION_EVENTS } from "./types.js";
+import { isUsageEvent } from "./usage-telemetry.js";
 import { isRecord, nonEmpty } from "./util.js";
+function eventTime(event, fallback) {
+    const created = typeof event.created === "string" ? Date.parse(event.created) : event.created;
+    return typeof created === "number" && Number.isFinite(created) ? created : fallback;
+}
 function handleDeleted(rt, sessionID) {
     const state = rt.workers.get(sessionID);
     if (state) {
@@ -22,6 +28,8 @@ function handleDeleted(rt, sessionID) {
     rt.lookupFailedAt.delete(sessionID);
     rt.pendingLookupEvents.delete(sessionID);
     rt.resourceWaiting.delete(sessionID);
+    rt.childCallBindings.delete(sessionID);
+    rt.usage.forget(sessionID);
     const meta = rt.sessionMeta.get(sessionID) ?? { child: false };
     meta.ended = true;
     meta.deleted = true;
@@ -30,8 +38,11 @@ function handleDeleted(rt, sessionID) {
 function handleCreated(rt, sessionID, data, now) {
     const parentID = nonEmpty(data.parentID) ?? nonEmpty(data.parentId);
     const agent = nonEmpty(data.agent) ?? nonEmpty(data.agentID);
+    const title = nonEmpty(data.title);
     const existing = rt.workers.get(sessionID);
     if (existing) {
+        if (title)
+            existing.title = title;
         if (agent && (!existing.agent || existing.agent === "subagent")) {
             existing.agent = agent;
         }
@@ -57,6 +68,8 @@ function handleCreated(rt, sessionID, data, now) {
     const modelID = nonEmpty(model?.id) ?? nonEmpty(model?.modelID);
     if (providerID && modelID)
         state.model = bareModelKey(`${providerID}/${modelID}`);
+    if (title)
+        state.title = title;
     rememberMeta(rt, sessionID, { child: true, parentID, agent: state.agent, ended: false });
     state.birth = rt.recovery.stamp();
     rt.workers.set(sessionID, state);
@@ -89,6 +102,18 @@ export function ingestEvent(rt, event) {
     }
     if (rt.sessionMeta.get(sessionID)?.deleted)
         return;
+    if (isUsageEvent(type)) {
+        rt.usage.ingest(type, sessionID, data, eventTime(event, now));
+        // Only step boundaries concern supervision; the rest must not queue lookups.
+        if (type !== "session.step.started" && type !== "session.step.ended")
+            return;
+    }
+    if (type === "session.tool.progress" && isRecord(data.metadata)) {
+        const callID = toolCallIdOf(data);
+        const child = nonEmpty(data.metadata.sessionID);
+        if (callID && child)
+            bindChildByCall(rt, sessionID, callID, child);
+    }
     if (type === "session.created") {
         handleCreated(rt, sessionID, data, now);
         return;

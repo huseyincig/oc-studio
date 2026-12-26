@@ -5,7 +5,7 @@ export const trackers = new WeakMap();
 export function trackerFor(state) {
     let tracker = trackers.get(state);
     if (!tracker) {
-        tracker = { byCall: new Map(), bySession: new Map(), finished: new Map() };
+        tracker = { byCall: new Map(), ambiguous: new Set(), bySession: new Map(), finished: new Map() };
         trackers.set(state, tracker);
     }
     return tracker;
@@ -83,6 +83,92 @@ export function createWorkerKey(agent, childSessionID, callID) {
     const call = typeof callID === "string" ? callID.trim() : "";
     const unique = [child, call].filter((part) => part.length > 0).join(":") || randomUUID();
     return `${agent}:${unique}`;
+}
+/** Records a new worker's call. A reused call ID never replaces the earlier entry. */
+export function registerWorker(tracker, entry, callID) {
+    const list = tracker.bySession.get(entry.sessionID) ?? [];
+    const base = entry.workerKey;
+    for (let n = 2; list.some((item) => item.workerKey === entry.workerKey); n += 1)
+        entry.workerKey = `${base}#${n}`;
+    if (callID) {
+        const callKey = `${entry.sessionID}:${callID}`;
+        entry.callKey = callKey;
+        if (tracker.byCall.has(callKey) || list.some((item) => item.callKey === callKey))
+            tracker.ambiguous.add(callKey);
+        else
+            tracker.byCall.set(callKey, entry);
+    }
+    list.push(entry);
+    tracker.bySession.set(entry.sessionID, list);
+}
+/** Forgets the call keys of one session that no remaining worker uses. */
+export function pruneCalls(tracker, sessionID) {
+    const list = tracker.bySession.get(sessionID) ?? [];
+    for (const [key, entry] of tracker.byCall) {
+        if (entry.sessionID === sessionID && !list.includes(entry))
+            tracker.byCall.delete(key);
+    }
+    for (const key of tracker.ambiguous) {
+        if (key.startsWith(`${sessionID}:`) && !list.some((item) => item.callKey === key))
+            tracker.ambiguous.delete(key);
+    }
+}
+/** The one candidate, told apart by its task if need be; never a guess by list order. */
+export function soleWorker(candidates, input) {
+    if (candidates.length <= 1)
+        return candidates[0];
+    const summary = taskSummaryOf(input);
+    const same = summary ? candidates.filter((item) => item.taskSummary === summary) : [];
+    return same.length === 1 ? same[0] : undefined;
+}
+/** The worker a background launch belongs to; one bound to another child is never taken over. */
+export function attachTargetOf(tracker, event, childSessionID) {
+    const callID = callIDOf(event);
+    const callKey = callID ? `${event.sessionID}:${callID}` : undefined;
+    const free = (item) => !item.childSessionID || item.childSessionID === childSessionID;
+    if (callKey && !tracker.ambiguous.has(callKey)) {
+        const exact = tracker.byCall.get(callKey);
+        return exact && free(exact) ? exact : undefined;
+    }
+    const role = roleOf(event);
+    const candidates = (tracker.bySession.get(event.sessionID) ?? []).filter((item) => (callKey ? item.callKey === callKey : !item.background) && (!role || item.agent === role) && free(item));
+    const bound = candidates.filter((item) => item.childSessionID === childSessionID);
+    return soleWorker(bound.length ? bound : candidates, event.input);
+}
+/**
+ * Binds the child the host named for one delegation call. An entry already bound
+ * to another child is left alone, as Code Mode children share one call ID.
+ */
+export function bindChildToCall(effortState, parentSessionID, callID, childSessionID) {
+    const tracker = trackers.get(effortState);
+    const callKey = `${parentSessionID}:${callID}`;
+    if (tracker?.ambiguous.has(callKey))
+        return false;
+    const entry = tracker?.byCall.get(callKey);
+    if (!entry || (entry.childSessionID && entry.childSessionID !== childSessionID))
+        return false;
+    entry.childSessionID = childSessionID;
+    const detail = detailOf(effortState, entry);
+    const state = effortState;
+    if (detail && detail.childSessionID !== childSessionID) {
+        safeCall(() => state.upsertWorkerDetail?.(parentSessionID, { ...detail, childSessionID }));
+    }
+    return true;
+}
+/** Tracks a background child found still running after a reload, so its terminal event releases it. */
+export function adoptBackgroundWorker(effortState, sessionID, worker) {
+    const list = trackerFor(effortState).bySession.get(sessionID) ?? [];
+    if (list.some((entry) => entry.childSessionID === worker.childSessionID))
+        return;
+    list.push({ ...worker, sessionID, background: true });
+    trackerFor(effortState).bySession.set(sessionID, list);
+    const state = effortState;
+    const { workerKey, agent, childSessionID, startedAt, councilId } = worker;
+    safeCall(() => state.addWorker?.(sessionID, workerKey));
+    safeCall(() => state.upsertWorkerDetail?.(sessionID, {
+        id: workerKey, roleId: agent, label: agent, status: "running", childSessionID, startedAt,
+        ...(councilId ? { councilId } : {}),
+    }));
 }
 export function removeEntry(list, entry) {
     const index = list.indexOf(entry);

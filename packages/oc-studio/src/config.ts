@@ -10,8 +10,8 @@ import { applyProductionLanguages } from "./language-config.js";
 import { isSafePromptFile } from "./path-containment.js";
 import { normalizeSkillScope } from "./skill-scope.js";
 import type { SkillScopeConfig } from "./skill-scope.js";
-import { applyRuntimeSections } from "./runtime-config.js";
-import type { RuntimeConfig } from "./runtime-config.js";
+import { applyRuntimeSections, mergeClampedNumbers } from "./runtime-config.js";
+import type { FallbackConfig as RuntimeFallbackConfig, RuntimeConfig } from "./runtime-config.js";
 import { normalizeHardwareConfig } from "./hardware-config.js";
 import type { HardwareConfig } from "./hardware-config.js";
 import { DEFAULT_WATCHDOG_CONFIG, normalizeWatchdogConfig } from "./watchdog-config.js";
@@ -26,7 +26,14 @@ export { DEFAULT_WATCHDOG_CONFIG, resolveWatchdogConfig } from "./watchdog-confi
 export type { WatchdogConfig } from "./watchdog-config.js";
 export type { HardwareConfig, HardwareTier } from "./hardware-config.js";
 export { toolSurfaceOptions } from "./runtime-config.js";
-export type { FallbackConfig, QaConfig, ToolSurfacesConfig } from "./runtime-config.js";
+export type { QaConfig, ToolSurfacesConfig } from "./runtime-config.js";
+
+export interface FallbackConfig extends RuntimeFallbackConfig {
+  /** How long a quota-exhausted primary is avoided; 30 minutes when unset. */
+  quotaCooldownMs?: number;
+}
+
+const QUOTA_COOLDOWN_LIMITS = { quotaCooldownMs: [60_000, 86_400_000] } as const;
 
 /** Reasoning effort tiers understood by agency roles. */
 export type EffortTier = "low" | "balanced" | "deep";
@@ -77,6 +84,7 @@ export interface GlobalConfig extends RuntimeConfig {
   defaultEffort: EffortMode;
   directorId: string;
   assetDirs: string[];
+  fallback?: FallbackConfig;
   /** Optional shared brand library directory; resolved with `~` expansion on read. */
   sharedLibraryDir?: string;
   /** Optional Worker Watchdog supervision settings. */
@@ -329,6 +337,11 @@ function applyLayer(
       if (scope) config.global.skillScope = scope;
     }
     applyRuntimeSections(config.global, globalRaw, warnings, source);
+    if (isRecord(globalRaw.fallback)) {
+      const fallback: FallbackConfig = { ...config.global.fallback };
+      mergeClampedNumbers(globalRaw.fallback, fallback, QUOTA_COOLDOWN_LIMITS, "fallback", warnings);
+      config.global.fallback = fallback;
+    }
   }
   if (isRecord(raw.roles)) {
     for (const [roleId, rawRole] of Object.entries(raw.roles)) {

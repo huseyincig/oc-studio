@@ -385,14 +385,13 @@ describe("resource gate admission", () => {
     expect(env.gate.snapshot().heavy.active).toBe(0);
   });
 
-  it("keeps Code Mode leases through success and drops them on failure", async () => {
+  it.each(["succeeded", "failed"])("keeps Code Mode leases through a tool event, drops them when the execution %s", async (end) => {
     const env = setup(2);
     await env.start(shell("x", { codemode: true }));
     await env.start(shell("x", { codemode: true, command: "rembg i a b" }));
     await env.emit("session.tool.success", { sessionID: "s1", id: "x" });
-    await env.emit("session.execution.succeeded", { sessionID: "s1" });
     expect(env.gate.snapshot().heavy.active).toBe(2);
-    await env.emit("session.execution.failed", { sessionID: "s1" });
+    await env.emit(`session.execution.${end}`, { sessionID: "s1" });
     expect(env.gate.snapshot().heavy.active).toBe(0);
   });
 
@@ -428,26 +427,47 @@ describe("resource gate admission", () => {
     expect(env.gate.snapshot().heavy).toEqual({ active: 2, queued: MAX_QUEUED_JOBS, limit: 1 });
   });
 
-  it.each([
-    ["heavy", 15 * 60_000, 2 * 60 * 60_000, (id: string) => shell(id)],
-    ["krita", 5 * 60_000, 10 * 60_000, (id: string) => krita(id)],
-  ] as const)("fails open after the %s wait and expires stale leases", async (pool, waitMs, ttlMs, make) => {
+  it("fails open after the heavy wait and expires stale leases", async () => {
     const env = setup();
-    await env.start(make("a"));
-    await env.start(make("b"));
-    await vi.advanceTimersByTimeAsync(waitMs - 1);
+    await env.start(shell("a"));
+    await env.start(shell("b"));
+    await vi.advanceTimersByTimeAsync(15 * 60_000 - 1);
     expect(env.admitted).toEqual(["a"]);
     await vi.advanceTimersByTimeAsync(1);
     expect(env.admitted).toEqual(["a", "b"]);
-    expect(env.gate.snapshot()[pool].active).toBe(2);
-    await vi.advanceTimersByTimeAsync(ttlMs);
-    expect(env.gate.snapshot()[pool].active).toBe(0);
+    expect(env.gate.snapshot().heavy.active).toBe(2);
+    await vi.advanceTimersByTimeAsync(2 * 60 * 60_000);
+    expect(env.gate.snapshot().heavy.active).toBe(0);
     await vi.advanceTimersByTimeAsync(250);
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("fails open when the hardware probe fails", async () => {
-    const env = setup(1, {
+  it("refuses a Krita call that waited out an active operation instead of overlapping it", async () => {
+    const env = setup();
+    await env.start(krita("k1"));
+    const refused = expect(env.gate.wrapBefore(async () => undefined)(krita("k2", "s2"))).rejects.toThrow(
+      "[oc-studio] Krita bridge is busy with another operation; retry after the active Krita task finishes.",
+    );
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await refused;
+    expect(env.gate.snapshot().krita).toEqual({ active: 1, queued: 0, limit: 1 });
+    expect(env.waits).toEqual([["s2", true], ["s2", false]]);
+    await env.finish(krita("k1"));
+    await env.start(krita("k3"));
+    expect(env.admitted).toEqual(["k1", "k3"]);
+  });
+
+  it("refuses a Krita call at once when its queue is full", async () => {
+    const env = setup();
+    for (let index = 0; index <= MAX_QUEUED_JOBS; index += 1) await env.start(krita(`k${index}`));
+    await expect(env.gate.wrapBefore(async () => undefined)(krita("extra", "s2"))).rejects.toThrow("Krita bridge is busy");
+    expect(env.admitted).toEqual(["k0"]);
+    expect(env.gate.snapshot().krita).toEqual({ active: 1, queued: MAX_QUEUED_JOBS, limit: 1 });
+    expect(env.waits).toEqual([["s1", true]]);
+  });
+
+  it("runs heavy jobs one at a time when the hardware probe fails", async () => {
+    const env = setup(4, {
       hardware: {
         limits: async () => {
           throw new Error("probe");
@@ -456,8 +476,28 @@ describe("resource gate admission", () => {
     });
     await env.start(shell("a"));
     await env.start(shell("b"));
+    await env.start(shell("c"));
+    expect(env.admitted).toEqual(["a"]);
+    expect(env.gate.snapshot()).toMatchObject({ heavy: { active: 1, queued: 2, limit: 1 }, static: { limit: 1 } });
+    await env.finish(shell("a"));
     expect(env.admitted).toEqual(["a", "b"]);
-    expect(env.gate.snapshot().heavy).toEqual({ active: 2, queued: 0 });
+  });
+
+  it("keeps a known limit when a later probe fails", async () => {
+    let fail = false;
+    const env = setup(2, {
+      hardware: {
+        limits: async () => {
+          if (fail) throw new Error("probe");
+          return { maxHeavyConcurrentJobs: 2, maxParallelStaticJobs: 3 };
+        },
+      },
+    });
+    await env.start(shell("a"));
+    fail = true;
+    await env.start(shell("b"));
+    expect(env.admitted).toEqual(["a", "b"]);
+    expect(env.gate.snapshot().heavy.limit).toBe(2);
   });
 
   it("settles waiters without leases and clears timers on abort", async () => {
@@ -510,6 +550,63 @@ describe("resource gate admission", () => {
     await vi.advanceTimersByTimeAsync(250);
     expect(env.changes).toHaveLength(1);
     expect(env.gate.snapshot()).toMatchObject({ heavy: { limit: 2 }, static: { active: 1, limit: 3 } });
+  });
+});
+
+describe("resource gate and automation sessions", () => {
+  const automation = "ses_aut_1";
+
+  it("never queues or leases automation calls, and still runs the base hooks", async () => {
+    const env = setup();
+    await env.start(shell("a"));
+    await env.start(shell("auto", { sessionID: automation }));
+    await env.start(krita("kauto", automation));
+    expect(env.admitted).toEqual(["a", "auto", "kauto"]);
+    expect(env.gate.snapshot()).toMatchObject({ heavy: { active: 1, queued: 0 }, krita: { active: 0, queued: 0 } });
+    const seen: string[] = [];
+    await env.gate.wrapBefore(async () => void seen.push("before"))(shell("x", { sessionID: automation }));
+    await env.gate.wrapAfter(async () => void seen.push("after"))({ ...shell("x", { sessionID: automation }) });
+    expect(seen).toEqual(["before", "after"]);
+  });
+
+  it("ignores automation job events", async () => {
+    const env = setup();
+    await env.start(shell("a"));
+    await env.finish(shell("a"), background("sh_1"));
+    await env.emit("experimental.job.updated", {
+      info: { kind: "shell", sessionID: automation, shellID: "sh_1", command: HEAVY, status: "completed" },
+    });
+    expect(env.gate.snapshot().heavy.active).toBe(1);
+  });
+});
+
+describe("resource gate idle reconciliation", () => {
+  it("releases only this session's background shells that are no longer running", async () => {
+    const env = setup(3);
+    await env.start(shell("a"));
+    await env.finish(shell("a"), background("sh_a"));
+    await env.start(shell("b"));
+    await env.finish(shell("b"), background("sh_b"));
+    await env.start(shell("c", { sessionID: "s2" }));
+    await env.finish(shell("c", { sessionID: "s2" }), background("sh_c"));
+    await env.start(shell("d"));
+    expect(env.gate.reconcileIdle("s1", [{ kind: "shell", shellID: "sh_b" }, { kind: "subagent" }])).toBe(1);
+    await settle();
+    expect(env.admitted).toEqual(["a", "b", "c", "d"]);
+    expect(env.gate.snapshot().heavy).toMatchObject({ active: 3, queued: 0 });
+    // "d" is still in the foreground, so only "b" is left to release.
+    expect(env.gate.reconcileIdle("s1", [])).toBe(1);
+    expect(env.gate.reconcileIdle("s1", [])).toBe(0);
+    expect(env.gate.snapshot().heavy.active).toBe(2);
+  });
+
+  it("keeps a background lease without a shell ID while any shell is still listed", async () => {
+    const env = setup();
+    await env.start(shell("a"));
+    await env.finish(shell("a"), { result: { metadata: { status: "running" } } });
+    expect(env.gate.reconcileIdle("s1", [{ kind: "shell", shellID: "sh_unknown" }])).toBe(0);
+    expect(env.gate.reconcileIdle("s1", [{ kind: "codemode" }])).toBe(1);
+    expect(env.gate.snapshot().heavy.active).toBe(0);
   });
 });
 

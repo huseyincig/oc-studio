@@ -4,14 +4,21 @@ import type { ChildReuseState } from "./session-reuse-fitness.js";
 import { clearWarning } from "./watchdog/escalation.js";
 import { ingestEvent } from "./watchdog/ingest.js";
 import { RecoveryLedger } from "./watchdog/recovery.js";
+import type { RecoveryStamps } from "./watchdog/recovery.js";
 import { retireFallbackDetail } from "./watchdog/telemetry.js";
 import { runLivenessCheck } from "./watchdog/tick.js";
 import type {
+  ChildCallBinding,
   SessionMeta,
   WatchdogRuntime,
   WatchdogState,
   WorkerWatchdogOptions,
 } from "./watchdog/types.js";
+import { UsageTelemetry } from "./watchdog/usage-telemetry.js";
+import type { SessionUsage } from "./watchdog/usage-telemetry.js";
+
+export type { RecoveryStamps } from "./watchdog/recovery.js";
+export type { SessionUsage } from "./watchdog/usage-telemetry.js";
 
 export {
   WATCHDOG_LOOKUP_RETRY_MS,
@@ -20,6 +27,8 @@ export {
   WORKER_DETAIL_EMIT_INTERVAL_MS,
 } from "./watchdog/types.js";
 export type {
+  WorkerCompletionInfo,
+  WorkerInterruptionInfo,
   WatchdogHealth,
   WatchdogPhase,
   WorkerRecoveryInstruction,
@@ -47,6 +56,9 @@ export class WorkerWatchdog {
   private readonly sessionMeta = new Map<string, SessionMeta>();
   private readonly recovery: RecoveryLedger;
   private readonly interruptedChildren = new Set<string>();
+  private readonly usage = new UsageTelemetry();
+  private readonly childCallBindings = new Map<string, ChildCallBinding>();
+  private readonly preserveRecoveryEntries: boolean;
   private readonly resourceWaiting = new Set<string>();
   private readonly lookupInFlight = new Set<string>();
   private readonly lookupFailedAt = new Map<string, number>();
@@ -64,6 +76,7 @@ export class WorkerWatchdog {
     this.currentConfig = resolveWatchdogConfig(this.configSource);
     this.now = typeof options.now === "function" ? options.now : Date.now;
     this.signal = options.signal;
+    this.preserveRecoveryEntries = options.preserveRecoveryEntries === true;
     this.recovery = new RecoveryLedger(() => options.ctx.session?.instructions?.entry);
     this.runtime = this.createRuntime(options);
 
@@ -100,6 +113,11 @@ export class WorkerWatchdog {
       workers: this.workers,
       sessionMeta: this.sessionMeta,
       recovery: this.recovery,
+      usage: this.usage,
+      childCallBindings: this.childCallBindings,
+      onChildBoundByCall: options.onChildBoundByCall,
+      onWorkerCompleted: options.onWorkerCompleted,
+      onWorkerInterrupted: options.onWorkerInterrupted,
       interruptedChildren: this.interruptedChildren,
       resourceWaiting: this.resourceWaiting,
       lookupInFlight: this.lookupInFlight,
@@ -182,10 +200,14 @@ export class WorkerWatchdog {
   }
 
   /** Stops the periodic timer and releases all in-memory state. Idempotent. */
-  dispose(): void {
+  dispose(options?: { preserveEntries?: boolean }): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.recovery.dispose();
+    this.recovery.dispose({
+      preserveEntries: options?.preserveEntries ?? this.preserveRecoveryEntries,
+    });
+    this.usage.clear();
+    this.childCallBindings.clear();
     if (this.timer) {
       clearInterval(this.timer);
     }
@@ -215,6 +237,24 @@ export class WorkerWatchdog {
       // The watchdog is best-effort supervision; malformed events are ignored.
     }
     return Promise.resolve();
+  }
+
+  /** Token, cost and latency figures of any session, root or child. */
+  getSessionUsage(sessionID: string): SessionUsage | undefined {
+    return this.usage.get(sessionID);
+  }
+
+  getWorkerUsage(childSessionID: string): SessionUsage | undefined {
+    return this.usage.get(childSessionID);
+  }
+
+  /** Call before `dispose`, which forgets the stamps. */
+  snapshotRecovery(): RecoveryStamps {
+    return this.recovery.snapshotStamps();
+  }
+
+  hydrateRecovery(stamps: unknown): void {
+    this.recovery.hydrateStamps(stamps);
   }
 
   /** True while a supervised child session is still executing. */

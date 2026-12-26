@@ -18,6 +18,9 @@ export const MAX_LOOKUP_QUEUE = 32;
 export const MAX_INTERRUPTED_TOMBSTONES = 200;
 export const LOOP_SCAN_MIN_CHARS = 256;
 export const LOOP_SCAN_INTERVAL_MS = 2_000;
+export const RETRY_GRACE_MAX_MS = 5 * 60_000;
+export const MAX_PRODUCED_FILES = 16;
+export const MAX_CHILD_CALL_BINDINGS = 1_000;
 export const TERMINAL_EXECUTION_EVENTS = new Set([
     "session.execution.succeeded",
     "session.execution.failed",

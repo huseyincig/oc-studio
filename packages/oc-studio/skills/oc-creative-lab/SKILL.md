@@ -98,6 +98,11 @@ seat labels/lenses/bare models, distinct-model count, and collapsed echo count. 
 visual mockups, name alternatives with matching clean stems (`concept-a.*`, `concept-b.*`) so
 they pair for comparison.
 
+**Karşı Görüş / Riskler (Dissent & Risks):** every synthesis carries this explicit block: the
+strongest case against the recommendation, the assumption that would break it, and open risks.
+Quote the critique's falsification as stated; never smooth it into consensus. If there was no
+dissent or no critique round, say so instead of leaving the block out.
+
 **Council ID:** each seat result from `oc_delegate` ends with `Council ID: council-...`. Stamp
 `<!-- oc-council: <councilId> -->` on line 1 of `concepts.md`, so Creative Lab ties the document to
 this council and never to another session's. Copy the returned ID exactly; never invent one.

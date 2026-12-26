@@ -201,6 +201,9 @@ export function createServerHandlers(options) {
         });
         // Meetings refer to history rows by id, so the stored rows they use are returned too.
         const meetingSeatIds = new Set(creativeLabMeetings.flatMap((meeting) => meeting.seatIds));
+        const usage = options.getSessionUsage?.(sessionID);
+        const fallback = options.getFallbackStatus?.(sessionID);
+        const continuity = await options.getContinuitySnapshot?.(sessionID).catch(() => undefined);
         return {
             effortMode,
             ...(variant ? { resolvedDirectorVariant: variant } : {}),
@@ -229,6 +232,9 @@ export function createServerHandlers(options) {
             ...(creativeLabDecision ? { creativeLabDecision } : {}),
             ...(creativeLabMeetings.length > 0 ? { creativeLabMeetings } : {}),
             ...(options.getResourceGateSnapshot ? { resourceGate: options.getResourceGateSnapshot() } : {}),
+            ...(usage ? { usage } : {}),
+            ...(fallback ? { fallback } : {}),
+            ...(continuity ? { continuity } : {}),
         };
     };
     const setEffort = async (input) => {

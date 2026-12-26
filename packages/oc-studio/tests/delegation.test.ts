@@ -123,6 +123,44 @@ describe("registerDelegationTool", () => {
   });
 });
 
+describe("calls that share one call ID", () => {
+  it("keeps both workers and never hands one child to the other", async () => {
+    const effortState = new EffortStateManager();
+    const options = { ctx: makeCtx(), config: makeConfig(), effortState, getModelCatalog: async () => [modelWith(FULL_VARIANTS)] };
+    const before = createBeforeExecuteHook(options);
+    const after = createAfterExecuteHook(options);
+    const call = async (description: string) => {
+      const event = { ...delegateEvent({ description }), callID: "dup" };
+      await before(event);
+      return event;
+    };
+    const first = await call("first");
+    const second = await call("second");
+    expect(new Set(effortState.getActiveWorkers("s1")).size).toBe(2);
+    const launched = (event: BeforeExecuteEventLike, sessionID: string) =>
+      after({ ...event, status: "completed", result: { status: "running", sessionID } });
+    await launched(second, "child-2");
+    await launched(first, "child-1");
+    const byTask = () => Object.fromEntries(
+      effortState.getWorkerDetails("s1").map((item) => [item.taskSummary, item.childSessionID]));
+    expect(byTask()).toEqual({ first: "child-1", second: "child-2" });
+    // A third child may not take over a bound worker.
+    await launched(first, "child-3");
+    expect(byTask()).toEqual({ first: "child-1", second: "child-2" });
+  });
+
+  it("releases nothing when the shared ID cannot be told apart", async () => {
+    const effortState = new EffortStateManager();
+    const options = { ctx: makeCtx(), config: makeConfig(), effortState, getModelCatalog: async () => [] };
+    const before = createBeforeExecuteHook(options);
+    const after = createAfterExecuteHook(options);
+    const events = [delegateEvent({}), delegateEvent({})].map((event) => ({ ...event, callID: "dup" }));
+    for (const event of events) await before(event);
+    await after({ ...events[1]!, status: "completed", result: {} });
+    expect(effortState.getActiveWorkers("s1")).toHaveLength(2);
+  });
+});
+
 describe("oc_delegate rewrite in execute.before", () => {
   it("rewrites low, balanced, and deep to catalog-verified subagent variants", async () => {
     const cases: Array<[string, string]> = [["low", "openai/gpt-test#low"], ["balanced", "openai/gpt-test#medium"], ["deep", "openai/gpt-test#xhigh"]];
@@ -668,6 +706,7 @@ describe("plugin setup and dispose lifecycle", () => {
       "tool:execute.after",
       "session:retry",
       "session:experimental.model.resolve",
+      "session:experimental.idle",
     ]);
     expect(host.rpcId).toBe("oc-studio");
     expect(Object.keys(host.rpcHandlers ?? {}).sort()).toEqual([
@@ -683,12 +722,12 @@ describe("plugin setup and dispose lifecycle", () => {
 
     if (typeof cleanup !== "function") throw new Error("setup must return a cleanup function");
     await cleanup();
-    expect(host.disposed).toEqual(["rpc.register", "session.hook:experimental.model.resolve", "session.hook:retry", "tool.hook:execute.after", "tool.hook:execute.before", "session.hook:context", "command.transform", "tool.transform", "skill.transform", "agent.transform"]);
+    expect(host.disposed).toEqual(["rpc.register", "session.hook:experimental.idle", "session.hook:experimental.model.resolve", "session.hook:retry", "tool.hook:execute.after", "tool.hook:execute.before", "session.hook:context", "command.transform", "tool.transform", "skill.transform", "agent.transform"]);
   });
 
   it("rolls back partial registrations in reverse order when setup fails", async () => {
     const host = makeHostMock({ failRpc: true });
     await expect(plugin.setup(host.ctx)).rejects.toThrow("rpc boom");
-    expect(host.disposed).toEqual(["session.hook:experimental.model.resolve", "session.hook:retry", "tool.hook:execute.after", "tool.hook:execute.before", "session.hook:context", "command.transform", "tool.transform", "skill.transform", "agent.transform"]);
+    expect(host.disposed).toEqual(["session.hook:experimental.idle", "session.hook:experimental.model.resolve", "session.hook:retry", "tool.hook:execute.after", "tool.hook:execute.before", "session.hook:context", "command.transform", "tool.transform", "skill.transform", "agent.transform"]);
   });
 });

@@ -11,6 +11,12 @@ export interface WatchdogConfig {
   maxInterruptAttempts: number;
   /** Cap on A-B repeats before an alternating cycle counts; `maxIdenticalToolCalls` applies below it. */
   maxAlternationRepeats: number;
+  /** Watchdog steers allowed per worker turn. */
+  maxSteersPerTurn: number;
+  /** Consecutive same-input tool calls before a soft reminder. */
+  maxIdenticalToolInputCalls: number;
+  /** Reasoning without any output before a soft reminder; high so deep reasoning is left alone. */
+  deadStreamMinReasoningChars: number;
 }
 
 /** Validated Worker Watchdog defaults. */
@@ -24,6 +30,9 @@ export const DEFAULT_WATCHDOG_CONFIG: Readonly<WatchdogConfig> = Object.freeze({
   maxRepeatedClauses: 4,
   maxInterruptAttempts: 2,
   maxAlternationRepeats: 5,
+  maxSteersPerTurn: 4,
+  maxIdenticalToolInputCalls: 4,
+  deadStreamMinReasoningChars: 60_000,
 });
 
 interface WatchdogNumericLimit {
@@ -44,6 +53,9 @@ const WATCHDOG_NUMERIC_LIMITS: Record<
   maxRepeatedClauses: { min: 2, max: 20, integer: true },
   maxInterruptAttempts: { min: 1, max: 5, integer: true },
   maxAlternationRepeats: { min: 2, max: 10, integer: true },
+  maxSteersPerTurn: { min: 1, max: 20, integer: true },
+  maxIdenticalToolInputCalls: { min: 2, max: 20, integer: true },
+  deadStreamMinReasoningChars: { min: 10_000, max: 1_000_000, integer: true },
 };
 
 /** Merges one raw watchdog layer onto `base`, warning about invalid values. */

@@ -58,6 +58,24 @@ function redactEmbeddedPaths(text, rawPaths, roots) {
   return out.replace(/https?:\/\/(?:[^/?#\s]*@)?(?:localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\])(?::\d+)?[^\s]*/gi, "[redacted]");
 }
 
+/**
+ * Free text with no known path fields: workspace paths become relative, any
+ * other local path is removed.
+ * @param {string} text @param {any[]} roots @returns {string}
+ */
+function redactFreeText(text, roots) {
+  return redactEmbeddedPaths(text, [], roots)
+    .replace(/(^|[\s"'`(=\[{<,:])(?:file:|~[/\\]|[A-Za-z]:[\\/]|\\\\|\/(?![/\s]))[^\s"'`)\]}>,;]*/g, "$1[redacted]");
+}
+
+/** @param {any} fallback @param {any[]} roots */
+function redactReasons(fallback, roots) {
+  if (!fallback || typeof fallback !== "object") return;
+  [fallback].concat(Array.isArray(fallback.coolingModels) ? fallback.coolingModels : []).forEach(function (/** @type {any} */ row) {
+    if (row && typeof row.reason === "string") row.reason = redactFreeText(row.reason, roots);
+  });
+}
+
 /** @param {any} state @returns {any} */
 function redactSnapshot(state) {
   var out = clonePlain(state);
@@ -67,8 +85,18 @@ function redactSnapshot(state) {
   delete out.toolEmbedMeta; delete out.embedUrl;
   ["workerDetails", "workerHistory"].forEach(function (key) {
     if (!Array.isArray(out[key])) return;
-    out[key].forEach(function (/** @type {any} */ worker) { if (worker && typeof worker === "object") { delete worker.taskSummary; delete worker.task; } });
+    out[key].forEach(function (/** @type {any} */ worker) {
+      if (worker && typeof worker === "object") { delete worker.taskSummary; delete worker.task; delete worker.resultExcerpt; delete worker.stallReason; }
+    });
   });
+  var continuity = out.continuity;
+  if (continuity && typeof continuity === "object") {
+    redactFields(continuity, ["activeProject"], roots);
+    var failure = continuity.directorFailure;
+    if (failure && typeof failure.summary === "string") failure.summary = redactFreeText(failure.summary, roots);
+    redactReasons(continuity.fallbackState, roots);
+  }
+  redactReasons(out.fallback, roots);
   if (Array.isArray(out.assets)) out.assets.forEach(function (/** @type {any} */ asset) { stripAbsolutePaths(asset, new Set()); });
   if (Array.isArray(out.toolSurfaces)) out.toolSurfaces.forEach(function (/** @type {any} */ surface) { if (surface && typeof surface === "object") { delete surface.projectDir; delete surface.url; delete surface.embedUrl; } });
   redactFields(out, ["previewPath", "selectedAssetPath", "compareA", "compareB", "videoSrc", "audioPath"], roots);

@@ -14,6 +14,7 @@ import { normalizeMcpEntries } from "./doctor/doctor-probes-env.js";
 import type { EffortStateManager } from "./effort-state.js";
 import { ASSET_FILTER_VALUES, PREVIEW_MODE_VALUES } from "./rpc.js";
 import type { ResourceGateSnapshot, ToolHealthSummary, ToolSurfaceUpdatedEvent } from "./rpc.js";
+import type { CampaignContinuityStatus, FallbackStatus, SessionUsageSnapshot } from "./rpc-telemetry.js";
 import { isHttpUrl, resolveRootSessionId, resolveSessionWorkspaceRoot } from "./session-workspace.js";
 import { resolveDirectorVariant, roleSummaries } from "./server-state.js";
 import { createToolSurfaceManager } from "./tool-surfaces.js";
@@ -40,6 +41,9 @@ export interface ServerHandlerOptions {
   emitToolSurfaceUpdated?: (data: ToolSurfaceUpdatedEvent) => Promise<void>;
   onRegisterToolHealthInvalidator?: (invalidate: () => void) => void;
   getResourceGateSnapshot?: () => ResourceGateSnapshot;
+  getSessionUsage?: (sessionID: string) => SessionUsageSnapshot | undefined;
+  getFallbackStatus?: (sessionID: string) => FallbackStatus | undefined;
+  getContinuitySnapshot?: (sessionID: string) => Promise<CampaignContinuityStatus | undefined>;
   /** Plugin lifecycle; aborts in-flight asset scans on disposal. */
   signal?: AbortSignal;
 }
@@ -220,6 +224,9 @@ export function createServerHandlers(options: ServerHandlerOptions) {
     });
     // Meetings refer to history rows by id, so the stored rows they use are returned too.
     const meetingSeatIds = new Set(creativeLabMeetings.flatMap((meeting) => meeting.seatIds));
+    const usage = options.getSessionUsage?.(sessionID);
+    const fallback = options.getFallbackStatus?.(sessionID);
+    const continuity = await options.getContinuitySnapshot?.(sessionID).catch(() => undefined);
     return {
       effortMode,
       ...(variant ? { resolvedDirectorVariant: variant } : {}),
@@ -248,6 +255,9 @@ export function createServerHandlers(options: ServerHandlerOptions) {
       ...(creativeLabDecision ? { creativeLabDecision } : {}),
       ...(creativeLabMeetings.length > 0 ? { creativeLabMeetings } : {}),
       ...(options.getResourceGateSnapshot ? { resourceGate: options.getResourceGateSnapshot() } : {}),
+      ...(usage ? { usage } : {}),
+      ...(fallback ? { fallback } : {}),
+      ...(continuity ? { continuity } : {}),
     };
   };
 

@@ -1,7 +1,7 @@
 import type { CreativeLabConfig } from "./creative-lab-config.js";
 import type { RoleFallback } from "./model-config.js";
 import type { SkillScopeConfig } from "./skill-scope.js";
-import type { RuntimeConfig } from "./runtime-config.js";
+import type { FallbackConfig as RuntimeFallbackConfig, RuntimeConfig } from "./runtime-config.js";
 import type { HardwareConfig } from "./hardware-config.js";
 import type { WatchdogConfig } from "./watchdog-config.js";
 export { getGlobalConfigPath, getProjectConfigPath } from "./config-paths.js";
@@ -13,7 +13,11 @@ export { DEFAULT_WATCHDOG_CONFIG, resolveWatchdogConfig } from "./watchdog-confi
 export type { WatchdogConfig } from "./watchdog-config.js";
 export type { HardwareConfig, HardwareTier } from "./hardware-config.js";
 export { toolSurfaceOptions } from "./runtime-config.js";
-export type { FallbackConfig, QaConfig, ToolSurfacesConfig } from "./runtime-config.js";
+export type { QaConfig, ToolSurfacesConfig } from "./runtime-config.js";
+export interface FallbackConfig extends RuntimeFallbackConfig {
+    /** How long a quota-exhausted primary is avoided; 30 minutes when unset. */
+    quotaCooldownMs?: number;
+}
 /** Reasoning effort tiers understood by agency roles. */
 export type EffortTier = "low" | "balanced" | "deep";
 /** Session effort mode: automatic calibration or a fixed tier. */
@@ -56,6 +60,7 @@ export interface GlobalConfig extends RuntimeConfig {
     defaultEffort: EffortMode;
     directorId: string;
     assetDirs: string[];
+    fallback?: FallbackConfig;
     /** Optional shared brand library directory; resolved with `~` expansion on read. */
     sharedLibraryDir?: string;
     /** Optional Worker Watchdog supervision settings. */

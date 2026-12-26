@@ -11,7 +11,7 @@ import { registerBundledMedia } from "./bundled-media.js";
 import { createAfterExecuteHook, createBeforeExecuteHook, createContextHook } from "./delegation.js";
 import { createSeatModelSource } from "./seat-models.js";
 import { ModelCooldownStore, coolRolePrimary } from "./model-fallback.js";
-import { registerModelFallbackHooks } from "./model-fallback-hooks.js";
+import { createStudioRuntime } from "./studio-runtime-wiring.js";
 import { registerStudioTools } from "./tool-registration.js";
 import { watchSessionLifecycle } from "./lifecycle.js";
 import { registerCommands } from "./commands.js";
@@ -24,7 +24,6 @@ import { registerDoctorCommand } from "./doctor/doctor-command.js";
 import { createDoctorDeps } from "./doctor/doctor-types.js";
 import { createHardwareBudget } from "./hardware-budget.js";
 import { activeWorkerCount } from "./delegation-workers.js";
-import { createResourceGate } from "./resource-gate.js";
 import { RESOURCE_GATE_UPDATED_EVENT } from "./rpc-resource-gate.js";
 export { OcStudioRpc, OcStudioRpcId } from "./rpc.js";
 export { BUILT_IN_ROLES, DEFAULT_ASSET_DIRS, DEFAULT_CONFIG, DEFAULT_ROLES, DEFAULT_WATCHDOG_CONFIG, createDefaultConfig, getGlobalConfigPath, getProjectConfigPath, isEffortMode, isEffortTier, loadConfig, resolveWatchdogConfig, } from "./config.js";
@@ -98,7 +97,7 @@ export default Plugin.define({
         let streamDone;
         let toolSurfaces;
         let watchdog;
-        let gate;
+        let runtime;
         try {
             const workspaceDir = String(ctx.location.directory ?? process.cwd());
             const packageRoot = packageRootOf();
@@ -214,31 +213,30 @@ export default Plugin.define({
                     workspaceDir,
                 });
             }));
-            const onWorkerChange = (event) => emitAuxEvent("worker.updated", { ...event });
             const cooldowns = new ModelCooldownStore();
-            const hardware = createHardwareBudget({
-                deps: createDoctorDeps({ workspaceDir, packageRoot }), getConfig, signal: controller.signal,
+            const hardware = createHardwareBudget({ deps: createDoctorDeps({ workspaceDir, packageRoot }), getConfig, signal: controller.signal });
+            runtime = createStudioRuntime({
+                ctx, getConfig, effortState, storage: storageAdapter, workspaceDir, cooldowns, hardware, getModelCatalog,
+                signal: controller.signal, emitState, emitWorker: (event) => emitAuxEvent("worker.updated", { ...event }),
+                getStaticActive: () => activeWorkerCount(effortState, "art-director"),
+                onGateChange: () => void emitAuxEvent(RESOURCE_GATE_UPDATED_EVENT, { sessionID: "" }),
             });
+            const onWorkerChange = runtime.onWorkerChange;
             const delegationOptions = {
-                ctx, config, getConfig, effortState, getModelCatalog, cooldowns, hardware,
-                onWorkerChange,
+                ctx, config, getConfig, effortState, getModelCatalog, cooldowns, hardware, onWorkerChange,
                 getChildReuseState: (id) => watchdog?.getChildReuseState(id),
                 getCouncilModels: seats.councilModels,
             };
             handles.push(await ctx.session.hook("context", hardware.withDirectorHint(createContextHook(getConfig))));
-            gate = createResourceGate({ hardware, signal: controller.signal, getStaticActive: () => activeWorkerCount(effortState, "art-director"),
-                onWaitChange: (sessionID, waiting) => watchdog?.setResourceWait(sessionID, waiting),
-                onChange: () => void emitAuxEvent(RESOURCE_GATE_UPDATED_EVENT, { sessionID: "" }),
-            });
-            handles.push(await ctx.tool.hook("execute.before", gate.wrapBefore(createBeforeExecuteHook(delegationOptions))));
-            handles.push(await ctx.tool.hook("execute.after", gate.wrapAfter(createAfterExecuteHook(delegationOptions))));
-            await registerModelFallbackHooks(ctx.session, delegationOptions, handles);
+            handles.push(await ctx.tool.hook("execute.before", runtime.wrapBefore(createBeforeExecuteHook(delegationOptions))));
+            handles.push(await ctx.tool.hook("execute.after", runtime.wrapAfter(createAfterExecuteHook(delegationOptions))));
+            await runtime.registerHooks(delegationOptions, handles);
             let invalidateToolHealth;
             const handlers = createServerHandlers({
                 ctx, config, loaded, getConfig, getLoaded: () => currentLoaded,
                 effortState, getModelCatalog, workspaceDir, emitState, emitPreview, toolSurfaces, signal: controller.signal,
                 onRegisterToolHealthInvalidator: (fn) => { invalidateToolHealth = fn; },
-                getResourceGateSnapshot: gate.snapshot,
+                ...runtime.handlerOptions,
             });
             const rpcRegistration = await ctx.rpc.register(OcStudioRpc, handlers);
             handles.push(rpcRegistration);
@@ -251,22 +249,24 @@ export default Plugin.define({
                 effortState, signal: controller.signal,
                 onWorkerChange,
                 emitState,
+                ...runtime.watchdogOptions,
             });
+            runtime.start(watchdog);
             streamDone = watchSessionLifecycle(ctx, {
                 signal: controller.signal,
                 effortState,
                 emitState,
                 watchdog,
                 onWorkerChange,
-                onEvent: gate.handleEvent, onReconnect: gate.onReconnect,
-                onMcpStatusChanged: () => { invalidateToolHealth?.(); return emitState(""); },
+                ...runtime.lifecycleOptions,
+                onMcpStatusChanged: () => { invalidateToolHealth?.(); void runtime?.refreshMcps(); return emitState(""); },
                 reconnect: true,
             });
         }
         catch (error) {
             controller.abort();
-            gate?.dispose();
             watchdog?.dispose();
+            await runtime?.dispose();
             if (streamDone)
                 await streamDone.catch(() => undefined);
             if (toolSurfaces)
@@ -275,9 +275,9 @@ export default Plugin.define({
             throw error;
         }
         return async () => {
+            watchdog?.dispose({ preserveEntries: true });
             controller.abort();
-            gate?.dispose();
-            watchdog?.dispose();
+            await runtime?.dispose();
             if (streamDone)
                 await streamDone.catch(() => undefined);
             if (toolSurfaces)

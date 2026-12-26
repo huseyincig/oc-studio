@@ -7,13 +7,14 @@ import { normalizeFallback, normalizeVariantsByEffort } from "./model-config.js"
 import { applyProductionLanguages } from "./language-config.js";
 import { isSafePromptFile } from "./path-containment.js";
 import { normalizeSkillScope } from "./skill-scope.js";
-import { applyRuntimeSections } from "./runtime-config.js";
+import { applyRuntimeSections, mergeClampedNumbers } from "./runtime-config.js";
 import { normalizeHardwareConfig } from "./hardware-config.js";
 import { DEFAULT_WATCHDOG_CONFIG, normalizeWatchdogConfig } from "./watchdog-config.js";
 export { getGlobalConfigPath, getProjectConfigPath } from "./config-paths.js";
 export { BUILT_IN_ROLES, DEFAULT_ROLES } from "./default-roles.js";
 export { DEFAULT_WATCHDOG_CONFIG, resolveWatchdogConfig } from "./watchdog-config.js";
 export { toolSurfaceOptions } from "./runtime-config.js";
+const QUOTA_COOLDOWN_LIMITS = { quotaCooldownMs: [60_000, 86_400_000] };
 /** Built-in asset directories searched for workspace media. */
 export const DEFAULT_ASSET_DIRS = [
     "assets",
@@ -189,6 +190,11 @@ function applyLayer(raw, config, warnings, source, promptRoots) {
                 config.global.skillScope = scope;
         }
         applyRuntimeSections(config.global, globalRaw, warnings, source);
+        if (isRecord(globalRaw.fallback)) {
+            const fallback = { ...config.global.fallback };
+            mergeClampedNumbers(globalRaw.fallback, fallback, QUOTA_COOLDOWN_LIMITS, "fallback", warnings);
+            config.global.fallback = fallback;
+        }
     }
     if (isRecord(raw.roles)) {
         for (const [roleId, rawRole] of Object.entries(raw.roles)) {

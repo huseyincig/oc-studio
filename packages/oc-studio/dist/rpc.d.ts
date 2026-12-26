@@ -1,11 +1,13 @@
 import type { WorkspaceProjectSummary } from "./client-workspace.js";
 import type { CreativeLabDecision, CreativeLabMeeting } from "./rpc-creative-lab.js";
 import type { ResourceGateSnapshot } from "./rpc-resource-gate.js";
+import type { CampaignContinuityStatus, FallbackStatus, SessionUsageSnapshot } from "./rpc-telemetry.js";
 import type { ActivityEntry, WorkerDetail } from "./worker-activity.js";
 import type { ToolSurfaceInfo } from "./rpc-tool-surfaces.js";
 export type { AssetsChangedEvent, LaunchToolSurfaceInput, LaunchToolSurfaceOutput, ListToolSurfacesInput, ListToolSurfacesOutput, ReadToolContextInput, ReadToolContextOutput, StopToolSurfaceInput, StopToolSurfaceOutput, ToolSurfaceId, ToolSurfaceInfo, ToolSurfaceStatus, ToolSurfaceUpdatedEvent, WorkerUpdatedEvent, } from "./rpc-tool-surfaces.js";
 export type { CreativeLabDecision, CreativeLabMeeting } from "./rpc-creative-lab.js";
 export type { ResourceGateSnapshot } from "./rpc-resource-gate.js";
+export type { CampaignContinuityStatus, FallbackStatus, SessionUsageSnapshot } from "./rpc-telemetry.js";
 /** Effort modes accepted over RPC. */
 export declare const EFFORT_MODE_VALUES: readonly ["auto", "low", "balanced", "deep"];
 /** Effort tiers accepted over RPC. */
@@ -69,6 +71,9 @@ export interface GetStateOutput {
     creativeLabDecision?: CreativeLabDecision;
     creativeLabMeetings?: CreativeLabMeeting[];
     resourceGate?: ResourceGateSnapshot;
+    usage?: SessionUsageSnapshot;
+    fallback?: FallbackStatus;
+    continuity?: CampaignContinuityStatus;
 }
 /** Input for the `setEffort` method. */
 export interface SetEffortInput {
@@ -553,6 +558,27 @@ export declare const OcStudioRpc: {
                                     readonly type: "string";
                                     readonly maxLength: 2000;
                                 };
+                                readonly inputTokens: {
+                                    readonly type: "number";
+                                };
+                                readonly outputTokens: {
+                                    readonly type: "number";
+                                };
+                                readonly reasoningTokens: {
+                                    readonly type: "number";
+                                };
+                                readonly cacheReadTokens: {
+                                    readonly type: "number";
+                                };
+                                readonly costUsd: {
+                                    readonly type: "number";
+                                };
+                                readonly ttftMs: {
+                                    readonly type: "number";
+                                };
+                                readonly tps: {
+                                    readonly type: "number";
+                                };
                             };
                             readonly required: readonly ["id", "roleId", "label", "status"];
                             readonly additionalProperties: false;
@@ -644,6 +670,27 @@ export declare const OcStudioRpc: {
                                 readonly resultExcerpt: {
                                     readonly type: "string";
                                     readonly maxLength: 2000;
+                                };
+                                readonly inputTokens: {
+                                    readonly type: "number";
+                                };
+                                readonly outputTokens: {
+                                    readonly type: "number";
+                                };
+                                readonly reasoningTokens: {
+                                    readonly type: "number";
+                                };
+                                readonly cacheReadTokens: {
+                                    readonly type: "number";
+                                };
+                                readonly costUsd: {
+                                    readonly type: "number";
+                                };
+                                readonly ttftMs: {
+                                    readonly type: "number";
+                                };
+                                readonly tps: {
+                                    readonly type: "number";
                                 };
                             };
                             readonly required: readonly ["id", "roleId", "label", "status"];
@@ -982,6 +1029,156 @@ export declare const OcStudioRpc: {
                             };
                         };
                         readonly required: readonly ["heavy", "krita", "static"];
+                        readonly additionalProperties: false;
+                    };
+                    readonly usage: {
+                        readonly type: "object";
+                        readonly properties: {
+                            readonly inputTokens: {
+                                readonly type: "number";
+                            };
+                            readonly outputTokens: {
+                                readonly type: "number";
+                            };
+                            readonly reasoningTokens: {
+                                readonly type: "number";
+                            };
+                            readonly cacheReadTokens: {
+                                readonly type: "number";
+                            };
+                            readonly cacheWriteTokens: {
+                                readonly type: "number";
+                            };
+                            readonly costUsd: {
+                                readonly type: "number";
+                            };
+                            readonly stepCount: {
+                                readonly type: "number";
+                            };
+                            readonly lastTtftMs: {
+                                readonly type: "number";
+                            };
+                            readonly avgTtftMs: {
+                                readonly type: "number";
+                            };
+                            readonly lastTps: {
+                                readonly type: "number";
+                            };
+                            readonly avgTps: {
+                                readonly type: "number";
+                            };
+                            readonly lastModel: {
+                                readonly type: "string";
+                            };
+                            readonly updatedAt: {
+                                readonly type: "number";
+                            };
+                        };
+                        readonly required: readonly ["inputTokens", "outputTokens", "reasoningTokens", "cacheReadTokens", "cacheWriteTokens", "costUsd", "stepCount", "updatedAt"];
+                        readonly additionalProperties: false;
+                    };
+                    readonly fallback: {
+                        readonly type: "object";
+                        readonly properties: {
+                            readonly active: {
+                                readonly type: "boolean";
+                            };
+                            readonly primaryModel: {
+                                readonly type: "string";
+                            };
+                            readonly activeModel: {
+                                readonly type: "string";
+                            };
+                            readonly reason: {
+                                readonly type: "string";
+                            };
+                            readonly untilMs: {
+                                readonly type: "number";
+                            };
+                            readonly coolingModels: {
+                                readonly type: "array";
+                                readonly items: {
+                                    readonly type: "object";
+                                    readonly properties: {
+                                        readonly model: {
+                                            readonly type: "string";
+                                        };
+                                        readonly untilMs: {
+                                            readonly type: "number";
+                                        };
+                                        readonly reason: {
+                                            readonly type: "string";
+                                        };
+                                    };
+                                    readonly required: readonly ["model", "untilMs"];
+                                    readonly additionalProperties: false;
+                                };
+                            };
+                        };
+                        readonly required: readonly ["active"];
+                        readonly additionalProperties: false;
+                    };
+                    readonly continuity: {
+                        readonly type: "object";
+                        readonly properties: {
+                            readonly activeProject: {
+                                readonly type: "string";
+                            };
+                            readonly councilId: {
+                                readonly type: "string";
+                            };
+                            readonly verifiedCount: {
+                                readonly type: "number";
+                            };
+                            readonly interruptedCount: {
+                                readonly type: "number";
+                            };
+                            readonly directorFailure: {
+                                readonly type: "object";
+                                readonly properties: {
+                                    readonly failureClass: {
+                                        readonly type: "string";
+                                    };
+                                    readonly summary: {
+                                        readonly type: "string";
+                                    };
+                                    readonly at: {
+                                        readonly type: "string";
+                                    };
+                                    readonly activeWorkerCount: {
+                                        readonly type: "number";
+                                    };
+                                };
+                                readonly required: readonly ["failureClass", "summary", "at", "activeWorkerCount"];
+                                readonly additionalProperties: false;
+                            };
+                            readonly fallbackState: {
+                                readonly type: "object";
+                                readonly properties: {
+                                    readonly active: {
+                                        readonly type: "boolean";
+                                    };
+                                    readonly primaryModel: {
+                                        readonly type: "string";
+                                    };
+                                    readonly activeModel: {
+                                        readonly type: "string";
+                                    };
+                                    readonly reason: {
+                                        readonly type: "string";
+                                    };
+                                    readonly untilMs: {
+                                        readonly type: "number";
+                                    };
+                                };
+                                readonly required: readonly ["active"];
+                                readonly additionalProperties: false;
+                            };
+                            readonly reconciledAt: {
+                                readonly type: "string";
+                            };
+                        };
+                        readonly required: readonly ["verifiedCount", "interruptedCount"];
                         readonly additionalProperties: false;
                     };
                 };

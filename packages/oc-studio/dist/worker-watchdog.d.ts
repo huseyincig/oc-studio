@@ -1,8 +1,12 @@
 import type { WatchdogConfig } from "./config.js";
 import type { ChildReuseState } from "./session-reuse-fitness.js";
+import type { RecoveryStamps } from "./watchdog/recovery.js";
 import type { WorkerWatchdogOptions } from "./watchdog/types.js";
+import type { SessionUsage } from "./watchdog/usage-telemetry.js";
+export type { RecoveryStamps } from "./watchdog/recovery.js";
+export type { SessionUsage } from "./watchdog/usage-telemetry.js";
 export { WATCHDOG_LOOKUP_RETRY_MS, WATCHDOG_LOOKUP_TIMEOUT_MS, WATCHDOG_RECOVERY_INSTRUCTION_KEY, WORKER_DETAIL_EMIT_INTERVAL_MS, } from "./watchdog/types.js";
-export type { WatchdogHealth, WatchdogPhase, WorkerRecoveryInstruction, WorkerWatchdogContextLike, WorkerWatchdogEffortStateLike, WorkerWatchdogInstructionsEntryLike, WorkerWatchdogOptions, WorkerWatchdogSessionLike, WorkerWatchdogUpdateEvent, } from "./watchdog/types.js";
+export type { WorkerCompletionInfo, WorkerInterruptionInfo, WatchdogHealth, WatchdogPhase, WorkerRecoveryInstruction, WorkerWatchdogContextLike, WorkerWatchdogEffortStateLike, WorkerWatchdogInstructionsEntryLike, WorkerWatchdogOptions, WorkerWatchdogSessionLike, WorkerWatchdogUpdateEvent, } from "./watchdog/types.js";
 /**
  * AOM-grade smart liveness and loop supervisor for delegated child sessions.
  * It only observes child sessions (never roots or `ses_aut_*` automations),
@@ -19,6 +23,9 @@ export declare class WorkerWatchdog {
     private readonly sessionMeta;
     private readonly recovery;
     private readonly interruptedChildren;
+    private readonly usage;
+    private readonly childCallBindings;
+    private readonly preserveRecoveryEntries;
     private readonly resourceWaiting;
     private readonly lookupInFlight;
     private readonly lookupFailedAt;
@@ -42,12 +49,20 @@ export declare class WorkerWatchdog {
     setResourceWait(sessionID: string, waiting: boolean): void;
     private restartQuietWindow;
     /** Stops the periodic timer and releases all in-memory state. Idempotent. */
-    dispose(): void;
+    dispose(options?: {
+        preserveEntries?: boolean;
+    }): void;
     /**
      * Synchronous-fast-path event ingestion. Never awaits host RPCs; missing
      * session lookups run asynchronously and are deduplicated per session.
      */
     handleEvent(event: unknown): Promise<void>;
+    /** Token, cost and latency figures of any session, root or child. */
+    getSessionUsage(sessionID: string): SessionUsage | undefined;
+    getWorkerUsage(childSessionID: string): SessionUsage | undefined;
+    /** Call before `dispose`, which forgets the stamps. */
+    snapshotRecovery(): RecoveryStamps;
+    hydrateRecovery(stamps: unknown): void;
     /** True while a supervised child session is still executing. */
     isChildActive(sessionID: string): boolean;
     /** What supervision knows about whether a child session is safe to resume. */

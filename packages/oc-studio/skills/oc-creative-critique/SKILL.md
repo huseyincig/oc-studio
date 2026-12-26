@@ -66,4 +66,11 @@ Return one critique per packet, in this shape:
 - Recommendation rationale: <lead or simpler alternative, and why it is non-dominated>
 - Valuable dissenting view: <minority position worth preserving, with its condition>
 - Unknowns: <unverified claims, assets, or platform constraints to resolve>
+
+#### Karşı Görüş / Riskler (Dissent & Risks)
+- <strongest case against the recommendation, its failing assumption, and open risks>
 ```
+
+Always keep the **Karşı Görüş / Riskler** block, even when you agree with the lead: it preserves
+falsification so synthesis cannot smooth it into consensus. If no credible objection exists, say
+what you tried to break and why it held.

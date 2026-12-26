@@ -8,6 +8,10 @@ const EMIT_DELAY_MS = 250;
 const WAIT_MS = { heavy: 15 * 60_000, krita: 5 * 60_000 } as const;
 const TTL_MS = { heavy: 2 * 60 * 60_000, krita: 10 * 60_000 } as const;
 const RECONNECT_GRACE_MS = 60_000;
+/** Assumed until a hardware probe succeeds: serial work is safe on any machine. */
+const SAFE_LIMIT = 1;
+const KRITA_BUSY =
+  "[oc-studio] Krita bridge is busy with another operation; retry after the active Krita task finishes.";
 
 export interface Lease {
   pool: ResourcePool;
@@ -118,10 +122,19 @@ export function createResourceSlots(options: ResourceSlotOptions) {
           pump("heavy");
         },
         () => {
-          if (!disposed && heavyLimit === undefined) [...queues.heavy].forEach(grant);
+          if (disposed) return;
+          if (heavyLimit === undefined) {
+            heavyLimit = SAFE_LIMIT;
+            staticLimit = SAFE_LIMIT;
+            changed();
+          }
+          pump("heavy");
         },
       );
   };
+
+  /** Krita takes one operation at a time, so an overdue waiter is refused rather than overlapped. */
+  const mustRefuse = (lease: Lease): boolean => lease.pool === "krita" && activeCount("krita") > 0;
 
   return {
     active,
@@ -130,12 +143,19 @@ export function createResourceSlots(options: ResourceSlotOptions) {
       if (disposed) return Promise.resolve();
       if (lease.pool === "heavy") refreshLimits();
       if (queues[lease.pool].length >= MAX_QUEUED_JOBS) {
+        if (mustRefuse(lease)) return Promise.reject(new Error(KRITA_BUSY));
         grant(lease);
         return Promise.resolve();
       }
-      return new Promise((resolve) => {
+      return new Promise((resolve, reject) => {
         lease.resume = resolve;
-        lease.timer = after(WAIT_MS[lease.pool], () => grant(lease));
+        lease.timer = after(WAIT_MS[lease.pool], () => {
+          if (!mustRefuse(lease)) return grant(lease);
+          delete lease.resume;
+          settle(lease);
+          changed();
+          reject(new Error(KRITA_BUSY));
+        });
         queues[lease.pool].push(lease);
         pump(lease.pool);
         if (queues[lease.pool].includes(lease)) {

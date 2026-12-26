@@ -1,7 +1,9 @@
 /**
- * Admission control for heavy shell jobs and the single Krita bridge. Every
- * failure path lets the call run: the gate delays work but never refuses it.
+ * Admission control for heavy shell jobs and the single Krita bridge. Heavy
+ * work is only ever delayed; a Krita call is refused, retryably, rather than
+ * run on top of another one.
  */
+import { isAutomationSessionID } from "./automation-session.js";
 import type { AfterExecuteEventLike, AfterExecuteHook, BeforeExecuteEventLike, BeforeExecuteHook } from "./delegation-types.js";
 import { classifyToolCall, shellCommandOf } from "./resource-gate-classify.js";
 import { createResourceSlots } from "./resource-gate-slots.js";
@@ -20,6 +22,8 @@ export interface ResourceGate {
   wrapBefore(baseHook: BeforeExecuteHook): BeforeExecuteHook;
   wrapAfter(baseHook: AfterExecuteHook): AfterExecuteHook;
   handleEvent(event: unknown): void;
+  /** Releases the idle session's background leases whose shell is gone; returns how many. */
+  reconcileIdle(sessionID: string, background: ReadonlyArray<{ kind?: string; shellID?: string }>): number;
   onReconnect(): void;
   snapshot(): ResourceGateSnapshot;
   dispose(): void;
@@ -57,7 +61,7 @@ export function createResourceGate(options: ResourceGateOptions): ResourceGate {
   };
 
   const handleJob = (info: unknown): void => {
-    if (!isRecord(info) || info.kind !== "shell") return;
+    if (!isRecord(info) || info.kind !== "shell" || isAutomationSessionID(info.sessionID)) return;
     const sessionID = text(info.sessionID);
     const shellID = text(info.shellID);
     const unbound = [...active].find(
@@ -78,6 +82,7 @@ export function createResourceGate(options: ResourceGateOptions): ResourceGate {
   const handleEvent = (event: unknown): void => {
     if (disposed || !isRecord(event) || !isRecord(event.data)) return;
     const { type, data } = event;
+    if (isAutomationSessionID(data.sessionID)) return;
     const sessionID = text(data.sessionID);
     const at = typeof event.created === "number" ? event.created : Number.POSITIVE_INFINITY;
     const own = (lease: Lease): boolean => lease.sessionID === sessionID && lease.requestedAt <= at;
@@ -92,7 +97,8 @@ export function createResourceGate(options: ResourceGateOptions): ResourceGate {
         return;
       }
       case "session.execution.succeeded":
-        releaseWhere((lease) => own(lease) && !lease.codemode && !lease.background);
+        // Code Mode calls cannot outlive a finished execution either.
+        releaseWhere((lease) => own(lease) && !lease.background);
         return;
       case "session.execution.failed":
       case "session.execution.interrupted":
@@ -139,6 +145,17 @@ export function createResourceGate(options: ResourceGateOptions): ResourceGate {
     if (lease.shellID && ended.has(lease.shellID)) release(lease);
   };
 
+  const reconcileIdle: ResourceGate["reconcileIdle"] = (sessionID, background) => {
+    if (disposed || isAutomationSessionID(sessionID)) return 0;
+    const shells = background.filter((job) => job.kind === "shell");
+    const running = new Set(shells.map((job) => job.shellID));
+    // A lease that never learned its shell ID may be any of the listed shells.
+    const gone = (lease: Lease): boolean => (lease.shellID ? !running.has(lease.shellID) : shells.length === 0);
+    const stale = [...active].filter((lease) => lease.background && lease.sessionID === sessionID && gone(lease));
+    stale.forEach(release);
+    return stale.length;
+  };
+
   const dispose = (): void => {
     if (disposed) return;
     disposed = true;
@@ -152,6 +169,7 @@ export function createResourceGate(options: ResourceGateOptions): ResourceGate {
   return {
     wrapBefore: (baseHook) => async (event: BeforeExecuteEventLike) => {
       await baseHook(event);
+      if (isAutomationSessionID(event.sessionID)) return;
       const pool = classifyToolCall(event);
       if (!pool) return;
       const command = shellCommandOf(event.input);
@@ -165,10 +183,11 @@ export function createResourceGate(options: ResourceGateOptions): ResourceGate {
       });
     },
     wrapAfter: (baseHook) => async (event) => {
-      completed(event);
+      if (!isAutomationSessionID(event.sessionID)) completed(event);
       await baseHook(event);
     },
     handleEvent,
+    reconcileIdle,
     onReconnect: slots.onReconnect,
     snapshot: slots.snapshot,
     dispose,

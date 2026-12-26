@@ -1,5 +1,6 @@
 import {
   MAX_FINISHED_CHILDREN,
+  attachTargetOf,
   callIDOf,
   childSessionIDOf,
   createWorkerKey,
@@ -7,9 +8,12 @@ import {
   normalizeReleaseOptions,
   normalizeTrackingOptions,
   notifyWorker,
+  pruneCalls,
+  registerWorker,
   removeEntry,
   roleOf,
   safeCall,
+  soleWorker,
   taskSummaryOf,
   trackerFor,
   trackers,
@@ -55,7 +59,7 @@ export function trackDelegatedWorker(
     ? childSessionID.trim()
     : undefined;
   const resolvedChildSessionID = explicitChild ?? childSessionIDOf(event);
-  const workerKey = createWorkerKey(agent, resolvedChildSessionID, callID);
+  let workerKey = createWorkerKey(agent, resolvedChildSessionID, callID);
   const state = effortState as DelegationWorkerStateLike;
   const startedAt = new Date().toISOString();
   let tracked = false;
@@ -87,15 +91,14 @@ export function trackDelegatedWorker(
     ...(tracking.seatRound ? { seatRound: tracking.seatRound } : {}),
     ...(tracking.councilId ? { councilId: tracking.councilId } : {}),
   };
-  const list = tracker.bySession.get(sessionID) ?? [];
-  if (callID) {
-    const callKey = `${sessionID}:${callID}`;
-    entry.callKey = callKey;
-    tracker.byCall.set(callKey, entry);
-  }
-  list.push(entry);
-  tracker.bySession.set(sessionID, list);
   const taskSummary = taskSummaryOf(event.input);
+  if (taskSummary) entry.taskSummary = taskSummary;
+  registerWorker(tracker, entry, callID);
+  // A reused call ID got a unique key, which needs its own slot.
+  if (entry.workerKey !== workerKey) {
+    workerKey = entry.workerKey;
+    safeCall(() => (state.addWorker ?? state.trackWorker)?.call(state, sessionID, workerKey));
+  }
   safeCall(
     typeof state.upsertWorkerDetail === "function"
       ? () =>
@@ -261,7 +264,8 @@ export function releaseDelegatedWorker(
   let entry: PendingWorker | undefined;
   if (callID) {
     const callKey = `${trackerSessionID}:${callID}`;
-    const candidate = tracker.byCall.get(callKey) ?? (
+    const shared = tracker.ambiguous.has(callKey);
+    const candidate = shared ? undefined : tracker.byCall.get(callKey) ?? (
       lookupChild
         ? [...tracker.byCall.values()].find((item) =>
           item.sessionID === trackerSessionID && item.childSessionID === lookupChild,
@@ -273,22 +277,16 @@ export function releaseDelegatedWorker(
       (!lookupChild || !candidate.childSessionID || candidate.childSessionID === lookupChild)
     ) {
       entry = candidate;
-    } else if (lookupChild && sessionList) {
-      entry = sessionList.find((item) => item.callKey === callKey && item.childSessionID === lookupChild);
+    } else if (sessionList && (shared || lookupChild)) {
+      entry = soleWorker(sessionList.filter((item) => item.callKey === callKey &&
+        (!role || item.agent === role) && (!lookupChild || item.childSessionID === lookupChild)), event.input);
     }
   }
-  if (!entry && sessionList && sessionList.length > 0) {
-    if (lookupChild) {
-      const matchingChild = sessionList.filter((candidate) => candidate.childSessionID === lookupChild);
-      entry = role
-        ? matchingChild.find((candidate) => candidate.agent === role)
-        : matchingChild[0];
-      if (!entry && !role) entry = matchingChild[0];
-    } else if (!callID) {
-      entry = role
-        ? sessionList.find((candidate) => candidate.agent === role)
-        : sessionList[0];
-    }
+  if (!entry && sessionList && (lookupChild || !callID)) {
+    const matching = sessionList.filter((item) =>
+      (!lookupChild || item.childSessionID === lookupChild) && (!role || item.agent === role));
+    // Calls without any ID are interchangeable slots, released oldest first.
+    entry = lookupChild ? soleWorker(matching, event.input) : matching[0];
   }
   if (!entry) return undefined;
   const failed = event.status === "error" || event.status === "failed";
@@ -305,12 +303,12 @@ function releaseEntry(
   entry: PendingWorker,
   releaseOptions: WorkerReleaseOptions & { status: string },
 ): string {
-  if (entry.callKey) tracker.byCall.delete(entry.callKey);
   const sessionList = tracker.bySession.get(entry.sessionID);
   if (sessionList) {
     removeEntry(sessionList, entry);
     if (sessionList.length === 0) tracker.bySession.delete(entry.sessionID);
   }
+  pruneCalls(tracker, entry.sessionID);
   const state = effortState as DelegationWorkerStateLike;
   const status = releaseOptions.status;
   const outcome = status === "failed" || status === "interrupted" ? status : "completed";
@@ -380,12 +378,7 @@ export function attachDelegatedChild(
 ): string | undefined {
   const tracker = trackers.get(effortState);
   if (!tracker) return undefined;
-  const callID = callIDOf(event);
-  const role = roleOf(event);
-  const list = tracker.bySession.get(event.sessionID) ?? [];
-  const entry = callID
-    ? tracker.byCall.get(`${event.sessionID}:${callID}`)
-    : list.find((item) => !item.background && (!role || item.agent === role));
+  const entry = attachTargetOf(tracker, event, childSessionID);
   if (!entry) return undefined;
   entry.childSessionID = childSessionID;
   entry.background = true;
@@ -466,11 +459,9 @@ export function releaseIdleSessionWorkers(
     if (detail.childSessionID && isChildActive(detail.childSessionID)) keptKeys.add(detail.id);
   }
   if (keptKeys.size === 0) return false;
-  for (const entry of list) {
-    if (!kept.includes(entry) && entry.callKey) tracker!.byCall.delete(entry.callKey);
-  }
   if (kept.length > 0) tracker!.bySession.set(sessionID, kept);
   else tracker?.bySession.delete(sessionID);
+  if (tracker) pruneCalls(tracker, sessionID);
   for (const workerKey of state.getActiveWorkers?.(sessionID) ?? []) {
     if (!keptKeys.has(workerKey)) safeCall(() => state.removeWorker?.(sessionID, workerKey));
   }
@@ -487,14 +478,6 @@ export function clearDelegationWorkerTracking(effortState: object, sessionID: st
   if (typeof sessionID !== "string" || sessionID.trim().length === 0) return;
   const tracker = trackers.get(effortState);
   if (!tracker) return;
-  const list = tracker.bySession.get(sessionID);
-  if (list) {
-    for (const entry of list) {
-      if (entry.callKey) tracker.byCall.delete(entry.callKey);
-    }
-    tracker.bySession.delete(sessionID);
-  }
-  for (const [key, entry] of tracker.byCall) {
-    if (entry.sessionID === sessionID) tracker.byCall.delete(key);
-  }
+  tracker.bySession.delete(sessionID);
+  pruneCalls(tracker, sessionID);
 }

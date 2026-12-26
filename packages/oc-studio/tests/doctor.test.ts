@@ -535,7 +535,7 @@ describe("OpenCode status, tools, and /oc-doctor", () => {
     expect(names).toEqual([OC_DOCTOR_TOOL_NAME, OC_DOCTOR_APPLY_TOOL_NAME]);
     const doctorTool = tools.find((tool) => tool.name === OC_DOCTOR_TOOL_NAME)!;
     const applyTool = tools.find((tool) => tool.name === OC_DOCTOR_APPLY_TOOL_NAME)!;
-    expect(doctorTool.options).toEqual({ codemode: { idempotent: true } });
+    expect(doctorTool.options).toEqual({ codemode: { pinned: true, idempotent: true } });
     expect(applyTool.options).toEqual({ codemode: false });
     expect(doctorTool.output).toBeDefined(); expect(applyTool.output).toBeDefined();
     expect((doctorTool.output as { required: string[] }).required).toContain("items");

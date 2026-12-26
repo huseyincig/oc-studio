@@ -1,9 +1,10 @@
 /** Layer 4: tool call bookkeeping and tool-loop escalation. */
+import { createHash } from "node:crypto";
 import { recordToolCall, updateToolCallOutcome } from "../worker-watchdog-detectors.js";
 import type { ToolCallEntry, ToolCallLoopResult } from "../worker-watchdog-detectors.js";
 import { detectAlternatingCycle } from "./alternation.js";
 import type { AlternatingCycle } from "./alternation.js";
-import { clearWarning, triggerInterrupt, triggerNudge } from "./escalation.js";
+import { clearWarning, softSteer, triggerInterrupt, triggerNudge } from "./escalation.js";
 import {
   errorSignatureOf,
   explicitToolName,
@@ -14,8 +15,100 @@ import {
 } from "./payload.js";
 import { maybePublishDetail } from "./telemetry.js";
 import { phaseAfterWork, touch } from "./turns.js";
-import { MAX_PENDING_TOOLS } from "./types.js";
+import { MAX_PENDING_TOOLS, MAX_PRODUCED_FILES } from "./types.js";
 import type { PendingTool, WatchdogRuntime, WatchdogState } from "./types.js";
+import { isRecord } from "./util.js";
+
+const WRITER_TOOL = /write|edit|patch|export|render|save|create|generate|convert|download|compose/i;
+const OUTPUT_KEYS = [
+  "outputPath",
+  "output_path",
+  "outPath",
+  "outputFile",
+  "output_file",
+  "exportPath",
+  "export_path",
+  "savePath",
+  "save_path",
+  "destination",
+  "output",
+];
+const PATH_KEYS = ["path", "filePath", "file_path", "filename"];
+
+/** Paths reach the root session's instructions, so only plain file paths pass. */
+function producedPath(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const path = value.trim();
+  if (!path || path.length > 240 || /[\p{Cc}\p{Cf}]/u.test(path)) return undefined;
+  if (/^data:|:\/\//i.test(path) || path.split(/[/\\]/).includes("..")) return undefined;
+  return /\.[a-z0-9]{1,8}$/i.test(path) ? path : undefined;
+}
+
+/** Output paths a tool payload names; input paths of readers are not products. */
+function producedPathsOf(tool: string | undefined, payload: unknown): string[] {
+  if (!isRecord(payload)) return [];
+  const pick = (keys: string[]): string[] => keys.flatMap((key) => producedPath(payload[key]) ?? []);
+  const outputs = pick(OUTPUT_KEYS);
+  if (outputs.length > 0 || !tool || !WRITER_TOOL.test(tool)) return outputs;
+  return pick(PATH_KEYS);
+}
+
+export function addProducedFiles(state: WatchdogState, files: readonly unknown[]): void {
+  for (const file of files) {
+    const path = producedPath(file);
+    if (!path || state.producedFiles.includes(path)) continue;
+    state.producedFiles.push(path);
+    if (state.producedFiles.length > MAX_PRODUCED_FILES) state.producedFiles.shift();
+  }
+}
+
+function canonicalInput(value: unknown, depth = 0): string {
+  if (typeof value === "string") return JSON.stringify(value.trim());
+  if (depth > 6 || typeof value !== "object" || value === null) return String(value);
+  if (Array.isArray(value)) return `[${value.map((item) => canonicalInput(item, depth + 1)).join(",")}]`;
+  const record = value as Record<string, unknown>;
+  return `{${Object.keys(record)
+    .filter((key) => record[key] !== undefined)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${canonicalInput(record[key], depth + 1)}`)
+    .join(",")}}`;
+}
+
+/** Only the digest is kept; raw arguments may hold secrets. */
+function toolInputHash(tool: string, input: unknown): string {
+  return createHash("sha256")
+    .update(`${tool.toLowerCase()}\0${canonicalInput(input)}`)
+    .digest("hex")
+    .slice(0, 24);
+}
+
+function trackInputStreak(
+  rt: WatchdogRuntime,
+  state: WatchdogState,
+  tool: string | undefined,
+  input: unknown,
+  now: number,
+): void {
+  if (!tool || input === undefined) {
+    state.inputStreak = undefined;
+    return;
+  }
+  const hash = toolInputHash(tool, input);
+  const count = state.inputStreak?.hash === hash ? state.inputStreak.count + 1 : 1;
+  state.inputStreak = { hash, count };
+  const limit = rt.config.maxIdenticalToolInputCalls;
+  // An active warning already covers the loop.
+  if (count < limit || state.nudgeSentAt !== undefined) return;
+  if (count > limit) return;
+  softSteer(
+    rt,
+    state,
+    "tool_loop",
+    `${tool} ${hash}`,
+    `[OC-Studio Watchdog] "${tool}" was called ${count} times in a row with the same input. Reuse the earlier result or change approach.`,
+    now,
+  );
+}
 
 function addActiveToolId(state: WatchdogState, callId: string): void {
   if (state.activeToolIds.has(callId)) return;
@@ -109,6 +202,7 @@ export function handleToolCalled(
   now: number,
 ): void {
   state.executionStarted = true;
+  state.retryUntil = undefined;
   const explicitCallId = toolCallIdOf(data);
   // A progress placeholder for this call is not a duplicate.
   if (explicitCallId && state.pendingTools.get(explicitCallId)?.called) {
@@ -139,6 +233,7 @@ export function handleToolCalled(
     activeId: callId,
     distinctFromPrevious,
     called: true,
+    files: producedPathsOf(tool, data.input),
   });
   addActiveToolId(state, callId);
   state.toolCount += 1;
@@ -148,6 +243,7 @@ export function handleToolCalled(
   if (tool) {
     handleToolLoopResult(rt, state, result, tool, distinctFromPrevious, now);
   }
+  trackInputStreak(rt, state, tool, data.input, now);
   maybePublishDetail(rt, state, now);
 }
 
@@ -223,6 +319,11 @@ export function handleToolSuccess(
   } else if (callId) {
     state.activeToolIds.delete(callId);
   }
+  const tool = taken?.pending.tool ?? preferredTool;
+  addProducedFiles(state, [
+    ...(taken?.pending.files ?? []),
+    ...[data.metadata, data.structured, data.result].flatMap((part) => producedPathsOf(tool, part)),
+  ]);
   state.phase = phaseAfterWork(state);
   touch(state, now, true);
   if (state.nudgeSentAt !== undefined && !state.interrupted && !state.interruptInFlight) {

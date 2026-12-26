@@ -1,5 +1,6 @@
 import { resultExcerptOf } from "../result-excerpt.js";
 import { createToolCallHistory } from "../worker-watchdog-detectors.js";
+import { EmissionGuard } from "./emission-guard.js";
 import { recordInterrupt } from "./escalation.js";
 import { emitUpdate, publishDetail, retireFallbackDetail } from "./telemetry.js";
 import { safeCall } from "./util.js";
@@ -46,6 +47,9 @@ export function createState(childID, parentID, rootSessionID, agent, now) {
         postNudgeLoopHits: 0,
         lastDetailEmitAt: Number.NEGATIVE_INFINITY,
         active: true,
+        producedFiles: [],
+        deadStreamSteered: false,
+        guard: new EmissionGuard(),
     };
 }
 export function resetTurn(rt, state, now, agent) {
@@ -103,6 +107,11 @@ export function resetTurn(rt, state, now, agent) {
     state.lastEmittedStatus = undefined;
     state.active = true;
     state.failureClass = undefined;
+    state.retryUntil = undefined;
+    state.producedFiles = [];
+    state.inputStreak = undefined;
+    state.deadStreamSteered = false;
+    state.guard.resetTurn();
     if (state.fallbackWorkerKey)
         retireFallbackDetail(rt, state);
 }
@@ -125,6 +134,28 @@ export function finishWorker(rt, state, now, outcome, failure) {
     state.status = state.interrupted ? "interrupted" : outcome;
     state.resultExcerpt =
         state.status === "completed" ? resultExcerptOf(state.finalText) : undefined;
+    if (state.status === "completed") {
+        const info = {
+            rootSessionID: state.rootSessionID,
+            childSessionID: state.childID,
+            agent: state.agent,
+            ...(state.workerKey ? { workerKey: state.workerKey } : {}),
+            finalText: state.finalText,
+            producedFiles: [...state.producedFiles],
+        };
+        safeCall(() => rt.onWorkerCompleted?.(info));
+    }
+    else if (state.status === "interrupted") {
+        const info = {
+            rootSessionID: state.rootSessionID,
+            childSessionID: state.childID,
+            agent: state.agent,
+            ...(state.workerKey ? { workerKey: state.workerKey } : {}),
+            reason: state.stallReason ?? "interrupted",
+            producedFiles: [...state.producedFiles],
+        };
+        safeCall(() => rt.onWorkerInterrupted?.(info));
+    }
     state.finalText = "";
     state.active = false;
     state.phase = "idle";
@@ -136,8 +167,8 @@ export function finishWorker(rt, state, now, outcome, failure) {
     const key = state.workerKey;
     const details = rt.effortState?.getWorkerDetails?.(state.rootSessionID);
     // Before the recovery note, so a parent acting on it already sees the cooldown.
-    if (outcome === "failed" && (failure?.failureClass === "model-deprecated" || failure?.failureClass === "rate-limit")) {
-        const { failureClass } = failure;
+    const failureClass = failure?.failureClass;
+    if (outcome === "failed" && (failureClass === "model-deprecated" || failureClass === "rate-limit" || failureClass === "quota")) {
         // The last step wins over the launch choice: it may already have been the fallback.
         const ran = state.served?.model ?? state.model ?? details?.find((detail) => detail.id === key)?.model;
         safeCall(() => rt.onPrimaryFailure?.({ agent: state.agent, ran, failureClass }));

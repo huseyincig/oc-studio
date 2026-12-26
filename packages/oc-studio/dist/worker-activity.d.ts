@@ -39,6 +39,14 @@ export interface WorkerDetail {
     councilId?: string;
     /** Public excerpt of a completed worker's reply. */
     resultExcerpt?: string;
+    /** Token, cost and latency figures of the worker's child session. */
+    inputTokens?: number;
+    outputTokens?: number;
+    reasoningTokens?: number;
+    cacheReadTokens?: number;
+    costUsd?: number;
+    ttftMs?: number;
+    tps?: number;
 }
 /** Input accepted when upserting a worker detail; required fields default safely. */
 export interface WorkerDetailInput {
@@ -69,6 +77,13 @@ export interface WorkerDetailInput {
     seatLens?: string;
     councilId?: string;
     resultExcerpt?: string;
+    inputTokens?: number;
+    outputTokens?: number;
+    reasoningTokens?: number;
+    cacheReadTokens?: number;
+    costUsd?: number;
+    ttftMs?: number;
+    tps?: number;
 }
 /** Patch applied when completing/releasing a worker detail. */
 export type WorkerDetailPatch = Partial<Omit<WorkerDetailInput, "id">>;

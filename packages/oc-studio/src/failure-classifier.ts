@@ -194,7 +194,8 @@ export function formatFailureGuidance(
   classified: ClassifiedFailure,
   options?: { hasFallback?: boolean },
 ): string {
-  if (classified.failureClass === "model-deprecated" && options?.hasFallback === true) {
+  const replaceable = classified.failureClass === "model-deprecated" || classified.failureClass === "quota";
+  if (replaceable && options?.hasFallback === true) {
     return "The primary model is unavailable; start one fresh oc_delegate call for this role to use its configured fallback, otherwise tell the user.";
   }
   if (classified.userActionable) {

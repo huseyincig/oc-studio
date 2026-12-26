@@ -1,4 +1,3 @@
-/** Layer 2: Stage 1 steer, self-healing and Stage 2 interrupt transitions. */
 import { maybePublishDetail, recordWatchdogActivity } from "./telemetry.js";
 import { MAX_INTERRUPTED_TOMBSTONES, SILENT_HEAL_MIN_CHARS, } from "./types.js";
 import { errorText, logWarning, safeCall } from "./util.js";
@@ -20,15 +19,46 @@ function progressSnapshot(state) {
         lastProgressAt: state.lastProgressAt,
     };
 }
-export function triggerNudge(rt, state, kind, detail, now, silentElapsedMs, loopTool) {
-    if (state.interrupted ||
+function sendSteer(rt, state, kind, key, text, now, soft = false) {
+    const allowed = state.guard.allow({
+        kind,
+        key,
+        // New progress starts a new silent stall, which is not a repeat of the last one.
+        ...(kind === "silent" ? { episode: state.lastProgressAt } : {}),
+        now,
+        budget: rt.config.maxSteersPerTurn,
+        active: state.active,
+        phase: state.phase,
+        soft,
+    });
+    if (!allowed)
+        return false;
+    safeCall(() => rt.ctx.session?.prompt?.({
+        sessionID: state.childID,
+        delivery: "steer",
+        text,
+    }));
+    return true;
+}
+function cannotSteer(rt, state) {
+    return (state.interrupted ||
         state.interruptInFlight ||
-        state.nudgeSentAt !== undefined ||
+        !state.active ||
+        state.phase === "idle" ||
         rt.resourceWaiting.has(state.childID) ||
         rt.disposed ||
-        !rt.config.enabled) {
+        !rt.config.enabled);
+}
+/** A reminder only: it raises no warning and therefore never leads to an interrupt. */
+export function softSteer(rt, state, kind, key, text, now) {
+    if (cannotSteer(rt, state) || !sendSteer(rt, state, kind, key, text, now, true))
+        return false;
+    recordWatchdogActivity(rt, state, `Watchdog reminder: ${state.agent}`, now);
+    return true;
+}
+export function triggerNudge(rt, state, kind, detail, now, silentElapsedMs, loopTool) {
+    if (state.nudgeSentAt !== undefined || cannotSteer(rt, state))
         return;
-    }
     const elapsedMs = silentElapsedMs ?? Math.max(0, now - state.lastProgressAt);
     const elapsedSec = Math.round(elapsedMs / 1_000);
     state.nudgeSentAt = now;
@@ -56,17 +86,18 @@ export function triggerNudge(rt, state, kind, detail, now, silentElapsedMs, loop
         state.stallReason = `Tool loop detected: ${detail}`;
     }
     maybePublishDetail(rt, state, now, true);
-    recordWatchdogActivity(rt, state, kind === "silent"
-        ? `Watchdog nudge (silent stall): ${state.agent}`
-        : `Watchdog nudge (loop detected): ${state.agent}`, now);
     const text = kind === "silent"
         ? `[OC-Studio Watchdog] No progress detected for ${elapsedSec}s. Immediately execute your next concrete tool call or return your current result/blocker.`
         : `[OC-Studio Watchdog] Repetition/tool loop detected (${detail}). Stop repeating, switch approach immediately, or return a concise blocker.`;
-    safeCall(() => rt.ctx.session?.prompt?.({
-        sessionID: state.childID,
-        delivery: "steer",
-        text,
-    }));
+    // Loop alerts differ by their quoted tool or phrase, not by the surrounding wording.
+    const quoted = [...detail.matchAll(/"([^"]*)"/g)].map((match) => match[1]).join(" ");
+    const key = kind === "silent" ? "silent stall" : quoted || detail;
+    // A suppressed steer keeps the warning, so escalation still follows.
+    if (!sendSteer(rt, state, kind, key, text, now))
+        return;
+    recordWatchdogActivity(rt, state, kind === "silent"
+        ? `Watchdog nudge (silent stall): ${state.agent}`
+        : `Watchdog nudge (loop detected): ${state.agent}`, now);
 }
 export function clearWarning(rt, state, now) {
     if (state.nudgeSentAt === undefined || state.interrupted)
@@ -132,6 +163,7 @@ function markInterrupted(state, { kind, detail }) {
 function announceInterrupt(rt, state, now) {
     recordWatchdogActivity(rt, state, `Watchdog interrupted ${state.agent}: ${state.stallReason}`, now);
     rt.recovery.recordInterrupt(state, now);
+    state.guard.noteInterrupt(now);
     const tombstones = rt.interruptedChildren;
     tombstones.delete(state.childID);
     tombstones.add(state.childID);
