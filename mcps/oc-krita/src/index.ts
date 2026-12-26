@@ -23,7 +23,7 @@ import { createEditTools } from "./tools-edit.js";
 import type { KritaBinary, ToolDefinition } from "./types.js";
 
 export const SERVER_NAME = "oc-krita";
-export const SERVER_VERSION = "0.2.0";
+export const SERVER_VERSION = "0.2.1";
 export const SERVER_INSTRUCTIONS = [
   "Local Krita 5/6 raster illustration, editable vector text, frame-by-frame animation and export server.",
   "Work the closed loop:",

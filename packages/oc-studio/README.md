@@ -3,13 +3,13 @@
 Pure OpenCode V2 AI creative agency orchestration plugin, Rune Desktop Studio, and bundled local
 media MCP servers.
 
-Current npm release: **`0.2.0`** (`oc-studio@0.2.0`, npm-only — no GitHub Release). Release history is
+Current npm release: **`0.2.1`** (`oc-studio@0.2.1`, npm-only — no GitHub Release). Release history is
 kept in the root [CHANGELOG.md](https://github.com/huseyincig/oc-studio/blob/main/CHANGELOG.md).
 
 ## Quick start (single npm package)
 
 Install from npm with `opencode plugin add oc-studio`, or add bare `"oc-studio"` (latest) or pinned
-`"oc-studio@0.2.0"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
+`"oc-studio@0.2.1"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
 **Node.js `>=20` on `PATH` is a runtime prerequisite** for npm installs (not only for building).
 
 Add the plugin to a project's `.opencode/opencode.json` or global
@@ -105,6 +105,13 @@ unidentified or ambiguous fails closed, and direct native `subagent` launches of
 Every role prompt includes the requirement:
 
 > Always reply to the user in the language they write in (e.g., Turkish, English, etc.).
+
+Natural user prompts are routed by a compact Natural Intent -> Role + `skills[]` table in
+`creative-director.md`, backed by symmetric MakeMyClip-first / HyperFrames / FFmpeg
+(`loudnorm` single pass) / Inkscape / GIMP / Krita / Seslen TTS (`--sesler`) / Code Mode
+`search("<server>")` discovery across all 6 agency prompts, 10 agency skills/references, and
+the 4 MCP core skills, plus single-pass Whisper alignment guardrails in
+`oc-motion-video-production` and `oc-voiceover-captions`.
 
 ## 3-Layer agency workspace
 
@@ -225,7 +232,10 @@ The agency workflow uses the plugin's own tools (`oc_delegate`, `oc_client_init`
 capabilities:
 
 - `oc_delegate`: assign a role a self-contained brief, selecting sequential or parallel execution
-  and `effort: "low" | "balanced" | "deep"`.
+  and `effort: "low" | "balanced" | "deep"`. Fit active child sessions are steered in place for
+  revisions via `ctx.session.prompt({ sessionID, delivery: "steer", text })` (per-key FIFO
+  queueing, positive identity checks, Creative Lab seat blocks, and liveness re-checks) instead
+  of spawning duplicate same-role workers.
 - `oc_client_init`: initialize the active workspace root or create a new client subfolder from
   natural language (available to the director and primary sessions; blocked for delegated studio
   subagents and Creative Lab seats). Use `mode: "current"` to initialize the active workspace root,
@@ -591,8 +601,11 @@ The `gui-experimental` surface provides the Studio experience for reviewing crea
 
 Studio capabilities are declared in `gui-experimental/plugin.toml` (which publishes the
 `oc-studio.studio.v1` cross-plugin contract, with fallback `oc-studio.studio`; EN/TR locale
-parity is **605 keys**), and the Studio's types are checked with `npm run typecheck:gui` from
-the repository root.
+parity is **610 keys**), and the Studio's types are checked with `npm run typecheck:gui` from
+the repository root. The **Live Editors** strip (`tools-bar.js`) shows HyperFrames/MakeMyClip
+editor state with distinct semantic status dots, borders, and responsive short labels across
+all 5 states (`running` green, `available` blue/`accent`, `stopped` / `noComposition` neutral
+gray, `unavailable` orange/`warning`) at narrow/medium/wide widths (`320 / 380 / 520px`).
 
 ## Development scripts
 

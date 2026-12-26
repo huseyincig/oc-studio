@@ -7,7 +7,7 @@ Engineering contract for **OC-Studio** (`/opt/hhc-workspace/oc-media`, `huseyinc
 | Area | Canonical authority |
 |---|---|
 | Product overview, setup, workflows | [README.md](README.md) and [packages/oc-studio/README.md](packages/oc-studio/README.md) |
-| Release history (`0.2.0`, npm-only) | [CHANGELOG.md](CHANGELOG.md) |
+| Release history (`0.2.1`, npm-only) | [CHANGELOG.md](CHANGELOG.md) |
 | Server plugin, delegation, watchdog, RPC | `packages/oc-studio/src/` (`index.ts`, `delegation*.ts`, `worker-watchdog*.ts`, `watchdog/`, `rpc*.ts`) |
 | Rune Desktop GUI (contract `1.23`) | `packages/oc-studio/gui-experimental/` (`plugin.toml`, `shell/`, `modules/`, `locales/`) |
 | Roles, prompts, skills | `packages/oc-studio/prompts/`, `packages/oc-studio/skills/` |
@@ -33,7 +33,7 @@ OC-Studio is a native OpenCode V2 multi-agent media production studio shipped as
 | `packages/oc-studio/gui-experimental/` | Zero-build CommonJS Rune Desktop Studio (`shell/`, `modules/`, `locales/en.json`, `locales/tr.json`) |
 | `packages/oc-studio/prompts/`, `skills/` | Agency role prompts and role-agnostic methodology/MCP skills |
 | `mcps/oc-{inkscape,gimp,krita,pixabay}/` | Local media MCP servers bundled into `packages/oc-studio/mcps/` |
-| `CHANGELOG.md` | Root release history (Keep a Changelog; `0.2.0` is npm-only, no GitHub Release) |
+| `CHANGELOG.md` | Root release history (Keep a Changelog; `0.2.1` is npm-only, no GitHub Release) |
 | `scripts/`, `.github/workflows/` | MCP bundling, upstream drift checker, CI checks |
 
 ## Engineering standards
@@ -46,7 +46,7 @@ OC-Studio is a native OpenCode V2 multi-agent media production studio shipped as
 - **Lean prompts and cache stability:** Keep model-facing prompts and tool descriptions concise and stable. A tool schema/description owns its usage contract; do not duplicate it across role prompts. Keep reusable skills role-agnostic.
 - **Language and Turkish terminology:**
   - Repository source code, comments, technical docs and commits use English; user-facing chat and `locales/tr.json` use natural Turkish.
-  - **Forbidden Turkish root (`yarat*`):** Never use any Turkish word with root `yarat*` anywhere in code, comments, locales, prompts, skills, docs or user replies. Use **Kreatif**, **üretim**, **tasarım**, **özgün**, **oluşturma** instead.
+  - **Forbidden Turkish root (`y-r-a-t*`):** Never use any Turkish word built on that root anywhere in code, comments, locales, prompts, skills, docs or user replies. Use **Kreatif**, **üretim**, **tasarım**, **özgün**, **oluşturma** instead.
   - The primary director role in Turkish UI/text is **Kreatif Direktör**.
   - `gui-experimental/locales/en.json` and `locales/tr.json` must always have identical key sets.
 - **Repository hygiene:** Never leave `.bak*`, stray temp files, nested `AGENTS.md` files, or private artifacts in the Git tree.
@@ -65,7 +65,7 @@ OC-Studio is a native OpenCode V2 multi-agent media production studio shipped as
 | `brand-guardian` | Visual/text/brand/technical QA and delivery sign-off |
 
 - Preserve user-owned OpenCode model assignments, custom roles and effort locks; never mutate user config silently.
-- Track root session, child session, worker identity and completion status distinctly. Reuse child sessions only for intentional continuation/revision. Watchdog nudges (`steer`) and interrupts (`interrupt` + recovery guidance) must distinguish active reasoning/long renders from true stalls or repetition loops.
+- Track root session, child session, worker identity and completion status distinctly. Reuse child sessions only for intentional continuation/revision. Fit active child sessions are steered in place for revisions via `ctx.session.prompt({ sessionID, delivery: "steer", text })` with per-key FIFO queueing, positive identity checks, Creative Lab seat blocks, and liveness re-checks — never strip `sessionID` to spawn duplicate same-role workers. Watchdog nudges (`steer`) and interrupts (`interrupt` + recovery guidance) must distinguish active reasoning/long renders from true stalls or repetition loops.
 - Preserve the 3-layer workspace model (`sharedLibraryDir` -> client/channel workspace -> `projects/YYYY-MM-DD-slug/`) without forcing heavy project scaffolding on simple one-off tasks.
 
 ### Bundled registration, doctor and isolation
@@ -96,8 +96,8 @@ OC-Studio is a native OpenCode V2 multi-agent media production studio shipped as
 - **Evidence before claims:** Fix root causes at the owning boundary (never layer band-aid banners or brittle hard caps). Every bug fix requires a regression test that fails before the fix and passes after it; never weaken assertions to get green.
 - **Required checks after changes:**
   - `npm run verify` (all 8 steps in sequence: `typecheck`, `typecheck:gui`, `build` — workspace builds plus the 4 MCP bundles — `test`, `check:prompts`, `check:package`, `check:secrets`, `check:repo`).
-  - GUI changes: verify zero `yarat*` matches in `packages/oc-studio/gui-experimental/` and EN/TR locale parity.
+  - GUI changes: verify zero matches for the forbidden Turkish root above in `packages/oc-studio/gui-experimental/` and EN/TR locale parity.
   - Doctor / manifest changes: verify `npm run check:upstream` and `npm pack --dry-run --workspace=packages/oc-studio`.
 - **Compiled `dist/` tracking:** Because `packages/oc-studio/dist/` is tracked in Git, keep compiled outputs in sync whenever `packages/oc-studio/src/` changes.
 - **Honest live-host distinction:** Passing unit/mock tests never prove real OpenCode Desktop layout or live V2 runtime behavior; report unrun live checks honestly as `NOT_RUN`.
-- **Release & VM discipline:** The `0.2.0` release is npm-only (package `oc-studio@0.2.0`; no GitHub Release and no GitHub release-tag links in docs — the root [CHANGELOG.md](CHANGELOG.md) links `0.2.0` to npmjs.com). Before publishing, run `npm run release:check` and keep the root `CHANGELOG.md` entry in sync. Agents **never** run `npm publish` — only the human maintainer publishes. Do not repeatedly reinstall onto the Ubuntu/Windows/macOS test VMs for minor edits; reserve live VM runs for meaningful end-to-end verification.
+- **Release & VM discipline:** The `0.2.1` release is npm-only (package `oc-studio@0.2.1`; no GitHub Release and no GitHub release-tag links in docs — the root [CHANGELOG.md](CHANGELOG.md) links `0.2.1` to npmjs.com). Before publishing, run `npm run release:check` and keep the root `CHANGELOG.md` entry in sync. Agents **never** run `npm publish` — only the human maintainer publishes. Do not repeatedly reinstall onto the Ubuntu/Windows/macOS test VMs for minor edits; reserve live VM runs for meaningful end-to-end verification.

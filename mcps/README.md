@@ -83,7 +83,7 @@ The root `package.json` includes `mcps/*` in `workspaces` and excludes `mcps/_te
 | Module | What it provides |
 | --- | --- |
 | [`oc-inkscape/`](./oc-inkscape/README.md) | Zero-dependency Inkscape 1.4.x/1.5+ MCP server (14 tools) plus 5 role-agnostic vector design skills: core loop, social/ad formats, logo and brand marks, multilingual typography, and visual polish. |
-| [`oc-gimp/`](./oc-gimp/README.md) | Zero-dependency GIMP 3.x headless Python-Fu MCP server (14 tools) plus 5 role-agnostic raster/photo skills: core loop, masks & compositing, color grading & retouch, typography & social, and export critique. |
+| [`oc-gimp/`](./oc-gimp/README.md) | Zero-dependency GIMP 3.x headless Python-Fu MCP server (14 tools) plus 5 role-agnostic raster/photo skills: core loop, masks & compositing, color grading & retouch, typography & social, and export critique. `doc_filter_ops.filter` publishes the exact 26-filter `enum` (verified against Python `_FILTER_ALLOWLIST` in `mcps/oc-gimp/src/tools-edit.ts`) for Code Mode schema discovery via `search("oc-gimp")`. |
 | [`oc-krita/`](./oc-krita/README.md) | Zero-dependency Krita 5+ hybrid MCP server (14 tools) + authenticated loopback PyKrita bridge plugin + offline `.kra` inspector plus 5 role-agnostic illustration/animation skills: core loop, illustration & painting, concept art, vector text, and 2D animation & color management. |
 | [`oc-pixabay/`](./oc-pixabay/README.md) | 8-tool stock sourcing MCP server (photos, illustrations, vectors, B-roll video) + role-agnostic `oc-pixabay-stock` skill: token-lean slim hits, 24h disk cache, free cached pagination/detail, and `workspace_path` downloads into `assets/stock/` or `projects/YYYY-MM-DD-slug/assets/stock/` with project-scoped `ATTRIBUTION.md` compliance. |
 
@@ -105,7 +105,7 @@ See `mcps/_template/README.md` for the template's checklist.
 ## `opencode.json` registration examples
 
 **Primary setup (npm users):** install the single `oc-studio` package (`opencode plugin add
-oc-studio` or `"oc-studio"` / `"oc-studio@0.2.0"` in `plugins`) and run `/oc-doctor`. No
+oc-studio` or `"oc-studio"` / `"oc-studio@0.2.1"` in `plugins`) and run `/oc-doctor`. No
 `opencode.json` wiring is needed or written: the bundled servers (from
 `node_modules/oc-studio/mcps/oc-<name>/dist/index.js`) and their `skills/` directories register in
 memory via `ctx.mcp.transform` + `ctx.skill.transform`, so `opencode plugin update` is

@@ -4,6 +4,28 @@ All notable changes to **OC-Studio** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-27
+
+Fourth npm release of OC-Studio as a single package (`oc-studio@0.2.1`, npm-only; no GitHub Release): a native OpenCode V2 multi-agent media production studio verified on OpenCode `v2.6.7` with Rune Desktop GUI contract `1.23`, with **3,479 passed / 3 skipped / 0 failed automated tests across 164 files in 5 workspaces** (`oc-studio` 121 files / 2,984 passed; `oc-gimp` 10 files / 129 passed, 1 skipped; `oc-inkscape` 14 files / 182 passed, 1 skipped; `oc-krita` 15 files / 142 passed, 1 skipped; `oc-pixabay` 4 files / 42 passed) and **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`), with EN/TR locale parity at **610 keys**. This release is verified by automated tests plus cross-OS verification on Linux/Ubuntu, macOS, and Windows, plus live natural-prompt OpenCode `v2.6.7` runs on Ubuntu (MakeMyClip 9:16 Reels cut-master + single-pass Whisper alignment, 3-slide Inkscape carousel via Code Mode `search("oc-inkscape")` + `oc_fonts` + `oc_qa_check` + `brand-guardian`, and live mid-run `delivery: "steer"` to an active `art-director` with zero duplicate workers). Honest `NOT_RUN`: interactive pixel-level live Desktop window screenshot inspection across remote OS VMs, paid cloud TTS/media APIs, and commercial-use clearance of third-party stock assets.
+
+### Added
+
+- `resource-gate-classify.ts`: gates `scenedetect-headless` and heavy `clip` / `clip timeline` commands (including flag-skipping before actions) while leaving lightweight inspect commands ungated.
+- `campaign-continuity-entry.ts`: preserves recent `verifiedDeliverables` alongside the newest 2 `completed`/`interrupted` worker anti-duplication notices under the 2048 B compaction note cap.
+- `mcps/oc-gimp/src/tools-edit.ts`: publishes the exact 26-filter `enum` on `doc_filter_ops.filter` (verified against Python `_FILTER_ALLOWLIST`) for Code Mode schema discovery.
+- Rune Desktop GUI **Live Editors** strip (`tools-bar.js`): distinct semantic status dots, borders, and responsive short labels across all 5 states (`running` green, `available` blue/`accent`, `stopped` / `noComposition` neutral gray, `unavailable` orange/`warning`) across narrow/medium/wide widths (`320 / 380 / 520px`), bringing EN/TR locale parity to **610 keys**.
+
+### Changed
+
+- Holistic role-prompt, skill, and MCP alignment for natural user routing without bloating context or breaking Code Mode/lazy skill loading:
+  - Compact Natural Intent -> Role + `skills[]` routing table in `creative-director.md` (with explicit doctor target mapping `all` vs selected vs `recommended`+languages, chair-approved `oc-council` provenance + untrusted-data framing on `concepts.md`/`storyboard.md`, and single-owner PySceneDetect/loudness rules).
+  - Symmetric MakeMyClip-first (`clip timeline` verbs + live discovery) / HyperFrames (`catalog --json`, `media-treatment`, `capture`, `measure`) / FFmpeg (`loudnorm` single pass) / Inkscape / GIMP / Krita / Seslen TTS (`--sesler`) / Code Mode `search("<server>")` discovery across all 6 agency prompts, 10 agency skills/references, and 4 MCP core skills.
+  - Single-pass Whisper alignment guardrail in `oc-motion-video-production` and `oc-voiceover-captions` (trim dead air first with `clip timeline silence`, one transcription pass, direct transcript/SRT typo fixes, no repeated sub-chunk Whisper retries or PIL waveform plotting).
+
+### Fixed
+
+- Active child-session revision steering (`session-reuse-fitness.ts`, `session-reuse-gate.ts`, `delegation.ts`): fit active child sessions are now steered in place via `ctx.session.prompt({ sessionID, delivery: "steer", text })` with per-key FIFO queueing, positive identity checks, Creative Lab seat blocks, and liveness re-checks instead of stripping `sessionID` and spawning duplicate same-role workers; live-verified on OpenCode `v2.6.7 serve`.
+
 ## [0.2.0] - 2026-12-27
 
 Third npm release of OC-Studio as a single package (`oc-studio@0.2.0`, npm-only; no GitHub Release): a native OpenCode V2 multi-agent media production studio verified on OpenCode `v2.6.7` with Rune Desktop GUI contract `1.23`, with **3,404 passed / 3 skipped / 0 failed automated tests across 164 files in 5 workspaces** (`oc-studio` 121 files / 2,910 passed; `oc-gimp` 10 files / 128 passed, 1 skipped; `oc-inkscape` 14 files / 182 passed, 1 skipped; `oc-krita` 15 files / 142 passed, 1 skipped; `oc-pixabay` 4 files / 42 passed) and **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`). This release is verified by automated tests plus cross-OS verification on Linux/Ubuntu, macOS, and Windows, and live 5-plugin OpenCode `v2.6.7 serve` coexistence and restart checks (`oc-studio`, `opencode-guardian`, `opencode-trim`, `opencode-lazy-skill-engine`, `opencode-smart-questions`). Interactive pixel-level live Desktop window screenshot inspection across remote OS VMs remains `NOT_RUN` due to OS screen-capture/session boundaries, while all Rune `1.23` widget trees, responsive thresholds, and live RPC endpoints are verified.
@@ -132,6 +154,7 @@ First npm release of OC-Studio as a single package (`oc-studio@0.1.0`, npm-only;
 - Fail-closed classification: authentication, quota, payment and permission errors never trigger model fallback, silent downgrade or unapproved installs; doctor installs require explicit `confirm: true`.
 
 [Unreleased]: https://github.com/huseyincig/oc-studio/commits/main
+[0.2.1]: https://www.npmjs.com/package/oc-studio/v/0.2.1
 [0.2.0]: https://www.npmjs.com/package/oc-studio/v/0.2.0
 [0.1.1]: https://www.npmjs.com/package/oc-studio/v/0.1.1
 [0.1.0]: https://www.npmjs.com/package/oc-studio/v/0.1.0
