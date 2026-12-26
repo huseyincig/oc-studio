@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -33,7 +33,7 @@ function finishedSeat(state: EffortStateManager, session: string, minute: number
 }
 
 function workspace() {
-  const root = mkdtempSync(join(tmpdir(), "oc-studio-meetings-extra-"));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "oc-studio-meetings-extra-")));
   tempDirs.push(root);
   mkdirSync(join(root, "projects", "alpha"), { recursive: true });
   const write = (path: string, content: string, minute: number) => {
@@ -94,6 +94,7 @@ describe("documents larger than the read cap", () => {
     const filler = "x".repeat(32 * 1024 - 3 - head.length - 1 - 1);
     write("concepts-lf.md", `${head}${filler}\nend ü\n`, 1);
     write("concepts-crlf.md", `\uFEFF# T\r\n${filler.slice(0, -1)}x\r\nend ü\r\n`, 1);
+    expect(hashOf(root, "concepts-crlf.md")).toMatch(/^[a-f0-9]{64}$/);
     expect(hashOf(root, "concepts-crlf.md")).toBe(hashOf(root, "concepts-lf.md"));
   });
 
