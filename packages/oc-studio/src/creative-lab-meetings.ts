@@ -3,7 +3,8 @@ import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { getCouncils, rememberCouncilDecision } from "./creative-lab-council.js";
 import type { Council } from "./creative-lab-council.js";
-import { readDecisionFile } from "./creative-lab-record.js";
+import { readDecisionRecord } from "./creative-lab-record.js";
+import type { DecisionRecord } from "./creative-lab-record.js";
 import { realpathOrUndefined } from "./path-containment.js";
 import type { CreativeLabDecision, CreativeLabMeeting } from "./rpc-creative-lab.js";
 import type { WorkerDetail } from "./worker-activity.js";
@@ -15,8 +16,8 @@ const MAX_SEATS = 24;
 const ARCHIVE = /^concepts-.+\.md$/i;
 
 interface Scope {
-  current: CreativeLabDecision | undefined;
-  archives: CreativeLabDecision[];
+  current: DecisionRecord | undefined;
+  archives: DecisionRecord[];
 }
 
 interface Meeting {
@@ -25,9 +26,12 @@ interface Meeting {
   projectId: string | undefined;
   decision?: CreativeLabDecision;
   replaced?: boolean;
+  /** The decision document named this council itself. */
+  named?: boolean;
 }
 
-const sameContent = (a: CreativeLabDecision, b: CreativeLabDecision) => a.title === b.title && a.excerpt === b.excerpt;
+const sameContent = (a: DecisionRecord, b: DecisionRecord) =>
+  a.contentHash === b.contentHash && a.councilId === b.councilId;
 const newestFirst = (a: { updatedAt?: string }, b: { updatedAt?: string }): number =>
   (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
 
@@ -52,7 +56,7 @@ function archiveNames(directory: string): string[] {
 
 function readScope(rootReal: string, projectId?: string): Scope {
   const scope = projectId ? `projects/${projectId}` : "";
-  const read = (name: string) => readDecisionFile(rootReal, scope, scope ? `${scope}/${name}` : name, projectId);
+  const read = (name: string) => readDecisionRecord(rootReal, scope, scope ? `${scope}/${name}` : name, projectId);
   const archives = archiveNames(join(rootReal, scope)).flatMap((name) => read(name) ?? []);
   return { current: read("concepts.md"), archives };
 }
@@ -92,8 +96,11 @@ export function buildCreativeLabMeetings(input: {
   if (!rootReal) return [];
   const scopes = projects.length > 0 ? projects.map(({ id }) => readScope(rootReal, id)) : [readScope(rootReal)];
   const current = scopes.flatMap((scope) => scope.current ?? []);
-  const archives = scopes.flatMap((scope) => scope.archives).sort(newestFirst);
+  const archives = scopes
+    .flatMap((scope) => scope.archives)
+    .sort((a, b) => newestFirst(a.decision, b.decision));
   const documents = [...current, ...archives];
+  const decisions = documents.map((document) => document.decision);
   const meetings: Meeting[] = getCouncils(effortState, sessionID)
     .reverse()
     .map((council) => ({
@@ -103,38 +110,73 @@ export function buildCreativeLabMeetings(input: {
     }))
     .filter((meeting) => meeting.rows.length > 0);
 
-  const used = new Set<CreativeLabDecision>();
+  const used = new Set<DecisionRecord>();
   /** Consumes a document together with its identical copies. */
-  const consume = (document: CreativeLabDecision): void => {
+  const consume = (document: DecisionRecord): void => {
     for (const other of documents) {
-      if (other.projectId === document.projectId && sameContent(other, document)) used.add(other);
+      if (other.decision.projectId === document.decision.projectId && sameContent(other, document)) used.add(other);
     }
   };
-  const claim = (meeting: Meeting, document: CreativeLabDecision, updatedAt = document.updatedAt): void => {
-    meeting.decision = { ...document, updatedAt };
-    meeting.projectId = document.projectId;
+  const claim = (meeting: Meeting, document: DecisionRecord, updatedAt = document.decision.updatedAt): void => {
+    meeting.decision = { ...document.decision, updatedAt };
+    meeting.projectId = document.decision.projectId;
     consume(document);
   };
+  const remember = ({ council, decision }: Meeting, document: DecisionRecord): void =>
+    rememberCouncilDecision(effortState, sessionID, council.id, decision!, document.contentHash);
 
+  /** The meeting a document names, if that council exists and could have written it. */
+  const namedOwner = ({ councilId, decision }: DecisionRecord): Meeting | undefined =>
+    meetings.find(
+      ({ council }) =>
+        council.id === councilId &&
+        (council.projectId === undefined || council.projectId === decision.projectId) &&
+        decision.updatedAt >= council.startedAt,
+    );
+  // An unknown or stale marker is dropped, so the document pairs like an unmarked one.
+  for (const document of documents) {
+    if (!namedOwner(document)) delete document.councilId;
+  }
+
+  // A document naming its council goes there; `concepts.md` outranks older archived revisions.
+  for (const document of documents) {
+    const { updatedAt } = document.decision;
+    const owner = namedOwner(document);
+    if (!owner) continue;
+    if (owner.decision) {
+      consume(document);
+      continue;
+    }
+    const unchanged = owner.council.decisionHash === document.contentHash;
+    claim(owner, document, unchanged ? owner.council.decision!.updatedAt : updatedAt);
+    owner.named = true;
+    remember(owner, document);
+  }
   for (const meeting of meetings) {
-    const snapshot = meeting.council.decision;
-    if (!snapshot) continue;
+    const { decision: snapshot, decisionHash } = meeting.council;
+    if (meeting.decision || !snapshot) continue;
     const match = documents.find(
-      (document) => document.projectId === snapshot.projectId && sameContent(document, snapshot),
+      (document) =>
+        !used.has(document) &&
+        document.decision.projectId === snapshot.projectId &&
+        document.contentHash === decisionHash &&
+        (!document.councilId || document.councilId === meeting.council.id),
     );
     if (match) claim(meeting, match, snapshot.updatedAt);
   }
   // A rewritten `concepts.md` may revise a snapshot; archives only fill empty meetings.
-  for (const document of [...current, ...archives]) {
-    if (used.has(document)) continue;
+  for (const document of documents) {
+    // A document naming a council is never paired with another one by time.
+    if (used.has(document) || document.councilId) continue;
     const isCurrent = current.includes(document);
-    const owner = ownerOf(document, meetings, documents, ({ council, decision }) => {
+    const owner = ownerOf(document.decision, meetings, decisions, ({ council, decision, named }) => {
+      if (named) return false;
       if (!council.decision) return !decision;
-      return isCurrent && document.updatedAt > council.decision.updatedAt;
+      return isCurrent && document.decision.updatedAt > council.decision.updatedAt;
     });
     if (!owner) continue;
     claim(owner, document);
-    rememberCouncilDecision(effortState, sessionID, owner.council.id, owner.decision!);
+    remember(owner, document);
   }
   for (const meeting of meetings) {
     if (meeting.decision || !meeting.council.decision) continue;
@@ -155,11 +197,12 @@ export function buildCreativeLabMeetings(input: {
   for (const document of documents) {
     if (used.has(document)) continue;
     consume(document);
+    const { decision } = document;
     result.push({
-      id: `doc:${document.path}`,
-      ...(document.projectId ? { projectId: document.projectId } : {}),
-      updatedAt: document.updatedAt,
-      decision: document,
+      id: `doc:${decision.path}`,
+      ...(decision.projectId ? { projectId: decision.projectId } : {}),
+      updatedAt: decision.updatedAt,
+      decision,
       seatIds: [],
     });
   }

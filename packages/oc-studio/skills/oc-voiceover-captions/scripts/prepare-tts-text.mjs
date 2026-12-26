@@ -132,10 +132,12 @@ function speak(caption, { map, python, entries, changes, warnings, unresolved })
   const keys = [...map.keys()].sort((a, b) => b.length - a.length).map((key) => key.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"));
   const mapped = keys.length ? [`${START}(?<key>${keys.join("|")})${END}`] : [];
   const pattern = new RegExp([`(?<keep>${PROTECTED})`, ...mapped, VERSION, CAMEL, WORD].join("|"), "gu");
-  const needsUpstream = [...caption.matchAll(pattern)].some(({ groups }) => groups.camel || (entries && groups.word && isForeignWord(groups.word)));
+  const needsUpstream = [...caption.matchAll(pattern)].some(({ groups }) => groups.camel || ((entries || python) && groups.word && isForeignWord(groups.word)));
   // Without the upstream list there is no telling which words the normalizer owns, so both stages are skipped.
+  // Without either dictionary, candidate terms are still reported as unresolved.
   const words = needsUpstream ? dictionaryWords(python, warnings) : undefined;
   const resolver = words && entries && createResolver({ entries, upstreamWords: words, map });
+  const upstream = (term) => words?.has(term.toLowerCase()) || words?.has(term.toLocaleLowerCase("tr"));
   return caption.replace(pattern, (match, ...rest) => {
     const { key, version, camel, word } = rest.at(-1);
     let rule;
@@ -145,14 +147,19 @@ function speak(caption, { map, python, entries, changes, warnings, unresolved })
     } else if (version) {
       if (Number(version) <= 5) [rule, to] = ["version", `versiyon ${version}`];
       else warnings.push(`Left ${match} unchanged; add a --map entry if it is a version`);
-    } else if (camel && words && !words.has(camel.toLowerCase()) && !words.has(camel.toLocaleLowerCase("tr"))) {
-      const found = resolver?.camel(camel) ?? { rule: "camelcase", to: camel.match(/\p{Lu}\p{Ll}+/gu).join(" ") };
-      ({ rule, to } = found);
-      if (found.unresolved) unresolved.add(camel);
+    } else if (camel && !upstream(camel)) {
+      if (words) {
+        const found = resolver?.camel(camel) ?? { rule: "camelcase", to: camel.match(/\p{Lu}\p{Ll}+/gu).join(" ") };
+        ({ rule, to } = found);
+        if (found.unresolved) unresolved.add(camel);
+      }
+      if (!resolver) unresolved.add(camel);
     } else if (word && resolver) {
       const found = resolver.word(word);
       if (found?.unresolved) unresolved.add(word);
       else if (found && found.to !== word) [rule, to] = ["cmudict", found.to];
+    } else if (word && isForeignWord(word) && !upstream(word)) {
+      unresolved.add(word);
     }
     if (rule) changes.push({ rule, from: match, to });
     return to;

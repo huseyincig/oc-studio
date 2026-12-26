@@ -1,4 +1,5 @@
 import { isEffortMode, isEffortTier } from "./config.js";
+import { clearCouncils, councilStorageKey, noteSeatRow } from "./creative-lab-council.js";
 import { clearDelegationWorkerTracking } from "./delegation-workers.js";
 import { WorkerActivityTracker } from "./worker-activity.js";
 /** Maximum previews retained per session. */
@@ -32,6 +33,19 @@ export class EffortStateManager {
     /** The configured fallback mode used when a session has no stored value. */
     getDefaultMode() {
         return this.defaultMode;
+    }
+    /** Best-effort read; undefined means it failed, not that the key is missing. */
+    async readStorage(key) {
+        try {
+            return { value: await this.storage?.get(key) };
+        }
+        catch {
+            return undefined;
+        }
+    }
+    /** Best-effort write; rejects only so the caller knows to write again. */
+    async writeStorage(key, value) {
+        await this.storage?.set(key, value);
     }
     /** Reads the cached mode synchronously, falling back to the default. */
     getEffortSync(sessionID) {
@@ -208,7 +222,7 @@ export class EffortStateManager {
         for (const detail of tracked.values()) {
             const open = detail.status === "running" || detail.status === "stalled";
             if (open)
-                this.workerActivity.removeDetail(sessionID, detail.id, { status });
+                this.removeWorkerDetail(sessionID, detail.id, { status });
         }
         this.workerActivity.clearDetails(sessionID);
         clearDelegationWorkerTracking(this, sessionID);
@@ -216,12 +230,21 @@ export class EffortStateManager {
     /** Creates or updates a worker detail entry for a session. */
     upsertWorkerDetail(sessionID, detail) {
         requireSessionID(sessionID, "upsertWorkerDetail");
-        return this.workerActivity.upsertDetail(sessionID, detail);
+        const details = this.workerActivity.upsertDetail(sessionID, detail);
+        this.noteCouncilSeat(sessionID, detail.id);
+        return details;
     }
     /** Removes one worker detail entry and returns the remaining details. */
     removeWorkerDetail(sessionID, workerID, patch) {
         requireSessionID(sessionID, "removeWorkerDetail");
-        return this.workerActivity.removeDetail(sessionID, workerID, patch);
+        const details = this.workerActivity.removeDetail(sessionID, workerID, patch);
+        this.noteCouncilSeat(sessionID, workerID);
+        return details;
+    }
+    noteCouncilSeat(sessionID, workerID) {
+        const row = this.workerActivity.getWorkerHistory(sessionID).find((entry) => entry.id === workerID?.trim());
+        if (row?.councilId)
+            noteSeatRow(this, sessionID, row);
     }
     /** Returns a copy of the tracked worker details for a session. */
     getWorkerDetails(sessionID) {
@@ -285,12 +308,16 @@ export class EffortStateManager {
         this.previews.delete(sessionID);
         this.workerActivity.clearSession(sessionID);
         clearDelegationWorkerTracking(this, sessionID);
+        const pendingCouncils = clearCouncils(this, sessionID);
         if (this.storage) {
-            try {
-                await this.storage.remove(effortStorageKey(sessionID));
-            }
-            catch {
-                // Best-effort cleanup only.
+            await pendingCouncils;
+            for (const key of [effortStorageKey(sessionID), councilStorageKey(sessionID)]) {
+                try {
+                    await this.storage.remove(key);
+                }
+                catch {
+                    // Best-effort cleanup only.
+                }
             }
         }
     }

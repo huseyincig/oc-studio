@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from "node:fs";
 import { dirname, isAbsolute, join, posix, relative, sep } from "node:path";
 import { extractClaimedPaths } from "./delegation-receipt.js";
@@ -12,6 +13,19 @@ const MAX_TITLE_CHARS = 160;
 const MAX_MEDIA_PATHS = 6;
 const RECOMMENDATION = /^#{2}\s+(?:\*\*)?(?:\d+[.)]\s*)?(?:recommendation|öner[iİ])(?=$|[\s:*(—–-])/i;
 const MARKDOWN_LINK = /\]\(\s*(?:<([^<>\n]+)>|([^()\s]+))(?:\s+"[^"\n]*")?\s*\)/g;
+
+/** A document's own council: a header line holding an HTML comment or `Council ID:`. */
+const COUNCIL_ID =
+  /^ {0,3}(?:<!--\s*oc-council:|(?:[-*][ \t]+)?(?:\*\*)?Council ID(?::\*\*|\*\*:|:))[ \t]*`?(council-[a-z0-9-]{1,80})(?![a-z0-9-])/i;
+const HEADER_LINES = 5;
+
+/** A decision with the internal identity that never leaves the server. */
+export interface DecisionRecord {
+  decision: CreativeLabDecision;
+  /** SHA-256 of the whole normalized document, within the read cap. */
+  contentHash: string;
+  councilId?: string;
+}
 
 function cap(text: string, max: number): string {
   return text.slice(0, max).replace(/[\uD800-\uDBFF]$/, "").trim();
@@ -81,6 +95,26 @@ function outline(text: string): { title?: string; recommendation?: string } {
   };
 }
 
+/** Looks only at the first non-empty lines and skips fenced examples. */
+function councilIdOf(text: string): string | undefined {
+  let fence: string | undefined;
+  let seen = 0;
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    if ((seen += 1) > HEADER_LINES) break;
+    const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence) {
+      if (marker?.startsWith(fence)) fence = undefined;
+    } else if (marker) {
+      fence = marker;
+    } else {
+      const id = COUNCIL_ID.exec(line)?.[1];
+      if (id) return id;
+    }
+  }
+  return undefined;
+}
+
 /** Workspace-relative candidate inside `scope`, or undefined. */
 function scopedPath(rootReal: string, scope: string, raw: string): string | undefined {
   let candidate = raw.trim().replace(/\\/g, "/");
@@ -138,6 +172,15 @@ export function readDecisionFile(
   path: string,
   projectId?: string,
 ): CreativeLabDecision | undefined {
+  return readDecisionRecord(rootReal, scope, path, projectId)?.decision;
+}
+
+export function readDecisionRecord(
+  rootReal: string,
+  scope: string,
+  path: string,
+  projectId?: string,
+): DecisionRecord | undefined {
   const document = readDocument(rootReal, path);
   if (!document) return undefined;
   const { title, recommendation } = outline(document.text);
@@ -145,7 +188,7 @@ export function readDecisionFile(
   const excerpt = cap(source, MAX_EXCERPT_CHARS);
   if (!excerpt) return undefined;
   const mediaPaths = mediaPathsOf(rootReal, scope, document.text);
-  return {
+  const decision: CreativeLabDecision = {
     ...(projectId ? { projectId } : {}),
     path,
     ...(title ? { title } : {}),
@@ -155,4 +198,7 @@ export function readDecisionFile(
     ...(document.truncated || source.length > MAX_EXCERPT_CHARS ? { truncated: true } : {}),
     ...(mediaPaths.length > 0 ? { mediaPaths } : {}),
   };
+  const contentHash = createHash("sha256").update(document.text).digest("hex");
+  const councilId = councilIdOf(document.text);
+  return { decision, contentHash, ...(councilId ? { councilId } : {}) };
 }

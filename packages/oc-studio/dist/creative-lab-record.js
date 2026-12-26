@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from "node:fs";
 import { dirname, isAbsolute, join, posix, relative, sep } from "node:path";
 import { extractClaimedPaths } from "./delegation-receipt.js";
@@ -10,6 +11,9 @@ const MAX_TITLE_CHARS = 160;
 const MAX_MEDIA_PATHS = 6;
 const RECOMMENDATION = /^#{2}\s+(?:\*\*)?(?:\d+[.)]\s*)?(?:recommendation|öner[iİ])(?=$|[\s:*(—–-])/i;
 const MARKDOWN_LINK = /\]\(\s*(?:<([^<>\n]+)>|([^()\s]+))(?:\s+"[^"\n]*")?\s*\)/g;
+/** A document's own council: a header line holding an HTML comment or `Council ID:`. */
+const COUNCIL_ID = /^ {0,3}(?:<!--\s*oc-council:|(?:[-*][ \t]+)?(?:\*\*)?Council ID(?::\*\*|\*\*:|:))[ \t]*`?(council-[a-z0-9-]{1,80})(?![a-z0-9-])/i;
+const HEADER_LINES = 5;
 function cap(text, max) {
     return text.slice(0, max).replace(/[\uD800-\uDBFF]$/, "").trim();
 }
@@ -89,6 +93,31 @@ function outline(text) {
         ...(hasBody ? { recommendation: section.join("\n") } : {}),
     };
 }
+/** Looks only at the first non-empty lines and skips fenced examples. */
+function councilIdOf(text) {
+    let fence;
+    let seen = 0;
+    for (const line of text.split("\n")) {
+        if (!line.trim())
+            continue;
+        if ((seen += 1) > HEADER_LINES)
+            break;
+        const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+        if (fence) {
+            if (marker?.startsWith(fence))
+                fence = undefined;
+        }
+        else if (marker) {
+            fence = marker;
+        }
+        else {
+            const id = COUNCIL_ID.exec(line)?.[1];
+            if (id)
+                return id;
+        }
+    }
+    return undefined;
+}
 /** Workspace-relative candidate inside `scope`, or undefined. */
 function scopedPath(rootReal, scope, raw) {
     let candidate = raw.trim().replace(/\\/g, "/");
@@ -147,6 +176,9 @@ export function readCreativeLabDecision(root, projects, projectSlug) {
 }
 /** Summarizes one decision document; `scope` limits the media it may reference. */
 export function readDecisionFile(rootReal, scope, path, projectId) {
+    return readDecisionRecord(rootReal, scope, path, projectId)?.decision;
+}
+export function readDecisionRecord(rootReal, scope, path, projectId) {
     const document = readDocument(rootReal, path);
     if (!document)
         return undefined;
@@ -156,7 +188,7 @@ export function readDecisionFile(rootReal, scope, path, projectId) {
     if (!excerpt)
         return undefined;
     const mediaPaths = mediaPathsOf(rootReal, scope, document.text);
-    return {
+    const decision = {
         ...(projectId ? { projectId } : {}),
         path,
         ...(title ? { title } : {}),
@@ -166,5 +198,8 @@ export function readDecisionFile(rootReal, scope, path, projectId) {
         ...(document.truncated || source.length > MAX_EXCERPT_CHARS ? { truncated: true } : {}),
         ...(mediaPaths.length > 0 ? { mediaPaths } : {}),
     };
+    const contentHash = createHash("sha256").update(document.text).digest("hex");
+    const councilId = councilIdOf(document.text);
+    return { decision, contentHash, ...(councilId ? { councilId } : {}) };
 }
 //# sourceMappingURL=creative-lab-record.js.map

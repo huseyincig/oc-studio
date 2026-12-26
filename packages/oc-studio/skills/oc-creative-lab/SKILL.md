@@ -100,8 +100,9 @@ they pair for comparison.
 
 **Durability:** before a new council in the same campaign overwrites
 `projects/YYYY-MM-DD-slug/concepts.md`, archive the existing `concepts.md` to
-`projects/YYYY-MM-DD-slug/concepts-YYYY-MM-DD-HHmm.md` so earlier council syntheses remain
-visible in Creative Lab history.
+`projects/YYYY-MM-DD-slug/concepts-YYYY-MM-DD-HHmmss.md` (add an optional `-2` suffix if two
+meetings finish in the same second) so same-minute council archives never collide and earlier
+council syntheses remain visible in Creative Lab history.
 
 **Pause for user selection (or blend)** unless the user asked to proceed straight through. Then
 expand the chosen concept into `projects/YYYY-MM-DD-slug/storyboard.md` — beat-by-beat for video,

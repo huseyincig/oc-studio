@@ -4,11 +4,13 @@ import { findOnPath } from "../doctor/doctor-proc.js";
 import { resolveWorkspacePath } from "../path-containment.js";
 import { runBounded } from "./qa-exec.js";
 import { QaOversizeError, hashFile } from "./qa-hash.js";
-import { PLAYLIST_PATTERN, blocker, decodeArgs, detectionFindings, expectationFindings, mediaKindOf, parseProbe, probeArgs, warning, } from "./qa-media.js";
+import { PLAYLIST_PATTERN, blocker, decodeArgs, detectionFindings, expectationFindings, imageDecodeArgs, mediaKindOf, parseProbe, probeArgs, warning, } from "./qa-media.js";
 const PROBE_LIMITS = { timeoutMs: 30_000, maxBytes: 1024 * 1024 };
 const DECODE_LIMITS = { timeoutMs: 600_000, maxBytes: 2 * 1024 * 1024 };
 const TOTAL_TIMEOUT_MS = 600_000;
 const MAX_HASH_BYTES = 2 * 1024 * 1024 * 1024;
+const MAX_IMAGE_PIXELS = 64_000_000;
+const UNSUPPORTED_DECODE = /skipping unsupported chunk|not implemented|unknown decoder|decoder .* not found|unsupported/i;
 /** Native absolute and workspace-relative POSIX forms of a contained path; throws on escapes. */
 export function workspaceTarget(workspaceRoot, input) {
     const contained = resolveWorkspacePath(workspaceRoot, input);
@@ -69,14 +71,28 @@ async function analyze(target, file, expected, deps, deadline) {
         return done([blocker(file.path, "unreadable", "ffprobe could not read this file as media.")]);
     Object.assign(file, info);
     const findings = expectationFindings(file, expected);
-    if (file.kind === "image" || !(info.hasVideo || info.hasAudio))
+    const image = file.kind === "image";
+    if (!image && !(info.hasVideo || info.hasAudio))
         return done(findings);
-    const decode = await run("ffmpeg", decodeArgs(realPath, Boolean(info.hasVideo), Boolean(info.hasAudio)), DECODE_LIMITS);
+    /** Unfinished, but keeps the expectation findings already made. */
+    const skipped = (code, message) => done([...findings, warning(file.path, code, message)], true);
+    if (image && (info.width ?? 0) * (info.height ?? 0) > MAX_IMAGE_PIXELS) {
+        return skipped("too-large", "Image dimensions exceed the 64 MP safe decode limit; decode was skipped.");
+    }
+    const decode = image
+        ? await run("ffmpeg", imageDecodeArgs(realPath), PROBE_LIMITS)
+        : await run("ffmpeg", decodeArgs(realPath, Boolean(info.hasVideo), Boolean(info.hasAudio)), DECODE_LIMITS);
     if ("file" in decode)
         return { ...decode, findings: [...findings, ...decode.findings] };
-    if (!decode.ok)
-        return done([...findings, blocker(file.path, "decode-failed", "ffmpeg could not decode this file.")]);
-    return done([...findings, ...detectionFindings(file.path, decode.stderr)]);
+    if (!decode.ok) {
+        // FFmpeg echoes the input path, whose name must not count as a match.
+        if (image && UNSUPPORTED_DECODE.test(decode.stderr.replaceAll(realPath, ""))) {
+            return skipped("unsupported-decoder", "ffmpeg build does not support decoding this image feature; decode is incomplete.");
+        }
+        const message = `ffmpeg could not decode this ${image ? "image" : "file"}.`;
+        return done([...findings, blocker(file.path, "decode-failed", message)]);
+    }
+    return done(image ? findings : [...findings, ...detectionFindings(file.path, decode.stderr)]);
 }
 const sameStat = (a, b) => a.size === b.size && a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs && a.ino === b.ino;
 async function checkFile(target, expected, deps, deadline) {

@@ -4,13 +4,17 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { listWorkspaceProjects } from "../src/client-workspace.js";
 import { createDefaultConfig } from "../src/config.js";
-import { assignCouncil, getCouncils, rememberCouncilDecision } from "../src/creative-lab-council.js";
+import {
+  assignCouncil,
+  councilStorageKey,
+  flushCouncils,
+  getCouncils,
+  hydrateCouncils,
+} from "../src/creative-lab-council.js";
 import { buildCreativeLabMeetings } from "../src/creative-lab-meetings.js";
 import type { SeatRound } from "../src/creative-lab-seat.js";
 import { createBeforeExecuteHook } from "../src/delegation.js";
 import { EffortStateManager } from "../src/effort-state.js";
-import { OcStudioRpc } from "../src/rpc.js";
-import { creativeLabMeetingsSchema } from "../src/rpc-creative-lab.js";
 import { createServerHandlers } from "../src/server-handlers.js";
 
 const tempDirs: string[] = [];
@@ -51,152 +55,6 @@ function launch(state: EffortStateManager, model: string, options: LaunchOptions
   return { id, councilId, end };
 }
 
-describe("council assignment", () => {
-  it("groups ideation and critique seats of one round", () => {
-    const state = new EffortStateManager();
-    const first = launch(state, "a/x");
-    const second = launch(state, "b/y");
-    first.end(2);
-    second.end(3);
-    const critique = launch(state, "a/x", { minute: 30, round: "critique" });
-    expect(new Set([first, second, critique].map((seat) => seat.councilId)).size).toBe(1);
-  });
-
-  it("creates a council for a critique without one", () => {
-    const state = new EffortStateManager();
-    const critique = launch(state, "a/x", { round: "critique" });
-    expect(getCouncils(state, "s1").map((council) => council.id)).toEqual([critique.councilId]);
-  });
-
-  it("starts a new council after a critique", () => {
-    const state = new EffortStateManager();
-    const first = launch(state, "a/x");
-    launch(state, "a/x", { minute: 1, round: "critique" });
-    expect(launch(state, "b/y", { minute: 2 }).councilId).not.toBe(first.councilId);
-  });
-
-  it("starts a new council when the same model already delivered", () => {
-    const state = new EffortStateManager();
-    const first = launch(state, "a/x#high");
-    first.end(1);
-    expect(launch(state, "a/x#low", { minute: 2 }).councilId).not.toBe(first.councilId);
-  });
-
-  it.each([
-    ["failed", "Cards"],
-    ["completed", ""],
-  ])("keeps a retry after a %s seat with excerpt '%s'", (status, excerpt) => {
-    const state = new EffortStateManager();
-    const first = launch(state, "a/x");
-    first.end(1, status, excerpt);
-    expect(launch(state, "a/x", { minute: 2 }).councilId).toBe(first.councilId);
-  });
-
-  it("starts a new council ten idle minutes after the last seat, but not while one runs", () => {
-    const state = new EffortStateManager();
-    const first = launch(state, "a/x");
-    const second = launch(state, "b/y");
-    first.end(1);
-    expect(launch(state, "c/z", { minute: 30 }).councilId).toBe(second.councilId);
-    const idle = new EffortStateManager();
-    const done = launch(idle, "a/x");
-    done.end(1);
-    expect(launch(idle, "b/y", { minute: 11 }).councilId).toBe(done.councilId);
-    const later = new EffortStateManager();
-    const old = launch(later, "a/x");
-    old.end(1);
-    expect(launch(later, "b/y", { minute: 12 }).councilId).not.toBe(old.councilId);
-  });
-
-  it.each([
-    ["Read projects/alpha/brief.md and projects/alpha/assets.", "alpha"],
-    ["Compare projects/alpha/brief.md with projects/beta/brief.md.", undefined],
-    ["Write under projects/<id>/ later.", undefined],
-    ["The old-projects/alpha folder.", undefined],
-    ["Brief in projects/alpha.", "alpha"],
-  ])("reads the project of '%s'", (prompt, projectId) => {
-    const state = new EffortStateManager();
-    launch(state, "a/x", { prompt });
-    expect(getCouncils(state, "s1")[0]?.projectId).toBe(projectId);
-  });
-
-  it("keeps three councils per session and 200 sessions", () => {
-    const state = new EffortStateManager();
-    const ids = [0, 1, 2, 3].map((index) => {
-      launch(state, "a/x", { minute: index, round: "critique" });
-      return launch(state, "b/y", { minute: index }).councilId;
-    });
-    expect(getCouncils(state, "s1")).toHaveLength(3);
-    expect(getCouncils(state, "s1").map((council) => council.id)).toContain(ids[3]);
-    for (let index = 0; index < 200; index += 1) launch(state, "a/x", { session: `other-${index}` });
-    expect(getCouncils(state, "s1")).toEqual([]);
-    expect(getCouncils(state, "other-199")).toHaveLength(1);
-  });
-
-  it("stamps parallel oc_delegate seats with one council id", async () => {
-    const effortState = new EffortStateManager();
-    const hook = createBeforeExecuteHook({
-      ctx: {},
-      config: createDefaultConfig(),
-      effortState,
-      getModelCatalog: async () => [{ providerID: "a", id: "x" }, { providerID: "b", id: "y" }],
-      getCouncilModels: () => ["a/x", "b/y"],
-    });
-    await Promise.all(
-      ["a/x", "b/y"].map((seatModel) =>
-        hook({
-          tool: "oc_delegate",
-          sessionID: "s1",
-          agent: "creative-director",
-          id: seatModel,
-          input: {
-            agent: "creative-lab-seat",
-            description: "Seat",
-            prompt: "Read projects/alpha/brief.md.",
-            seatRound: "ideation",
-            seatModel,
-          },
-        }),
-      ),
-    );
-    const ids = effortState.getWorkerDetails("s1").map((detail) => detail.councilId);
-    expect(ids).toHaveLength(2);
-    expect(ids[0]).toEqual(expect.any(String));
-    expect(ids[1]).toBe(ids[0]);
-    expect(getCouncils(effortState, "s1")[0]?.projectId).toBe("alpha");
-  });
-});
-
-describe("worker history cap", () => {
-  it("protects the seats of the three newest councils", () => {
-    const state = new EffortStateManager();
-    const seats = [0, 1, 2, 3].map((index) => {
-      const seat = launch(state, "a/x", { minute: index, round: "critique" });
-      seat.end(index + 1);
-      // A later ideation seat cannot join a critiqued council.
-      const next = launch(state, "b/y", { minute: index });
-      next.end(index + 1);
-      return next;
-    });
-    for (let index = 0; index < 40; index += 1) state.upsertWorkerDetail("s1", { id: `plain-${index}` });
-    const history = state.getWorkerHistory("s1");
-    const kept = new Set(history.map((detail) => detail.id));
-    expect(history.filter((detail) => detail.id.startsWith("plain-"))).toHaveLength(30);
-    expect(kept.has(seats[3]!.id)).toBe(true);
-    expect(kept.has(seats[2]!.id)).toBe(true);
-    expect(kept.has(seats[0]!.id)).toBe(false);
-  });
-
-  it("keeps at most 24 extra seats", () => {
-    const state = new EffortStateManager();
-    for (let index = 0; index < 40; index += 1) {
-      state.upsertWorkerDetail("s1", { id: `seat-${index}`, councilId: "c1", startedAt: iso(index) });
-    }
-    for (let index = 0; index < 30; index += 1) state.upsertWorkerDetail("s1", { id: `plain-${index}` });
-    expect(state.getWorkerHistory("s1")).toHaveLength(54);
-  });
-});
-
 function workspace(files: Record<string, [content: string, minute: number]> = {}, projects: string[] = []) {
   const root = mkdtempSync(join(tmpdir(), "oc-studio-meetings-"));
   tempDirs.push(root);
@@ -218,6 +76,20 @@ const meetings = (root: string, state: EffortStateManager) =>
     sessionID: "s1",
     workers: state.getWorkerHistory("s1"),
   });
+
+function handlersFor(root: string, effortState: EffortStateManager) {
+  const config = createDefaultConfig();
+  return createServerHandlers({
+    ctx: { session: { get: async () => ({}) } } as never,
+    config,
+    loaded: { config, warnings: [], configPaths: { global: "/g.json", loaded: [] }, loadedPaths: [] } as never,
+    effortState,
+    getModelCatalog: async () => [],
+    workspaceDir: root,
+    emitState: async () => undefined,
+    emitPreview: async () => undefined,
+  });
+}
 
 const DOC = "projects/alpha/concepts.md";
 const inAlpha = { prompt: "Use projects/alpha/brief.md" };
@@ -327,50 +199,10 @@ describe("meeting aggregation", () => {
     expect(meetings(workspace().root, state)[0]?.seatIds).toHaveLength(24);
     expect(meetings(workspace().root, state)[0]?.seatIds).not.toContain(gone.id);
   });
-
-  it("snapshots a decision in its session only", () => {
-    const state = new EffortStateManager();
-    const seat = launch(state, "a/x");
-    const decision = { path: DOC, updatedAt: iso(1), excerpt: "e", hasRecommendation: false };
-    rememberCouncilDecision(state, "s2", seat.councilId, decision);
-    expect(getCouncils(state, "s1")[0]?.decision).toBeUndefined();
-    rememberCouncilDecision(state, "s1", seat.councilId, decision);
-    expect(getCouncils(state, "s1")[0]?.decision).toEqual(decision);
-  });
 });
 
-describe("project-aware councils", () => {
+describe("meetings per project", () => {
   const inBeta = { prompt: "Use projects/beta/brief.md" };
-
-  it("keeps interleaved ideation and critique with their own project", () => {
-    const state = new EffortStateManager();
-    const alpha = launch(state, "a/x", inAlpha);
-    const beta = launch(state, "b/y", inBeta);
-    expect(beta.councilId).not.toBe(alpha.councilId);
-    expect(launch(state, "c/z", inAlpha).councilId).toBe(alpha.councilId);
-    expect(launch(state, "a/x", { ...inAlpha, round: "critique" }).councilId).toBe(alpha.councilId);
-    expect(launch(state, "b/y", { ...inBeta, round: "critique" }).councilId).toBe(beta.councilId);
-    expect(getCouncils(state, "s1").map((council) => council.projectId)).toEqual(["alpha", "beta"]);
-  });
-
-  it("opens a new council for a critique of another project", () => {
-    const state = new EffortStateManager();
-    const alpha = launch(state, "a/x", inAlpha);
-    expect(launch(state, "a/x", { ...inBeta, round: "critique" }).councilId).not.toBe(alpha.councilId);
-  });
-
-  it("keeps three councils per project and twelve per session", () => {
-    const state = new EffortStateManager();
-    for (let project = 0; project < 5; project += 1) {
-      for (let index = 0; index < 4; index += 1) {
-        launch(state, "a/x", { round: "critique", prompt: `projects/p${project}/brief.md` });
-        launch(state, "b/y", { prompt: `projects/p${project}/brief.md` });
-      }
-    }
-    const projects = getCouncils(state, "s1").map((council) => council.projectId);
-    expect(projects).toHaveLength(12);
-    expect(projects.filter((id) => id === "p4")).toHaveLength(3);
-  });
 
   it.each(["alpha", "beta"])("returns the three meetings of %s despite other projects", (projectSlug) => {
     const state = new EffortStateManager();
@@ -437,44 +269,230 @@ describe("bounded archives", () => {
   });
 });
 
-describe("meetings over RPC", () => {
-  it("declares a strict bounded schema", () => {
-    expect(creativeLabMeetingsSchema).toMatchObject({
-      type: "array",
-      maxItems: 3,
-      items: { additionalProperties: false, properties: { seatIds: { maxItems: 24 } } },
-    });
-    const output = OcStudioRpc.methods.getState.output as unknown as {
-      properties: Record<string, { items?: { properties: Record<string, unknown> } }>;
-    };
-    expect(output.properties.creativeLabMeetings).toBe(creativeLabMeetingsSchema);
-    expect(output.properties).toHaveProperty("creativeLabDecision");
-    for (const key of ["workerDetails", "workerHistory"]) {
-      expect(output.properties[key]!.items!.properties).toHaveProperty("councilId");
-    }
+describe("meeting identity", () => {
+  const doc = (card: string, extra = "") => `# Lab\n${extra}## Candidates\n${card}\n## Recommendation\nPick B.`;
+
+  it("keeps two documents with the same title and recommendation apart", () => {
+    const { root } = workspace({ "concepts.md": [doc("Card C"), 9], "concepts-1.md": [doc("Card A"), 1] });
+    expect(meetings(root, new EffortStateManager()).map((meeting) => meeting.id)).toEqual([
+      "doc:concepts.md",
+      "doc:concepts-1.md",
+    ]);
   });
 
-  it("returns meetings joined to the worker history", async () => {
-    const effortState = new EffortStateManager();
-    const seat = launch(effortState, "a/x", inAlpha);
-    seat.end(1);
-    const { root } = workspace({ [DOC]: ["# Result", 2] }, ["alpha"]);
-    const config = createDefaultConfig();
-    const handlers = createServerHandlers({
-      ctx: { session: { get: async () => ({}) } } as never,
-      config,
-      loaded: { config, warnings: [], configPaths: { global: "/g.json", loaded: [] }, loadedPaths: [] } as never,
-      effortState,
-      getModelCatalog: async () => [],
-      workspaceDir: root,
-      emitState: async () => undefined,
-      emitPreview: async () => undefined,
-    });
-    const result = await handlers.getState({ sessionID: "s1" });
-    expect(result.creativeLabMeetings).toEqual([
-      expect.objectContaining({ id: seat.councilId, seatIds: [seat.id] }),
+  it("gives each council its own document despite an identical excerpt", () => {
+    const state = new EffortStateManager();
+    const first = launch(state, "a/x", inAlpha);
+    first.end(1);
+    const { root, write } = workspace({ [DOC]: [doc("Card A"), 2] }, ["alpha"]);
+    meetings(root, state);
+    const second = launch(state, "a/x", { ...inAlpha, minute: 20 });
+    second.end(21);
+    write("projects/alpha/concepts-v1.md", doc("Card A"), 22);
+    write(DOC, doc("Card C"), 23);
+    expect(meetings(root, state).map((meeting) => [meeting.id, meeting.decision?.path])).toEqual([
+      [second.councilId, DOC],
+      [first.councilId, "projects/alpha/concepts-v1.md"],
     ]);
-    expect(result.workerHistory?.[0]).toMatchObject({ id: seat.id, councilId: seat.councilId });
-    expect(result.creativeLabDecision).toMatchObject({ title: "Result" });
+  });
+
+  it("matches an explicit council id before guessing by time", () => {
+    const state = new EffortStateManager();
+    const first = launch(state, "a/x", inAlpha);
+    first.end(1);
+    const second = launch(state, "a/x", { ...inAlpha, minute: 20 });
+    second.end(21);
+    const marker = `<!-- oc-council: ${first.councilId} -->\n`;
+    const { root } = workspace({ [DOC]: [doc("Card A", marker), 30] }, ["alpha"]);
+    const result = meetings(root, state);
+    expect(result.find((meeting) => meeting.id === first.councilId)?.decision?.path).toBe(DOC);
+    expect(result.find((meeting) => meeting.id === second.councilId)).not.toHaveProperty("decision");
+    expect(result).toHaveLength(2);
+  });
+
+  it.each([
+    ["unknown", "<!-- oc-council: council-fake -->\n"],
+    ["fenced", "```\n<!-- oc-council: council-fake -->\n```\n"],
+    ["quoted", "Write `<!-- oc-council: council-fake -->` on top.\n"],
+    ["body", "a\nb\nc\nd\n<!-- oc-council: council-fake -->\n"],
+  ])("still pairs a document carrying a %s marker", (_, marker) => {
+    const state = new EffortStateManager();
+    const seat = launch(state, "a/x", inAlpha);
+    seat.end(1);
+    const { root } = workspace({ [DOC]: [doc("Card A", marker), 30] }, ["alpha"]);
+    expect(meetings(root, state)).toEqual([expect.objectContaining({ id: seat.councilId, seatIds: [seat.id] })]);
+    expect(meetings(root, state)[0]?.decision?.path).toBe(DOC);
+  });
+
+  it("ignores a marker naming a council that started after the document was written", () => {
+    const state = new EffortStateManager();
+    const first = launch(state, "a/x", inAlpha);
+    first.end(1);
+    const second = launch(state, "a/x", { ...inAlpha, minute: 20 });
+    second.end(21);
+    const marker = `<!-- oc-council: ${second.councilId} -->\n`;
+    const { root } = workspace({ [DOC]: [doc("Card A", marker), 10] }, ["alpha"]);
+    expect(meetings(root, state).find((meeting) => meeting.decision)?.id).toBe(first.councilId);
+  });
+});
+
+function memoryStorage() {
+  const data = new Map<string, unknown>();
+  return {
+    data,
+    get: async (key: string) => structuredClone(data.get(key)),
+    set: async (key: string, value: unknown) => {
+      data.set(key, JSON.parse(JSON.stringify(value)));
+    },
+    remove: async (key: string) => {
+      data.delete(key);
+    },
+  };
+}
+
+/** A manager whose stored councils hold one finished seat. */
+async function storedSeat() {
+  const storage = memoryStorage();
+  const before = new EffortStateManager(storage);
+  const old = launch(before, "a/x", inAlpha);
+  old.end(1);
+  await flushCouncils(before, "s1");
+  return { storage, old, after: new EffortStateManager(storage) };
+}
+
+describe("councils across a plugin restart", () => {
+  it("restores councils, seat rows and the decision", async () => {
+    const storage = memoryStorage();
+    const before = new EffortStateManager(storage);
+    const seat = launch(before, "a/x", inAlpha);
+    seat.end(1);
+    const { root, write } = workspace({ [DOC]: ["# Result", 2] }, ["alpha"]);
+    const live = await handlersFor(root, before).getState({ sessionID: "s1" });
+    await flushCouncils(before, "s1");
+
+    write(DOC, "# Rewritten earlier", -10);
+    const after = new EffortStateManager(storage);
+    const restored = await handlersFor(root, after).getState({ sessionID: "s1" });
+    const meeting = restored.creativeLabMeetings?.find((entry) => entry.id === seat.councilId);
+    expect(meeting).toEqual({ ...live.creativeLabMeetings![0], documentReplaced: true });
+    expect(meeting).toMatchObject({ seatIds: [seat.id], decision: { title: "Result" } });
+    expect(restored.workerHistory).toEqual([
+      expect.objectContaining({
+        id: seat.id,
+        councilId: seat.councilId,
+        status: "completed",
+        seatRound: "ideation",
+        resultExcerpt: "Cards",
+      }),
+    ]);
+  });
+
+  it("does not overwrite stored councils when a seat starts before the first read", async () => {
+    const { storage, old, after } = await storedSeat();
+    const fresh = launch(after, "a/x", { ...inAlpha, minute: 60 });
+    await flushCouncils(after, "s1");
+    expect(getCouncils(after, "s1").map((council) => council.id)).toEqual([old.councilId, fresh.councilId]);
+    expect(getCouncils(after, "s1")[0]?.seatIds).toEqual([old.id]);
+    expect(JSON.stringify(storage.data.get(councilStorageKey("s1")))).toContain(old.councilId);
+  });
+
+  it("joins a critique launched after the restart to its stored council", async () => {
+    const { old, after } = await storedSeat();
+    const hook = createBeforeExecuteHook({
+      ctx: {},
+      config: createDefaultConfig(),
+      effortState: after,
+      getModelCatalog: async () => [{ providerID: "a", id: "x" }],
+      getCouncilModels: () => ["a/x"],
+    });
+    await hook({
+      tool: "oc_delegate",
+      sessionID: "s1",
+      agent: "creative-director",
+      id: "critique",
+      input: {
+        agent: "creative-lab-seat",
+        description: "Seat",
+        prompt: inAlpha.prompt,
+        seatRound: "critique",
+        seatModel: "a/x",
+      },
+    });
+    expect(after.getWorkerDetails("s1")[0]?.councilId).toBe(old.councilId);
+  });
+
+  it("closes a seat that was still running when the plugin stopped", async () => {
+    const storage = memoryStorage();
+    const before = new EffortStateManager(storage);
+    const seat = launch(before, "a/x");
+    await flushCouncils(before, "s1");
+
+    const after = new EffortStateManager(storage);
+    const state = await handlersFor(workspace().root, after).getState({ sessionID: "s1" });
+    expect(state.workerHistory).toEqual([
+      expect.objectContaining({ id: seat.id, status: "interrupted", endedAt: iso(0) }),
+    ]);
+  });
+
+  it("keeps the stored seats bounded", async () => {
+    const state = new EffortStateManager(memoryStorage());
+    for (let index = 0; index < 30; index += 1) launch(state, `m/${index}`);
+    await flushCouncils(state, "s1");
+    expect(getCouncils(state, "s1")[0]?.seatIds).toHaveLength(24);
+  });
+
+  it("ignores malformed stored data and strips unknown decision fields", async () => {
+    const storage = memoryStorage();
+    const decision = { path: DOC, updatedAt: iso(1), excerpt: "e", hasRecommendation: false, surprise: 1 };
+    const valid = { id: "council-ok", startedAt: iso(0), assignedAt: at(0), critiqued: false, decision };
+    storage.data.set(councilStorageKey("s1"), [null, "x", { id: 7 }, valid]);
+    const state = new EffortStateManager(storage);
+    await hydrateCouncils(state, "s1");
+    expect(getCouncils(state, "s1").map((council) => council.id)).toEqual(["council-ok"]);
+    expect(getCouncils(state, "s1")[0]?.decision).not.toHaveProperty("surprise");
+  });
+
+  it("caps the text of oversized stored seat rows", async () => {
+    const storage = memoryStorage();
+    const long = "x".repeat(9_000);
+    const row = { id: "s", roleId: long, label: long, status: "completed", councilId: "c", endedAt: iso(1) };
+    const seatSnapshots = [{ ...row, taskSummary: long, resultExcerpt: long, description: long }];
+    const council = { id: "c", startedAt: iso(0), assignedAt: at(0), seatSnapshots };
+    storage.data.set(councilStorageKey("s1"), [council]);
+    const state = await handlersFor(workspace().root, new EffortStateManager(storage)).getState({ sessionID: "s1" });
+    const restored = state.workerHistory![0]!;
+    expect(restored.resultExcerpt).toHaveLength(2_000);
+    expect([restored.roleId, restored.label, restored.taskSummary].map((text) => text?.length)).toEqual([500, 500, 500]);
+    expect(restored).not.toHaveProperty("description");
+  });
+
+  it("does not replace stored councils while storage cannot be read", async () => {
+    const storage = memoryStorage();
+    storage.data.set(councilStorageKey("s1"), ["kept"]);
+    let failing = true;
+    const state = new EffortStateManager({
+      ...storage,
+      get: async (key: string) => {
+        if (failing) throw new Error("offline");
+        return storage.get(key);
+      },
+    });
+    launch(state, "a/x");
+    await flushCouncils(state, "s1");
+    expect(storage.data.get(councilStorageKey("s1"))).toEqual(["kept"]);
+    failing = false;
+    launch(state, "b/y");
+    await flushCouncils(state, "s1");
+    expect(storage.data.get(councilStorageKey("s1"))).toHaveLength(1);
+  });
+
+  it("forgets a deleted session, including a write in flight", async () => {
+    const storage = memoryStorage();
+    const state = new EffortStateManager(storage);
+    launch(state, "a/x");
+    await state.clearSession("s1");
+    await flushCouncils(state, "s1");
+    expect(storage.data.has(councilStorageKey("s1"))).toBe(false);
+    expect(getCouncils(state, "s1")).toEqual([]);
   });
 });

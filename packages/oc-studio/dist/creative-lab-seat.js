@@ -2,10 +2,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CREATIVE_LAB_SEAT_ID } from "./creative-lab-config.js";
-import { assignCouncil } from "./creative-lab-council.js";
+import { assignCouncil, hydrateCouncils } from "./creative-lab-council.js";
 import { bareModelKey, buildCouncilPool, usableCouncilPool } from "./creative-lab-models.js";
 import { loadCatalogSafe, resolveModelRefParts, resolveTargetBase } from "./delegation-models.js";
-import { isTrackedChildOf, runningSeatModels } from "./delegation-workers.js";
+import { delegatingSessionOf, isTrackedChildOf, runningSeatModels } from "./delegation-workers.js";
 import { registerRoles } from "./roles.js";
 import { readSkillIds } from "./skill-scope.js";
 import { formatModelRef } from "./variants.js";
@@ -22,11 +22,18 @@ const CHAIR_FILE = /^concepts(?:-.*)?\.md$/;
 /** A wildcard segment aimed at those files. */
 const CHAIR_WILDCARD = /^[*?]*concept[^/]*[*?[][^/]*(?:\.md)?$|^[*?]+concepts?[^/]*\.md$/;
 /** Names a glob is tried against. */
-const CHAIR_SAMPLES = [CHAIR_RECORD, "concepts-2026-01-01-0000.md"];
+const CHAIR_SAMPLES = [
+    CHAIR_RECORD,
+    "concepts-2026-01-01-0000.md",
+    "concepts-2026-01-01-000000.md",
+    "concepts-2026-01-01-000000-2.md",
+];
 const MAX_ALTERNATIVES = 64;
 const MAX_SEAT_SESSIONS = 500;
 /** Child sessions the context hook saw running as a seat. */
 const seatSessions = new Set();
+/** Round of each seat session seen on a tracked worker; outlives the worker's release. */
+const seatRounds = new Map();
 const FALLBACK_PROMPT = "You are an independent council seat. Work only from the assignment, load the skill it names, " +
     "do not modify anything, and return your result as text.";
 function isSeat(agent) {
@@ -81,6 +88,18 @@ function isSeatCaller(event, effortState) {
         return isSeat(event.agent);
     return (seatSessions.has(event.sessionID) ||
         isTrackedChildOf(effortState, event.sessionID, CREATIVE_LAB_SEAT_ID));
+}
+function seatRoundOf(sessionID, effortState) {
+    const state = effortState;
+    const parent = delegatingSessionOf(effortState, sessionID);
+    const rows = parent ? [...(state.getWorkerDetails?.(parent) ?? []), ...(state.getWorkerHistory?.(parent) ?? [])] : [];
+    const round = rows.find((row) => row.childSessionID === sessionID && row.seatRound)?.seatRound;
+    if (round !== "ideation" && round !== "critique")
+        return seatRounds.get(sessionID);
+    seatRounds.set(sessionID, round);
+    if (seatRounds.size > MAX_SEAT_SESSIONS)
+        seatRounds.delete(seatRounds.keys().next().value);
+    return round;
 }
 /** Every alternative of a brace pattern, or undefined when there are too many to check. */
 function expandBraces(value) {
@@ -142,8 +161,12 @@ export function assertSeatTool(event, effortState) {
     if (!SEAT_TOOLS.has(event.tool)) {
         throw new Error(`The council seat is read-only; "${event.tool}" is not available to it.`);
     }
-    if (event.tool === "skill" && !readSkillIds(event.input)?.every((id) => SEAT_SKILLS.has(id))) {
-        throw new Error(`The council seat may load only its round skill: ${[...SEAT_SKILLS].join(" or ")}.`);
+    if (event.tool === "skill") {
+        const round = seatRoundOf(event.sessionID, effortState);
+        const skills = round ? new Set([`oc-creative-${round}`]) : SEAT_SKILLS;
+        if (!readSkillIds(event.input)?.every((id) => skills.has(id))) {
+            throw new Error(`The council seat may load only its round skill: ${[...skills].join(" or ")}.`);
+        }
     }
     if (SEARCH_TOOLS.has(event.tool) && targetsChairRecord(event.input)) {
         throw new Error(`Council seats work blind: ${CHAIR_RECORD} holds chair records and peer syntheses and cannot be accessed.`);
@@ -190,6 +213,9 @@ export function readSeatRequest(input) {
  */
 export async function resolveSeatTarget(seat, options) {
     const { config } = options;
+    // Before assignment, so a seat launched after a restart can join its stored council.
+    if (options.effortState)
+        await hydrateCouncils(options.effortState, options.sessionID);
     const pool = options.getCouncilModels?.() ?? (config ? buildCouncilPool(config, new Map()) : []);
     const all = await loadCatalogSafe(options.getModelCatalog);
     const usable = usableCouncilPool(pool, all);

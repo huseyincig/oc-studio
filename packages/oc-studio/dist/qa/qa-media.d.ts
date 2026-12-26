@@ -4,6 +4,11 @@ export declare const PLAYLIST_PATTERN: RegExp;
 export declare const mediaKindOf: (path: string) => QaMediaKind;
 export declare const probeArgs: (absPath: string) => string[];
 export declare function decodeArgs(absPath: string, hasVideo: boolean, hasAudio: boolean): string[];
+/**
+ * Decodes one frame without detection filters; enough to expose a corrupt still.
+ * Warning level, because FFmpeg reports unsupported features only as warnings.
+ */
+export declare const imageDecodeArgs: (absPath: string) => string[];
 type StreamInfo = Pick<QaFileResult, "width" | "height" | "durationSec" | "hasVideo" | "hasAudio">;
 /** Returns undefined when the probe output describes no streams. */
 export declare function parseProbe(stdout: string): StreamInfo | undefined;

@@ -159,6 +159,44 @@ describe("shell command classifier", () => {
     }
     expect(call("krita_status", {}, "oc-krita")).toBeNull();
   });
+
+  it("classifies technical QA by the media it has to decode", () => {
+    const call = (input: unknown) => classifyToolCall({ tool: "oc_qa_check", input });
+    expect(call({ files: ["a.mp4"] })).toBe("heavy");
+    expect(call({ files: ["a.WAV"] })).toBe("heavy");
+    expect(call({ files: ["a.png", "b.mov"] })).toBe("heavy");
+    for (const input of [{ files: ["a.png", "b.jpg", "c.svg", 3] }, { files: [] }, { files: "a.mp4" }, {}, undefined]) {
+      expect(call(input)).toBeNull();
+    }
+  });
+});
+
+describe("resource gate and oc_qa_check", () => {
+  const qa = (id: string, ...files: string[]): Call => ({ tool: "oc_qa_check", sessionID: "guardian", id, input: { files } });
+  const report = { result: { content: "Technical QA: pass.", output: { status: "pass" } } };
+
+  it("queues video and audio checks behind a render and releases them after", async () => {
+    const env = setup();
+    await env.start(shell("render"));
+    await env.start(qa("video", "a.mp4"));
+    await env.start(qa("audio", "a.wav"));
+    expect(env.admitted).toEqual(["render"]);
+    expect(env.gate.snapshot().heavy).toMatchObject({ active: 1, queued: 2 });
+    await env.finish(shell("render"));
+    expect(env.admitted).toEqual(["render", "video"]);
+    await env.finish(qa("video", "a.mp4"), report);
+    expect(env.admitted).toEqual(["render", "video", "audio"]);
+    await env.finish(qa("audio", "a.wav"), { status: "error", error: new Error("boom") });
+    expect(env.gate.snapshot().heavy).toMatchObject({ active: 0, queued: 0 });
+  });
+
+  it("runs image checks immediately", async () => {
+    const env = setup();
+    await env.start(shell("render"));
+    await env.start(qa("images", "a.png", "b.jpg"));
+    expect(env.admitted).toEqual(["render", "images"]);
+    expect(env.gate.snapshot().heavy).toMatchObject({ active: 1, queued: 0 });
+  });
 });
 
 describe("resource gate admission", () => {

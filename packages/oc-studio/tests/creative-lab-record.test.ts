@@ -1,13 +1,17 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { readCappedText } from "../src/brand-summary.js";
 import { listWorkspaceProjects } from "../src/client-workspace.js";
 import { createDefaultConfig } from "../src/config.js";
-import { readCreativeLabDecision } from "../src/creative-lab-record.js";
+import { assignCouncil, getCouncils, rememberCouncilDecision } from "../src/creative-lab-council.js";
+import { readCreativeLabDecision, readDecisionFile, readDecisionRecord } from "../src/creative-lab-record.js";
+import type { SeatRound } from "../src/creative-lab-seat.js";
+import { createBeforeExecuteHook } from "../src/delegation.js";
 import { EffortStateManager } from "../src/effort-state.js";
 import { OcStudioRpc } from "../src/rpc.js";
+import { creativeLabMeetingsSchema } from "../src/rpc-creative-lab.js";
 import { createServerHandlers } from "../src/server-handlers.js";
 
 const tempDirs: string[] = [];
@@ -26,6 +30,232 @@ function workspace(files: Record<string, string> = {}): string {
 }
 
 const read = (root: string, slug?: string) => readCreativeLabDecision(root, listWorkspaceProjects(root), slug);
+
+const T0 = Date.parse("2026-03-01T10:00:00.000Z");
+const at = (minutes: number) => T0 + minutes * 60_000;
+const iso = (minutes: number) => new Date(at(minutes)).toISOString();
+let seatCount = 0;
+
+interface LaunchOptions {
+  minute?: number;
+  round?: SeatRound;
+  prompt?: string;
+  session?: string;
+}
+
+function launch(state: EffortStateManager, model: string, options: LaunchOptions = {}) {
+  const { minute = 0, round = "ideation", prompt = "Brief.", session = "s1" } = options;
+  const councilId = assignCouncil(state, session, { round }, model, prompt, at(minute));
+  const id = `seat-${(seatCount += 1)}`;
+  state.upsertWorkerDetail(session, {
+    id,
+    councilId,
+    seatRound: round,
+    model: model.split("#")[0]!,
+    status: "running",
+    startedAt: iso(minute),
+  });
+  const end = (endMinute: number, status = "completed", resultExcerpt: string | undefined = "Cards") =>
+    state.removeWorkerDetail(session, id, {
+      status,
+      endedAt: iso(endMinute),
+      ...(resultExcerpt ? { resultExcerpt } : {}),
+    });
+  return { id, councilId, end };
+}
+
+const inAlpha = { prompt: "Use projects/alpha/brief.md" };
+
+describe("council assignment", () => {
+  it("groups ideation and critique seats of one round", () => {
+    const state = new EffortStateManager();
+    const first = launch(state, "a/x");
+    const second = launch(state, "b/y");
+    first.end(2);
+    second.end(3);
+    const critique = launch(state, "a/x", { minute: 30, round: "critique" });
+    expect(new Set([first, second, critique].map((seat) => seat.councilId)).size).toBe(1);
+  });
+
+  it("creates a council for a critique without one", () => {
+    const state = new EffortStateManager();
+    const critique = launch(state, "a/x", { round: "critique" });
+    expect(getCouncils(state, "s1").map((council) => council.id)).toEqual([critique.councilId]);
+  });
+
+  it("starts a new council after a critique", () => {
+    const state = new EffortStateManager();
+    const first = launch(state, "a/x");
+    launch(state, "a/x", { minute: 1, round: "critique" });
+    expect(launch(state, "b/y", { minute: 2 }).councilId).not.toBe(first.councilId);
+  });
+
+  it("starts a new council when the same model already delivered", () => {
+    const state = new EffortStateManager();
+    const first = launch(state, "a/x#high");
+    first.end(1);
+    expect(launch(state, "a/x#low", { minute: 2 }).councilId).not.toBe(first.councilId);
+  });
+
+  it.each([
+    ["failed", "Cards"],
+    ["completed", ""],
+  ])("keeps a retry after a %s seat with excerpt '%s'", (status, excerpt) => {
+    const state = new EffortStateManager();
+    const first = launch(state, "a/x");
+    first.end(1, status, excerpt);
+    expect(launch(state, "a/x", { minute: 2 }).councilId).toBe(first.councilId);
+  });
+
+  it("starts a new council ten idle minutes after the last seat, but not while one runs", () => {
+    const state = new EffortStateManager();
+    const first = launch(state, "a/x");
+    const second = launch(state, "b/y");
+    first.end(1);
+    expect(launch(state, "c/z", { minute: 30 }).councilId).toBe(second.councilId);
+    const idle = new EffortStateManager();
+    const done = launch(idle, "a/x");
+    done.end(1);
+    expect(launch(idle, "b/y", { minute: 11 }).councilId).toBe(done.councilId);
+    const later = new EffortStateManager();
+    const old = launch(later, "a/x");
+    old.end(1);
+    expect(launch(later, "b/y", { minute: 12 }).councilId).not.toBe(old.councilId);
+  });
+
+  it.each([
+    ["Read projects/alpha/brief.md and projects/alpha/assets.", "alpha"],
+    ["Compare projects/alpha/brief.md with projects/beta/brief.md.", undefined],
+    ["Write under projects/<id>/ later.", undefined],
+    ["The old-projects/alpha folder.", undefined],
+    ["Brief in projects/alpha.", "alpha"],
+  ])("reads the project of '%s'", (prompt, projectId) => {
+    const state = new EffortStateManager();
+    launch(state, "a/x", { prompt });
+    expect(getCouncils(state, "s1")[0]?.projectId).toBe(projectId);
+  });
+
+  it("keeps three councils per session and 200 sessions", () => {
+    const state = new EffortStateManager();
+    const ids = [0, 1, 2, 3].map((index) => {
+      launch(state, "a/x", { minute: index, round: "critique" });
+      return launch(state, "b/y", { minute: index }).councilId;
+    });
+    expect(getCouncils(state, "s1")).toHaveLength(3);
+    expect(getCouncils(state, "s1").map((council) => council.id)).toContain(ids[3]);
+    for (let index = 0; index < 200; index += 1) launch(state, "a/x", { session: `other-${index}` });
+    expect(getCouncils(state, "s1")).toEqual([]);
+    expect(getCouncils(state, "other-199")).toHaveLength(1);
+  });
+
+  it("snapshots a decision in its session only", () => {
+    const state = new EffortStateManager();
+    const seat = launch(state, "a/x");
+    const path = "projects/alpha/concepts.md";
+    const decision = { path, updatedAt: iso(1), excerpt: "e", hasRecommendation: false };
+    rememberCouncilDecision(state, "s2", seat.councilId, decision);
+    expect(getCouncils(state, "s1")[0]?.decision).toBeUndefined();
+    rememberCouncilDecision(state, "s1", seat.councilId, decision);
+    expect(getCouncils(state, "s1")[0]?.decision).toEqual(decision);
+  });
+});
+
+describe("project-aware councils", () => {
+  const inBeta = { prompt: "Use projects/beta/brief.md" };
+
+  it("keeps interleaved ideation and critique with their own project", () => {
+    const state = new EffortStateManager();
+    const alpha = launch(state, "a/x", inAlpha);
+    const beta = launch(state, "b/y", inBeta);
+    expect(beta.councilId).not.toBe(alpha.councilId);
+    expect(launch(state, "c/z", inAlpha).councilId).toBe(alpha.councilId);
+    expect(launch(state, "a/x", { ...inAlpha, round: "critique" }).councilId).toBe(alpha.councilId);
+    expect(launch(state, "b/y", { ...inBeta, round: "critique" }).councilId).toBe(beta.councilId);
+    expect(getCouncils(state, "s1").map((council) => council.projectId)).toEqual(["alpha", "beta"]);
+  });
+
+  it("opens a new council for a critique of another project", () => {
+    const state = new EffortStateManager();
+    const alpha = launch(state, "a/x", inAlpha);
+    expect(launch(state, "a/x", { ...inBeta, round: "critique" }).councilId).not.toBe(alpha.councilId);
+  });
+
+  it("keeps three councils per project and twelve per session", () => {
+    const state = new EffortStateManager();
+    for (let project = 0; project < 5; project += 1) {
+      for (let index = 0; index < 4; index += 1) {
+        launch(state, "a/x", { round: "critique", prompt: `projects/p${project}/brief.md` });
+        launch(state, "b/y", { prompt: `projects/p${project}/brief.md` });
+      }
+    }
+    const projects = getCouncils(state, "s1").map((council) => council.projectId);
+    expect(projects).toHaveLength(12);
+    expect(projects.filter((id) => id === "p4")).toHaveLength(3);
+  });
+});
+
+describe("worker history cap", () => {
+  it("protects the seats of the three newest councils", () => {
+    const state = new EffortStateManager();
+    const seats = [0, 1, 2, 3].map((index) => {
+      const seat = launch(state, "a/x", { minute: index, round: "critique" });
+      seat.end(index + 1);
+      // A later ideation seat cannot join a critiqued council.
+      const next = launch(state, "b/y", { minute: index });
+      next.end(index + 1);
+      return next;
+    });
+    for (let index = 0; index < 40; index += 1) state.upsertWorkerDetail("s1", { id: `plain-${index}` });
+    const history = state.getWorkerHistory("s1");
+    const kept = new Set(history.map((detail) => detail.id));
+    expect(history.filter((detail) => detail.id.startsWith("plain-"))).toHaveLength(30);
+    expect(kept.has(seats[3]!.id)).toBe(true);
+    expect(kept.has(seats[2]!.id)).toBe(true);
+    expect(kept.has(seats[0]!.id)).toBe(false);
+  });
+});
+
+describe("meetings over RPC", () => {
+  it("declares a strict bounded schema", () => {
+    expect(creativeLabMeetingsSchema).toMatchObject({
+      type: "array",
+      maxItems: 3,
+      items: { additionalProperties: false, properties: { seatIds: { maxItems: 24 } } },
+    });
+    const output = OcStudioRpc.methods.getState.output as unknown as {
+      properties: Record<string, { items?: { properties: Record<string, unknown> } }>;
+    };
+    expect(output.properties.creativeLabMeetings).toBe(creativeLabMeetingsSchema);
+    expect(output.properties).toHaveProperty("creativeLabDecision");
+    for (const key of ["workerDetails", "workerHistory"]) {
+      expect(output.properties[key]!.items!.properties).toHaveProperty("councilId");
+    }
+  });
+
+  it("returns meetings joined to the worker history", async () => {
+    const effortState = new EffortStateManager();
+    const seat = launch(effortState, "a/x", inAlpha);
+    seat.end(1);
+    const root = workspace({ "projects/alpha/concepts.md": "# Result" });
+    const config = createDefaultConfig();
+    const handlers = createServerHandlers({
+      ctx: { session: { get: async () => ({}) } } as never,
+      config,
+      loaded: { config, warnings: [], configPaths: { global: "/g.json", loaded: [] }, loadedPaths: [] } as never,
+      effortState,
+      getModelCatalog: async () => [],
+      workspaceDir: root,
+      emitState: async () => undefined,
+      emitPreview: async () => undefined,
+    });
+    const result = await handlers.getState({ sessionID: "s1" });
+    expect(result.creativeLabMeetings).toEqual([
+      expect.objectContaining({ id: seat.councilId, seatIds: [seat.id] }),
+    ]);
+    expect(result.workerHistory?.[0]).toMatchObject({ id: seat.id, councilId: seat.councilId });
+    expect(result.creativeLabDecision).toMatchObject({ title: "Result" });
+  });
+});
 
 describe("readCreativeLabDecision scope", () => {
   it("isolates project A from project B", () => {
@@ -197,6 +427,36 @@ function violations(value: unknown, schema: Schema, at = "$"): string[] {
     return schema.additionalProperties === false ? [`${at}.${key}: unexpected`] : [];
   })];
 }
+
+describe("readDecisionRecord identity", () => {
+  const record = (content: string) =>
+    readDecisionRecord(realpathSync(workspace({ "concepts.md": content })), "", "concepts.md")!;
+
+  it("hashes the whole normalized document, not only the excerpt", () => {
+    const first = record("# Lab\n## Cards\nA\n## Recommendation\nPick B.");
+    const second = record("# Lab\n## Cards\nC\n## Recommendation\nPick B.");
+    expect(second.decision.excerpt).toBe(first.decision.excerpt);
+    expect(first.contentHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(second.contentHash).not.toBe(first.contentHash);
+    const windows = record("\uFEFF# Lab\r\n## Cards\r\nA\r\n## Recommendation\r\nPick B.");
+    expect(windows.contentHash).toBe(first.contentHash);
+  });
+
+  it.each([
+    "<!-- oc-council: council-1a2b-3c -->",
+    "Council ID: council-1a2b-3c",
+    "- **Council ID:** `council-1a2b-3c`",
+  ])("reads the council id from '%s'", (line) => {
+    expect(record(`# Lab\n${line}\nbody`).councilId).toBe("council-1a2b-3c");
+  });
+
+  it("has no council id without a marker and keeps the public decision closed", () => {
+    expect(record("# Lab")).not.toHaveProperty("councilId");
+    const root = realpathSync(workspace({ "concepts.md": "# Lab\n<!-- oc-council: council-1 -->" }));
+    const decision = readDecisionFile(root, "", "concepts.md")!;
+    expect(Object.keys(decision).sort()).toEqual(["excerpt", "hasRecommendation", "path", "title", "updatedAt"]);
+  });
+});
 
 describe("getState creative lab decision", () => {
   function handlers(root: string) {

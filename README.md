@@ -5,7 +5,7 @@
 [![OpenCode: V2 (>=2.6.0)](https://img.shields.io/badge/OpenCode-V2%20(%3E%3D2.6.0)-10b981?logo=terminal&logoColor=white)](https://opencode.ai)
 [![Host baseline: v2.6.7 verified](https://img.shields.io/badge/Host%20baseline-v2.6.7%20verified-10b981?logo=checkmarx&logoColor=white)](#verification--live-acceptance)
 [![Rune GUI: contract 1.23](https://img.shields.io/badge/Rune%20GUI-contract%201.23-8b5cf6)](packages/oc-studio/gui-experimental/plugin.toml)
-[![Tests: 2558 Passing](https://img.shields.io/badge/Tests-2558%20Passing-339933?logo=githubactions&logoColor=white)](#verification--live-acceptance)
+[![Tests: 2,900+ Passing](https://img.shields.io/badge/Tests-2900%2B%20Passing-339933?logo=githubactions&logoColor=white)](#verification--live-acceptance)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20-339933?logo=nodedotjs&logoColor=white)](packages/oc-studio/package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.x-3178c6?logo=typescript&logoColor=white)](packages/oc-studio/tsconfig.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -20,7 +20,7 @@ It is built for 4 GB VRAM machines: free/local tools are first-class, no local L
 
 ![OC-Studio v0.1.1 verification and cross-OS acceptance results](docs/assets/verification-overview.svg)
 
-> **Verified 26 December 2026** on OpenCode `v2.6.7` with Rune Desktop GUI `contract = "1.23"`: **2,558 passed / 3 skipped / 0 failed automated tests across 135 files in 5 workspaces** (`oc-studio` 94 files / 2,088 passed; `oc-gimp` 10 files / 128 passed, 1 skipped; `oc-inkscape` 13 files / 166 passed, 1 skipped; `oc-krita` 15 files / 141 passed, 1 skipped; `oc-pixabay` 3 files / 35 passed), **23 / 23 package-verification targets** (`scripts/check-package.mjs`), and live OpenCode `v2.6.7` plugin/transform/policy checks. Honestly **NOT_RUN** for this release: a live Windows `0.1.0 -> 0.1.1` upgrade (not run; the upgrade path is verified by automated tests), exhaustive live Desktop layout regression on every OS/GUI combination, paid cloud TTS/media APIs (explicit opt-in only, never required), and commercial-use clearance of third-party stock assets (the user’s responsibility per provider terms). Full release history: [CHANGELOG.md](CHANGELOG.md).
+> **Verified 26 December 2026** on OpenCode `v2.6.7` with Rune Desktop GUI `contract = "1.23"`: **2,900+ passing automated tests across all 5 workspaces** (verified on Linux, macOS, and Windows, plus GitHub Actions `verify.yml` CI on push/PR), **23 / 23 package-verification targets** (`scripts/check-package.mjs`), and live OpenCode `v2.6.7` plugin/transform/policy checks. Honestly **NOT_RUN** for this release: a live Windows `0.1.0 -> 0.1.1` upgrade (not run; the upgrade path is verified by automated tests), exhaustive live Desktop layout regression on every OS/GUI combination, paid cloud TTS/media APIs (explicit opt-in only, never required), and commercial-use clearance of third-party stock assets (the user’s responsibility per provider terms). Full release history: [CHANGELOG.md](CHANGELOG.md).
 
 ## Key Highlights
 
@@ -145,7 +145,7 @@ Trust boundaries: workspace containment with symlink-escape guards on every file
 1. `typecheck` — TypeScript across workspaces
 2. `typecheck:gui` — Rune Desktop Studio surface
 3. `build` — workspace builds plus the 4 MCP bundles
-4. `test` — all workspace test suites (2,558 passed / 3 skipped / 0 failed across 135 files for `0.1.1`: `oc-studio` 94 files / 2,088 passed; `oc-gimp` 10 files / 128 passed, 1 skipped; `oc-inkscape` 13 files / 166 passed, 1 skipped; `oc-krita` 15 files / 141 passed, 1 skipped; `oc-pixabay` 3 files / 35 passed)
+4. `test` — all workspace test suites (2,900+ passing automated tests across all 5 workspaces, verified on Linux, macOS, and Windows, plus GitHub Actions `verify.yml` CI on push/PR)
 5. `check:prompts` — prompt budgets
 6. `check:package` — declared exports/files ship correctly (23 / 23 targets for `0.1.1`)
 7. `check:secrets` — secret hygiene

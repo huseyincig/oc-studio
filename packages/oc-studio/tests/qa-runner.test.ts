@@ -61,14 +61,68 @@ describe("argv and path safety", () => {
     expect(decode.slice(-3)).toEqual(["-f", "null", "-"]);
   });
 
-  it("omits filters for absent streams and skips decoding images", async () => {
+  it("omits filters for absent streams and decodes images as a single unfiltered frame", async () => {
     const onlyAudio = fake({}, {}, [audio, { ...video, disposition: { attached_pic: 1 } }]);
     await runQaCheck({ files: [put("a.mp3")] }, { workspaceRoot: root, ...onlyAudio });
     expect(onlyAudio.calls[1]!.args).not.toContain("-vf");
     expect(onlyAudio.calls[1]!.args).toContain("-af");
-    const image = fake({}, {}, [video]);
-    await runQaCheck({ files: [put("a.png")] }, { workspaceRoot: root, ...image });
-    expect(image.calls).toHaveLength(1);
+    const image = fake({}, { stderr: "[blackdetect @ 0x1] black_start:0 black_end:2" }, [video]);
+    const result = await runQaCheck({ files: [put("a.png")] }, { workspaceRoot: root, ...image });
+    expect(image.calls).toHaveLength(2);
+    const decode = image.calls[1]!.args;
+    expect(decode[decode.indexOf("-frames:v") + 1]).toBe("1");
+    expect(decode).toContain("-xerror");
+    expect(decode).not.toContain("-vf");
+    expect(decode).not.toContain("-af");
+    expect(result.findings).toEqual([]);
+  });
+
+  it("blocks an image ffmpeg cannot decode, with probe limits", async () => {
+    const limits: Array<{ timeoutMs: number; maxBytes: number }> = [];
+    const base = fake({}, { ok: false, code: 1 }, [video]);
+    const exec = async (file: string, args: string[], opts: { timeoutMs: number; maxBytes: number }) => {
+      limits.push({ timeoutMs: opts.timeoutMs, maxBytes: opts.maxBytes });
+      return base.exec(file, args);
+    };
+    const result = await runQaCheck({ files: [put("a.png")] }, { workspaceRoot: root, exec, find: base.find });
+    expect(result.status).toBe("fail");
+    expect(result.findings).toEqual([expect.objectContaining({ code: "decode-failed", severity: "blocker" })]);
+    expect(limits).toEqual(Array(2).fill({ timeoutMs: 30_000, maxBytes: 1024 * 1024 }));
+  });
+
+  it("skips decoding images above 64 MP and keeps expectation blockers", async () => {
+    const huge = fake({}, {}, [{ codec_type: "video", width: 8001, height: 8000 }]);
+    const result = await runQaCheck(
+      { files: [put("a.png")], expect: { width: 100 } }, { workspaceRoot: root, ...huge },
+    );
+    expect(huge.calls).toHaveLength(1);
+    expect(result.files[0]!.status).toBe("fail");
+    expect(result.findings.map((f) => f.code)).toContain("too-large");
+    const plain = await runQaCheck({ files: ["a.png"] }, { workspaceRoot: root, ...huge });
+    expect(plain.status).toBe("incomplete");
+    expect(plain.findings).toEqual([expect.objectContaining({ code: "too-large", severity: "warning" })]);
+    const limit = fake({}, {}, [{ codec_type: "video", width: 8000, height: 8000 }]);
+    expect((await runQaCheck({ files: ["a.png"] }, { workspaceRoot: root, ...limit })).status).toBe("pass");
+  });
+
+  it.each([
+    "[webp @ 0x1] skipping unsupported chunk: ANIM",
+    "[webp @ 0x1] VP8X is not implemented. Update your FFmpeg version.",
+    "Decoder (codec av1) not found for input stream #0:0",
+  ])("marks an unsupported image decoder as incomplete: %s", async (stderr) => {
+    const deps = fake({}, { ok: false, code: 1, stderr }, [video]);
+    const result = await runQaCheck({ files: [put("a.webp")] }, { workspaceRoot: root, ...deps });
+    expect(result.status).toBe("incomplete");
+    expect(result.findings).toEqual([expect.objectContaining({ code: "unsupported-decoder", severity: "warning" })]);
+  });
+
+  it("does not read the file path in stderr as an unsupported feature", async () => {
+    const name = put("unsupported.png");
+    const stderr = `file:${join(root, name)}: Invalid data found when processing input`;
+    const result = await runQaCheck(
+      { files: [name] }, { workspaceRoot: root, ...fake({}, { ok: false, code: 1, stderr }, [video]) },
+    );
+    expect(result.findings.map((f) => f.code)).toEqual(["decode-failed"]);
   });
 
   it("rejects % names, symlink escapes, leaf symlinks and traversal", async () => {
@@ -262,12 +316,12 @@ describe("total time budget", () => {
     const base = fake({}, {}, [video]);
     const exec = async (file: string, args: string[], opts: { timeoutMs: number }) => {
       limits.push(opts.timeoutMs);
-      if (args.some((arg) => arg.endsWith("b.png"))) await new Promise((done) => setTimeout(done, 450));
+      if (file.endsWith("ffmpeg") && args.some((arg) => arg.endsWith("b.png"))) await new Promise((done) => setTimeout(done, 450));
       return base.exec(file, args);
     };
     const files = [put("a.png"), put("b.png"), put("c.png")];
     const result = await runQaCheck({ files }, { workspaceRoot: root, exec, find: base.find, totalTimeoutMs: 400 });
-    expect(limits).toHaveLength(2);
+    expect(limits).toHaveLength(4);
     expect(Math.max(...limits)).toBeLessThanOrEqual(400);
     expect(result.status).toBe("incomplete");
     expect(result.files.map((f) => f.status)).toEqual(["pass", "pass", "incomplete"]);
@@ -380,6 +434,37 @@ describe.skipIf(!installed)("real ffmpeg/ffprobe smoke", () => {
     const result = await runQaCheck({ files: ["bad.mkv"] }, { workspaceRoot: root });
     expect(result.findings.map((f) => f.code)).toEqual(["decode-failed"]);
     expect(result.status).toBe("fail");
+  }, 60_000);
+
+  it("fails an image with a corrupted IDAT that still probes cleanly", async () => {
+    expect(make("bad.png", still)).toBe(true);
+    const bytes = readFileSync(join(root, "bad.png"));
+    const at = bytes.indexOf("IDAT", 0, "latin1");
+    expect(at).toBeGreaterThan(0);
+    const length = bytes.readUInt32BE(at - 4);
+    bytes.fill(0xff, at + 4, at + 4 + length);
+    writeFileSync(join(root, "bad.png"), bytes);
+    const result = await runQaCheck({ files: ["bad.png"] }, { workspaceRoot: root });
+    expect(result.files[0]).toMatchObject({ width: 320, height: 240 });
+    expect(result.findings.map((f) => [f.code, f.severity])).toEqual([["decode-failed", "blocker"]]);
+    expect(result.status).toBe("fail");
+  }, 60_000);
+
+  it("fails a truncated JPEG that still probes cleanly", async () => {
+    expect(make("cut.jpg", still)).toBe(true);
+    const bytes = readFileSync(join(root, "cut.jpg"));
+    writeFileSync(join(root, "cut.jpg"), bytes.subarray(0, Math.floor(bytes.length / 2)));
+    const result = await runQaCheck({ files: ["cut.jpg"] }, { workspaceRoot: root });
+    expect(result.files[0]).toMatchObject({ width: 320, height: 240 });
+    expect(result.findings.map((f) => [f.code, f.severity])).toEqual([["decode-failed", "blocker"]]);
+    expect(result.status).toBe("fail");
+  }, 60_000);
+
+  it("does not block a valid animated WebP", async (context) => {
+    if (!make("anim.webp", [...picture, "-c:v", "libwebp_anim"])) context.skip();
+    const result = await runQaCheck({ files: ["anim.webp"] }, { workspaceRoot: root });
+    console.log(`animated webp: ${result.status} ${result.findings.map((f) => f.code).join(" ")}`);
+    expect(result.findings.filter((f) => f.severity === "blocker")).toEqual([]);
   }, 60_000);
 
   it("rejects concat and hls playlists disguised as media", async () => {

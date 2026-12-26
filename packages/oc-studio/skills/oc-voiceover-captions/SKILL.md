@@ -137,6 +137,9 @@ in the script copy, and never let respellings reach the display script (step 1).
    `OpenCode` -> `Open Code`) and respell foreign-signal terms from CMUdict. Preserve Turkish
    words and homographs, upstream `VARSAYILAN_SOZLUK` entries, and Turkish apostrophe
    suffixes; blocked obscenity respellings stay unrespelled and are reported unresolved.
+   Even when CMUdict or the upstream Python dictionary is missing, `prepare-tts-text.mjs`
+   still reports unmapped foreign and CamelCase candidate words in `unresolvedTerms` alongside
+   its warning, so you always know which terms still require research or `--map` entries.
    Research ONLY terms reported in `unresolvedTerms` (trusted dictionary/brand sources or a
    free lookup when online; never send confidential full scripts to third parties). Even a
    single confidential client or brand codename in `unresolvedTerms` requires user approval

@@ -23,6 +23,14 @@ export function decodeArgs(absPath, hasVideo, hasAudio) {
         "-sn", "-dn", "-f", "null", "-",
     ];
 }
+/**
+ * Decodes one frame without detection filters; enough to expose a corrupt still.
+ * Warning level, because FFmpeg reports unsupported features only as warnings.
+ */
+export const imageDecodeArgs = (absPath) => [
+    "-hide_banner", "-nostdin", "-nostats", "-xerror", "-v", "warning", "-err_detect", "explode",
+    ...inputArgs(absPath), "-frames:v", "1", "-f", "null", "-",
+];
 const positive = (value) => {
     const parsed = Number(value);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;

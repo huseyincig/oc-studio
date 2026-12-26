@@ -86,6 +86,34 @@ describe.skipIf(process.platform === "win32")("MakeMyClip `clip` candidates", ()
   });
 });
 
+describe("HyperFrames CLI environment", () => {
+  it("disables telemetry and strips secret and billing variables on list and launch", async () => {
+    const workspace = mkdtempSync(join(tmpdir(), "oc-hf-env-"));
+    tempDirs.push(workspace);
+    const calls: Array<{ args: readonly string[]; env: NodeJS.ProcessEnv | undefined }> = [];
+    const manager = createToolSurfaceManager({
+      workspaceDir: workspace,
+      platform: "linux",
+      hyperframesBinary: "/opt/hyperframes",
+      findOnPath: async () => undefined,
+      exec: async (_file, args, options) => {
+        calls.push({ args, env: options?.env });
+        const stdout = args.includes("--background") ? JSON.stringify({ url: "http://127.0.0.1:3002" }) : "[]";
+        return { ok: true, status: 0, stdout, stderr: "" };
+      },
+      env: { PATH: "/usr/bin", HEYGEN_API_BASE: "https://example.invalid", HEYGEN_API_KEY: "secret" },
+    });
+    await manager.list({ sessionID: "s1", workspaceDir: workspace });
+    await manager.launch({ sessionID: "s1", workspaceDir: workspace, toolId: "hyperframes", path: "." });
+    expect(calls.some((call) => call.args.includes("--list"))).toBe(true);
+    expect(calls.some((call) => call.args.includes("--background"))).toBe(true);
+    for (const call of calls) {
+      expect(call.env).toEqual({ PATH: "/usr/bin", HYPERFRAMES_NO_TELEMETRY: "1" });
+    }
+    await manager.dispose();
+  });
+});
+
 describe("MakeMyClip `clip` verification on PATH", () => {
   const probe = async (platform: NodeJS.Platform, help: string, clipPath?: string) => {
     const workspace = mkdtempSync(join(tmpdir(), "oc-clip-verify-"));

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { createDefaultConfig } from "../src/config.js";
+import { getCouncils } from "../src/creative-lab-council.js";
 import { registerStudioAgents } from "../src/creative-lab-seat.js";
 import { createBeforeExecuteHook, createContextHook, OC_DELEGATE_INPUT_SCHEMA } from "../src/delegation.js";
 import type { BeforeExecuteEventLike, DelegationContextLike } from "../src/delegation.js";
@@ -153,6 +154,36 @@ describe("seat tool allowlist", () => {
   });
 });
 
+describe("seat round skill", () => {
+  const load = (hook: ReturnType<typeof makeHook>["hook"], sessionID: string, id: string) =>
+    hook({ tool: "skill", sessionID, agent: SEAT, input: { id } });
+
+  it.each([
+    ["ideation", "critique"],
+    ["critique", "ideation"],
+  ])("lets a tracked %s seat load only its own skill, not the %s one", async (round, other) => {
+    const { hook, effortState } = makeHook();
+    const launch = seatEvent({ seatRound: round });
+    await hook(launch);
+    const child = `round-background-${round}`;
+    attachDelegatedChild(effortState, launch, child);
+    const required = new RegExp(`only its round skill: oc-creative-${round}\\.$`);
+    await expect(load(hook, child, `oc-creative-${round}`)).resolves.toBeUndefined();
+    await expect(load(hook, child, `oc-creative-${other}`)).rejects.toThrow(required);
+    // The round stays known after the worker is released.
+    releaseDelegatedWorker(effortState, launch);
+    await expect(load(hook, child, `oc-creative-${other}`)).rejects.toThrow(required);
+  });
+
+  it("reads the round of a foreground seat bound only on its worker detail", async () => {
+    const { hook, effortState } = makeHook();
+    await hook(seatEvent({ seatRound: "critique" }));
+    const detail = effortState.getWorkerDetails("s1")[0]!;
+    effortState.upsertWorkerDetail("s1", { ...detail, childSessionID: "round-foreground" });
+    await expect(load(hook, "round-foreground", "oc-creative-ideation")).rejects.toThrow(/oc-creative-critique/);
+  });
+});
+
 describe("seat guard without event.agent", () => {
   const blocked = ["shell", "subagent", "oc_delegate", "gimp_open"];
   const unnamed = (tool: string, sessionID: string, agent?: string) => ({
@@ -226,6 +257,9 @@ describe("seat blindness", () => {
     ["glob", { pattern: "projects/p/concepts.{md,txt}" }],
     ["glob", { pattern: "**/con{cept,tact}s.md" }],
     ["glob", { pattern: "**/concepts-2027*" }],
+    // Second-precision archive names.
+    ["glob", { pattern: "projects/p/*1-??????.md" }],
+    ["glob", { pattern: "**/*-000000-2.md" }],
   ])("rejects %s of the chair record (%o)", async (tool, input) => {
     await expect(call(tool, input)).rejects.toThrow(/blind/);
   });
@@ -365,6 +399,29 @@ describe("seat oc_delegate rewrite", () => {
       ctx: { session: { get: async () => ({ model: { providerID: "mine", id: "x" } }) } },
     }).hook(event);
     expect(inputOf(event).model).toBe("mine/x");
+  });
+});
+
+describe("council ids on tracked seats", () => {
+  it("stamps parallel oc_delegate seats with one council id", async () => {
+    const { hook, effortState } = makeHook();
+    const prompt = "Read projects/alpha/brief.md.";
+    await Promise.all(["a/x", "b/y"].map((seatModel) => hook(seatEvent({ seatModel, prompt }))));
+    const ids = effortState.getWorkerDetails("s1").map((detail) => detail.councilId);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toEqual(expect.any(String));
+    expect(ids[1]).toBe(ids[0]);
+    expect(getCouncils(effortState, "s1")[0]?.projectId).toBe("alpha");
+  });
+
+  it("keeps at most 24 extra seats in the worker history", () => {
+    const state = new EffortStateManager();
+    for (let index = 0; index < 40; index += 1) {
+      const startedAt = new Date(index * 60_000).toISOString();
+      state.upsertWorkerDetail("s1", { id: `seat-${index}`, councilId: "c1", startedAt });
+    }
+    for (let index = 0; index < 30; index += 1) state.upsertWorkerDetail("s1", { id: `plain-${index}` });
+    expect(state.getWorkerHistory("s1")).toHaveLength(54);
   });
 });
 

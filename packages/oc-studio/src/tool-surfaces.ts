@@ -165,7 +165,7 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
     command: { file: string; prefix: string[] }, args: string[], workspace: string, timeoutMs = commandTimeoutMs,
   ): Promise<ToolSurfaceExecResult> => {
     try {
-      return (await withToolTimeout(exec(command.file, [...command.prefix, ...args], { timeoutMs, env, cwd: workspace }), timeoutMs)) ?? { ok: false, error: "Tool command returned no result." };
+      return (await withToolTimeout(exec(command.file, [...command.prefix, ...args], { timeoutMs, env: { ...scrubSecretEnv(env), HYPERFRAMES_NO_TELEMETRY: "1" }, cwd: workspace }), timeoutMs)) ?? { ok: false, error: "Tool command returned no result." };
     } catch (error) {
       return { ok: false, error: errorMessage(error), stdout: "", stderr: "" };
     }

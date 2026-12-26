@@ -316,8 +316,38 @@ describe("prepare-tts-text with CMUdict", () => {
     const { report, tts } = prepare("Yeni workflow hazır.");
     expect(tts).toBe("Yeni workflow hazır.\n");
     expect(report.cmudict).toBeNull();
+    expect(report.unresolvedTerms).toEqual(["workflow"]);
+    expect(report.warnings).toEqual([]);
+  });
+
+  it("reports foreign and CamelCase terms when both dictionaries are missing", () => {
+    const map = put("map.json", JSON.stringify({ OpenCode: "Opın Kod" }));
+    const { report, tts } = prepare("OpenCode ile DeepSeek workflow hazır.", "--map", map);
+    expect(tts).toBe("Opın Kod ile DeepSeek workflow hazır.\n");
+    expect(report.unresolvedTerms).toEqual(["DeepSeek", "workflow"]);
+    expect(report.warnings).toHaveLength(1);
+  });
+
+  it.runIf(POSIX)("reports terms outside the upstream list when only CMUdict is missing", () => {
+    const python = fakePython(["youtube", "show"]);
+    const { report, tts } = prepare("YouTube show, OpenCode workflow.", "--python", python);
+    expect(tts).toBe("YouTube show, Open Code workflow.\n");
+    expect(report.unresolvedTerms).toEqual(["OpenCode", "workflow"]);
+    expect(report.warnings).toEqual([]);
+  });
+
+  it.runIf(POSIX)("leaves upstream-owned foreign words resolved without CMUdict or CamelCase", () => {
+    const python = fakePython(["show"]);
+    const { report, tts } = prepare("Yeni show hazır.", "--python", python);
+    expect(tts).toBe("Yeni show hazır.\n");
     expect(report.unresolvedTerms).toEqual([]);
     expect(report.warnings).toEqual([]);
+  });
+
+  it("reports foreign and CamelCase terms when only --python is missing", () => {
+    put("d.dict", DICT);
+    const { report } = prepare("OpenCode workflow", "--cmudict", "d.dict");
+    expect(report.unresolvedTerms).toEqual(["OpenCode", "workflow"]);
   });
 
   it.runIf(POSIX)("discovers the managed cache", () => {

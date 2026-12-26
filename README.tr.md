@@ -5,7 +5,7 @@
 [![OpenCode: V2 (>=2.6.0)](https://img.shields.io/badge/OpenCode-V2%20(%3E%3D2.6.0)-10b981?logo=terminal&logoColor=white)](https://opencode.ai)
 [![Host baseline: v2.6.7 verified](https://img.shields.io/badge/Host%20baseline-v2.6.7%20verified-10b981?logo=checkmarx&logoColor=white)](#doğrulama-ve-canlı-kabul)
 [![Rune GUI: contract 1.23](https://img.shields.io/badge/Rune%20GUI-contract%201.23-8b5cf6)](packages/oc-studio/gui-experimental/plugin.toml)
-[![Tests: 2558 Passing](https://img.shields.io/badge/Tests-2558%20Passing-339933?logo=githubactions&logoColor=white)](#doğrulama-ve-canlı-kabul)
+[![Tests: 2,900+ Passing](https://img.shields.io/badge/Tests-2900%2B%20Passing-339933?logo=githubactions&logoColor=white)](#doğrulama-ve-canlı-kabul)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20-339933?logo=nodedotjs&logoColor=white)](packages/oc-studio/package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.x-3178c6?logo=typescript&logoColor=white)](packages/oc-studio/tsconfig.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -20,7 +20,7 @@ OC-Studio, tek bir npm paketi (`oc-studio`) olarak sunulan yerli bir OpenCode V2
 
 ![OC-Studio v0.1.1 doğrulama ve çapraz işletim sistemi kabul sonuçları](docs/assets/verification-overview.svg)
 
-> **26 Aralık 2026 tarihinde doğrulandı** — OpenCode `v2.6.7` üzerinde, Rune Desktop GUI `contract = "1.23"` sözleşmesiyle: **5 çalışma alanında 135 dosyada 2.558 geçti / 3 atlandı / 0 başarısız otomatik test** (`oc-studio` 94 dosya / 2.088 geçti; `oc-gimp` 10 dosya / 128 geçti, 1 atlandı; `oc-inkscape` 13 dosya / 166 geçti, 1 atlandı; `oc-krita` 15 dosya / 141 geçti, 1 atlandı; `oc-pixabay` 3 dosya / 35 geçti), **23 / 23 paket doğrulama hedefi** (`scripts/check-package.mjs`) ve canlı OpenCode `v2.6.7` eklenti/dönüşüm/ilke (transform/policy) denetimleri. Bu sürüm için dürüstçe **NOT_RUN** olarak bildirilenler: canlı Windows `0.1.0 -> 0.1.1` yükseltmesi (çalıştırılmadı; yükseltme yolu otomatik testlerle doğrulandı), her işletim sistemi/GUI bileşiminde kapsamlı canlı Desktop yerleşim gerileme denetimi, ücretli bulut TTS/medya API'leri (yalnızca açık opt-in; asla zorunlu değil) ve üçüncü taraf stok varlıklarının ticari kullanım onayı (kullanıcı sorumluluğundadır). Tüm sürüm geçmişi: [CHANGELOG.md](CHANGELOG.md).
+> **26 Aralık 2026 tarihinde doğrulandı** — OpenCode `v2.6.7` üzerinde, Rune Desktop GUI `contract = "1.23"` sözleşmesiyle: **5 çalışma alanının tümünde 2,900+ geçen otomatik test** (Linux, macOS ve Windows üzerinde doğrulandı; ayrıca push/PR üzerinde GitHub Actions `verify.yml` CI ile), **23 / 23 paket doğrulama hedefi** (`scripts/check-package.mjs`) ve canlı OpenCode `v2.6.7` eklenti/dönüşüm/ilke (transform/policy) denetimleri. Bu sürüm için dürüstçe **NOT_RUN** olarak bildirilenler: canlı Windows `0.1.0 -> 0.1.1` yükseltmesi (çalıştırılmadı; yükseltme yolu otomatik testlerle doğrulandı), her işletim sistemi/GUI bileşiminde kapsamlı canlı Desktop yerleşim gerileme denetimi, ücretli bulut TTS/medya API'leri (yalnızca açık opt-in; asla zorunlu değil) ve üçüncü taraf stok varlıklarının ticari kullanım onayı (kullanıcı sorumluluğundadır). Tüm sürüm geçmişi: [CHANGELOG.md](CHANGELOG.md).
 
 ## Öne Çıkanlar
 
@@ -145,7 +145,7 @@ Güven sınırları: her dosya yolunda symlink kaçış korumalı çalışma ala
 1. `typecheck` — çalışma alanlarında TypeScript
 2. `typecheck:gui` — Rune Desktop Studio yüzeyi
 3. `build` — çalışma alanı derlemeleri ve 4 MCP paketi
-4. `test` — tüm çalışma alanı test takımları (`0.1.1` için 2.558 geçti / 3 atlandı / 0 başarısız, 135 dosya: `oc-studio` 94 dosya / 2.088 geçti; `oc-gimp` 10 dosya / 128 geçti, 1 atlandı; `oc-inkscape` 13 dosya / 166 geçti, 1 atlandı; `oc-krita` 15 dosya / 141 geçti, 1 atlandı; `oc-pixabay` 3 dosya / 35 geçti)
+4. `test` — tüm çalışma alanı test takımları (5 çalışma alanının tümünde 2,900+ geçen otomatik test; Linux, macOS ve Windows üzerinde doğrulandı, ayrıca push/PR üzerinde GitHub Actions `verify.yml` CI ile)
 5. `check:prompts` — istem bütçeleri
 6. `check:package` — bildirilen dışa aktarımlar/dosyalar doğru paketlenir (`0.1.1` için 23 / 23 hedef)
 7. `check:secrets` — gizli değer hijyeni

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { OcStudioConfig, VariantsByEffort } from "./config.js";
 import { CREATIVE_LAB_SEAT_ID } from "./creative-lab-config.js";
-import { assignCouncil } from "./creative-lab-council.js";
+import { assignCouncil, hydrateCouncils } from "./creative-lab-council.js";
 import { bareModelKey, buildCouncilPool, usableCouncilPool } from "./creative-lab-models.js";
 import type {
   BeforeExecuteEventLike,
@@ -12,12 +12,13 @@ import type {
 } from "./delegation.js";
 import { loadCatalogSafe, resolveModelRefParts, resolveTargetBase } from "./delegation-models.js";
 import type { ModelRefParts } from "./delegation-models.js";
-import { isTrackedChildOf, runningSeatModels } from "./delegation-workers.js";
+import { delegatingSessionOf, isTrackedChildOf, runningSeatModels } from "./delegation-workers.js";
 import { registerRoles } from "./roles.js";
 import { readSkillIds } from "./skill-scope.js";
 import type { AgentEditorLike, ResolvedPrompts } from "./roles.js";
 import { formatModelRef } from "./variants.js";
 import type { ModelInfoLike } from "./variants.js";
+import type { WorkerDetail } from "./worker-activity.js";
 
 // No grep: searching a directory would return lines of the chair record inside it.
 const SEAT_TOOLS: ReadonlySet<string> = new Set(["read", "glob", "list", "skill"]);
@@ -32,11 +33,18 @@ const CHAIR_FILE = /^concepts(?:-.*)?\.md$/;
 /** A wildcard segment aimed at those files. */
 const CHAIR_WILDCARD = /^[*?]*concept[^/]*[*?[][^/]*(?:\.md)?$|^[*?]+concepts?[^/]*\.md$/;
 /** Names a glob is tried against. */
-const CHAIR_SAMPLES = [CHAIR_RECORD, "concepts-2026-01-01-0000.md"];
+const CHAIR_SAMPLES = [
+  CHAIR_RECORD,
+  "concepts-2026-01-01-0000.md",
+  "concepts-2026-01-01-000000.md",
+  "concepts-2026-01-01-000000-2.md",
+];
 const MAX_ALTERNATIVES = 64;
 const MAX_SEAT_SESSIONS = 500;
 /** Child sessions the context hook saw running as a seat. */
 const seatSessions = new Set<string>();
+/** Round of each seat session seen on a tracked worker; outlives the worker's release. */
+const seatRounds = new Map<string, SeatRound>();
 const FALLBACK_PROMPT =
   "You are an independent council seat. Work only from the assignment, load the skill it names, " +
   "do not modify anything, and return your result as text.";
@@ -110,6 +118,20 @@ function isSeatCaller(event: BeforeExecuteEventLike, effortState: object): boole
   );
 }
 
+function seatRoundOf(sessionID: string, effortState: object): SeatRound | undefined {
+  const state = effortState as {
+    getWorkerDetails?(sessionID: string): WorkerDetail[];
+    getWorkerHistory?(sessionID: string): WorkerDetail[];
+  };
+  const parent = delegatingSessionOf(effortState, sessionID);
+  const rows = parent ? [...(state.getWorkerDetails?.(parent) ?? []), ...(state.getWorkerHistory?.(parent) ?? [])] : [];
+  const round = rows.find((row) => row.childSessionID === sessionID && row.seatRound)?.seatRound;
+  if (round !== "ideation" && round !== "critique") return seatRounds.get(sessionID);
+  seatRounds.set(sessionID, round);
+  if (seatRounds.size > MAX_SEAT_SESSIONS) seatRounds.delete(seatRounds.keys().next().value!);
+  return round;
+}
+
 /** Every alternative of a brace pattern, or undefined when there are too many to check. */
 function expandBraces(value: string): string[] | undefined {
   let values = [value];
@@ -163,8 +185,12 @@ export function assertSeatTool(event: BeforeExecuteEventLike, effortState: objec
   if (!SEAT_TOOLS.has(event.tool)) {
     throw new Error(`The council seat is read-only; "${event.tool}" is not available to it.`);
   }
-  if (event.tool === "skill" && !readSkillIds(event.input)?.every((id) => SEAT_SKILLS.has(id))) {
-    throw new Error(`The council seat may load only its round skill: ${[...SEAT_SKILLS].join(" or ")}.`);
+  if (event.tool === "skill") {
+    const round = seatRoundOf(event.sessionID, effortState);
+    const skills = round ? new Set([`oc-creative-${round}`]) : SEAT_SKILLS;
+    if (!readSkillIds(event.input)?.every((id) => skills.has(id))) {
+      throw new Error(`The council seat may load only its round skill: ${[...skills].join(" or ")}.`);
+    }
   }
   if (SEARCH_TOOLS.has(event.tool) && targetsChairRecord(event.input)) {
     throw new Error(
@@ -215,16 +241,19 @@ export function readSeatRequest(input: Record<string, unknown>): SeatRequest | u
  */
 export async function resolveSeatTarget(
   seat: SeatRequest,
-  options: Pick<BeforeExecuteHookOptions, "ctx" | "getCouncilModels" | "getModelCatalog"> & {
-    config: OcStudioConfig | undefined;
-    sessionID: string;
-  },
+  options: Pick<BeforeExecuteHookOptions, "ctx" | "getCouncilModels" | "getModelCatalog"> &
+    Partial<Pick<BeforeExecuteHookOptions, "effortState">> & {
+      config: OcStudioConfig | undefined;
+      sessionID: string;
+    },
 ): Promise<{
   base: ModelRefParts | undefined;
   catalog: ModelInfoLike[];
   variantsByEffort: VariantsByEffort | undefined;
 }> {
   const { config } = options;
+  // Before assignment, so a seat launched after a restart can join its stored council.
+  if (options.effortState) await hydrateCouncils(options.effortState, options.sessionID);
   const pool = options.getCouncilModels?.() ?? (config ? buildCouncilPool(config, new Map()) : []);
   const all = await loadCatalogSafe(options.getModelCatalog);
   const usable = usableCouncilPool(pool, all);

@@ -2,6 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import type { Plugin } from "@opencode/plugin";
 import { createAssetListingCache, toAssetRows } from "./asset-rows.js";
 import { brandSummaryFor } from "./brand-summary.js";
+import { getCouncilSeatRows, hydrateCouncils } from "./creative-lab-council.js";
 import { buildCreativeLabMeetings } from "./creative-lab-meetings.js";
 import { readCreativeLabDecision } from "./creative-lab-record.js";
 import { applyEffortMode } from "./commands.js";
@@ -210,9 +211,15 @@ export function createServerHandlers(options: ServerHandlerOptions) {
     const sharedLibraryDir = resolveSharedLibraryDir(config.global.sharedLibraryDir);
     const projectSlug = isRecord(input) ? textOf(input.projectSlug) : "";
     const creativeLabDecision = readCreativeLabDecision(sessionWorkspace, projects, projectSlug || undefined);
+    await hydrateCouncils(effortState, sessionID);
+    const liveIds = new Set(workerHistory.map((row) => row.id));
+    const storedSeats = getCouncilSeatRows(effortState, sessionID).filter((row) => !liveIds.has(row.id));
     const creativeLabMeetings = buildCreativeLabMeetings({
-      root: sessionWorkspace, projects, projectSlug, effortState, sessionID, workers: workerHistory,
+      root: sessionWorkspace, projects, projectSlug, effortState, sessionID,
+      workers: [...workerHistory, ...storedSeats],
     });
+    // Meetings refer to history rows by id, so the stored rows they use are returned too.
+    const meetingSeatIds = new Set(creativeLabMeetings.flatMap((meeting) => meeting.seatIds));
     return {
       effortMode,
       ...(variant ? { resolvedDirectorVariant: variant } : {}),
@@ -231,7 +238,7 @@ export function createServerHandlers(options: ServerHandlerOptions) {
         requestedAt: preview.requestedAt,
       })),
       workerDetails,
-      workerHistory,
+      workerHistory: [...workerHistory, ...storedSeats.filter((row) => meetingSeatIds.has(row.id))],
       activity,
       brandSummary,
       toolHealth,

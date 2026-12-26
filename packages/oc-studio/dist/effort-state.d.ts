@@ -40,6 +40,12 @@ export declare class EffortStateManager {
     constructor(storage?: StorageLike | null, defaultMode?: EffortMode);
     /** The configured fallback mode used when a session has no stored value. */
     getDefaultMode(): EffortMode;
+    /** Best-effort read; undefined means it failed, not that the key is missing. */
+    readStorage(key: string): Promise<{
+        value: unknown;
+    } | undefined>;
+    /** Best-effort write; rejects only so the caller knows to write again. */
+    writeStorage(key: string, value: unknown): Promise<void>;
     /** Reads the cached mode synchronously, falling back to the default. */
     getEffortSync(sessionID: string): EffortMode;
     /** Alias for {@link getEffortSync}. */
@@ -99,6 +105,7 @@ export declare class EffortStateManager {
     upsertWorkerDetail(sessionID: string, detail: WorkerDetailInput): WorkerDetail[];
     /** Removes one worker detail entry and returns the remaining details. */
     removeWorkerDetail(sessionID: string, workerID: string, patch?: WorkerDetailPatch): WorkerDetail[];
+    private noteCouncilSeat;
     /** Returns a copy of the tracked worker details for a session. */
     getWorkerDetails(sessionID: string): WorkerDetail[];
     /** Returns a copy of bounded recent worker history, newest first. */

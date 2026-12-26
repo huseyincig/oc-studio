@@ -24,7 +24,7 @@ export declare function readSeatRequest(input: Record<string, unknown>): SeatReq
  * pool; a critique without one uses the session model. The returned catalog is
  * limited to that provider so variant resolution can never switch providers.
  */
-export declare function resolveSeatTarget(seat: SeatRequest, options: Pick<BeforeExecuteHookOptions, "ctx" | "getCouncilModels" | "getModelCatalog"> & {
+export declare function resolveSeatTarget(seat: SeatRequest, options: Pick<BeforeExecuteHookOptions, "ctx" | "getCouncilModels" | "getModelCatalog"> & Partial<Pick<BeforeExecuteHookOptions, "effortState">> & {
     config: OcStudioConfig | undefined;
     sessionID: string;
 }): Promise<{

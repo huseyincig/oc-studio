@@ -34,6 +34,15 @@ export function decodeArgs(absPath: string, hasVideo: boolean, hasAudio: boolean
   ];
 }
 
+/**
+ * Decodes one frame without detection filters; enough to expose a corrupt still.
+ * Warning level, because FFmpeg reports unsupported features only as warnings.
+ */
+export const imageDecodeArgs = (absPath: string): string[] => [
+  "-hide_banner", "-nostdin", "-nostats", "-xerror", "-v", "warning", "-err_detect", "explode",
+  ...inputArgs(absPath), "-frames:v", "1", "-f", "null", "-",
+];
+
 type StreamInfo = Pick<QaFileResult, "width" | "height" | "durationSec" | "hasVideo" | "hasAudio">;
 
 const positive = (value: unknown): number | undefined => {

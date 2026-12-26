@@ -1,4 +1,5 @@
 /** Pure classification of tool calls that need a resource slot. Unknown input fails open. */
+import { mediaKindOf } from "./qa/qa-media.js";
 import { simpleCommands } from "./resource-gate-tokenize.js";
 const KRITA_TOOL = /^(?:mcp_+)?oc[-_]krita(?:_+|[.:/])(doc_[a-z_]+)$/;
 const HELP_FLAGS = ["-h", "--help", "--version", "-version"];
@@ -98,6 +99,11 @@ export function shellCommandOf(input) {
     const command = input?.command;
     return typeof command === "string" ? command : undefined;
 }
+/** Video and audio checks decode the whole file; still images are cheap. */
+function decodesTimedMedia(input) {
+    const files = input?.files;
+    return Array.isArray(files) && files.some((file) => typeof file === "string" && ["video", "audio"].includes(mediaKindOf(file)));
+}
 /** The pool a tool call must wait for; `null` runs immediately. Code Mode's outer `execute` is never gated. */
 export function classifyToolCall(call) {
     const { tool } = call;
@@ -105,6 +111,8 @@ export function classifyToolCall(call) {
         const command = shellCommandOf(call.input);
         return command !== undefined && classifyShellCommand(command) ? "heavy" : null;
     }
+    if (tool === "oc_qa_check")
+        return decodesTimedMedia(call.input) ? "heavy" : null;
     if (KRITA_TOOL.test(tool))
         return "krita";
     const namespace = call.info?.options?.namespace;
