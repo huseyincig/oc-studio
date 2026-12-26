@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 export const MAX_ACTIVITY_ENTRIES = 100;
 /** Maximum worker history records retained per session (newest first). */
 export const MAX_WORKER_HISTORY_ENTRIES = 30;
+const PROTECTED_COUNCILS = 3;
+const MAX_EXTRA_SEAT_ENTRIES = 24;
 const ACTIVITY_KINDS = new Set([
     "delegation",
     "preview",
@@ -61,6 +63,7 @@ function normalizeWorkerDetail(input) {
     const seatLabel = nonEmpty(input.seatLabel);
     const seatRound = nonEmpty(input.seatRound);
     const seatLens = nonEmpty(input.seatLens);
+    const councilId = nonEmpty(input.councilId);
     const status = nonEmpty(input.status) ?? "running";
     const resultExcerpt = status === "completed" ? nonEmpty(input.resultExcerpt) : undefined;
     return {
@@ -89,6 +92,7 @@ function normalizeWorkerDetail(input) {
         ...(seatLabel ? { seatLabel } : {}),
         ...(seatRound ? { seatRound } : {}),
         ...(seatLens ? { seatLens } : {}),
+        ...(councilId ? { councilId } : {}),
         ...(resultExcerpt ? { resultExcerpt } : {}),
     };
 }
@@ -125,6 +129,29 @@ function mergePatch(base, patch) {
     }
     return merged;
 }
+/** The newest entries, plus older seats of the latest councils so their meetings stay whole. */
+function capHistory(entries) {
+    if (entries.length <= MAX_WORKER_HISTORY_ENTRIES)
+        return entries;
+    const latestSeat = new Map();
+    for (const { councilId, startedAt = "" } of entries) {
+        if (councilId && startedAt >= (latestSeat.get(councilId) ?? ""))
+            latestSeat.set(councilId, startedAt);
+    }
+    const protectedIds = new Set([...latestSeat]
+        .sort((a, b) => b[1].localeCompare(a[1]))
+        .slice(0, PROTECTED_COUNCILS)
+        .map(([id]) => id));
+    let extra = 0;
+    return entries.filter((entry, index) => {
+        if (index < MAX_WORKER_HISTORY_ENTRIES)
+            return true;
+        if (!entry.councilId || !protectedIds.has(entry.councilId) || extra >= MAX_EXTRA_SEAT_ENTRIES)
+            return false;
+        extra += 1;
+        return true;
+    });
+}
 /**
  * Bounded per-session worker detail, history and activity tracking. Worker
  * details are keyed by worker id; activity and worker history are newest first
@@ -136,7 +163,7 @@ export class WorkerActivityTracker {
     history = new Map();
     recordHistory(sessionID, detail) {
         const current = this.history.get(sessionID) ?? [];
-        const next = [detail, ...current.filter((entry) => entry.id !== detail.id)].slice(0, MAX_WORKER_HISTORY_ENTRIES);
+        const next = capHistory([detail, ...current.filter((entry) => entry.id !== detail.id)]);
         this.history.set(sessionID, next.map((entry) => ({ ...entry })));
     }
     upsertDetail(sessionID, input) {

@@ -2,6 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import type { Plugin } from "@opencode/plugin";
 import { createAssetListingCache, toAssetRows } from "./asset-rows.js";
 import { brandSummaryFor } from "./brand-summary.js";
+import { buildCreativeLabMeetings } from "./creative-lab-meetings.js";
 import { readCreativeLabDecision } from "./creative-lab-record.js";
 import { applyEffortMode } from "./commands.js";
 import type { CommandContextLike } from "./commands.js";
@@ -209,6 +210,9 @@ export function createServerHandlers(options: ServerHandlerOptions) {
     const sharedLibraryDir = resolveSharedLibraryDir(config.global.sharedLibraryDir);
     const projectSlug = isRecord(input) ? textOf(input.projectSlug) : "";
     const creativeLabDecision = readCreativeLabDecision(sessionWorkspace, projects, projectSlug || undefined);
+    const creativeLabMeetings = buildCreativeLabMeetings({
+      root: sessionWorkspace, projects, projectSlug, effortState, sessionID, workers: workerHistory,
+    });
     return {
       effortMode,
       ...(variant ? { resolvedDirectorVariant: variant } : {}),
@@ -235,6 +239,7 @@ export function createServerHandlers(options: ServerHandlerOptions) {
       projects,
       ...(sharedLibraryDir !== undefined ? { sharedLibraryDir } : {}),
       ...(creativeLabDecision ? { creativeLabDecision } : {}),
+      ...(creativeLabMeetings.length > 0 ? { creativeLabMeetings } : {}),
       ...(options.getResourceGateSnapshot ? { resourceGate: options.getResourceGateSnapshot() } : {}),
     };
   };

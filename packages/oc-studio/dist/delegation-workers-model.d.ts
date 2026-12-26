@@ -12,6 +12,7 @@ export interface WorkerTrackingOptions {
     seatLabel?: string;
     seatRound?: string;
     seatLens?: string;
+    councilId?: string;
 }
 /** Optional release behavior overriding status or callback. */
 export interface WorkerReleaseOptions {

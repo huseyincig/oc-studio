@@ -226,9 +226,11 @@ describe("Overview cards", () => {
       worker("old", "completed", { resultExcerpt: "Old result", endedAt: "2026-12-26T09:00:00Z" }),
       worker("new", "completed", { resultExcerpt: "New result", endedAt: "2026-12-26T10:00:00Z" })
     ] });
-    const card = byKey(env.render(), "team-result-card");
-    expect(byKey(card, "team-result-excerpt").props.text).toBe("New result");
-    card.props.onPress();
+    const tree = env.render();
+    expect(byKey(tree, "team-result-card")).toBeUndefined();
+    const row = byKey(tree, "team-result-row-0");
+    expect(byKey(row, "team-result-excerpt-0").props.text).toBe("New result");
+    row.props.onPress();
     expect(env.host.state.teamSelection).toEqual({ kind: "worker", id: "new" });
   });
 

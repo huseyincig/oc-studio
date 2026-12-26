@@ -195,6 +195,9 @@ function createMediaActions(deps) {
     return { ok: true, normalizedPath: normalized, compareWithPath: normalizedCompare };
   }
 
+  /** @returns {number} */
+  function nowMs() { try { return svc("System").Now(); } catch (ignored) { return Date.now(); } }
+
   /**
    * Read a text file off the UI thread, capped at 64KB and cached in state.
    * @param {string} path
@@ -214,6 +217,13 @@ function createMediaActions(deps) {
       if (typeof fire === "function") fire();
       return Promise.resolve(rejected);
     }
+    var missing = force ? null : textPreviewStore.recallMissing(state, cacheKey, nowMs());
+    if (missing) {
+      storeTextPreview(state, cacheKey, missing);
+      if (typeof fire === "function") fire();
+      return Promise.resolve(missing);
+    }
+    var epoch = state.missingEpoch || 0;
     var cached = state.textPreviews[cacheKey];
     var cachedError = Boolean(cached && typeof cached === "object" && cached.status === "error");
     if (!force && !cachedError) {
@@ -271,6 +281,7 @@ function createMediaActions(deps) {
         truncated: Boolean(outcome.truncated),
         error: outcome.error ? String(outcome.error) : ""
       };
+      textPreviewStore.noteTextRead(state, cacheKey, record, nowMs(), epoch);
       if (state.sessionId === sid && (state.mediaRevision || 0) === revision && helpers.workspaceCacheKey(state, target) === cacheKey) {
         storeTextPreview(state, cacheKey, record);
         if (typeof fire === "function") fire();

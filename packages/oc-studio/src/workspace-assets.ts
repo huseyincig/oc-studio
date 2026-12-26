@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import type { Dirent } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
+import { selectByPriority } from "./asset-priority.js";
+import { createScanQueue } from "./asset-scan-queue.js";
 import {
   canonicalizeWithExistingParents,
   escapesRelativePath,
@@ -125,6 +127,7 @@ export const SKIP_DIRS: ReadonlySet<string> = new Set([
 
 /** Default and maximum number of assets returned by a workspace listing. */
 export const MAX_ASSET_LIST_LIMIT = 100;
+const MAX_SCANNED_FILES = 5000;
 
 /** Classifies a file path by extension, or returns `undefined` when unknown. */
 export function classifyAssetPath(filePath: string): AssetKind | undefined {
@@ -184,7 +187,7 @@ function matchesProjectFilter(asset: WorkspaceAsset, filter: ProjectFilter): boo
 export interface WorkspaceAssetListing {
   assets: WorkspaceAsset[];
   totalCount: number;
-  /** True when the scan stopped at its file cap, so results may be incomplete. */
+  /** True when the scan hit its file or directory cap, so results may be incomplete. */
   truncated: boolean;
 }
 
@@ -202,8 +205,9 @@ function isDirInProjectScope(relativeDir: string, filter: ProjectFilter): boolea
  * directories. Missing directories and paths escaping the workspace are
  * skipped silently, skipped directories and overlapping directories are
  * de-duplicated, symlinks are not followed, and results are sorted by
- * modification time (newest first, then path ascending) before limiting to at
- * most {@link MAX_ASSET_LIST_LIMIT} entries (100 by default). An optional
+ * modification time (newest first, then path ascending). The page of at most
+ * {@link MAX_ASSET_LIST_LIMIT} entries (100 by default) reserves a share per
+ * asset rank (see `selectByPriority`). An optional
  * `project` filter accepts `all`/empty, `__brand__`, or a single project id.
  */
 export function listWorkspaceAssetsListing(
@@ -225,16 +229,17 @@ export function listWorkspaceAssetsListing(
   const found = new Map<string, WorkspaceAsset>();
   const hiddenMasters = new Map<string, WorkspaceAsset>();
   const visited = new Set<string>();
+  const queue = createScanQueue(root);
   let truncated = false;
-  const visit = (dirAbsolute: string, depth: number): void => {
+  // Rejected before queueing, so unreadable scopes do not use up the directory cap.
+  const enqueue = (dirAbsolute: string, depth: number): void => {
     if (depth > 12) return;
     if (!isDirInProjectScope(relative(root, dirAbsolute).split(sep).join("/"), filter)) return;
+    queue.push(dirAbsolute, depth);
+  };
+  const visit = (dirAbsolute: string, depth: number): void => {
     const key = canonicalDirKey(dirAbsolute);
     if (visited.has(key)) return;
-    if (found.size >= 5000) {
-      truncated = true;
-      return;
-    }
     visited.add(key);
     let entries: Dirent[];
     try {
@@ -244,11 +249,12 @@ export function listWorkspaceAssetsListing(
     }
     const sorted = [...entries].sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of sorted) {
+      if (truncated) return;
       if (entry.isSymbolicLink()) continue;
       const absolute = join(dirAbsolute, entry.name);
       if (entry.isDirectory()) {
         if (SKIP_DIRS.has(entry.name.toLowerCase())) continue;
-        visit(absolute, depth + 1);
+        enqueue(absolute, depth + 1);
         continue;
       }
       if (!entry.isFile()) continue;
@@ -273,6 +279,10 @@ export function listWorkspaceAssetsListing(
       if (escapesRelativePath(relativePath)) continue;
       // Other projects' files must not use up the cap.
       if (filter.mode === "project" && projectOf(relativePath) !== filter.id) continue;
+      if (matches && found.size >= MAX_SCANNED_FILES && !found.has(absolute)) {
+        truncated = true;
+        return;
+      }
       (matches ? found : hiddenMasters).set(absolute, {
         path: relativePath,
         absolutePath: absolute.replace(/\\/g, "/"),
@@ -312,8 +322,9 @@ export function listWorkspaceAssetsListing(
     } catch {
       continue;
     }
-    visit(resolved, 0);
+    enqueue(resolved, 0);
   }
+  for (let next = queue.shift(); next && !truncated; next = queue.shift()) visit(next.path, next.depth);
 
   const enriched = [...found.values()];
   enrichAssets(enriched, [...hiddenMasters.values()]);
@@ -324,9 +335,9 @@ export function listWorkspaceAssetsListing(
       return timeCompare !== 0 ? timeCompare : a.path.localeCompare(b.path);
     });
   return {
-    assets: matching.slice(0, effectiveLimit),
+    assets: selectByPriority(matching, effectiveLimit),
     totalCount: matching.length,
-    truncated,
+    truncated: truncated || queue.capped,
   };
 }
 

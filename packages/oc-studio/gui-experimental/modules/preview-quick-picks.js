@@ -1,12 +1,21 @@
 "use strict";
 
-// Empty-state quick-pick gallery for the Preview tab. Shows up to four of the
-// latest visual/deliverable assets in the active scope so a workspace with
-// files never lands on a dead blank preview screen.
+// Empty-state quick-pick gallery for the Preview tab: the latest finished
+// deliverables in the active scope (5, 10 or 15).
 
 var ui = require("@opencode/ui");
 var helpers = require("../rpc-helpers.js");
 var projectScope = require("../shell/project-scope.js");
+var assetPaths = require("../shell/asset-paths.js");
+
+var LIMITS = [5, 10, 15];
+/** @type {Record<string, number>} */
+var AREA_ORDER = { deliverables: 0, outputs: 1, exports: 2 };
+
+/** @param {any} value @returns {number} */
+function normalizeLimit(value) {
+  return LIMITS.indexOf(Number(value)) >= 0 ? Number(value) : LIMITS[0];
+}
 
 /**
  * @param {any} host
@@ -42,45 +51,56 @@ function companionPath(asset, state) {
 }
 
 /**
- * Pick up to `limit` latest visual/deliverable assets in the active scope.
+ * Finished deliverables in the active scope: deliverables, outputs, then
+ * exports, newest first within each.
  * @param {any} state
- * @param {number} [limit]
  * @returns {any[]}
  */
-function latestQuickAssets(state, limit) {
-  var max = typeof limit === "number" && limit > 0 ? Math.floor(limit) : 4;
+function finishedAssets(state) {
   var list = state && Array.isArray(state.assets) ? state.assets : [];
   /** @type {any[]} */
-  var all = [];
-  /** @type {any[]} */
-  var visual = [];
+  var found = [];
   list.forEach(function (/** @type {any} */ asset, /** @type {number} */ index) {
     if (!asset) return;
     var path = projectScope.relativizePath(state || {}, helpers.assetPathOf(asset));
-    if (!path) return;
+    if (!path || !assetPaths.isFinishedDeliverable(path)) return;
     if (String((state && state.activeProject) || "all") !== "all" && !projectScope.assetInScope(state || {}, asset)) return;
-    var kind = String((asset && asset.kind) || helpers.classifyPath(path) || "");
-    var role = String((asset && asset.assetRole) || "").toLowerCase();
     var raw = asset && typeof asset.modifiedAt === "string" ? Date.parse(asset.modifiedAt) : NaN;
-    var item = {
+    found.push({
       asset: asset,
       path: path,
-      kind: kind,
+      kind: String((asset && asset.kind) || helpers.classifyPath(path) || ""),
+      area: AREA_ORDER[assetPaths.areaOf(path)],
       time: Number.isFinite(raw) ? raw : -Infinity,
       order: index
-    };
-    all.push(item);
-    var isVisual = kind === "image" || kind === "master" || kind === "video" ||
-      role === "master" || role === "export" || Boolean(companionPath(asset, state));
-    if (isVisual) visual.push(item);
+    });
   });
-  var pool = visual.length ? visual : all;
-  pool.sort(function (/** @type {any} */ left, /** @type {any} */ right) {
+  return found.sort(function (/** @type {any} */ left, /** @type {any} */ right) {
+    if (left.area !== right.area) return left.area - right.area;
     if (left.time > right.time) return -1;
     if (left.time < right.time) return 1;
     return left.order - right.order;
   });
-  return pool.slice(0, max);
+}
+
+/** @param {any} state @param {number} [limit] defaults to the chosen limit @returns {any[]} */
+function latestQuickAssets(state, limit) {
+  var max = typeof limit === "number" && limit > 0 ? Math.floor(limit) : normalizeLimit(state && state.quickPickLimit);
+  return finishedAssets(state).slice(0, max);
+}
+
+/** @param {any} host @param {any} state @returns {any} */
+function limitSelect(host, state) {
+  return ui.select({
+    key: "preview-quick-picks-limit", w: 72,
+    label: tr(host, "preview.quickPickCount", "Number of files to show"),
+    value: String(normalizeLimit(state.quickPickLimit)),
+    options: LIMITS.map(function (limit) { return { value: String(limit), label: String(limit) }; }),
+    onChange: function (/** @type {any} */ event) {
+      state.quickPickLimit = normalizeLimit(event && event.value);
+      if (host && typeof host.fire === "function") host.fire();
+    }
+  });
 }
 
 /** @param {any} host @param {any} asset @param {string} path @param {any} state @returns {any} */
@@ -174,15 +194,19 @@ function quickPickCard(host, sessionId, item, index, state) {
  * @returns {any}
  */
 function renderQuickPickGallery(host, sessionId, state, layout) {
-  var picks = latestQuickAssets(state, 4);
-  if (!picks.length) return null;
+  var finished = finishedAssets(state);
+  if (!finished.length) return null;
+  var picks = finished.slice(0, normalizeLimit(state.quickPickLimit));
   var cols = layout && (layout.isCompact || layout.width < 380) ? 1 : 2;
   return ui.col({ key: "preview-quick-picks-section", gap: 6, w: "full", minW: 0 }, [
-    ui.row({ key: "preview-quick-picks-head", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, [
+    ui.row({ key: "preview-quick-picks-head", gap: 6, align: "center", w: "full", minW: 0 }, [
       ui.icon("sparkles", { key: "preview-quick-picks-icon", size: 14 }),
-      ui.text(tr(host, "preview.latestDeliverables", "Latest deliverables"), {
-        key: "preview-quick-picks-title", size: 12, weight: "semibold", color: "text-strong"
-      })
+      ui.box({ key: "preview-quick-picks-title-box", grow: 1, shrink: true, minW: 0, clip: true }, [
+        ui.text(tr(host, "preview.latestDeliverables", "Latest deliverables"), {
+          key: "preview-quick-picks-title", size: 12, weight: "semibold", color: "text-strong", truncate: true
+        })
+      ]),
+      finished.length > LIMITS[0] ? limitSelect(host, state) : null
     ]),
     ui.box({ key: "preview-quick-picks", cols: cols, gap: 6, w: "full", minW: 0 }, picks.map(function (/** @type {any} */ item, /** @type {number} */ index) {
       return quickPickCard(host, sessionId, item, index, state);
@@ -191,6 +215,7 @@ function renderQuickPickGallery(host, sessionId, state, layout) {
 }
 
 module.exports = {
+  normalizeLimit: normalizeLimit,
   latestQuickAssets: latestQuickAssets,
   renderQuickPickGallery: renderQuickPickGallery
 };

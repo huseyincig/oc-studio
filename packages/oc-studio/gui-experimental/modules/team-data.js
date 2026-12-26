@@ -151,6 +151,7 @@ function mergeWorkers(state, host, sessionId) {
       id: id || label,
       label: item.seatLabel || label || id,
       seatLabel: item.seatLabel, seatRound: item.seatRound, seatLens: item.seatLens,
+      councilId: String(item.councilId || ""),
       roleId: roleId,
       role: roleId,
       status: status,

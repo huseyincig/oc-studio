@@ -1,13 +1,14 @@
 "use strict";
 
-// Creative Lab view: the Chair synthesis above a responsive grid of this
-// session's seats. state.labDetailId switches to the detail view and
-// state.labReturnId marks the card to return to.
+// Creative Lab view: the last meetings, each with its Chair synthesis above its
+// seats (one unframed meeting when the server reports none). state.labDetailId
+// switches to the detail view and state.labReturnId marks the card to return to.
 
 var ui = require("@opencode/ui");
 var teamCards = require("./team-cards.js");
 var teamSeat = require("./team-seat.js");
 var detail = require("./team-lab-detail.js");
+var labMeetings = require("./team-lab-meetings.js");
 
 var SYNTHESIS_ID = "synthesis";
 
@@ -39,8 +40,8 @@ function line(key, text, props) {
   return ui.text(text, Object.assign({ key: key, size: 11, color: "text-weak", w: "full", minW: 0 }, props));
 }
 
-/** @param {any} host @param {any} decision @returns {any} */
-function decisionCard(host, decision) {
+/** @param {any} host @param {any} decision @param {string} [meetingId] @returns {any} */
+function decisionCard(host, decision, meetingId) {
   var title = teamCards.tr(host, "team.lab.synthesis", "Chair synthesis");
   /** @type {any[]} */
   var badges = [];
@@ -59,7 +60,8 @@ function decisionCard(host, decision) {
   if (decision.title) children.push(teamCards.clippedText("team-lab-decision-name", decision.title, { size: 12, color: "text-strong", help: decision.title }, { w: "full", grow: 0 }));
   if (badges.length) children.push(ui.row({ key: "team-lab-decision-badges", gap: 4, wrap: true, w: "full", minW: 0, clip: true }, badges));
   if (decision.excerpt) children.push(line("team-lab-decision-excerpt", teamSeat.clip(decision.excerpt, 240)));
-  return teamCards.miniCard("team-lab-decision", children, pressable(host, SYNTHESIS_ID, title));
+  return teamCards.miniCard(meetingId ? "team-lab-decision-" + meetingId : "team-lab-decision", children,
+    pressable(host, meetingId ? SYNTHESIS_ID + ":" + meetingId : SYNTHESIS_ID, title));
 }
 
 /** @param {any} host @param {any} worker @returns {any} */
@@ -87,8 +89,9 @@ function seatCard(host, worker) {
   return teamCards.miniCard(key, children, pressable(host, worker.id, meta.label));
 }
 
-/** @param {any} host @param {any[]} seats @param {number} cols @returns {any} */
-function seatGrid(host, seats, cols) {
+/** @param {any} host @param {any[]} seats @param {number} cols @param {string} [groupId] @returns {any} */
+function seatGrid(host, seats, cols, groupId) {
+  var key = groupId ? "team-lab-seats-" + groupId : "team-lab-seats";
   /** @type {any[][]} */
   var rows = [];
   for (var i = 0; i < seats.length; i += cols) rows.push(seats.slice(i, i + cols));
@@ -97,13 +100,13 @@ function seatGrid(host, seats, cols) {
     return teamCards.grid("team-lab-row-" + index, cols, (rows[index] || []).map(function (/** @type {any} */ worker) { return seatCard(host, worker); }));
   }
   if (typeof ui.virtualList !== "function") {
-    return ui.col({ key: "team-lab-seats", gap: 6, w: "full", minW: 0 }, rows.map(function (/** @type {any[]} */ _row, /** @type {number} */ index) { return renderRow(index); }));
+    return ui.col({ key: key, gap: 6, w: "full", minW: 0 }, rows.map(function (/** @type {any[]} */ _row, /** @type {number} */ index) { return renderRow(index); }));
   }
   var returnId = String(host.state.labReturnId || "");
   var returnRow = rows.findIndex(function (row) { return row.some(function (worker) { return worker.id === returnId; }); });
   /** @type {any} */
   var props = {
-    key: "team-lab-seats", w: "full", minW: 0, count: rows.length, estimatedRowHeight: 150, scrollY: false, gap: 6,
+    key: key, w: "full", minW: 0, count: rows.length, estimatedRowHeight: 150, scrollY: false, gap: 6,
     version: JSON.stringify([cols, returnId, host.state.refreshedAt, seats.map(function (worker) {
       return [worker.id, worker.status, worker.health, worker.telemetryPhase, worker.lastTool, String(worker.resultExcerpt || "").length];
     })]),
@@ -120,7 +123,17 @@ function renderLab(host, sessionId, layout) {
   var decision = state.creativeLabDecision || null;
   var seats = teamSeat.orderSeats(teamCards.mergeWorkers(state, host, sessionId));
   var detailId = String(state.labDetailId || "");
-  if (detailId === SYNTHESIS_ID && decision) return detail.renderSynthesisDetail(host, String(sessionId || ""), decision);
+  var meetings = Array.isArray(state.creativeLabMeetings) ? state.creativeLabMeetings : [];
+  var newest = meetings.filter(function (/** @type {any} */ meeting) { return meeting.decision; })[0];
+  var opened = meetings.filter(function (/** @type {any} */ meeting) { return meeting.decision && detailId === SYNTHESIS_ID + ":" + meeting.id; })[0];
+  if (detailId === SYNTHESIS_ID) {
+    // Plain "synthesis" is the newest decision; it may be a meeting's own.
+    var latest = decision || (newest && newest.decision);
+    opened = meetings.filter(function (/** @type {any} */ meeting) { return meeting.decision && latest && meeting.decision.path === latest.path; })[0];
+    if (latest) return detail.renderSynthesisDetail(host, String(sessionId || ""), latest, Boolean(opened && opened.documentReplaced && opened.decision.updatedAt === latest.updatedAt));
+  } else if (opened) {
+    return detail.renderSynthesisDetail(host, String(sessionId || ""), opened.decision, opened.documentReplaced);
+  }
   var selected = seats.filter(function (worker) { return worker.id === detailId; })[0];
   if (selected) return detail.renderSeatDetail(host, selected);
 
@@ -131,14 +144,18 @@ function renderLab(host, sessionId, layout) {
   /** @type {any[]} */
   var children = [ui.row({ key: "team-lab-head", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, head)];
   var unscoped = !state.activeProject || state.activeProject === "all" || state.activeProject === "__brand__";
+  var width = layout && typeof layout.contentWidth === "number" ? layout.contentWidth : 0;
+  var note = line("team-lab-note", teamCards.tr(host, "team.lab.historyNote", "Seats come from this session. The synthesis is read from the project document."), { size: 10 });
+  if (meetings.length) {
+    var frames = labMeetings.renderMeetings(host, meetings, seats, labColumns(width), { decisionCard: decisionCard, seatGrid: seatGrid });
+    return teamCards.card("team-lab-col", children.concat(frames, [note]));
+  }
   if (decision) children.push(decisionCard(host, decision));
   else if (unscoped && Array.isArray(state.projects) && state.projects.length > 1) {
     children.push(line("team-lab-select-project", teamCards.tr(host, "team.lab.selectProject", "Select a project to see its Creative Lab result.")));
   }
   if (seats.length) {
-    var width = layout && typeof layout.contentWidth === "number" ? layout.contentWidth : 0;
-    children.push(seatGrid(host, seats, labColumns(width)));
-    children.push(line("team-lab-note", teamCards.tr(host, "team.lab.historyNote", "Seats come from this session. The synthesis is read from the project document."), { size: 10 }));
+    children.push(seatGrid(host, seats, labColumns(width)), note);
   } else {
     var empty = decision
       ? teamSeat.roleLabel(host.t, teamSeat.CREATIVE_LAB_SEAT_ID) + ": 0"

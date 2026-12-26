@@ -35,6 +35,8 @@ export interface WorkerDetail {
     seatLabel?: string;
     seatRound?: string;
     seatLens?: string;
+    /** Meeting this council seat belongs to. */
+    councilId?: string;
     /** Public excerpt of a completed worker's reply. */
     resultExcerpt?: string;
 }
@@ -65,6 +67,7 @@ export interface WorkerDetailInput {
     seatLabel?: string;
     seatRound?: string;
     seatLens?: string;
+    councilId?: string;
     resultExcerpt?: string;
 }
 /** Patch applied when completing/releasing a worker detail. */

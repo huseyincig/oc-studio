@@ -65,7 +65,8 @@ function renderTeam(view, host, sessionId, layout) {
     teamOverview.statusCard(host, workers, paneLayout),
     teamOverview.activeCard(host, sessionId, workers),
     teamResourceGrid.render(host),
-    teamOverview.resultCard(host, workers)
+    teamOverview.resultCard(host),
+    teamOverview.resultsCard(host, workers)
   ];
   var setup = teamEnvironment.setupSection(host, sessionId, layout);
   var inspector = teamInspector.renderInspector(host, teamInspector.selectedWorker(host, sessionId), { sessionId: sessionId });
@@ -96,7 +97,7 @@ function registerTeamModule(registry, host) {
       badge: function (/** @type {any} */ ctx) {
         var target = ctx && ctx.state ? ctx : host;
         var count = workerCount(target && target.state ? target.state : {});
-        return count > 0 ? safeT(target, "worker.active", { count: count }) : "";
+        return count > 0 ? String(count) : "";
       },
       render: function (/** @type {any} */ view, /** @type {any} */ ctx, /** @type {string} */ sessionId, /** @type {any} */ layout) {
         return renderTeam(view, ctx && ctx.state ? ctx : host, sessionId, layout);

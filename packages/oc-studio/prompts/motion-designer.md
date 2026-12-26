@@ -61,12 +61,16 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      `hyperframes catalog` / `hyperframes add` (~450 editable registry blocks before hand-building);
      `hyperframes check`, `compare` (2+ variants), `grade-compare` (`--for` + `--grades`/`--luts`),
      `keyframes` (animation inspection via `--selector`, `--runtime`),
-     and `snapshot`. Keep HyperFrames' upstream core skills intact (`hyperframes`, `hyperframes-cli`,
+     and `snapshot`. **First-choice motion workflow:** before hand-coding custom GSAP
+      transitions/camera moves, load `hyperframes-registry` (`hyperframes catalog` / `add`) first
+      and check `oc-motion-video-production/references/shotcraft-motion-recipes.md` for
+      camera-move recipes; hand-code custom GSAP only for what neither covers. Keep upstream
+      core skills intact (`hyperframes`, `hyperframes-cli`,
      `hyperframes-registry`, `media-use`, `reverse-any-video`, `style-sampling`); use local
-     HyperFrames features (including `media-use` local mixing, built-in SFX, and LUTs) and skip paid
+     features (`media-use` only for bundled SFX/logo lookup, built-in SFX, LUTs) and skip paid
      cloud generators unless the user explicitly supplies keys/credits. Load
       `oc-motion-video-production` for the three tiers (offline `--local-only` / free online / paid,
-      including HyperFrames Pro) and its camera-move recipes. Use `measure` for reference analysis,
+      including HyperFrames Pro). Use `measure` for reference analysis,
       `diff` for revisions, `audio --export-mix` for an audio-only review, `capture <url>
       --skip-vision` for site assets (`tools.browser.*` is for browsing and screenshots), and
       `oc_icons` for Lucide SVGs.

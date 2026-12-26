@@ -1,5 +1,5 @@
 import { Rpc } from "@opencode/plugin/rpc";
-import { creativeLabDecisionSchema } from "./rpc-creative-lab.js";
+import { creativeLabDecisionSchema, creativeLabMeetingsSchema } from "./rpc-creative-lab.js";
 import { RESOURCE_GATE_RPC_EVENTS, resourceGateSnapshotSchema } from "./rpc-resource-gate.js";
 import { TOOL_SURFACE_RPC_EVENTS, TOOL_SURFACE_RPC_METHODS, toolSurfaceInfoSchema, } from "./rpc-tool-surfaces.js";
 /** Effort modes accepted over RPC. */
@@ -106,6 +106,7 @@ const workerDetailSchema = {
         seatLabel: stringSchema,
         seatRound: stringSchema,
         seatLens: stringSchema,
+        councilId: stringSchema,
         resultExcerpt: { type: "string", maxLength: 2000 },
     },
     required: ["id", "roleId", "label", "status"],
@@ -212,6 +213,7 @@ export const OcStudioRpc = Rpc.define({
                     projects: { type: "array", items: projectSummarySchema },
                     sharedLibraryDir: stringSchema,
                     creativeLabDecision: creativeLabDecisionSchema,
+                    creativeLabMeetings: creativeLabMeetingsSchema,
                     resourceGate: resourceGateSnapshotSchema,
                 },
                 required: [

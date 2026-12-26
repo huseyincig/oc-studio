@@ -14,10 +14,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Automatic Resource Gate (`resource-gate.ts`, `resource-gate-classify.ts`): deterministic FIFO slot queue for heavy shell commands (`hyperframes render`, `ffmpeg`, `realesrgan-ncnn-vulkan`, `whisper-cli`, `seslen`, `rembg`, `scenedetect`) bounded by `maxHeavyConcurrentJobs`, and single-slot FIFO serialization for live `oc-krita` `doc_*` bridge calls; `krita_status` / `krita_bridge_setup` and lightweight shell commands stay ungated. Queued sessions are reported to the Watchdog via `setResourceWait`, so waiting for a slot is not treated as a stall, and live gate state is streamed to the GUI as `resourceGate.updated` RPC telemetry.
 - Rune Desktop Studio Overview: compact 2×2 **Resource Gate** (`Kaynak Kapısı`) grid (`team-resource-grid.js`) showing Heavy jobs, Krita bridge, Static jobs, and Queue counts in narrow and wide sidebars.
 - Pipelined per-deliverable QA (rolling parallel QA without barrier waits): each deliverable is reviewed as soon as it finishes, in parallel with remaining production, with isolated `qa/<deliverable>/qa-report.json` reports, immediate revision routing to the producing session, structured findings in the reply, and a final cross-deliverable consistency pass consolidated in `qa-review.md`.
+- Rune Desktop Creative Lab history: the last 3 meetings stay visible in the Creative Lab view, and the council skill now archives `concepts.md` to `concepts-YYYY-MM-DD-HHmm.md` before a new council overwrites it, so earlier syntheses remain visible.
+- Rune Desktop Preview: a `5 / 10 / 15` selector controls how many recent assets the Preview surface shows.
+- Rune Desktop Team Overview: the last 3 completed results stay visible on the Team Overview surface.
 
 ### Fixed
 
 - Fixed `oc-pixabay` on-demand hot-reload for `~/.config/opencode/oc-pixabay.json` (from commit `623bd80`): a key file created or rotated mid-session is picked up without a restart, removal or corruption falls back to the demo key, and `PIXABAY_API_KEY` still wins over the file.
+- Fixed Rune Desktop Quick Picks to be deliverables-only, keeping drafts and work files out of the quick-deliverable shortcuts.
+- Fixed bucket-prioritized workspace asset listing so relevant project assets surface before unrelated workspace files.
+- Fixed Exports to exclude `*-work/` isolation folders, keeping intermediate work directories out of exported deliverables.
+- Fixed the `hyperframes-registry` + `shotcraft-motion-recipes.md` motion workflow to be the first choice before hand-coded GSAP (`hyperframes catalog` / `add`, then `oc-motion-video-production/references/shotcraft-motion-recipes.md` for camera gaps), with `media-use` as bundled SFX/logo lookup only and `reverse-any-video` as opt-in Pro only.
+- Fixed the negative missing-file cache (newly created files were hidden until refresh) and the narrow-sidebar badge fix for the 320–440px sidebar.
 
 ## [0.1.1] - 2026-12-26
 

@@ -1,7 +1,7 @@
 import { Rpc } from "@opencode/plugin/rpc";
 import type { WorkspaceProjectSummary } from "./client-workspace.js";
-import { creativeLabDecisionSchema } from "./rpc-creative-lab.js";
-import type { CreativeLabDecision } from "./rpc-creative-lab.js";
+import { creativeLabDecisionSchema, creativeLabMeetingsSchema } from "./rpc-creative-lab.js";
+import type { CreativeLabDecision, CreativeLabMeeting } from "./rpc-creative-lab.js";
 import { RESOURCE_GATE_RPC_EVENTS, resourceGateSnapshotSchema } from "./rpc-resource-gate.js";
 import type { ResourceGateSnapshot } from "./rpc-resource-gate.js";
 import type { ActivityEntry, WorkerDetail } from "./worker-activity.js";
@@ -28,7 +28,7 @@ export type {
   ToolSurfaceUpdatedEvent,
   WorkerUpdatedEvent,
 } from "./rpc-tool-surfaces.js";
-export type { CreativeLabDecision } from "./rpc-creative-lab.js";
+export type { CreativeLabDecision, CreativeLabMeeting } from "./rpc-creative-lab.js";
 export type { ResourceGateSnapshot } from "./rpc-resource-gate.js";
 
 /** Effort modes accepted over RPC. */
@@ -146,6 +146,7 @@ const workerDetailSchema = {
     seatLabel: stringSchema,
     seatRound: stringSchema,
     seatLens: stringSchema,
+    councilId: stringSchema,
     resultExcerpt: { type: "string", maxLength: 2000 },
   },
   required: ["id", "roleId", "label", "status"],
@@ -256,6 +257,7 @@ export interface GetStateOutput {
   projects?: WorkspaceProjectSummary[];
   sharedLibraryDir?: string;
   creativeLabDecision?: CreativeLabDecision;
+  creativeLabMeetings?: CreativeLabMeeting[];
   resourceGate?: ResourceGateSnapshot;
 }
 
@@ -370,6 +372,7 @@ export const OcStudioRpc = Rpc.define({
           projects: { type: "array", items: projectSummarySchema },
           sharedLibraryDir: stringSchema,
           creativeLabDecision: creativeLabDecisionSchema,
+          creativeLabMeetings: creativeLabMeetingsSchema,
           resourceGate: resourceGateSnapshotSchema,
         },
         required: [

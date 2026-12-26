@@ -68,6 +68,7 @@ export declare function createServerHandlers(options: ServerHandlerOptions): {
         projects: import("./client-workspace.js").WorkspaceProjectSummary[];
         sharedLibraryDir?: string | undefined;
         creativeLabDecision?: import("./rpc-creative-lab.js").CreativeLabDecision | undefined;
+        creativeLabMeetings?: import("./rpc-creative-lab.js").CreativeLabMeeting[] | undefined;
         resourceGate?: ResourceGateSnapshot | undefined;
     }>;
     setEffort: (input: unknown) => Promise<{

@@ -1,0 +1,13 @@
+import type { CreativeLabMeeting } from "./rpc-creative-lab.js";
+import type { WorkerDetail } from "./worker-activity.js";
+export declare function buildCreativeLabMeetings(input: {
+    root: string;
+    projects: ReadonlyArray<{
+        id: string;
+    }>;
+    projectSlug?: string;
+    effortState: object;
+    sessionID: string;
+    workers: readonly WorkerDetail[];
+}): CreativeLabMeeting[];
+//# sourceMappingURL=creative-lab-meetings.d.ts.map

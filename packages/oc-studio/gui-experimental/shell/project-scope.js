@@ -6,6 +6,7 @@
 
 var ui = require("@opencode/ui");
 var helpers = require("../rpc-helpers.js");
+var assetPaths = require("./asset-paths.js");
 
 /** @param {any} host @param {string} key @param {string} fallback @param {any} [args] @returns {string} */
 function tr(host, key, fallback, args) {
@@ -75,8 +76,8 @@ function assetProjectId(asset, state) {
   return helpers.assetProjectOf(asset, [state && state.workspaceRoot, state && state.sessionDirectory]);
 }
 /**
- * Pick the latest project asset, preferring non-master deliverables and the
- * newest modified timestamp.
+ * Pick the latest project asset: finished deliverables first, then other
+ * non-master files, newest modified timestamp within each.
  * @param {any} state
  * @returns {any}
  */
@@ -87,7 +88,7 @@ function latestProjectAsset(state) {
   /** @type {any} */
   var best = null;
   var bestTime = -Infinity;
-  var bestMaster = true;
+  var bestRank = -1;
   list.forEach(function (/** @type {any} */ asset) {
     var path = relativizePath(state, helpers.assetPathOf(asset));
     if (!path || !helpers.pathInProjectScope(scope, path)) return;
@@ -95,10 +96,11 @@ function latestProjectAsset(state) {
     var master = role === "master" || helpers.isMasterFile(path);
     var raw = asset && typeof asset.modifiedAt === "string" ? Date.parse(asset.modifiedAt) : NaN;
     var time = Number.isFinite(raw) ? raw : -Infinity;
-    if (best === null || (bestMaster && !master) || (bestMaster === master && time > bestTime)) {
+    var rank = assetPaths.isFinishedDeliverable(path) ? 2 : (master ? 0 : 1);
+    if (rank > bestRank || (rank === bestRank && time > bestTime)) {
       best = asset;
       bestTime = time;
-      bestMaster = master;
+      bestRank = rank;
     }
   });
   return best;

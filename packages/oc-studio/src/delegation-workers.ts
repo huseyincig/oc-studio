@@ -106,6 +106,7 @@ export function trackDelegatedWorker(
             ...(tracking.seatLabel ? { seatLabel: tracking.seatLabel } : {}),
             ...(tracking.seatRound ? { seatRound: tracking.seatRound } : {}),
             ...(tracking.seatLens ? { seatLens: tracking.seatLens } : {}),
+            ...(tracking.councilId ? { councilId: tracking.councilId } : {}),
             ...(resolvedChildSessionID ? { childSessionID: resolvedChildSessionID } : {}),
             startedAt,
             ...(taskSummary ? { taskSummary } : {}),

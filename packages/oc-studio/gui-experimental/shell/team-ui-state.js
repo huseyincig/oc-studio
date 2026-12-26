@@ -2,7 +2,7 @@
 
 // Team tab UI state: defaults, scoped resets, hot-reload snapshot and pruning.
 // teamSelection is { kind: "worker" | "event", id }; teamGraphCamera null means Fit;
-// labDetailId is a worker id or "synthesis".
+// labDetailId is a worker id, "synthesis" (newest) or "synthesis:<meetingId>".
 
 /** @returns {Record<string, any>} */
 function defaults() {
@@ -23,13 +23,13 @@ function defaults() {
 
 /** @param {any} state */
 function resetTeamUiState(state) {
-  Object.assign(state, defaults(), { creativeLabDecision: null });
+  Object.assign(state, defaults(), { creativeLabDecision: null, creativeLabMeetings: [] });
 }
 
 /** @param {any} state */
 function resetProjectTeamUiState(state) {
   Object.assign(state, {
-    labDetailId: "", labReturnId: "", creativeLabDecision: null,
+    labDetailId: "", labReturnId: "", creativeLabDecision: null, creativeLabMeetings: [],
     teamSelection: null, teamGraphCamera: null, teamGraphDrag: null
   });
 }
@@ -114,9 +114,15 @@ function pruneTeamUiState(state, workers) {
   });
   var selected = state.teamSelection;
   if (selected && !(selected.kind === "event" ? eventIds : workerIds)[selected.id]) state.teamSelection = null;
+  (Array.isArray(state.creativeLabMeetings) ? state.creativeLabMeetings : []).forEach(function (/** @type {any} */ meeting) {
+    if (!meeting.decision) return;
+    workerIds["synthesis"] = true;
+    workerIds["synthesis:" + meeting.id] = true;
+  });
+  if (state.creativeLabDecision) workerIds["synthesis"] = true;
   ["labDetailId", "labReturnId"].forEach(function (key) {
     var id = state[key];
-    if (id && !(id === "synthesis" ? state.creativeLabDecision : workerIds[id])) state[key] = "";
+    if (id && !workerIds[id]) state[key] = "";
   });
 }
 

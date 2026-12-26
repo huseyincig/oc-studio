@@ -275,7 +275,7 @@ export function createBeforeExecuteHook(options) {
             trackDelegatedWorker(effortState, event, agent, childSessionID, {
                 ...(options.onWorkerChange ? { onWorkerChange: options.onWorkerChange } : {}),
                 ...modelMetadata(resolvedModelRef, base, pinWins ? undefined : tier, parentIdOf(input)),
-                ...seatTracking(seat),
+                ...seatTracking(seat, effortState, sessionID, resolvedModelRef, prompt),
             });
             return;
         }

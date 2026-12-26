@@ -11,6 +11,8 @@ var projectScope = require("../shell/project-scope.js");
 var assetsCards = require("./assets-cards.js");
 var pager = require("./assets-pager.js");
 var chrome = require("../shell/studio-chrome-helpers.js");
+var assetPaths = require("../shell/asset-paths.js");
+var assetsEmpty = require("./assets-empty.js");
 var ASSET_GROUP = "oc-studio-assets";
 /** @type {Record<string, number>} */
 var IMAGE_EXTS = { png: 1, jpg: 1, jpeg: 1, gif: 1, webp: 1, svg: 1, avif: 1, bmp: 1, ico: 1, tif: 1, tiff: 1, heic: 1, heif: 1 };
@@ -146,11 +148,11 @@ function relativeDir(asset) {
 function matchesFolder(asset, folder) {
   var id = String(folder || "all"); if (!id || id === "all") return true;
   if (id === "masters") return roleOf(asset) === "master";
-  var role = roleOf(asset); var dir = relativeDir(asset);
+  var role = roleOf(asset); var dir = relativeDir(asset); var work = assetPaths.isWorkPath(assetPath(asset));
   if (id === "brand") return role === "brand" || dir === "brand" || dir.indexOf("brand/") === 0;
-  if (id === "exports") return role === "export" || dir === "exports" || dir.indexOf("exports/") === 0;
-  if (id === "deliverables") return dir === "deliverables" || dir.indexOf("deliverables/") === 0 || dir === "outputs" || dir.indexOf("outputs/") === 0;
-  if (id === "sources") return dir === "sources" || dir.indexOf("sources/") === 0;
+  if (id === "exports") return !work && (dir === "exports" || dir.indexOf("exports/") === 0 || (role === "export" && assetPaths.areaOf(assetPath(asset)) !== "sources"));
+  if (id === "deliverables") return !work && (dir === "deliverables" || dir.indexOf("deliverables/") === 0 || dir === "outputs" || dir.indexOf("outputs/") === 0);
+  if (id === "sources") return work || dir === "sources" || dir.indexOf("sources/") === 0;
   if (id === "research") return dir === "research" || dir.indexOf("research/") === 0 || inDir(asset, "capture");
   return id === "assets" ? dir === "assets" || dir.indexOf("assets/") === 0 || inDir(asset, "icons") : true;
 }
@@ -161,6 +163,18 @@ function filterAssets(assets, state, query) {
   return list.filter(function (/** @type {any} */ asset) {
     return Boolean(asset && typeof asset === "object" && projectScope.assetInScope(state || {}, asset) && matchesKindFilter(kind, asset.kind) && matchesFolder(asset, folder) && (!q || (String(asset.label || "") + " " + assetPath(asset)).toLowerCase().indexOf(q) >= 0));
   });
+}
+/** @param {any} state @param {string} query @returns {number} finished exports to point at from an empty Deliverables folder, else 0 */
+function exportsBehindEmptyDeliverables(state, query) {
+  if (String(state.assetFolder || "all") !== "deliverables" || String(query || "").trim()) return 0;
+  var inFolder = function (/** @type {string} */ folder, /** @type {string} */ kind) {
+    return filterAssets(state.assets, Object.assign({}, state, { assetFolder: folder, assetKind: kind }), "");
+  };
+  if (inFolder("deliverables", "all").length) return 0;
+  return inFolder("exports", String(state.assetKind || "all")).filter(function (/** @type {any} */ asset) {
+    var path = projectScope.relativizePath(state, assetPath(asset));
+    return assetPaths.areaOf(path) === "exports" && assetPaths.isFinishedDeliverable(path);
+  }).length;
 }
 /** @param {any} host @param {string} sessionId @param {string} path @param {string} [mode] @returns {Promise<any>} */
 function requestOpen(host, sessionId, path, mode) {
@@ -418,7 +432,10 @@ function renderAssets(view, host, sessionId, layout) {
     setCompare: setCompare,
     pinAsset: pinAsset
   };
-  if (!visible.length) {
+  var finishedExports = visible.length ? 0 : exportsBehindEmptyDeliverables(state, query);
+  if (finishedExports) {
+    rows.push(assetsEmpty.renderDeliverablesEmpty(host, finishedExports, label));
+  } else if (!visible.length) {
     rows.push(ui.text(label(host, "assets.empty", "No assets match this filter yet. Deliverables produced by the team appear here."), { key: "assets-empty", size: 13, color: "text-weak" }));
   } else if (viewMode === "cards") {
     rows.push(assetsCards.renderAssetCards(host, sid, visible, lay, cardOps));

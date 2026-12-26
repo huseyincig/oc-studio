@@ -36,6 +36,6 @@ export declare function resolveSeatTarget(seat: SeatRequest, options: Pick<Befor
 export declare function assertIdeationModelFree(seat: SeatRequest, effortState: object, sessionID: string, modelRef: string | undefined): void;
 /** Prefixes the assignment. The header never names a model or another seat. */
 export declare function seatPrompt(seat: SeatRequest, prompt: string): string;
-/** Worker telemetry fields for a seat. */
-export declare function seatTracking(seat: SeatRequest | undefined): {};
+/** Worker telemetry fields for a seat; assigns its council, so call it where the seat is tracked. */
+export declare function seatTracking(seat: SeatRequest | undefined, effortState: object, sessionID: string, modelRef: string | undefined, prompt: string): {};
 //# sourceMappingURL=creative-lab-seat.d.ts.map

@@ -182,7 +182,7 @@ toolchain for the whole engagement:
 | Photo retouching, compositing, masks | GIMP 3 via `oc-gimp` |
 | Digital painting, illustration, concept art, 2D frame animation | Krita 5+ via `oc-krita` (live ops auto-launch a silent managed background bridge) |
 | Fonts for any language/script | `oc_fonts` (`list` / `search` / `install` with real-copy `checkText`, keyless, bounded to 1 family / 4 weights) |
-| Programmatic motion graphics, kinetic typography, Reels scenes, local beat/audio analysis, local TTS | Upstream HyperFrames CLI — `beats`, `audio --quality=local --json`, `tts`, `normalize-audio`, `catalog`/`add`, `check`, `compare` (2+ variants), `grade-compare` (`--for` + `--grades`/`--luts`), `keyframes` (animation inspection), `snapshot` — with upstream skills (below) |
+| Programmatic motion graphics, kinetic typography, Reels scenes, local beat/audio analysis, local TTS | Upstream HyperFrames CLI — `beats`, `audio --quality=local --json`, `tts`, `normalize-audio`, `catalog`/`add` (`hyperframes-registry` first), `check`, `compare` (2+ variants), `grade-compare` (`--for` + `--grades`/`--luts`), `keyframes` (animation inspection), `snapshot` — with upstream skills below |
 | Talking-head / multi-source video editing, transcript edits, silence/retake removal, J/L-cuts, NLE XML | MakeMyClip Editor (`@makemyclip/editor`, upstream `editor` skill / `makemyclip-editor` MCP) with interactive `clip ui` browser timeline; timelines & XML in `sources/`, drafts in `exports/`, finals in `deliverables/`; reuse system FFmpeg via `MAKEMYCLIP_FFMPEG_PATH` and central `whisper.cpp` via `MAKEMYCLIP_WHISPER_PATH` + `MAKEMYCLIP_WHISPER_MODEL` |
 | Voiceover, narration, spoken Reels, synced captions, transcription | `oc-voiceover-captions`: Turkish `seslen-tts` when `oc_doctor` reports it installed, else `edge-tts`; other languages `edge-tts` (no API key; online); optional offline `hyperframes tts` (Kokoro-82M; needs `kokoro-onnx` + `soundfile`); paid cloud TTS strictly opt-in; central `whisper.cpp` (`ggml-small.bin`) word timestamps |
 | Standalone muxing, sidechain ducking, ASS burn-in, custom filters (`blackdetect`/`freezedetect`), transcoding, `ffprobe` QA | System FFmpeg with `oc-ffmpeg-production` (Auto-Editor intentionally excluded); two-pass `loudnorm` for final mixes MakeMyClip has not already normalized |
@@ -200,14 +200,14 @@ Cluster by mechanism, anonymize (`Concept A`, ...); Full Council uses a fresh cr
 Write `projects/YYYY-MM-DD-slug/concepts.md`, pause for selection/blend, expand to `storyboard.md`,
 then hand off to regular production roles.
 
-**Upstream HyperFrames core skills:** keep HyperFrames' upstream core skills intact (`hyperframes`,
+**Upstream HyperFrames core skills:** keep upstream core skills intact (`hyperframes`,
 `hyperframes-cli`, `hyperframes-registry`, `media-use`, `reverse-any-video`, `style-sampling`) —
-never delete upstream skills. Use local HyperFrames workflows freely (including `media-use` local
-mixing, built-in SFX, and LUTs), and avoid paid cloud generation commands unless the user explicitly
-supplies keys or credits. Keep three tiers distinct in briefs: offline (`--local-only` / local CLI),
-free online without sign-in (`capture` always with `--skip-vision`), and paid/sign-in including
-HyperFrames Pro (`reverse-any-video`, `style-sampling`), which needs explicit user opt-in. For
-non-English transcription, never accept the `hyperframes transcribe` `small.en` default.
+never delete them. For motion/transitions, pass `hyperframes-registry` on `motion-designer`
+delegations before hand-coded GSAP. Use local workflows (`media-use` only for bundled
+SFX/logo lookup); avoid paid cloud generation unless user supplies keys/credits. Tiers:
+offline (`--local-only`), free online (`capture --skip-vision`), paid/sign-in incl. HyperFrames
+Pro (`reverse-any-video`/`style-sampling`, explicit opt-in only). For non-English transcription,
+never accept `hyperframes transcribe` `small.en`.
 
 **Spoken-video and ownership rules to pass in delegation briefs:** when a brief requests spoken
 narration, voiceover Reels/Shorts, or talking captions (unless silent video is explicitly requested),

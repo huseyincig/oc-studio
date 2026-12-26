@@ -98,6 +98,11 @@ seat labels/lenses/bare models, distinct-model count, and collapsed echo count. 
 visual mockups, name alternatives with matching clean stems (`concept-a.*`, `concept-b.*`) so
 they pair for comparison.
 
+**Durability:** before a new council in the same campaign overwrites
+`projects/YYYY-MM-DD-slug/concepts.md`, archive the existing `concepts.md` to
+`projects/YYYY-MM-DD-slug/concepts-YYYY-MM-DD-HHmm.md` so earlier council syntheses remain
+visible in Creative Lab history.
+
 **Pause for user selection (or blend)** unless the user asked to proceed straight through. Then
 expand the chosen concept into `projects/YYYY-MM-DD-slug/storyboard.md` — beat-by-beat for video,
 slide-by-slide for a carousel, or part-by-part for a series, always with a format-appropriate

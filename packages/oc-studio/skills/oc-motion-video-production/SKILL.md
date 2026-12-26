@@ -75,8 +75,10 @@ renderer framework required):
   across establish -> kinetic callout -> product zoom/detail -> CTA; give every cut a story reason.
 - **Readability:** animate type in, settle, and hold long enough to be absorbed; use transitions
   sparingly and consistently; design the final frame deliberately, especially when the clip loops.
-- **Camera-move recipes:** check `hyperframes catalog` first; for gaps, load
-  `references/shotcraft-motion-recipes.md` on demand.
+- **First-choice motion workflow (before hand-coding):** 1) inspect `hyperframes catalog` and
+  `hyperframes add` via `hyperframes-registry` for matching blocks; 2) for motion/camera gaps not
+  in the catalog, read and adapt `references/shotcraft-motion-recipes.md`; 3) hand-code custom
+  GSAP transitions/camera moves only when neither covers the shot.
 
 ### Sound design craft
 
@@ -121,7 +123,7 @@ equivalents or uploading media to a paid cloud service.
 | `hyperframes audio <file> --place-at <timestamp>` | Analyze audio as if placed at that offset; does **not** add it to a composition |
 | `hyperframes tts "<text or file>" --voice <id> --lang <code>` | Optional offline Kokoro-82M voiceover (e.g. `--voice af_heart`); needs Python `kokoro-onnx` + `soundfile` or `HYPERFRAMES_PYTHON`; check `--help` |
 | `hyperframes normalize-audio --target <audio-element-id> --write` | Adjust one audio clip's volume inside a composition (dry run without `--write`); not final-mix loudness |
-| `hyperframes catalog` / `hyperframes add` | Browse and add from ~450 editable registry blocks before hand-building a scene from scratch |
+| `hyperframes catalog` / `hyperframes add` | Browse and add from ~450 editable registry blocks before hand-building a scene from scratch (first choice; see §3) |
 | `hyperframes check` | Structural/technical verification of a HyperFrames composition |
 | `hyperframes audio --export-mix review.m4a` | Export the composition mix for audio-only review |
 | `hyperframes measure <probe\|cuts\|events\|...>` | Local reference/render measurement (see `oc-scene-analysis`) |
@@ -154,11 +156,13 @@ client workspace `node_modules` copies are ignored.
 
 **Upstream HyperFrames core skills:** keep HyperFrames' upstream core skills intact (`hyperframes`,
 `hyperframes-cli`, `hyperframes-registry`, `media-use`, `reverse-any-video`, `style-sampling`) so
-`hyperframes skills` never reports a missing core skill. Use local HyperFrames features (including
-`media-use` local mixing, built-in SFX, and LUTs), and skip paid cloud generation calls unless the
-user explicitly supplies API keys or credits. `remotion-to-hyperframes` is an optional on-demand
-upstream skill, loaded **only** to port existing Remotion, Lottie, Three.js, or Motion Canvas code,
-never for new compositions.
+`hyperframes skills` never reports a missing core skill. Treat `hyperframes-registry` as the
+first-choice motion route (see §3); `media-use` is only an optional bundled SFX/logo utility, and
+`reverse-any-video` is opt-in HyperFrames Pro only — never a default. Use local HyperFrames
+features (built-in SFX and LUTs), and skip paid cloud generation calls unless the user explicitly
+supplies API keys or credits. `remotion-to-hyperframes` is an optional on-demand upstream skill,
+loaded **only** to port existing Remotion, Lottie, Three.js, or Motion Canvas code, never for new
+compositions.
 
 **Browsing vs capture:** the Desktop Browser (`tools.browser.*`) is for interactive research,
 navigation, and live UI screenshots; `hyperframes capture` pulls production assets. Neither is a

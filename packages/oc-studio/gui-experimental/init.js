@@ -17,6 +17,7 @@ var teamModule = require("./modules/team-module.js");
 var instanceTabs = require("./modules/instance-tabs.js");
 var teamSessions = require("./modules/team-sessions.js");
 var tasks = require("./studio-task.js");
+var textPreviewStore = require("./shell/text-preview-store.js");
 
 module.exports = plugin.defineWindow(function (ctx) {
   var host = studioHost.createHost(ctx);
@@ -208,7 +209,7 @@ module.exports = plugin.defineWindow(function (ctx) {
         compareSplit: state.compareSplit, compareRatio: state.compareRatio,
         compareMode: state.compareMode, compareCurtainRatio: state.compareCurtainRatio,
         compareZoom: state.compareZoom, compareSafeZone: state.compareSafeZone,
-        assetFolder: state.assetFolder, assetKind: state.assetKind,
+        assetFolder: state.assetFolder, assetKind: state.assetKind, quickPickLimit: state.quickPickLimit,
         dismissedSessions: autoOpen.dismissed(),
         team: typeof host.teamSnapshot === "function" ? host.teamSnapshot() : null
       };
@@ -231,6 +232,7 @@ module.exports = plugin.defineWindow(function (ctx) {
       if (saved.compareZoom) state.compareZoom = String(saved.compareZoom);
       if (saved.compareSafeZone) state.compareSafeZone = String(saved.compareSafeZone);
       if (saved.assetFolder) state.assetFolder = String(saved.assetFolder);
+      if (saved.quickPickLimit) state.quickPickLimit = Number(saved.quickPickLimit);
       host.editors.path.SetText(state.previewPath);
       host.editors.compareA.SetText(state.compareA);
       host.editors.compareB.SetText(state.compareB);
@@ -435,7 +437,8 @@ module.exports = plugin.defineWindow(function (ctx) {
   try {
     var workspace = host.svc("Workspace");
     if (workspace && workspace.FileChanged && typeof workspace.FileChanged.Connect === "function") {
-      fileChangedConnection = workspace.FileChanged.Connect(function () {
+      fileChangedConnection = workspace.FileChanged.Connect(function (/** @type {any} */ path) {
+        textPreviewStore.forgetMissing(state, path);
         assetRefresh.trigger();
       });
     }

@@ -132,7 +132,7 @@ function callOptional(fn, ctx) {
 function workersBadge(host) {
   var state = host && host.state ? host.state : {};
   var count = state.activeWorkers && state.activeWorkers.length ? state.activeWorkers.length : 0;
-  return count > 0 ? safeT(host, "worker.active", { count: count }) : "";
+  return count > 0 ? String(count) : "";
 }
 /** @param {any} host @param {any} state @returns {any[]} */
 function legacyTabItems(host, state) {
@@ -227,11 +227,12 @@ function statusStripNode(registry, ctx, host) {
     children.push(ui.badge({
       key: "studio-status-" + id + "-" + index,
       text: text,
-      variant: variant
+      variant: variant,
+      shrink: false
     }));
   });
   if (!children.length) return null;
-  return ui.row({ key: "studio-status-strip", gap: 4, align: "center", wrap: true, w: "full", minW: 0 }, children);
+  return ui.row({ key: "studio-status-strip", gap: 4, px: 2, align: "center", wrap: true, w: "full", minW: 0 }, children);
 }
 /** @param {string} key @param {number | "full"} viewportH @param {number} pad @param {any[]} children @returns {any} */
 function scrolledShell(key, viewportH, pad, children) {

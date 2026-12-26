@@ -212,6 +212,20 @@ describe("seat blindness", () => {
     ["glob", { pattern: "projects/p/concepts.md" }],
     ["glob", { pattern: "**/{brief.md,concepts.md}" }],
     ["list", { directory: "projects/p/concepts.md" }],
+    ["read", { path: "projects/p/concepts-2026-03-01.md" }],
+    ["read", { path: "projects/p/Concepts-v1.MD" }],
+    ["glob", { pattern: "projects/p/concepts-*.md" }],
+    ["glob", { pattern: "projects/*/concepts*" }],
+    ["glob", { pattern: "**/*concepts*.md" }],
+    ["glob", { pattern: "**/concept?.md" }],
+    ["glob", { pattern: "projects/p/concep*.md" }],
+    ["glob", { pattern: "projects/p/?oncepts.md" }],
+    ["glob", { pattern: "**/*oncepts.md" }],
+    ["glob", { pattern: "**/[c]oncepts.md" }],
+    ["glob", { pattern: "**/{c}oncepts.md" }],
+    ["glob", { pattern: "projects/p/concepts.{md,txt}" }],
+    ["glob", { pattern: "**/con{cept,tact}s.md" }],
+    ["glob", { pattern: "**/concepts-2027*" }],
   ])("rejects %s of the chair record (%o)", async (tool, input) => {
     await expect(call(tool, input)).rejects.toThrow(/blind/);
   });
@@ -223,6 +237,13 @@ describe("seat blindness", () => {
   ])("denies grep, which could read the chair record through its directory (%o)", async (input) => {
     await expect(call("grep", input)).rejects.toThrow(/read-only/);
   });
+
+  it.each(["**/*.md", "projects/p/*", "brand/*.{png,svg}", "**/brief*.md", "**/{old-concepts,brief}.md"])(
+    "allows the unrelated glob %s",
+    async (pattern) => {
+      await expect(call("glob", { pattern })).resolves.toBeUndefined();
+    },
+  );
 
   it("allows other files, and the chair record for other agents", async () => {
     await expect(call("read", { path: "brand/profile.md" })).resolves.toBeUndefined();

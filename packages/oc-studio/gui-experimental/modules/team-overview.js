@@ -1,6 +1,6 @@
 "use strict";
 
-// Team Overview cards: status summary, active work and the latest result.
+// Team Overview cards: status summary, active work, Chair synthesis and latest results.
 
 var ui = require("@opencode/ui");
 var projectScope = require("../shell/project-scope.js");
@@ -124,11 +124,11 @@ function activeCard(host, sessionId, workers) {
       (bucket === "attention" && (worker.phase === "running" || teamCards.telemetryOf(worker).signal === "interrupted"));
   }).sort(function (a, b) { return BUCKET_ORDER[teamData.bucketOf(a)] - BUCKET_ORDER[teamData.bucketOf(b)]; });
   /** @type {any[]} */
-  var children = [ui.row({ key: "team-workers-head", gap: 8, align: "center", wrap: true, w: "full", minW: 0 }, [
-    ui.text(tr(host, "team.activeWorkers", "Active workers"), { key: "team-workers-label", size: 13, weight: "semibold", color: "text-strong" }),
-    ui.badge({ key: "team-workers-count", text: tr(host, "worker.active", "{{count}} active", { count: active.length }), variant: active.length ? "success" : "subtle" }),
+  var children = [ui.row({ key: "team-workers-head", gap: 6, align: "center", w: "full", minW: 0 }, [
+    clippedText("team-workers-label", tr(host, "team.activeWorkers", "Active workers"), { size: 13, weight: "semibold", color: "text-strong" }),
+    ui.badge({ key: "team-workers-count", text: tr(host, "worker.active", "{{count}} active", { count: active.length }), variant: active.length ? "success" : "subtle", shrink: false }),
     ui.button({
-      key: "team-refresh", text: tr(host, "status.refresh", "Refresh"), icon: "refresh", size: "small", variant: "ghost", loading: Boolean(state.loading),
+      key: "team-refresh", text: tr(host, "status.refresh", "Refresh"), icon: "refresh", size: "small", variant: "ghost", loading: Boolean(state.loading), shrink: false,
       onPress: async function () { if (typeof host.refresh === "function") await host.refresh(sessionId); }
     })
   ])];
@@ -156,29 +156,53 @@ function finishedAt(worker) {
   return Number.isFinite(time) ? time : 0;
 }
 
-/** @param {any} host @param {any[]} workers @returns {any} null without a real result or synthesis */
-function resultCard(host, workers) {
+/** @param {any} text @returns {string} one capped line */
+function oneLine(text) {
+  return teamCards.capText(String(text || "").replace(/\s+/g, " ").trim(), EXCERPT_MAX);
+}
+
+/** @param {any} host @param {any[]} workers @returns {any} the last three completed results outside the Creative Lab, or null */
+function resultsCard(host, workers) {
+  var latest = workers.filter(function (worker) {
+    return !teamSeat.isSeat(worker.roleId) && oneLine(worker.resultExcerpt) && teamData.bucketOf(worker) === "completed";
+  }).sort(function (a, b) { return finishedAt(b) - finishedAt(a); }).slice(0, 3);
+  if (!latest.length) return null;
+  var rows = latest.map(function (worker, index) {
+    var role = roleLabel(host, worker);
+    var time = teamSeat.formatStamp(worker.endedAt || worker.updatedAt);
+    return teamCards.miniCard("team-result-row-" + index, [
+      ui.row({ key: "team-result-meta-" + index, gap: 6, align: "center", w: "full", minW: 0 }, [
+        clippedText("team-result-role-" + index, role, { size: 12, weight: "medium", color: "text-strong", help: role }),
+        time ? ui.text(time, { key: "team-result-time-" + index, size: 10, mono: true, color: "text-weak", shrink: false }) : null
+      ]),
+      clippedText("team-result-excerpt-" + index, oneLine(worker.resultExcerpt), { size: 11, color: "text-weak" }, STACKED)
+    ], { gap: 2, role: "button", focusable: true, cursor: "pointer", hover: "surface-hover", label: role, onPress: function () { selectWorker(host, worker.id); } });
+  });
+  var title = tr(host, "team.overview.recentResults", "Latest results");
+  return teamCards.card("team-results-card", [
+    ui.text(title, { key: "team-results-title", size: 13, weight: "semibold", color: "text-strong", w: "full", minW: 0 })
+  ].concat(rows), { gap: 6 });
+}
+
+/** @param {any} host @returns {any} the Chair synthesis, or null without one */
+function resultCard(host) {
   var state = host.state;
-  var latest = workers.filter(function (worker) { return worker.resultExcerpt && teamData.bucketOf(worker) === "completed"; })
-    .sort(function (a, b) { return finishedAt(b) - finishedAt(a); })[0];
   var decision = state.creativeLabDecision;
-  if (decision && latest && finishedAt(latest) > (teamData.parseTimestamp(decision.updatedAt) || Infinity)) decision = null;
-  if (!decision && !latest) return null;
-  var title = decision ? tr(host, "team.lab.synthesis", "Chair synthesis") : tr(host, "team.inspector.result", "Result");
-  var source = decision ? decision.title || decision.path : roleLabel(host, latest);
-  var excerpt = teamCards.capText(String(decision ? decision.excerpt : latest.resultExcerpt).replace(/\s+/g, " ").trim(), EXCERPT_MAX);
+  if (!decision) return null;
+  var title = tr(host, "team.lab.synthesis", "Chair synthesis");
+  var source = decision.title || decision.path;
+  var excerpt = oneLine(decision.excerpt);
   return teamCards.card("team-result-card", [
     ui.row({ key: "team-result-head", gap: 6, align: "center", w: "full", minW: 0 }, [
-      ui.icon(decision ? "sparkles" : "circle-check", { key: "team-result-icon", size: 14 }),
+      ui.icon("sparkles", { key: "team-result-icon", size: 14 }),
       clippedText("team-result-title", title, { size: 13, weight: "semibold", color: "text-strong" }),
-      decision && decision.hasRecommendation ? ui.badge({ key: "team-result-recommendation", text: tr(host, "team.lab.recommendation", "Recommendation"), variant: "accent" }) : null
+      decision.hasRecommendation ? ui.badge({ key: "team-result-recommendation", text: tr(host, "team.lab.recommendation", "Recommendation"), variant: "accent" }) : null
     ]),
     clippedText("team-result-source", source, { size: 11, color: "text-weak", help: source }, STACKED),
     excerpt ? ui.text(excerpt, { key: "team-result-excerpt", size: 12, color: "text-strong", w: "full", minW: 0 }) : null
   ], {
     gap: 4, role: "button", focusable: true, cursor: "pointer", hover: "surface-hover", label: title + ": " + source,
     onPress: function () {
-      if (!decision) return selectWorker(host, latest.id);
       state.teamView = "lab";
       state.labDetailId = "synthesis";
       teamCards.safeFire(host);
@@ -186,4 +210,4 @@ function resultCard(host, workers) {
   });
 }
 
-module.exports = { statusCard: statusCard, activeCard: activeCard, resultCard: resultCard };
+module.exports = { statusCard: statusCard, activeCard: activeCard, resultCard: resultCard, resultsCard: resultsCard };

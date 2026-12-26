@@ -266,7 +266,7 @@ describe("GUI audit fixes — preview paths, video inspect, embeds, and safe zon
     const applied: string[] = [];
     const state: any = {
       sessionId: "s1", workspaceRoot: "/ws",
-      assets: [{ path: "assets/a.png", kind: "image", label: "A" }],
+      assets: [{ path: "exports/a.png", kind: "image", label: "A" }],
       projects: [{ id: "p1", path: "projects/p1", hasBrief: true, assetCount: 1 }],
       activeProject: "all"
     };
@@ -280,7 +280,7 @@ describe("GUI audit fixes — preview paths, video inspect, embeds, and safe zon
     state.activeProject = "p1";
     const bar = load("shell/project-scope.js").renderProjectBar(host, state, "s1", "/ws", { width: 700 });
     await findKey(bar, "studio-project-open-brief").props.onPress();
-    expect(applied).toEqual(["assets/a.png", "projects/p1/brief.md"]);
+    expect(applied).toEqual(["exports/a.png", "projects/p1/brief.md"]);
 
     let pasteApplied = "";
     const actionsState: any = { sessionId: "s1", workspaceRoot: "/ws", tab: "preview", previewPath: "assets/old.png" };

@@ -128,6 +128,16 @@ export function readCreativeLabDecision(
   if (!rootReal) return undefined;
   const scope = project ? `projects/${project.id}` : "";
   const path = scope ? `${scope}/concepts.md` : "concepts.md";
+  return readDecisionFile(rootReal, scope, path, project?.id);
+}
+
+/** Summarizes one decision document; `scope` limits the media it may reference. */
+export function readDecisionFile(
+  rootReal: string,
+  scope: string,
+  path: string,
+  projectId?: string,
+): CreativeLabDecision | undefined {
   const document = readDocument(rootReal, path);
   if (!document) return undefined;
   const { title, recommendation } = outline(document.text);
@@ -136,7 +146,7 @@ export function readCreativeLabDecision(
   if (!excerpt) return undefined;
   const mediaPaths = mediaPathsOf(rootReal, scope, document.text);
   return {
-    ...(project ? { projectId: project.id } : {}),
+    ...(projectId ? { projectId } : {}),
     path,
     ...(title ? { title } : {}),
     updatedAt: document.updatedAt,

@@ -122,8 +122,8 @@ function renderSeatDetail(host, worker) {
   return teamCards.card("team-lab-col", children);
 }
 
-/** @param {any} host @param {string} sessionId @param {any} decision normalized decision @returns {any} */
-function renderSynthesisDetail(host, sessionId, decision) {
+/** @param {any} host @param {string} sessionId @param {any} decision normalized decision @param {boolean} [replaced] the file no longer holds this meeting @returns {any} */
+function renderSynthesisDetail(host, sessionId, decision, replaced) {
   /** @type {any[]} */
   var badges = [];
   var updated = teamSeat.formatStamp(decision.updatedAt);
@@ -132,13 +132,17 @@ function renderSynthesisDetail(host, sessionId, decision) {
   var title = decision.title || teamCards.tr(host, "team.lab.synthesis", "Chair synthesis");
   var children = header(host, title, badges);
   if (decision.excerpt) children.push(block("team-lab-detail-excerpt", decision.excerpt));
-  if (decision.truncated === true) {
-    children.push(block("team-lab-detail-truncated", teamCards.tr(host, "team.lab.truncated", "Excerpt shortened. Open the document to read the rest."), { size: 11, color: "text-weak" }));
+  if (replaced) {
+    children.push(block("team-lab-detail-replaced", teamCards.tr(host, "team.lab.documentReplaced", "The file on disk has changed since this meeting. This is the saved excerpt."), { size: 11, color: "text-weak" }));
+  } else {
+    if (decision.truncated === true) {
+      children.push(block("team-lab-detail-truncated", teamCards.tr(host, "team.lab.truncated", "Excerpt shortened. Open the document to read the rest."), { size: 11, color: "text-weak" }));
+    }
+    children.push(ui.button({
+      key: "team-lab-open-document", text: teamCards.tr(host, "team.lab.openDocument", "Open document"), icon: "file-document", size: "small", variant: "ghost",
+      help: decision.path, onPress: function () { openPath(host, sessionId, decision.path); }
+    }));
   }
-  children.push(ui.button({
-    key: "team-lab-open-document", text: teamCards.tr(host, "team.lab.openDocument", "Open document"), icon: "file-document", size: "small", variant: "ghost",
-    help: decision.path, onPress: function () { openPath(host, sessionId, decision.path); }
-  }));
   if (decision.mediaPaths.length) {
     children.push(ui.text(teamCards.tr(host, "team.lab.media", "Related media"), { key: "team-lab-media-label", size: 10, color: "text-weak" }));
     children.push(ui.row({ key: "team-lab-media", gap: 4, wrap: true, w: "full", minW: 0, clip: true }, decision.mediaPaths.map(function (/** @type {string} */ path, /** @type {number} */ index) {

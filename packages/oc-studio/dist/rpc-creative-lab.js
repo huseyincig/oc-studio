@@ -13,4 +13,22 @@ export const creativeLabDecisionSchema = {
     required: ["path", "updatedAt", "excerpt", "hasRecommendation"],
     additionalProperties: false,
 };
+export const creativeLabMeetingsSchema = {
+    type: "array",
+    maxItems: 3,
+    items: {
+        type: "object",
+        properties: {
+            id: { type: "string" },
+            projectId: { type: "string" },
+            startedAt: { type: "string" },
+            updatedAt: { type: "string" },
+            decision: creativeLabDecisionSchema,
+            documentReplaced: { type: "boolean" },
+            seatIds: { type: "array", maxItems: 24, items: { type: "string" } },
+        },
+        required: ["id", "seatIds"],
+        additionalProperties: false,
+    },
+};
 //# sourceMappingURL=rpc-creative-lab.js.map

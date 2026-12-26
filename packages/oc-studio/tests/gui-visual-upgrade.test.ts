@@ -316,8 +316,8 @@ describe("OC-Studio visual upgrade", () => {
     const gallery = findNode(tree, (n) => n.props.key === "preview-quick-picks");
     expect(gallery.props).toMatchObject({ cols: 2, gap: 6 });
     const cards = findAll(gallery, (n) => /^preview-quick-pick-\d+$/.test(String(n.props.key || "")));
-    expect(cards).toHaveLength(4);
-    expect(cards.map((card) => findNode(card, (n) => n.kind === "text").props.text)).toEqual(["Newest", "Another", "Middle", "Old"]);
+    expect(cards).toHaveLength(5);
+    expect(cards.map((card) => findNode(card, (n) => n.kind === "text").props.text)).toEqual(["Newest", "Another", "Middle", "Old", "Oldest"]);
     for (const card of cards) {
       expect(card.props).toMatchObject({ fill: "surface-2", border: "border-weak", radius: 8, pad: 6, hover: "surface-hover", role: "button" });
     }

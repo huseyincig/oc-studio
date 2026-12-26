@@ -39,15 +39,16 @@ function roundLabel(t, round) {
   return "";
 }
 
-/** @param {any} raw @returns {{ seatLabel?: string, seatRound?: string, seatLens?: string }} only reported fields */
+/** @param {any} raw @returns {{ seatLabel?: string, seatRound?: string, seatLens?: string, councilId?: string }} only reported fields */
 function normalizeSeatFields(raw) {
-  /** @type {{ seatLabel?: string, seatRound?: string, seatLens?: string }} */
+  /** @type {{ seatLabel?: string, seatRound?: string, seatLens?: string, councilId?: string }} */
   var out = {};
   if (!raw || typeof raw !== "object") return out;
   var label = cap(raw.seatLabel, 40), lens = cap(raw.seatLens, 200);
   if (label) out.seatLabel = label;
   if (raw.seatRound === "ideation" || raw.seatRound === "critique") out.seatRound = raw.seatRound;
   if (lens) out.seatLens = lens;
+  if (typeof raw.councilId === "string" && raw.councilId.trim()) out.councilId = raw.councilId.trim().slice(0, 200);
   return out;
 }
 

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { OcStudioConfig, VariantsByEffort } from "./config.js";
 import { CREATIVE_LAB_SEAT_ID } from "./creative-lab-config.js";
+import { assignCouncil } from "./creative-lab-council.js";
 import { bareModelKey, buildCouncilPool, usableCouncilPool } from "./creative-lab-models.js";
 import type {
   BeforeExecuteEventLike,
@@ -26,6 +27,13 @@ const SEARCH_TOOLS: ReadonlySet<string> = new Set(["read", "glob", "list"]);
 const PATH_ARGS = ["path", "filePath", "pattern", "file", "dir", "directory", "include"] as const;
 /** The chair's record, which holds rankings and peer syntheses. */
 const CHAIR_RECORD = "concepts.md";
+/** `concepts.md` and its `concepts-*.md` archives. */
+const CHAIR_FILE = /^concepts(?:-.*)?\.md$/;
+/** A wildcard segment aimed at those files. */
+const CHAIR_WILDCARD = /^[*?]*concept[^/]*[*?[][^/]*(?:\.md)?$|^[*?]+concepts?[^/]*\.md$/;
+/** Names a glob is tried against. */
+const CHAIR_SAMPLES = [CHAIR_RECORD, "concepts-2026-01-01-0000.md"];
+const MAX_ALTERNATIVES = 64;
 const MAX_SEAT_SESSIONS = 500;
 /** Child sessions the context hook saw running as a seat. */
 const seatSessions = new Set<string>();
@@ -102,12 +110,50 @@ function isSeatCaller(event: BeforeExecuteEventLike, effortState: object): boole
   );
 }
 
+/** Every alternative of a brace pattern, or undefined when there are too many to check. */
+function expandBraces(value: string): string[] | undefined {
+  let values = [value];
+  for (;;) {
+    const at = values.findIndex((entry) => /\{[^{}]*\}/.test(entry));
+    if (at < 0) return values;
+    const [group, body] = /\{([^{}]*)\}/.exec(values[at]!)!;
+    values.splice(at, 1, ...body!.split(",").map((option) => values[at]!.replace(group, () => option)));
+    if (values.length > MAX_ALTERNATIVES) return undefined;
+  }
+}
+
+/** Whether a glob file name with literal stem text matches a chair record; `*.md` has none. */
+function globsChairRecord(name: string): boolean {
+  const segment = name.replace(/\[([^\]!^])\]/g, "$1");
+  const stem = segment.replace(/\.[^.]*$/, "").replace(/\[[^\]]*\]/g, "");
+  if (!/[*?[]/.test(name) || !/[a-z0-9]/.test(stem)) return false;
+  const source = segment.replace(/\[!?[^\]]*\]|[*?]|[.+^${}()|[\]\\]/g, (token) => {
+    if (token === "*") return ".*";
+    if (token === "?") return ".";
+    return token.length > 1 ? token.replace("[!", "[^") : `\\${token}`;
+  });
+  try {
+    const glob = new RegExp(`^${source}$`);
+    return CHAIR_SAMPLES.some((sample) => glob.test(sample));
+  } catch {
+    return true;
+  }
+}
+
 function targetsChairRecord(input: unknown): boolean {
   if (typeof input !== "object" || input === null) return false;
-  return PATH_ARGS.some((name) => {
-    const value = (input as Record<string, unknown>)[name];
+  return PATH_ARGS.some((argument) => {
+    const value = (input as Record<string, unknown>)[argument];
     if (typeof value !== "string") return false;
-    return value.split(/[\\/{},]/).some((segment) => segment.trim().toLowerCase() === CHAIR_RECORD);
+    const alternatives = expandBraces(value.toLowerCase());
+    if (!alternatives) return true;
+    return alternatives
+      .flatMap((entry) => entry.split(","))
+      .some((entry) => {
+        const segments = entry.split(/[\\/]/).map((segment) => segment.trim());
+        const named = segments.some((segment) => CHAIR_FILE.test(segment) || CHAIR_WILDCARD.test(segment));
+        return named || globsChairRecord(segments.at(-1)!);
+      });
   });
 }
 
@@ -223,10 +269,17 @@ export function seatPrompt(seat: SeatRequest, prompt: string): string {
   return `[Council ${seat.round} seat] Load skill oc-creative-${seat.round}.${lens}\n\n${prompt}`;
 }
 
-/** Worker telemetry fields for a seat. */
-export function seatTracking(seat: SeatRequest | undefined) {
+/** Worker telemetry fields for a seat; assigns its council, so call it where the seat is tracked. */
+export function seatTracking(
+  seat: SeatRequest | undefined,
+  effortState: object,
+  sessionID: string,
+  modelRef: string | undefined,
+  prompt: string,
+) {
   if (!seat) return {};
   return {
+    councilId: assignCouncil(effortState, sessionID, seat, modelRef, prompt),
     seatRound: seat.round,
     ...(seat.label ? { seatLabel: seat.label } : {}),
     ...(seat.lens ? { seatLens: seat.lens } : {}),

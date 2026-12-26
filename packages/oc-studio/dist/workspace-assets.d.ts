@@ -39,7 +39,7 @@ export declare const classifyAsset: typeof classifyAssetPath;
 export interface WorkspaceAssetListing {
     assets: WorkspaceAsset[];
     totalCount: number;
-    /** True when the scan stopped at its file cap, so results may be incomplete. */
+    /** True when the scan hit its file or directory cap, so results may be incomplete. */
     truncated: boolean;
 }
 /**
@@ -47,8 +47,9 @@ export interface WorkspaceAssetListing {
  * directories. Missing directories and paths escaping the workspace are
  * skipped silently, skipped directories and overlapping directories are
  * de-duplicated, symlinks are not followed, and results are sorted by
- * modification time (newest first, then path ascending) before limiting to at
- * most {@link MAX_ASSET_LIST_LIMIT} entries (100 by default). An optional
+ * modification time (newest first, then path ascending). The page of at most
+ * {@link MAX_ASSET_LIST_LIMIT} entries (100 by default) reserves a share per
+ * asset rank (see `selectByPriority`). An optional
  * `project` filter accepts `all`/empty, `__brand__`, or a single project id.
  */
 export declare function listWorkspaceAssetsListing(workspaceDir: string, assetDirs: readonly string[], kind?: AssetKind | "all" | "other" | null, limit?: number, project?: string): WorkspaceAssetListing;

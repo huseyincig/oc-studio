@@ -63,7 +63,7 @@ function redactSnapshot(state) {
   var out = clonePlain(state);
   if (!out || typeof out !== "object") return out;
   var roots = [out.workspaceRoot, out.sessionDirectory];
-  delete out.textPreviews; delete out.configPaths; delete out.workspaceRoot; delete out.sessionDirectory; delete out.sharedLibraryDir;
+  delete out.textPreviews; delete out.missingText; delete out.missingEpoch; delete out.configPaths; delete out.workspaceRoot; delete out.sessionDirectory; delete out.sharedLibraryDir;
   delete out.toolEmbedMeta; delete out.embedUrl;
   ["workerDetails", "workerHistory"].forEach(function (key) {
     if (!Array.isArray(out[key])) return;

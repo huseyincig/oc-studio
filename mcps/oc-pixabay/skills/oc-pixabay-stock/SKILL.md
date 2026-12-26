@@ -32,7 +32,10 @@ the client's target language (`de`, `tr`, `en`, or as briefed); never translate 
 2. **Demo key:** usable for a capability check or a small exploratory lookup, but it is shared and
    tightly rate-limited. Treat demo results as provisional, not as cleared production assets.
 3. **User key:** requires `PIXABAY_API_KEY` or `~/.config/opencode/oc-pixabay.json`. When present,
-   proceed with normal sourcing (see `../README.md` for configuration).
+   proceed with normal sourcing (see `../README.md` for configuration). When `pixabay_status`
+   reports `using_demo_key: true` and the user supplies a personal key, write
+   `{ "apiKey": "<key>" }` to `~/.config/opencode/oc-pixabay.json` — `oc-pixabay` hot-reloads it
+   on the very next tool call without restart or extra probe loops.
 4. If the key is missing, invalid, or rate-limited, **say so plainly**. Never fabricate stock
    assets, invent attribution records, substitute random remote URLs, or present a placeholder as
    a licensed Pixabay asset. Still useful without live results: write the shot list, define search

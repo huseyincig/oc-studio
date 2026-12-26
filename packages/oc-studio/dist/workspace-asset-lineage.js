@@ -1,3 +1,4 @@
+import { isWorkPath } from "./asset-priority.js";
 const IMAGE_MASTER_EXTENSIONS = new Set(["svg", "xcf", "kra"]);
 const TIMELINE_MASTER_EXTENSIONS = new Set([
     "fcpxml",
@@ -90,8 +91,8 @@ export function isLineageMasterPath(filePath) {
 }
 function pairMastersWithExports(assets, bySlot) {
     const masters = assets
-        .filter((asset) => asset.assetRole === "master")
-        .sort((a, b) => a.path.localeCompare(b.path));
+        .filter((asset) => asset.assetRole === "master" && asset.kind !== "audio")
+        .sort((a, b) => Number(isWorkPath(a.path)) - Number(isWorkPath(b.path)) || a.path.localeCompare(b.path));
     const claimed = new Set();
     for (const master of masters) {
         const stem = stemOf(master.path);
@@ -101,6 +102,8 @@ function pairMastersWithExports(assets, bySlot) {
             for (const candidate of bySlot.get(`${dir}\0${stem}`) ?? []) {
                 const ext = extensionOf(candidate.path);
                 if (candidate.assetRole !== undefined || claimed.has(candidate.path))
+                    continue;
+                if (isWorkPath(candidate.path))
                     continue;
                 if (typeof exportPriority[ext] !== "number")
                     continue;
@@ -144,6 +147,10 @@ function describeAsset(asset) {
     if (asset.path.toLowerCase().startsWith("brand/")) {
         asset.assetRole = "brand";
     }
+    else if (isWorkPath(asset.path)) {
+        if (isLineageMasterPath(asset.path))
+            asset.assetRole = "master";
+    }
     else if (project !== undefined && inProjectSources(asset.path, project)) {
         asset.assetRole = "master";
     }
@@ -167,16 +174,19 @@ function linkDerivatives(assets, masters) {
         byStem.set(key, list);
     }
     for (const asset of assets) {
-        if (asset.assetRole === "master" || asset.assetRole === "brand")
+        if (asset.assetRole === "master" || asset.assetRole === "brand" || isWorkPath(asset.path))
             continue;
         const extension = extensionOf(asset.path);
         const video = typeof VIDEO_EXPORT_PRIORITY[extension] === "number";
         if (!video && !IMAGE_DERIVATIVE_EXTENSIONS.has(extension))
             continue;
         const stem = stemOf(asset.path);
-        const matches = [...new Set([stem, stem.replace(VARIANT_SUFFIX, "")])]
+        const reachable = [...new Set([stem, stem.replace(VARIANT_SUFFIX, "")])]
             .flatMap((candidate) => byStem.get(`${asset.project ?? ""}\0${candidate}`) ?? [])
             .filter(({ master, dirs }) => isVideoMaster(master) === video && dirs.has(asset.directory ?? "."));
+        // A work copy of a master must not make the final one ambiguous.
+        const final = reachable.filter(({ master }) => !isWorkPath(master.path));
+        const matches = final.length > 0 ? final : reachable;
         if (matches.length !== 1)
             continue;
         const { master } = matches[0];

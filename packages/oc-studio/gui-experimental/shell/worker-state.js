@@ -8,6 +8,10 @@ var teamSeat = require("../modules/team-seat.js");
 var RESULT_EXCERPT_MAX = 2000;
 var DECISION_EXCERPT_MAX = 4000;
 var DECISION_MEDIA_MAX = 12;
+var DECISION_PATH_MAX = 1024;
+var MEETINGS_SCAN_MAX = 24;
+var SEAT_IDS_MAX = 24;
+var ID_MAX = 200;
 
 /** @param {any} value @returns {number} */
 function positiveCount(value) {
@@ -124,7 +128,7 @@ function normalizeCreativeLabDecision(raw) {
   if (!raw || typeof raw !== "object") return null;
   var projectId = typeof raw.projectId === "string" ? raw.projectId.trim() : "";
   var path = relativePath(raw.path);
-  if (!path) return null;
+  if (!path || path.length > DECISION_PATH_MAX) return null;
   var excerpt = typeof raw.excerpt === "string" ? raw.excerpt : "";
   return {
     projectId: projectId,
@@ -138,7 +142,56 @@ function normalizeCreativeLabDecision(raw) {
   };
 }
 
+/** @param {any} raw getState `creativeLabMeetings` @returns {any[]} at most three, newest first */
+function normalizeCreativeLabMeetings(raw) {
+  /** @type {Record<string, boolean>} */
+  var seen = Object.create(null);
+  /** @type {any[]} */
+  var out = [];
+  (Array.isArray(raw) ? raw.slice(0, MEETINGS_SCAN_MAX) : []).forEach(function (/** @type {any} */ row) {
+    var id = row && typeof row === "object" ? text(row.id, ID_MAX).trim() : "";
+    if (!id || seen[id]) return;
+    seen[id] = true;
+    /** @type {string[]} */
+    var seatIds = [];
+    var rawSeats = Array.isArray(row.seatIds) ? row.seatIds : [];
+    for (var i = 0; i < rawSeats.length && seatIds.length < SEAT_IDS_MAX; i += 1) {
+      var seat = typeof rawSeats[i] === "string" ? rawSeats[i].trim().slice(0, ID_MAX) : "";
+      if (seat && seatIds.indexOf(seat) < 0) seatIds.push(seat);
+    }
+    out.push({
+      id: id,
+      projectId: text(row.projectId, 200).trim(),
+      startedAt: text(row.startedAt, 40),
+      updatedAt: text(row.updatedAt, 40),
+      seatIds: seatIds,
+      documentReplaced: row.documentReplaced === true,
+      decision: normalizeCreativeLabDecision(row.decision)
+    });
+  });
+  /** @param {any} meeting @returns {number} */
+  function time(meeting) { return Date.parse(meeting.updatedAt || meeting.startedAt) || 0; }
+  return out.sort(function (a, b) { return time(b) - time(a); }).slice(0, 3);
+}
+
+/**
+ * Keep only the selected project's meetings; a late response for another
+ * project leaves the ones already shown.
+ * @param {any} raw @param {any} held @param {string} activeProject @returns {any[]}
+ */
+function scopeCreativeLabMeetings(raw, held, activeProject) {
+  var meetings = normalizeCreativeLabMeetings(raw);
+  if (activeProject === "all") return meetings;
+  /** @param {any} meeting @returns {boolean} */
+  function inProject(meeting) { return !meeting.projectId || meeting.projectId === activeProject; }
+  var own = meetings.filter(inProject);
+  if (own.length || !meetings.length) return own;
+  return Array.isArray(held) ? held.filter(inProject) : [];
+}
+
 module.exports = {
+  normalizeCreativeLabMeetings: normalizeCreativeLabMeetings,
+  scopeCreativeLabMeetings: scopeCreativeLabMeetings,
   normalizeWorkerDetails: normalizeWorkerDetails,
   normalizeWorkerHistory: normalizeWorkerHistory,
   normalizeActivity: normalizeActivity,
