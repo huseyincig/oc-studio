@@ -1,5 +1,6 @@
 import { Rpc } from "@opencode/plugin/rpc";
 import { creativeLabDecisionSchema } from "./rpc-creative-lab.js";
+import { RESOURCE_GATE_RPC_EVENTS, resourceGateSnapshotSchema } from "./rpc-resource-gate.js";
 import { TOOL_SURFACE_RPC_EVENTS, TOOL_SURFACE_RPC_METHODS, toolSurfaceInfoSchema, } from "./rpc-tool-surfaces.js";
 /** Effort modes accepted over RPC. */
 export const EFFORT_MODE_VALUES = ["auto", "low", "balanced", "deep"];
@@ -211,6 +212,7 @@ export const OcStudioRpc = Rpc.define({
                     projects: { type: "array", items: projectSummarySchema },
                     sharedLibraryDir: stringSchema,
                     creativeLabDecision: creativeLabDecisionSchema,
+                    resourceGate: resourceGateSnapshotSchema,
                 },
                 required: [
                     "effortMode",
@@ -323,6 +325,7 @@ export const OcStudioRpc = Rpc.define({
             },
         },
         ...TOOL_SURFACE_RPC_EVENTS,
+        ...RESOURCE_GATE_RPC_EVENTS,
     },
 });
 /** RPC definition identifier. */

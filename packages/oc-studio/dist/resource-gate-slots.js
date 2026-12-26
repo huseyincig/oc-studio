@@ -1,0 +1,166 @@
+export const MAX_QUEUED_JOBS = 32;
+const EMIT_DELAY_MS = 250;
+const WAIT_MS = { heavy: 15 * 60_000, krita: 5 * 60_000 };
+const TTL_MS = { heavy: 2 * 60 * 60_000, krita: 10 * 60_000 };
+const RECONNECT_GRACE_MS = 60_000;
+export function createResourceSlots(options) {
+    const active = new Set();
+    const queues = { heavy: [], krita: [] };
+    const waitCounts = new Map();
+    let heavyLimit;
+    let staticLimit;
+    let emitTimer;
+    let disposed = false;
+    const after = (ms, run) => {
+        const timer = setTimeout(run, ms);
+        timer.unref?.();
+        return timer;
+    };
+    const changed = () => {
+        if (disposed || emitTimer || !options.onChange)
+            return;
+        emitTimer = after(EMIT_DELAY_MS, () => {
+            emitTimer = undefined;
+            options.onChange?.();
+        });
+    };
+    const activeCount = (pool) => [...active].filter((lease) => lease.pool === pool).length;
+    const countWait = (sessionID, delta) => {
+        const next = (waitCounts.get(sessionID) ?? 0) + delta;
+        if (next > 0)
+            waitCounts.set(sessionID, next);
+        else
+            waitCounts.delete(sessionID);
+        if (next === (delta > 0 ? 1 : 0))
+            options.onWaitChange?.(sessionID, delta > 0);
+    };
+    /** Takes a call out of its queue and lets its hook return. */
+    const settle = (lease) => {
+        const at = queues[lease.pool].indexOf(lease);
+        if (at >= 0)
+            queues[lease.pool].splice(at, 1);
+        clearTimeout(lease.timer);
+        if (lease.waiting) {
+            lease.waiting = false;
+            countWait(lease.sessionID, -1);
+        }
+        lease.resume?.();
+    };
+    const release = (lease) => {
+        if (!active.delete(lease))
+            return;
+        clearTimeout(lease.timer);
+        pump(lease.pool);
+        changed();
+    };
+    const expireIn = (lease, ms) => {
+        clearTimeout(lease.timer);
+        lease.expiresAt = Date.now() + ms;
+        lease.timer = after(ms, () => release(lease));
+    };
+    const grant = (lease) => {
+        settle(lease);
+        active.add(lease);
+        expireIn(lease, TTL_MS[lease.pool]);
+        changed();
+    };
+    function pump(pool) {
+        const limit = pool === "krita" ? 1 : heavyLimit;
+        while (!disposed && limit !== undefined && queues[pool].length > 0 && activeCount(pool) < limit) {
+            grant(queues[pool][0]);
+        }
+    }
+    const refreshLimits = () => {
+        void Promise.resolve()
+            .then(() => options.hardware.limits())
+            .then((limits) => {
+            if (disposed)
+                return;
+            if (heavyLimit !== limits.maxHeavyConcurrentJobs || staticLimit !== limits.maxParallelStaticJobs) {
+                heavyLimit = limits.maxHeavyConcurrentJobs;
+                staticLimit = limits.maxParallelStaticJobs;
+                changed();
+            }
+            pump("heavy");
+        }, () => {
+            if (!disposed && heavyLimit === undefined)
+                [...queues.heavy].forEach(grant);
+        });
+    };
+    return {
+        active,
+        release,
+        acquire(lease) {
+            if (disposed)
+                return Promise.resolve();
+            if (lease.pool === "heavy")
+                refreshLimits();
+            if (queues[lease.pool].length >= MAX_QUEUED_JOBS) {
+                grant(lease);
+                return Promise.resolve();
+            }
+            return new Promise((resolve) => {
+                lease.resume = resolve;
+                lease.timer = after(WAIT_MS[lease.pool], () => grant(lease));
+                queues[lease.pool].push(lease);
+                pump(lease.pool);
+                if (queues[lease.pool].includes(lease)) {
+                    lease.waiting = true;
+                    countWait(lease.sessionID, 1);
+                    changed();
+                }
+            });
+        },
+        /** Evict before releasing, so a freed slot cannot go to a dead waiter. */
+        evict(matches) {
+            const dead = [...queues.heavy, ...queues.krita].filter(matches);
+            for (const lease of dead)
+                settle(lease);
+            if (dead.length > 0)
+                changed();
+        },
+        releaseWhere(matches) {
+            for (const lease of [...active])
+                if (matches(lease))
+                    release(lease);
+        },
+        /** A background shell may have exited unheard, so its slot gets only a short grace. */
+        onReconnect() {
+            for (const lease of [...active]) {
+                if (!lease.background)
+                    continue;
+                const left = Math.min((lease.expiresAt ?? 0) - Date.now(), RECONNECT_GRACE_MS);
+                if (left <= 0)
+                    release(lease);
+                else
+                    expireIn(lease, left);
+            }
+        },
+        snapshot() {
+            if (!disposed)
+                refreshLimits();
+            return {
+                heavy: {
+                    active: activeCount("heavy"),
+                    queued: queues.heavy.length,
+                    ...(heavyLimit !== undefined ? { limit: heavyLimit } : {}),
+                },
+                krita: { active: activeCount("krita"), queued: queues.krita.length, limit: 1 },
+                static: {
+                    active: options.getStaticActive?.() ?? 0,
+                    ...(staticLimit !== undefined ? { limit: staticLimit } : {}),
+                },
+            };
+        },
+        dispose() {
+            disposed = true;
+            for (const lease of [...queues.heavy, ...queues.krita])
+                settle(lease);
+            for (const lease of active)
+                clearTimeout(lease.timer);
+            active.clear();
+            clearTimeout(emitTimer);
+        },
+    };
+}
+//# sourceMappingURL=resource-gate-slots.js.map

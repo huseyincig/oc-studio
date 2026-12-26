@@ -23,6 +23,9 @@ import { loadModelCatalog } from "./variants.js";
 import { registerDoctorCommand } from "./doctor/doctor-command.js";
 import { createDoctorDeps } from "./doctor/doctor-types.js";
 import { createHardwareBudget } from "./hardware-budget.js";
+import { activeWorkerCount } from "./delegation-workers.js";
+import { createResourceGate } from "./resource-gate.js";
+import { RESOURCE_GATE_UPDATED_EVENT } from "./rpc-resource-gate.js";
 export { OcStudioRpc, OcStudioRpcId } from "./rpc.js";
 export { BUILT_IN_ROLES, DEFAULT_ASSET_DIRS, DEFAULT_CONFIG, DEFAULT_ROLES, DEFAULT_WATCHDOG_CONFIG, createDefaultConfig, getGlobalConfigPath, getProjectConfigPath, isEffortMode, isEffortTier, loadConfig, resolveWatchdogConfig, } from "./config.js";
 export { OC_INIT_CLIENT_COMMAND_DESCRIPTION, OC_INIT_CLIENT_COMMAND_NAME, buildInitClientCommandText, initClientWorkspace, listWorkspaceProjects, registerInitClientCommand, resolveSharedLibraryDir, } from "./client-workspace.js";
@@ -41,8 +44,8 @@ export { OC_EFFORT_COMMANDS, applyEffortMode, registerCommands } from "./command
 export { DOCTOR_ALL_TARGETS, DOCTOR_OPTIONAL_TARGETS, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, createDoctorDeps, doctorTargetTitle, } from "./doctor/doctor-types.js";
 export { buildWindowsShimInvocation, findOnPath, getEnvValue, refreshWindowsPathDirs, resolveCommandOnPathSync, runCapture, runStream, scrubSecretEnv, } from "./doctor/doctor-proc.js";
 export { OPENCODE_MCP_SERVERS, applyOpenCodeConfigPatch, defaultMcpCommand, existingMcpSkillDirs, isOcStudioPluginReference, isUsableMcpEntry, parseJsonc, patchOpenCodeConfigText, repoRootOf, stripJsonc, writeFileAtomicSync, } from "./doctor/doctor-config-patch.js";
-export { OC_FONTS_INPUT_SCHEMA, OC_FONTS_TOOL_NAME, registerFontsTool, } from "./fonts/fonts-tool.js";
-export { OC_ICONS_INPUT_SCHEMA, OC_ICONS_OUTPUT_SCHEMA, OC_ICONS_TOOL_NAME, registerIconsTool, } from "./icons/icons-tool.js";
+export { OC_FONTS_INPUT_SCHEMA, OC_FONTS_TOOL_NAME, registerFontsTool } from "./fonts/fonts-tool.js";
+export { OC_ICONS_INPUT_SCHEMA, OC_ICONS_OUTPUT_SCHEMA, OC_ICONS_TOOL_NAME, registerIconsTool } from "./icons/icons-tool.js";
 export { ICON_CDN_HOST, LUCIDE_STATIC_VERSION, MAX_ICON_CATALOG_BYTES, MAX_ICON_SVG_BYTES, assertAllowedIconUrl, clearIconCatalogCache, lucideIconUrl, sanitizeLucideSvg, searchIconCatalog, } from "./icons/icons-catalog.js";
 export { MAX_ICONS_PER_INSTALL, installIcons, listLocalIcons } from "./icons/icons-install.js";
 export { OC_INFOGRAPHIC_INPUT_SCHEMA, OC_INFOGRAPHIC_OUTPUT_SCHEMA, OC_INFOGRAPHIC_TOOL_NAME, registerInfographicTool, } from "./infographic/infographic-tool.js";
@@ -94,6 +97,7 @@ export default Plugin.define({
         let streamDone;
         let toolSurfaces;
         let watchdog;
+        let gate;
         try {
             const workspaceDir = String(ctx.location.directory ?? process.cwd());
             const packageRoot = packageRootOf();
@@ -221,14 +225,19 @@ export default Plugin.define({
                 getCouncilModels: seats.councilModels,
             };
             handles.push(await ctx.session.hook("context", hardware.withDirectorHint(createContextHook(getConfig))));
-            handles.push(await ctx.tool.hook("execute.before", createBeforeExecuteHook(delegationOptions)));
-            handles.push(await ctx.tool.hook("execute.after", createAfterExecuteHook(delegationOptions)));
+            gate = createResourceGate({ hardware, signal: controller.signal, getStaticActive: () => activeWorkerCount(effortState, "art-director"),
+                onWaitChange: (sessionID, waiting) => watchdog?.setResourceWait(sessionID, waiting),
+                onChange: () => void emitAuxEvent(RESOURCE_GATE_UPDATED_EVENT, { sessionID: "" }),
+            });
+            handles.push(await ctx.tool.hook("execute.before", gate.wrapBefore(createBeforeExecuteHook(delegationOptions))));
+            handles.push(await ctx.tool.hook("execute.after", gate.wrapAfter(createAfterExecuteHook(delegationOptions))));
             await registerModelFallbackHooks(ctx.session, delegationOptions, handles);
             let invalidateToolHealth;
             const handlers = createServerHandlers({
                 ctx, config, loaded, getConfig, getLoaded: () => currentLoaded,
                 effortState, getModelCatalog, workspaceDir, emitState, emitPreview, toolSurfaces, signal: controller.signal,
                 onRegisterToolHealthInvalidator: (fn) => { invalidateToolHealth = fn; },
+                getResourceGateSnapshot: gate.snapshot,
             });
             const rpcRegistration = await ctx.rpc.register(OcStudioRpc, handlers);
             handles.push(rpcRegistration);
@@ -248,12 +257,14 @@ export default Plugin.define({
                 emitState,
                 watchdog,
                 onWorkerChange,
+                onEvent: gate.handleEvent, onReconnect: gate.onReconnect,
                 onMcpStatusChanged: () => { invalidateToolHealth?.(); return emitState(""); },
                 reconnect: true,
             });
         }
         catch (error) {
             controller.abort();
+            gate?.dispose();
             watchdog?.dispose();
             if (streamDone)
                 await streamDone.catch(() => undefined);
@@ -264,6 +275,7 @@ export default Plugin.define({
         }
         return async () => {
             controller.abort();
+            gate?.dispose();
             watchdog?.dispose();
             if (streamDone)
                 await streamDone.catch(() => undefined);

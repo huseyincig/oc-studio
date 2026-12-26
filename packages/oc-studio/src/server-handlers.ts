@@ -11,7 +11,7 @@ import type { LoadedConfig, OcStudioConfig } from "./config.js";
 import { normalizeMcpEntries } from "./doctor/doctor-probes-env.js";
 import type { EffortStateManager } from "./effort-state.js";
 import { ASSET_FILTER_VALUES, PREVIEW_MODE_VALUES } from "./rpc.js";
-import type { ToolHealthSummary, ToolSurfaceUpdatedEvent } from "./rpc.js";
+import type { ResourceGateSnapshot, ToolHealthSummary, ToolSurfaceUpdatedEvent } from "./rpc.js";
 import { isHttpUrl, resolveRootSessionId, resolveSessionWorkspaceRoot } from "./session-workspace.js";
 import { resolveDirectorVariant, roleSummaries } from "./server-state.js";
 import { createToolSurfaceManager } from "./tool-surfaces.js";
@@ -37,6 +37,7 @@ export interface ServerHandlerOptions {
   toolSurfaces?: ToolSurfaceManager;
   emitToolSurfaceUpdated?: (data: ToolSurfaceUpdatedEvent) => Promise<void>;
   onRegisterToolHealthInvalidator?: (invalidate: () => void) => void;
+  getResourceGateSnapshot?: () => ResourceGateSnapshot;
   /** Plugin lifecycle; aborts in-flight asset scans on disposal. */
   signal?: AbortSignal;
 }
@@ -234,6 +235,7 @@ export function createServerHandlers(options: ServerHandlerOptions) {
       projects,
       ...(sharedLibraryDir !== undefined ? { sharedLibraryDir } : {}),
       ...(creativeLabDecision ? { creativeLabDecision } : {}),
+      ...(options.getResourceGateSnapshot ? { resourceGate: options.getResourceGateSnapshot() } : {}),
     };
   };
 

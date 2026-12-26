@@ -29,6 +29,7 @@ function handleDeleted(rt: WatchdogRuntime, sessionID: string): void {
   rt.lookupInFlight.delete(sessionID);
   rt.lookupFailedAt.delete(sessionID);
   rt.pendingLookupEvents.delete(sessionID);
+  rt.resourceWaiting.delete(sessionID);
   const meta = rt.sessionMeta.get(sessionID) ?? { child: false };
   meta.ended = true;
   meta.deleted = true;

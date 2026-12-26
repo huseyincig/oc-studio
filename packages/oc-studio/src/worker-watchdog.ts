@@ -47,6 +47,7 @@ export class WorkerWatchdog {
   private readonly sessionMeta = new Map<string, SessionMeta>();
   private readonly recovery: RecoveryLedger;
   private readonly interruptedChildren = new Set<string>();
+  private readonly resourceWaiting = new Set<string>();
   private readonly lookupInFlight = new Set<string>();
   private readonly lookupFailedAt = new Map<string, number>();
   private readonly pendingLookupEvents = new Map<string, unknown[]>();
@@ -100,6 +101,7 @@ export class WorkerWatchdog {
       sessionMeta: this.sessionMeta,
       recovery: this.recovery,
       interruptedChildren: this.interruptedChildren,
+      resourceWaiting: this.resourceWaiting,
       lookupInFlight: this.lookupInFlight,
       lookupFailedAt: this.lookupFailedAt,
       pendingLookupEvents: this.pendingLookupEvents,
@@ -157,12 +159,26 @@ export class WorkerWatchdog {
   resume(now: number = this.now()): void {
     if (!this.suspended) return;
     this.suspended = false;
-    for (const state of this.workers.values()) {
-      if (!state.active) continue;
-      state.lastProgressAt = now;
-      if (state.nudgeReason === "silent") clearWarning(this.runtime, state, now);
-      else if (state.nudgeSentAt !== undefined) state.nudgeSentAt = now;
+    for (const state of this.workers.values()) this.restartQuietWindow(state, now);
+  }
+
+  /** Exempts a session from stall handling while it is queued at the resource gate. */
+  setResourceWait(sessionID: string, waiting: boolean): void {
+    if (this.disposed) return;
+    if (waiting) {
+      this.resourceWaiting.add(sessionID);
+      return;
     }
+    if (!this.resourceWaiting.delete(sessionID)) return;
+    const state = this.workers.get(sessionID);
+    if (state) this.restartQuietWindow(state, this.now());
+  }
+
+  private restartQuietWindow(state: WatchdogState, now: number): void {
+    if (!state.active) return;
+    state.lastProgressAt = now;
+    if (state.nudgeReason === "silent") clearWarning(this.runtime, state, now);
+    else if (state.nudgeSentAt !== undefined) state.nudgeSentAt = now;
   }
 
   /** Stops the periodic timer and releases all in-memory state. Idempotent. */
@@ -179,6 +195,7 @@ export class WorkerWatchdog {
     this.workers.clear();
     this.sessionMeta.clear();
     this.interruptedChildren.clear();
+    this.resourceWaiting.clear();
     this.lookupInFlight.clear();
     this.lookupFailedAt.clear();
     this.pendingLookupEvents.clear();

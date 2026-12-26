@@ -267,6 +267,7 @@ describe("compiled dist artifacts", () => {
     expect(Object.keys(rpc.events).sort()).toEqual([
       "assets.changed",
       "preview.requested",
+      "resourceGate.updated",
       "state.updated",
       "toolSurface.updated",
       "worker.updated",

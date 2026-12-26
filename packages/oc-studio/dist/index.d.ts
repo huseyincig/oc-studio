@@ -33,9 +33,9 @@ export type { DoctorApplyAction, DoctorApplyActionStatus, DoctorApplyDiff, Docto
 export { buildWindowsShimInvocation, findOnPath, getEnvValue, refreshWindowsPathDirs, resolveCommandOnPathSync, runCapture, runStream, scrubSecretEnv, } from "./doctor/doctor-proc.js";
 export { OPENCODE_MCP_SERVERS, applyOpenCodeConfigPatch, defaultMcpCommand, existingMcpSkillDirs, isOcStudioPluginReference, isUsableMcpEntry, parseJsonc, patchOpenCodeConfigText, repoRootOf, stripJsonc, writeFileAtomicSync, } from "./doctor/doctor-config-patch.js";
 export type { ApplyOpenCodePatchOptions, MakeMyClipPatchOptions, OpenCodeMcpServerName, PatchOpenCodeOptions, PatchOpenCodeResult, } from "./doctor/doctor-config-patch.js";
-export { OC_FONTS_INPUT_SCHEMA, OC_FONTS_TOOL_NAME, registerFontsTool, } from "./fonts/fonts-tool.js";
+export { OC_FONTS_INPUT_SCHEMA, OC_FONTS_TOOL_NAME, registerFontsTool } from "./fonts/fonts-tool.js";
 export type { FontsToolEditorLike, RegisterFontsToolOptions } from "./fonts/fonts-tool.js";
-export { OC_ICONS_INPUT_SCHEMA, OC_ICONS_OUTPUT_SCHEMA, OC_ICONS_TOOL_NAME, registerIconsTool, } from "./icons/icons-tool.js";
+export { OC_ICONS_INPUT_SCHEMA, OC_ICONS_OUTPUT_SCHEMA, OC_ICONS_TOOL_NAME, registerIconsTool } from "./icons/icons-tool.js";
 export type { IconsToolEditorLike, RegisterIconsToolOptions } from "./icons/icons-tool.js";
 export { ICON_CDN_HOST, LUCIDE_STATIC_VERSION, MAX_ICON_CATALOG_BYTES, MAX_ICON_SVG_BYTES, assertAllowedIconUrl, clearIconCatalogCache, lucideIconUrl, sanitizeLucideSvg, searchIconCatalog, } from "./icons/icons-catalog.js";
 export type { IconCatalogEntry, IconFetchOptions } from "./icons/icons-catalog.js";

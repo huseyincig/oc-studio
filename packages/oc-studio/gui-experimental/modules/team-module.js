@@ -10,6 +10,7 @@ var teamEnvironment = require("./team-environment.js");
 var teamInspector = require("./team-inspector.js");
 var teamOverview = require("./team-overview.js");
 var teamLab = require("./team-lab.js");
+var teamResourceGrid = require("./team-resource-grid.js");
 /** @type {Record<string, (host: any, sessionId: string, layout: any) => any>} */
 var VIEWS = {
   graph: teamTaskgraph.renderTaskGraph,
@@ -63,6 +64,7 @@ function renderTeam(view, host, sessionId, layout) {
   var summary = [
     teamOverview.statusCard(host, workers, paneLayout),
     teamOverview.activeCard(host, sessionId, workers),
+    teamResourceGrid.render(host),
     teamOverview.resultCard(host, workers)
   ];
   var setup = teamEnvironment.setupSection(host, sessionId, layout);

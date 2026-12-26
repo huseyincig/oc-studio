@@ -13,6 +13,7 @@ import { secondsSince } from "./util.js";
 export function runLivenessCheck(rt: WatchdogRuntime, current: number): void {
   for (const state of [...rt.workers.values()]) {
     if (!state.active || state.interrupted || state.interruptInFlight) continue;
+    if (rt.resourceWaiting.has(state.childID)) continue;
     scanStream(rt, state, "reasoning", "", current);
     scanStream(rt, state, "text", "", current);
     if (state.interrupted || state.interruptInFlight) continue;

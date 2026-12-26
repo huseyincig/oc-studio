@@ -457,7 +457,11 @@ override the tier-derived values. `maxParallelStaticJobs` defaults by tier to `c
 >= 23 GiB RAM, where the HyperFrames total also rises to 6). `hyperframesConcurrency` is a
 machine-wide total, not a per-job allowance: concurrent motion jobs share it safely through the
 per-job `[Hardware]` HyperFrames share, under the director's machine-wide `[Hardware budget]`
-directive.
+directive. The Automatic Resource Gate enforces this budget at execution time: heavy shell
+commands queue FIFO up to `maxHeavyConcurrentJobs` and live `oc-krita` `doc_*` bridge calls are
+serialized in a single FIFO slot, while lightweight shell commands and `krita_status` /
+`krita_bridge_setup` stay ungated; queued sessions are exempt from Watchdog stall handling while
+they wait (`setResourceWait`), and live gate state streams to the GUI via `resourceGate.updated`.
 
 ### Optional limits
 
@@ -540,7 +544,9 @@ The `gui-experimental` surface provides the Studio experience for reviewing crea
 - **Assets**: list captures under Research and badge icons for quick review.
 - **Team**: show the configured agency team view, including read-only shared-library metadata,
   an active `N×` concurrency badge on the Graph (including dense mode), and distinguishable
-  `Role · Task` labels on Overview and Timeline for parallel same-role workers.
+  `Role · Task` labels on Overview and Timeline for parallel same-role workers. The Overview tab
+  also shows a compact 2×2 Resource Gate grid (Heavy jobs, Krita bridge, Static jobs, Queue) in
+  narrow and wide sidebars.
 
 Studio capabilities are declared in `gui-experimental/plugin.toml` (which publishes the
 `oc-studio.studio.v1` cross-plugin contract, with fallback `oc-studio.studio`), and the Studio's

@@ -2074,3 +2074,84 @@ describe("watchdog parallel same-role instances", () => {
     expect(harness.interrupts).toEqual([]);
   });
 });
+
+describe("watchdog resource waits", () => {
+  it("never nudges or interrupts a waiting worker, loop detection included", async () => {
+    const harness = createHarness();
+    const child = await startChild(harness);
+    harness.watchdog.setResourceWait(child, true);
+    const clause = "I must check the render output again and verify every frame carefully. ";
+    await emit(harness, "session.text.delta", { sessionID: child, delta: clause.repeat(20) });
+    for (let call = 0; call < 6; call += 1) {
+      await emit(harness, "session.tool.called", { sessionID: child, id: `c${call}`, tool: "shell", input: { a: 1 } });
+      await emit(harness, "session.tool.success", { sessionID: child, id: `c${call}` });
+    }
+    for (let minute = 0; minute < 30; minute += 1) {
+      harness.clock.now += 60_000;
+      harness.watchdog.check();
+    }
+    await settle();
+    expect(harness.prompts).toHaveLength(0);
+    expect(harness.interrupts).toHaveLength(0);
+  });
+
+  it("resumes with a fresh quiet window only after the wait ends", async () => {
+    const harness = createHarness();
+    const child = await startChild(harness);
+    harness.watchdog.setResourceWait(child, true);
+    harness.clock.now += 600_000;
+    harness.watchdog.check();
+    harness.watchdog.setResourceWait(child, false);
+    harness.clock.now += DEFAULT_WATCHDOG_CONFIG.silentWarnMs - 1;
+    harness.watchdog.check();
+    expect(harness.prompts).toHaveLength(0);
+  });
+
+  it("still catches a true stall after the green light", async () => {
+    const harness = createHarness();
+    const child = await startChild(harness);
+    harness.clock.now += DEFAULT_WATCHDOG_CONFIG.silentWarnMs;
+    harness.watchdog.check();
+    expect(harness.prompts).toHaveLength(1);
+    harness.watchdog.setResourceWait(child, true);
+    harness.clock.now += 600_000;
+    harness.watchdog.check();
+    expect(harness.interrupts).toHaveLength(0);
+    harness.watchdog.setResourceWait(child, false);
+    harness.watchdog.check();
+    expect(harness.interrupts).toHaveLength(0);
+    harness.clock.now += DEFAULT_WATCHDOG_CONFIG.silentWarnMs;
+    harness.watchdog.check();
+    expect(harness.prompts).toHaveLength(2);
+    harness.clock.now += DEFAULT_WATCHDOG_CONFIG.graceAfterNudgeMs;
+    harness.watchdog.check();
+    await settle();
+    expect(harness.interrupts).toEqual([{ sessionID: child }]);
+  });
+
+  it("delivers sessionless shell and job events to the lifecycle observer", async () => {
+    const seen: string[] = [];
+    const events = [
+      { type: "shell.exited", data: { id: "sh_1" } },
+      { type: "shell.deleted", data: { id: "sh_1" } },
+      { type: "experimental.job.updated", data: { info: {} } },
+    ];
+    const ctx = {
+      event: {
+        subscribe: () => (async function* () {
+          yield* events;
+        })(),
+      },
+    } as unknown as Parameters<typeof watchSessionLifecycle>[0];
+    await watchSessionLifecycle(ctx, {
+      signal: new AbortController().signal,
+      effortState: new EffortStateManager(),
+      emitState: async () => undefined,
+      onEvent: (event) => void seen.push(event.type),
+    });
+    expect(seen).toEqual(events.map((event) => event.type));
+    expect(SESSION_LIFECYCLE_EVENT_TYPES).toEqual(expect.arrayContaining([
+      "session.tool.success", "session.tool.failed", "experimental.job.updated", "shell.exited", "shell.deleted",
+    ]));
+  });
+});

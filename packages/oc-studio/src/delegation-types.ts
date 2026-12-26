@@ -58,6 +58,8 @@ export interface BeforeExecuteEventLike {
   input: unknown;
   id?: string;
   callID?: string;
+  codemode?: boolean;
+  info?: { options?: { namespace?: string } };
 }
 
 /** Structural view of the tool `execute.after` hook event. */
@@ -71,6 +73,8 @@ export interface AfterExecuteEventLike {
   status?: "completed" | "error";
   result?: unknown;
   error?: unknown;
+  codemode?: boolean;
+  info?: { options?: { namespace?: string } };
 }
 
 /** Session context hook callback shape. */

@@ -331,6 +331,32 @@ function normalizeToolSurfaces(value) {
   return result;
 }
 
+/** @param {any} value @returns {number | null} a non-negative integer, or null when not a finite number */
+function gateCount(value) {
+  return typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : null;
+}
+
+/**
+ * @param {any} raw
+ * @returns {any} null when absent or malformed (older hosts); a pending `limit` stays null
+ */
+function normalizeResourceGate(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  /** @type {any} */
+  var out = {};
+  var valid = ["heavy", "krita", "static"].every(function (/** @type {string} */ name) {
+    var pool = raw[name];
+    if (!pool || typeof pool !== "object") return false;
+    var active = gateCount(pool.active);
+    var queued = name === "static" ? 0 : gateCount(pool.queued);
+    if (active === null || queued === null) return false;
+    out[name] = { active: active, limit: gateCount(pool.limit) };
+    if (name !== "static") out[name].queued = queued;
+    return true;
+  });
+  return valid ? out : null;
+}
+
 /**
  * Apply a getState payload onto the shared studio state. Omitted
  * appliedModel/resolvedDirectorVariant values reset instead of keeping a
@@ -376,6 +402,7 @@ function applyServerState(state, data, now, translate, options) {
   }
   state.creativeLabDecision = decision;
   state.toolHealth = normalizeToolHealth(data.toolHealth);
+  state.resourceGate = normalizeResourceGate(data.resourceGate);
   var retained = embedReconcile.retainRegistrySurfaces(previousSurfaces, normalizeToolSurfaces(data.toolSurfaces),
     options && typeof options.registrySurfaces === "function" ? options.registrySurfaces() : []);
   state.toolSurfaces = retained.rows;
@@ -396,6 +423,7 @@ module.exports = {
   normalizeToolSurface: normalizeToolSurface,
   normalizeToolSurfaces: normalizeToolSurfaces,
   normalizeToolHealth: normalizeToolHealth,
+  normalizeResourceGate: normalizeResourceGate,
   reconcileStaleToolEmbeds: embedReconcile.reconcileStaleToolEmbeds,
   applyServerState: applyServerState
 };

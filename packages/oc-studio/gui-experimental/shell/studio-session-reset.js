@@ -65,6 +65,7 @@ function resetSessionFields(state, editors) {
   state.activeProject = "all";
   state.sharedLibraryDir = "";
   state.toolHealth = [];
+  state.resourceGate = null;
   state.recentPreviews = [];
   state.assets = [];
   state.assetsTotalCount = 0;

@@ -343,7 +343,7 @@ module.exports = plugin.defineWindow(function (ctx) {
   });
 
   // Agency server RPC events (rpc.oc-studio.*) coalesce into one silent routed
-  // refresh; worker/toolSurface heartbeats skip redundant asset disk scans.
+  // refresh; worker/toolSurface/resourceGate heartbeats skip redundant asset disk scans.
   /** @type {any} */
   var rpcEventConnection = null;
   var rpcEventIncludeAssets = false;
@@ -365,7 +365,7 @@ module.exports = plugin.defineWindow(function (ctx) {
       if (eventRoot !== active && sid !== active && eventRoot !== String(state.sessionId || "") && sid !== String(state.sessionId || "")) return;
     }
     var eventType = String((event && (event.type || event.name)) || "");
-    if (eventType.indexOf("worker.updated") < 0 && eventType.indexOf("toolSurface.updated") < 0) {
+    if (!/worker\.updated|toolSurface\.updated|resourceGate\.updated/.test(eventType)) {
       rpcEventIncludeAssets = true;
     }
     rpcEventRefresh.trigger();

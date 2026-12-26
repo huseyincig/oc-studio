@@ -36,6 +36,9 @@ export const SESSION_LIFECYCLE_EVENT_TYPES = [
   "session.compaction.failed",
   "session.retry.scheduled",
   "mcp.status.changed",
+  "experimental.job.updated",
+  "shell.exited",
+  "shell.deleted",
 ] as const;
 
 /** Minimal watchdog surface fed by the lifecycle event stream. */
@@ -61,6 +64,10 @@ export interface SessionLifecycleOptions {
   watchdog?: SessionLifecycleWatchdogLike;
   onWorkerChange?: WorkerChangeHandler;
   onMcpStatusChanged?: () => Promise<void> | void;
+  /** Sees every event first, including shell and job events that carry no session. */
+  onEvent?: (event: { type: string; data?: unknown }) => void;
+  /** The stream is back after a drop; events sent in between are lost. */
+  onReconnect?: () => void;
   /** Resubscribe when the stream fails or ends without an abort. Off by default. */
   reconnect?: boolean | SessionLifecycleReconnectOptions;
 }
@@ -112,6 +119,7 @@ export async function watchSessionLifecycle(
     if (!disconnected) return;
     disconnected = false;
     options.watchdog?.resume?.();
+    try { options.onReconnect?.(); } catch { /* Observers must never drop the stream. */ }
   };
 
   while (!options.signal.aborted) {
@@ -152,6 +160,7 @@ async function handleLifecycleEvent(
   event: { type: string; data?: unknown },
   options: SessionLifecycleOptions,
 ): Promise<void> {
+  try { options.onEvent?.(event); } catch { /* Observers must never stop lifecycle cleanup. */ }
   if (event.type === "mcp.status.changed") {
     try { await options.onMcpStatusChanged?.(); } catch { /* Best-effort MCP refresh only. */ }
     return;

@@ -1,9 +1,11 @@
 import type { WorkspaceProjectSummary } from "./client-workspace.js";
 import type { CreativeLabDecision } from "./rpc-creative-lab.js";
+import type { ResourceGateSnapshot } from "./rpc-resource-gate.js";
 import type { ActivityEntry, WorkerDetail } from "./worker-activity.js";
 import type { ToolSurfaceInfo } from "./rpc-tool-surfaces.js";
 export type { AssetsChangedEvent, LaunchToolSurfaceInput, LaunchToolSurfaceOutput, ListToolSurfacesInput, ListToolSurfacesOutput, ReadToolContextInput, ReadToolContextOutput, StopToolSurfaceInput, StopToolSurfaceOutput, ToolSurfaceId, ToolSurfaceInfo, ToolSurfaceStatus, ToolSurfaceUpdatedEvent, WorkerUpdatedEvent, } from "./rpc-tool-surfaces.js";
 export type { CreativeLabDecision } from "./rpc-creative-lab.js";
+export type { ResourceGateSnapshot } from "./rpc-resource-gate.js";
 /** Effort modes accepted over RPC. */
 export declare const EFFORT_MODE_VALUES: readonly ["auto", "low", "balanced", "deep"];
 /** Effort tiers accepted over RPC. */
@@ -65,6 +67,7 @@ export interface GetStateOutput {
     projects?: WorkspaceProjectSummary[];
     sharedLibraryDir?: string;
     creativeLabDecision?: CreativeLabDecision;
+    resourceGate?: ResourceGateSnapshot;
 }
 /** Input for the `setEffort` method. */
 export interface SetEffortInput {
@@ -851,6 +854,58 @@ export declare const OcStudioRpc: {
                         readonly required: readonly ["path", "updatedAt", "excerpt", "hasRecommendation"];
                         readonly additionalProperties: false;
                     };
+                    readonly resourceGate: {
+                        readonly type: "object";
+                        readonly properties: {
+                            readonly heavy: {
+                                readonly type: "object";
+                                readonly properties: {
+                                    readonly active: {
+                                        readonly type: "number";
+                                    };
+                                    readonly queued: {
+                                        readonly type: "number";
+                                    };
+                                    readonly limit: {
+                                        readonly type: "number";
+                                    };
+                                };
+                                readonly required: readonly ["active", "queued"];
+                                readonly additionalProperties: false;
+                            };
+                            readonly krita: {
+                                readonly type: "object";
+                                readonly properties: {
+                                    readonly active: {
+                                        readonly type: "number";
+                                    };
+                                    readonly queued: {
+                                        readonly type: "number";
+                                    };
+                                    readonly limit: {
+                                        readonly type: "number";
+                                    };
+                                };
+                                readonly required: readonly ["active", "queued"];
+                                readonly additionalProperties: false;
+                            };
+                            readonly static: {
+                                readonly type: "object";
+                                readonly properties: {
+                                    readonly active: {
+                                        readonly type: "number";
+                                    };
+                                    readonly limit: {
+                                        readonly type: "number";
+                                    };
+                                };
+                                readonly required: readonly ["active"];
+                                readonly additionalProperties: false;
+                            };
+                        };
+                        readonly required: readonly ["heavy", "krita", "static"];
+                        readonly additionalProperties: false;
+                    };
                 };
                 readonly required: readonly ["effortMode", "directorId", "configPaths", "roles", "activeWorkers", "recentPreviews"];
                 readonly additionalProperties: false;
@@ -1079,6 +1134,18 @@ export declare const OcStudioRpc: {
                     };
                 };
                 readonly required: readonly ["sessionID", "toolId", "status"];
+                readonly additionalProperties: true;
+            };
+        };
+        readonly "resourceGate.updated": {
+            readonly schema: {
+                readonly type: "object";
+                readonly properties: {
+                    readonly sessionID: {
+                        readonly type: "string";
+                    };
+                };
+                readonly required: readonly ["sessionID"];
                 readonly additionalProperties: true;
             };
         };

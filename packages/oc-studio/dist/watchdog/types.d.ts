@@ -245,6 +245,8 @@ export interface WatchdogRuntime {
     readonly recovery: RecoveryLedger;
     /** Children the watchdog interrupted and that have not completed a turn since. */
     readonly interruptedChildren: Set<string>;
+    /** Sessions queued at the resource gate; their silence is not a stall. */
+    readonly resourceWaiting: Set<string>;
     readonly lookupInFlight: Set<string>;
     readonly lookupFailedAt: Map<string, number>;
     readonly pendingLookupEvents: Map<string, unknown[]>;

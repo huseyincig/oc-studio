@@ -31,6 +31,10 @@ import { registerDoctorCommand } from "./doctor/doctor-command.js";
 import { createDoctorDeps } from "./doctor/doctor-types.js";
 import { createHardwareBudget } from "./hardware-budget.js";
 import type { DoctorCommandContextLike } from "./doctor/doctor-command.js";
+import { activeWorkerCount } from "./delegation-workers.js";
+import { createResourceGate } from "./resource-gate.js";
+import type { ResourceGate } from "./resource-gate.js";
+import { RESOURCE_GATE_UPDATED_EVENT } from "./rpc-resource-gate.js";
 
 export { OcStudioRpc, OcStudioRpcId } from "./rpc.js";
 export {
@@ -170,18 +174,9 @@ export type {
   PatchOpenCodeOptions,
   PatchOpenCodeResult,
 } from "./doctor/doctor-config-patch.js";
-export {
-  OC_FONTS_INPUT_SCHEMA,
-  OC_FONTS_TOOL_NAME,
-  registerFontsTool,
-} from "./fonts/fonts-tool.js";
+export { OC_FONTS_INPUT_SCHEMA, OC_FONTS_TOOL_NAME, registerFontsTool } from "./fonts/fonts-tool.js";
 export type { FontsToolEditorLike, RegisterFontsToolOptions } from "./fonts/fonts-tool.js";
-export {
-  OC_ICONS_INPUT_SCHEMA,
-  OC_ICONS_OUTPUT_SCHEMA,
-  OC_ICONS_TOOL_NAME,
-  registerIconsTool,
-} from "./icons/icons-tool.js";
+export { OC_ICONS_INPUT_SCHEMA, OC_ICONS_OUTPUT_SCHEMA, OC_ICONS_TOOL_NAME, registerIconsTool } from "./icons/icons-tool.js";
 export type { IconsToolEditorLike, RegisterIconsToolOptions } from "./icons/icons-tool.js";
 export {
   ICON_CDN_HOST,
@@ -405,6 +400,7 @@ export default Plugin.define({
     let streamDone: Promise<void> | undefined;
     let toolSurfaces: ToolSurfaceManager | undefined;
     let watchdog: WorkerWatchdog | undefined;
+    let gate: ResourceGate | undefined;
 
     try {
       const workspaceDir = String(ctx.location.directory ?? process.cwd());
@@ -549,12 +545,12 @@ export default Plugin.define({
         getCouncilModels: seats.councilModels,
       };
       handles.push(await ctx.session.hook("context", hardware.withDirectorHint(createContextHook(getConfig))));
-      handles.push(
-        await ctx.tool.hook("execute.before", createBeforeExecuteHook(delegationOptions)),
-      );
-      handles.push(
-        await ctx.tool.hook("execute.after", createAfterExecuteHook(delegationOptions)),
-      );
+      gate = createResourceGate({ hardware, signal: controller.signal, getStaticActive: () => activeWorkerCount(effortState, "art-director"),
+        onWaitChange: (sessionID, waiting) => watchdog?.setResourceWait(sessionID, waiting),
+        onChange: () => void emitAuxEvent(RESOURCE_GATE_UPDATED_EVENT, { sessionID: "" }),
+      });
+      handles.push(await ctx.tool.hook("execute.before", gate.wrapBefore(createBeforeExecuteHook(delegationOptions))));
+      handles.push(await ctx.tool.hook("execute.after", gate.wrapAfter(createAfterExecuteHook(delegationOptions))));
       await registerModelFallbackHooks(ctx.session, delegationOptions, handles);
 
       let invalidateToolHealth: (() => void) | undefined;
@@ -562,6 +558,7 @@ export default Plugin.define({
         ctx, config, loaded, getConfig, getLoaded: () => currentLoaded,
         effortState, getModelCatalog, workspaceDir, emitState, emitPreview, toolSurfaces, signal: controller.signal,
         onRegisterToolHealthInvalidator: (fn) => { invalidateToolHealth = fn; },
+        getResourceGateSnapshot: gate.snapshot,
       });
       const rpcRegistration = await ctx.rpc.register(OcStudioRpc, handlers);
       handles.push(rpcRegistration);
@@ -581,11 +578,13 @@ export default Plugin.define({
         emitState,
         watchdog,
         onWorkerChange,
+        onEvent: gate.handleEvent, onReconnect: gate.onReconnect,
         onMcpStatusChanged: () => { invalidateToolHealth?.(); return emitState(""); },
         reconnect: true,
       });
     } catch (error) {
       controller.abort();
+      gate?.dispose();
       watchdog?.dispose();
       if (streamDone) await streamDone.catch(() => undefined);
       if (toolSurfaces) await toolSurfaces.dispose().catch(() => undefined);
@@ -595,6 +594,7 @@ export default Plugin.define({
 
     return async (): Promise<void> => {
       controller.abort();
+      gate?.dispose();
       watchdog?.dispose();
       if (streamDone) await streamDone.catch(() => undefined);
       if (toolSurfaces) await toolSurfaces.dispose().catch(() => undefined);

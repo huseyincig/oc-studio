@@ -19,6 +19,7 @@ export declare class WorkerWatchdog {
     private readonly sessionMeta;
     private readonly recovery;
     private readonly interruptedChildren;
+    private readonly resourceWaiting;
     private readonly lookupInFlight;
     private readonly lookupFailedAt;
     private readonly pendingLookupEvents;
@@ -37,6 +38,9 @@ export declare class WorkerWatchdog {
     suspend(): void;
     /** Resumes stall ticks and restarts every progress window after a reconnect. */
     resume(now?: number): void;
+    /** Exempts a session from stall handling while it is queued at the resource gate. */
+    setResourceWait(sessionID: string, waiting: boolean): void;
+    private restartQuietWindow;
     /** Stops the periodic timer and releases all in-memory state. Idempotent. */
     dispose(): void;
     /**

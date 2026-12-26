@@ -2,6 +2,8 @@ import { Rpc } from "@opencode/plugin/rpc";
 import type { WorkspaceProjectSummary } from "./client-workspace.js";
 import { creativeLabDecisionSchema } from "./rpc-creative-lab.js";
 import type { CreativeLabDecision } from "./rpc-creative-lab.js";
+import { RESOURCE_GATE_RPC_EVENTS, resourceGateSnapshotSchema } from "./rpc-resource-gate.js";
+import type { ResourceGateSnapshot } from "./rpc-resource-gate.js";
 import type { ActivityEntry, WorkerDetail } from "./worker-activity.js";
 import {
   TOOL_SURFACE_RPC_EVENTS,
@@ -27,6 +29,7 @@ export type {
   WorkerUpdatedEvent,
 } from "./rpc-tool-surfaces.js";
 export type { CreativeLabDecision } from "./rpc-creative-lab.js";
+export type { ResourceGateSnapshot } from "./rpc-resource-gate.js";
 
 /** Effort modes accepted over RPC. */
 export const EFFORT_MODE_VALUES = ["auto", "low", "balanced", "deep"] as const;
@@ -253,6 +256,7 @@ export interface GetStateOutput {
   projects?: WorkspaceProjectSummary[];
   sharedLibraryDir?: string;
   creativeLabDecision?: CreativeLabDecision;
+  resourceGate?: ResourceGateSnapshot;
 }
 
 /** Input for the `setEffort` method. */
@@ -366,6 +370,7 @@ export const OcStudioRpc = Rpc.define({
           projects: { type: "array", items: projectSummarySchema },
           sharedLibraryDir: stringSchema,
           creativeLabDecision: creativeLabDecisionSchema,
+          resourceGate: resourceGateSnapshotSchema,
         },
         required: [
           "effortMode",
@@ -478,6 +483,7 @@ export const OcStudioRpc = Rpc.define({
       },
     },
     ...TOOL_SURFACE_RPC_EVENTS,
+    ...RESOURCE_GATE_RPC_EVENTS,
   },
 });
 

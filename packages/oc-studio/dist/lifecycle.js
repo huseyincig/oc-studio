@@ -27,6 +27,9 @@ export const SESSION_LIFECYCLE_EVENT_TYPES = [
     "session.compaction.failed",
     "session.retry.scheduled",
     "mcp.status.changed",
+    "experimental.job.updated",
+    "shell.exited",
+    "shell.deleted",
 ];
 function delayOrAbort(ms, signal) {
     return new Promise((resolve) => {
@@ -70,6 +73,10 @@ export async function watchSessionLifecycle(ctx, options) {
             return;
         disconnected = false;
         options.watchdog?.resume?.();
+        try {
+            options.onReconnect?.();
+        }
+        catch { /* Observers must never drop the stream. */ }
     };
     while (!options.signal.aborted) {
         let settle;
@@ -107,6 +114,10 @@ export async function watchSessionLifecycle(ctx, options) {
     }
 }
 async function handleLifecycleEvent(event, options) {
+    try {
+        options.onEvent?.(event);
+    }
+    catch { /* Observers must never stop lifecycle cleanup. */ }
     if (event.type === "mcp.status.changed") {
         try {
             await options.onMcpStatusChanged?.();

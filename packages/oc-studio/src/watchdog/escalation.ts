@@ -46,6 +46,7 @@ export function triggerNudge(
     state.interrupted ||
     state.interruptInFlight ||
     state.nudgeSentAt !== undefined ||
+    rt.resourceWaiting.has(state.childID) ||
     rt.disposed ||
     !rt.config.enabled
   ) {
@@ -237,6 +238,7 @@ export function triggerInterrupt(
   now: number,
 ): void {
   if (state.interrupted || state.interruptInFlight || rt.disposed || !rt.config.enabled) return;
+  if (rt.resourceWaiting.has(state.childID)) return;
   const interrupt = rt.ctx.session?.interrupt;
   if (typeof interrupt !== "function") {
     reportInterruptProblem(rt, state, "session.interrupt is unavailable", now);

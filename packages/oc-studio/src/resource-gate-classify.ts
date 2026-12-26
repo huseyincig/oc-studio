@@ -1,0 +1,123 @@
+/** Pure classification of tool calls that need a resource slot. Unknown input fails open. */
+import { simpleCommands } from "./resource-gate-tokenize.js";
+
+export type ResourcePool = "heavy" | "krita";
+
+export interface ClassifiableCall {
+  tool: string;
+  input?: unknown;
+  info?: { options?: { namespace?: string } };
+}
+
+const KRITA_TOOL = /^(?:mcp_+)?oc[-_]krita(?:_+|[.:/])(doc_[a-z_]+)$/;
+const HELP_FLAGS = ["-h", "--help", "--version", "-version"];
+const KEYWORDS = new Set(["then", "do", "else", "elif", "if", "while", "until", "!", "{"]);
+const ASSIGNMENT = /^[A-Za-z_]\w*\+?=/;
+
+/** Wrapper name to the options that consume the following word. */
+const WRAPPERS: Record<string, readonly string[]> = {
+  env: ["-u", "--unset", "-C", "--chdir"],
+  time: ["-o", "-f"],
+  nice: ["-n", "--adjustment"],
+  timeout: ["-k", "--kill-after", "-s", "--signal"],
+  npx: ["-p", "--package"],
+  bunx: ["-p", "--package"],
+  dlx: ["-p", "--package"],
+  run: ["--with", "--python", "-p", "--project", "--directory", "--extra", "--group", "--env-file"],
+};
+
+function programName(word: string): string {
+  const base = word.split(/[\\/]/).pop()!.toLowerCase();
+  return base.replace(/(?!^)@.*$/, "").replace(/\.(?:exe|cmd)$/, "");
+}
+
+function skipOptions(words: string[], from: number, takesValue: readonly string[]): number {
+  let index = from;
+  while (words[index]?.startsWith("-")) index += takesValue.includes(words[index]!) ? 2 : 1;
+  return index;
+}
+
+/** The program in command position and its arguments, with wrappers removed. */
+function unwrap(words: string[]): { name: string; args: string[] } {
+  let index = 0;
+  while (index < words.length) {
+    const word = words[index]!;
+    if (KEYWORDS.has(word) || ASSIGNMENT.test(word)) {
+      index += 1;
+      continue;
+    }
+    let name = programName(word);
+    const next = words[index + 1];
+    if ((name === "pnpm" && next === "dlx") || (name === "uv" && next === "run")) {
+      name = next;
+      index += 1;
+    }
+    const takesValue = Object.hasOwn(WRAPPERS, name) ? WRAPPERS[name] : undefined;
+    if (!takesValue) break;
+    index = skipOptions(words, index + 1, takesValue);
+    if (name === "timeout") index += 1;
+  }
+  let name = programName(words[index] ?? "");
+  let args = words.slice(index + 1);
+  const module = args.indexOf("-m");
+  if (/^(?:python[\d.]*|py)$/.test(name) && module >= 0 && args.slice(0, module).every((arg) => arg.startsWith("-"))) {
+    name = programName(args[module + 1] ?? "").replaceAll("_", "-");
+    args = args.slice(module + 2);
+  }
+  return { name, args };
+}
+
+function isHeavy(name: string, args: string[]): boolean {
+  if (args.some((arg) => HELP_FLAGS.includes(arg))) return false;
+  // `-v` is a log level or verbosity switch for these three, not a version request.
+  if (!["ffmpeg", "realesrgan-ncnn-vulkan", "scenedetect"].includes(name) && args.includes("-v")) return false;
+  const operand = args.find((arg) => !arg.startsWith("-"));
+  switch (name) {
+    case "hyperframes":
+      return operand === "render";
+    case "ffmpeg":
+      return args.includes("-i") && !args.some((arg, at) => (arg === "-frames:v" || arg === "-vframes") && args[at + 1] === "1");
+    case "realesrgan-ncnn-vulkan":
+      return args.includes("-i");
+    case "whisper-cli":
+      return args.some((arg) => arg === "-f" || arg === "--file" || /^[^-].*\.(?:wav|mp3|flac|ogg|m4a|mp4)$/i.test(arg));
+    case "seslen":
+    case "seslen-tts":
+      return !args.includes("--sesler") && (operand !== undefined || args.some((arg) => arg.startsWith("--text")));
+    case "rembg":
+      return operand === "i" || operand === "p" || operand === "b";
+    case "scenedetect":
+      return args.includes("-i") || args.includes("--input");
+    default:
+      return false;
+  }
+}
+
+/** True when a command position in `command` starts a CPU/GPU heavy job. */
+export function classifyShellCommand(command: string, depth = 0): boolean {
+  return simpleCommands(command).some((words) => {
+    const { name, args } = unwrap(words);
+    if ((name === "sh" || name === "bash") && depth === 0) {
+      const flag = args.findIndex((arg) => /^-[a-z]*c$/.test(arg));
+      return flag >= 0 && classifyShellCommand(args[flag + 1] ?? "", depth + 1);
+    }
+    return isHeavy(name, args);
+  });
+}
+
+export function shellCommandOf(input: unknown): string | undefined {
+  const command = (input as { command?: unknown } | null | undefined)?.command;
+  return typeof command === "string" ? command : undefined;
+}
+
+/** The pool a tool call must wait for; `null` runs immediately. Code Mode's outer `execute` is never gated. */
+export function classifyToolCall(call: ClassifiableCall): ResourcePool | null {
+  const { tool } = call;
+  if (tool === "shell" || tool === "bash") {
+    const command = shellCommandOf(call.input);
+    return command !== undefined && classifyShellCommand(command) ? "heavy" : null;
+  }
+  if (KRITA_TOOL.test(tool)) return "krita";
+  const namespace = call.info?.options?.namespace;
+  return /^doc_[a-z_]+$/.test(tool) && (namespace === "oc-krita" || namespace === "oc_krita") ? "krita" : null;
+}

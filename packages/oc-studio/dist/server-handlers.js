@@ -216,6 +216,7 @@ export function createServerHandlers(options) {
             projects,
             ...(sharedLibraryDir !== undefined ? { sharedLibraryDir } : {}),
             ...(creativeLabDecision ? { creativeLabDecision } : {}),
+            ...(options.getResourceGateSnapshot ? { resourceGate: options.getResourceGateSnapshot() } : {}),
         };
     };
     const setEffort = async (input) => {

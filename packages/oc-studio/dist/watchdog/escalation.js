@@ -24,6 +24,7 @@ export function triggerNudge(rt, state, kind, detail, now, silentElapsedMs, loop
     if (state.interrupted ||
         state.interruptInFlight ||
         state.nudgeSentAt !== undefined ||
+        rt.resourceWaiting.has(state.childID) ||
         rt.disposed ||
         !rt.config.enabled) {
         return;
@@ -166,6 +167,8 @@ function completeInterrupt(rt, state, generation, request, now, failure) {
 }
 export function triggerInterrupt(rt, state, kind, detail, now) {
     if (state.interrupted || state.interruptInFlight || rt.disposed || !rt.config.enabled)
+        return;
+    if (rt.resourceWaiting.has(state.childID))
         return;
     const interrupt = rt.ctx.session?.interrupt;
     if (typeof interrupt !== "function") {
