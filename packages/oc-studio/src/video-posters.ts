@@ -47,6 +47,7 @@ const cache = new Map<string, string | null>();
 /** Videos that timed out queue behind untried ones, so they cannot use up every budget. */
 const slow = new Set<string>();
 const detected = new Map<string, Promise<boolean>>();
+const pathLookup = new Map<string, Promise<string | undefined>>();
 let queue: Promise<unknown> = Promise.resolve();
 let pending = 0;
 
@@ -145,12 +146,33 @@ export async function extractPoster(absPath: string, run: PosterRun): Promise<Bu
   return undefined;
 }
 
+/** Caches PATH lookup per PATH value so repeated scans avoid re-spawning where.exe/which. */
+function cachedOnPath(signal?: AbortSignal): Promise<string | undefined> {
+  const pathKey = process.env.PATH ?? process.env.Path ?? "";
+  let hit = pathLookup.get(pathKey);
+  if (!hit) {
+    hit = findOnPath("ffmpeg", signal ? { signal } : {}).then(
+      (found) => {
+        if (!found) pathLookup.delete(pathKey);
+        return found;
+      },
+      () => {
+        pathLookup.delete(pathKey);
+        return undefined;
+      },
+    );
+    pathLookup.set(pathKey, hit);
+    if (pathLookup.size > 8) pathLookup.delete(pathLookup.keys().next().value!);
+  }
+  return hit;
+}
+
 /** An absolute executable outside the workspace; never a bare name the OS would look up again. */
 async function trustedFfmpeg(
   workspaceRoot: string, explicit: string | undefined, signal?: AbortSignal,
 ): Promise<string | undefined> {
   try {
-    const found = explicit ?? (await findOnPath("ffmpeg", signal ? { signal } : {}));
+    const found = explicit ?? (await cachedOnPath(signal));
     if (!found || !isAbsolute(found)) return undefined;
     const inside = isLexicallyInside(workspaceRoot, found) ||
       isCanonicalPathInside(realpathSync(workspaceRoot), realpathSync(found));

@@ -162,14 +162,16 @@ describe("bounded and contained extraction", () => {
     put("a.mp4");
     put("b.mp4");
     writeFileSync(join(outside, "secret.mp4"), "x");
+    const entered = gate();
     const barrier = gate();
     const extract = vi.fn(async () => {
+      entered.open();
       await barrier.opened;
       return JPEG;
     });
     const first = attachVideoPosters(root, [row("a.mp4")], undefined, { extract });
     const second = attachVideoPosters(root, [row("b.mp4")], undefined, { extract });
-    await pause(20);
+    await entered.opened;
     rmSync(join(root, "b.mp4"));
     symlinkSync(join(outside, "secret.mp4"), join(root, "b.mp4"));
     barrier.open();
@@ -188,14 +190,16 @@ describe("bounded and contained extraction", () => {
   });
 
   it("drops work beyond the pending bound without caching it", async () => {
+    const entered = gate();
     const barrier = gate();
     const extract = vi.fn(async () => {
+      entered.open();
       await barrier.opened;
       return JPEG;
     });
     const listings = Array.from({ length: 12 }, (_, index) =>
       attachVideoPosters(root, [put(`p${index}.mp4`)], undefined, { extract }));
-    await pause(20);
+    await entered.opened;
     barrier.open();
     expect(posters((await Promise.all(listings)).flat())).toHaveLength(8);
     expect(extract).toHaveBeenCalledTimes(8);

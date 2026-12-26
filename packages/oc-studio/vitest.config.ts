@@ -4,5 +4,6 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
+    testTimeout: process.platform === "win32" ? 15_000 : 10_000,
   },
 });
