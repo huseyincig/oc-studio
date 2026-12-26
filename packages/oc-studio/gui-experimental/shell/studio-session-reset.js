@@ -40,6 +40,8 @@ function dropOutOfScopeSelections(state, editors, inScope, setPreviewPath) {
  * @param {any} editors
  */
 function resetSessionFields(state, editors) {
+  // A first load keeps the tab restored from hot state.
+  if (state.sessionId) state.tab = "team";
   state.sessionId = "";
   state.sessionDirectory = "";
   state.sessionServer = "";

@@ -93,10 +93,11 @@ describe("OC-Studio modular Studio bootstrap", () => {
     studio.onFocus({ sessionId: "s1", directory: "/ws" });
     const view = { dark: false, Memo: (_key: string, _version: string, build: () => any) => build() };
     const tree = studio.render(view, { sessionId: "s1", directory: "/ws", width: 600, height: 400, locale: "en" });
-    expect(findNode(tree, (node: any) => node.kind === "tabs").props.items.map((item: any) => item.id)).toEqual(["preview", "compare", "assets", "team"]);
+    expect(findNode(tree, (node: any) => node.kind === "tabs").props.items.map((item: any) => item.id)).toEqual(["team", "preview", "compare", "assets"]);
+    expect(findNode(tree, (node: any) => node.kind === "tabs").props.value).toBe("team");
     env.services.I18n.Changed.emit(); expect(env.calls.refreshCount).toBeGreaterThan(0);
     const beforeChanged = env.calls.refreshCount; env.calls.signals[0].emit(); expect(env.calls.refreshCount).toBeGreaterThan(beforeChanged);
-    expect(env.calls.hot.get()).toMatchObject({ compareRatio: 0.5, assetFolder: "all", assetKind: "all", tab: "preview" });
+    expect(env.calls.hot.get()).toMatchObject({ compareRatio: 0.5, assetFolder: "all", assetKind: "all", tab: "team" });
     studio.onClose({}); env.disposing.emit(); expect(env.calls.withdrawn).toBe(1);
   });
   it("pauses video when leaving Preview and reloads cached media after a workspace file change", async () => {
@@ -180,7 +181,7 @@ describe("OC-Studio modular Studio bootstrap", () => {
     actions[0].run({ path: "assets/a.png" }); expect(ran).toBe("assets/a.png");
     expect(host.registry.inspectorsFor({ kind: "asset", path: "x" }, host).map((item: any) => item.id)).toEqual(["ext-ins"]);
     expect(host.registry.statusStrip(host)).toEqual([{ id: "ok", text: "ext-ready", variant: "success" }]);
-    host.state.sessionId = "s1"; host.state.previewPath = "notes/x.custom";
+    host.state.sessionId = "s1"; host.state.previewPath = "notes/x.custom"; host.state.tab = "preview";
     const preview = env.load("modules/preview-module.js");
     host.registry.registerTab({ id: "preview", order: 10, render: (_view: any, _ctx: any, sid: any) => preview.renderPreview({}, host, sid) });
     const tree = env.load("studio-panel.js").renderStudioPanel({}, host, { sessionId: "s1", directory: "/ws", width: 640, height: 400 }, host.registry);

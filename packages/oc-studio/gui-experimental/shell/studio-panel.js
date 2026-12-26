@@ -137,6 +137,12 @@ function workersBadge(host) {
 /** @param {any} host @param {any} state @returns {any[]} */
 function legacyTabItems(host, state) {
   return [
+    {
+      id: "team",
+      label: safeT(host, "tab.team"),
+      icon: "brain",
+      badge: workersBadge(host) || undefined
+    },
     { id: "preview", label: safeT(host, "tab.preview"), icon: "eye" },
     { id: "compare", label: safeT(host, "tab.compare"), icon: "split" },
     {
@@ -144,12 +150,6 @@ function legacyTabItems(host, state) {
       label: safeT(host, "tab.assets"),
       icon: "folder",
       badge: chrome.scopedAssetCount(state) > 0 ? chrome.countLabel(state, chrome.scopedAssetCount(state)) : undefined
-    },
-    {
-      id: "team",
-      label: safeT(host, "tab.team"),
-      icon: "brain",
-      badge: workersBadge(host) || undefined
     }
   ];
 }
@@ -281,7 +281,7 @@ function buildStudioPanel(view, host, props, registry, layout, state) {
   if (!tabItems.length) tabItems = legacyTabItems(host, state);
   var activeId = String(state.tab || "");
   var hasActive = tabItems.some(function (/** @type {any} */ item) { return item.id === activeId; });
-  if (!hasActive) activeId = tabItems.length ? String(tabItems[0].id) : "preview";
+  if (!hasActive) activeId = tabItems.length ? String(tabItems[0].id) : "team";
 
   var body = [];
   if (state.loading && !(state.refreshedAt > 0)) {
@@ -325,7 +325,7 @@ function buildStudioPanel(view, host, props, registry, layout, state) {
     onChange: function (/** @type {any} */ event) {
       if (!event || !event.value) return;
       var nextTab = String(event.value);
-      if (String(state.tab || "preview") !== nextTab && nextTab !== "preview") suspendAudioForTab(host, state);
+      if (String(state.tab || "team") !== nextTab && nextTab !== "preview") suspendAudioForTab(host, state);
       if (activeId === "preview" && nextTab !== "preview") pauseVideoForTab(host, state);
       state.tab = nextTab;
       if (typeof host.fire === "function") host.fire();

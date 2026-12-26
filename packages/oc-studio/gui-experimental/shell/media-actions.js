@@ -297,7 +297,7 @@ function createMediaActions(deps) {
   /** @returns {boolean} */
   function audioPollAllowed() {
     if (!state.audioPlaying || state.audioPaused) return false;
-    return String(state.tab || "preview") === "preview";
+    return String(state.tab || "team") === "preview";
   }
 
   var audioClock = "";
@@ -314,7 +314,7 @@ function createMediaActions(deps) {
       state.audioTimer = null;
       if (state.sessionId !== sid || state.audioPath !== target || !state.audioPlaying || audioSeq !== seq) return;
       if (!audioPollAllowed()) {
-        if (String(state.tab || "preview") !== "preview") pauseAudio();
+        if (String(state.tab || "team") !== "preview") pauseAudio();
         return;
       }
       var clock = clockSignature();

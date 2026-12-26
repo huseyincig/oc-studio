@@ -92,7 +92,7 @@ function registerTeamModule(registry, host) {
   var handle = null;
   if (typeof registry.registerTab === "function") {
     handle = registry.registerTab({
-      id: "team", order: 40, icon: "brain", titleKey: "tab.team",
+      id: "team", order: 5, icon: "brain", titleKey: "tab.team",
       badge: function (/** @type {any} */ ctx) {
         var target = ctx && ctx.state ? ctx : host;
         var count = workerCount(target && target.state ? target.state : {});

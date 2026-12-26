@@ -71,7 +71,7 @@ describe("GUI media-actions fail-closed regressions", () => {
     expect(await actions.readTextPreview("/ws/notes/inside.txt", { force: true })).toMatchObject({ status: "loaded", ok: true });
   });
   it("polls Audio.Position clock on non-Linux platforms and cancels on stop/session switch", async () => {
-    let fires = 0, finishPlay: () => void = () => undefined; const state: any = { sessionId: "s1" };
+    let fires = 0, finishPlay: () => void = () => undefined; const state: any = { sessionId: "s1", tab: "preview" };
     const pendingPlay = new Promise<void>((resolve) => { finishPlay = resolve; });
     let time = 0;
     const svc = (name: string) => name === "App" ? { Platform: "darwin" } : name === "Audio" ? { Stop: () => undefined, PlayFileAsync: () => pendingPlay, Position: () => ({ time: time++, duration: 60, rate: 1 }) } : {};
@@ -234,7 +234,7 @@ describe("GUI studio registry and contract regressions", () => {
     expect(registry.tabsSorted()[0].render({}, host, "s1", { width: 600 })).toEqual({ kind: "node" });
     expect(seen.sid).toBe("s1"); expect(seen.layout).toEqual({ width: 600 });
     expect(seen.ctx.state).not.toBe(host.state); expect("requestOpen" in seen.ctx).toBe(false);
-    seen.ctx.state.tab = "mutated"; expect(host.state.tab).toBe("preview");
+    seen.ctx.state.tab = "mutated"; expect(host.state.tab).toBe("team");
     const snap = api.getSnapshot(); snap.assets.push({ path: "x" }); expect(host.state.assets).toEqual([]);
     await api.openAsset("assets/a.png", { mode: "compare" });
     expect(calls[0][1]).toMatchObject({ path: "assets/a.png", mode: "compare" });
@@ -322,6 +322,16 @@ describe("GUI dual-tier LRU media cache regressions", () => {
   });
 });
 describe("GUI studio panel shell regressions", () => {
+  it("defaults to the Team tab initially and after a session reset, keeping a restored tab on first load", () => {
+    const cache = new Map<string, unknown>();
+    const state = loadGui("rpc-helpers.js", {}, cache).createInitialState();
+    const reset = loadGui("shell/studio-session-reset.js", {}, cache);
+    expect(state.tab).toBe("team");
+    state.tab = "assets"; reset.resetSessionFields(state, {});
+    expect(state.tab).toBe("assets");
+    state.sessionId = "s1"; reset.resetSessionFields(state, {});
+    expect(state.tab).toBe("team");
+  });
   it("memoizes with responsive layout, forwards layout and cleans up only Studio-owned media", async () => {
     const cache = new Map<string, unknown>();
     const ui = makeFakeUi();
@@ -370,7 +380,7 @@ describe("GUI studio panel shell regressions", () => {
     const empty = registryMod.createStudioRegistry(() => undefined);
     state.tab = "team";
     const legacy = panel.renderStudioPanel({}, host, props, empty);
-    expect(findNode(legacy, (n: any) => n.kind === "tabs").props.items.map((i: any) => i.id)).toEqual(["preview", "compare", "assets", "team"]);
+    expect(findNode(legacy, (n: any) => n.kind === "tabs").props.items.map((i: any) => i.id)).toEqual(["team", "preview", "compare", "assets"]);
     expect(findNode(legacy, (n: any) => n.props.key === "team-root").props.pad).toBe(12);
     const compactLegacy = panel.renderStudioPanel({}, host, { ...props, width: 320 }, empty);
     expect(findNode(compactLegacy, (n: any) => n.props.key === "team-root").props.pad).toBe(8);
