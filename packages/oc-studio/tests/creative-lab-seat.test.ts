@@ -149,8 +149,16 @@ describe("seat tool allowlist", () => {
   });
 
   it.each(allowed)("allows %s", async (tool) => {
+    const { hook, effortState } = makeHook();
+    let sessionID = "child";
+    if (tool === "skill") {
+      const launch = seatEvent();
+      await hook(launch);
+      sessionID = "allowlist-skill-child";
+      attachDelegatedChild(effortState, launch, sessionID);
+    }
     const input = tool === "skill" ? { id: "oc-creative-ideation" } : {};
-    await expect(makeHook().hook({ tool, sessionID: "child", agent: SEAT, input })).resolves.toBeUndefined();
+    await expect(hook({ tool, sessionID, agent: SEAT, input })).resolves.toBeUndefined();
   });
 });
 
@@ -188,15 +196,29 @@ describe("seat round skill", () => {
     );
   });
 
+  it.each(["OC-Creative-Ideation", "oc-studio:oc-creative-ideation"])(
+    "holds a seat to the exact round skill id, not %s",
+    async (id) => {
+      const { hook } = makeHook();
+      await hook(seatEvent());
+      await expect(load(hook, "round-exact", id)).rejects.toThrow(/only its round skill/);
+    },
+  );
+
   it("does not guess or remember a round while unbound seats differ", async () => {
     const { hook, effortState } = makeHook();
     const ideation = seatEvent();
     await hook(ideation);
     await hook(seatEvent({ seatRound: "critique" }));
-    await expect(load(hook, "round-mixed", "oc-creative-ideation")).resolves.toBeUndefined();
-    await expect(load(hook, "round-mixed", "oc-creative-critique")).resolves.toBeUndefined();
+    await expect(load(hook, "round-mixed", "oc-creative-ideation")).rejects.toThrow(/round is not yet identified/);
+    await expect(load(hook, "round-mixed", "oc-creative-critique")).rejects.toThrow(/round is not yet identified/);
     releaseDelegatedWorker(effortState, ideation);
+    await expect(load(hook, "round-mixed", "oc-creative-critique")).resolves.toBeUndefined();
     await expect(load(hook, "round-mixed", "oc-creative-ideation")).rejects.toThrow(/oc-creative-critique/);
+  });
+
+  it.each(["oc-creative-ideation", "oc-creative-critique"])("refuses %s to an untracked seat", async (id) => {
+    await expect(load(makeHook().hook, "round-untracked", id)).rejects.toThrow(/round is not yet identified/);
   });
 
   it("reads the round of a foreground seat bound only on its worker detail", async () => {
@@ -375,6 +397,28 @@ describe("seat oc_delegate validation", () => {
   it("rejects a direct native subagent call to the seat", async () => {
     const event = { tool: "subagent", sessionID: "s1", agent: "creative-director", input: { agent: SEAT } };
     await rejects(event, /oc_delegate/);
+  });
+
+  it.each(["build", "plan", "my-agent", "copywriter", "creative-director", undefined])(
+    "rejects a direct seat launch by %s in any spelling",
+    async (agent) => {
+      for (const target of [SEAT, "CREATIVE-LAB-SEAT", " Creative-Lab-Seat "]) {
+        const event = { tool: "subagent", sessionID: "s1", ...(agent ? { agent } : {}), input: { agent: target } };
+        await rejects(event, /through oc_delegate/);
+      }
+    },
+  );
+
+  it("leaves other native subagent launches by non-studio agents alone", async () => {
+    const { hook, effortState } = makeHook();
+    const event = { tool: "subagent", sessionID: "s1", agent: "build", input: { agent: "general" } };
+    await expect(hook(event)).resolves.toBeUndefined();
+    expect(event.input).toEqual({ agent: "general" });
+    expect(effortState.getActiveWorkers("s1")).toEqual([]);
+  });
+
+  it("requires the exact seat id through oc_delegate", async () => {
+    await rejects(seatEvent({ agent: "CREATIVE-LAB-SEAT" }), /exact agent id/);
   });
 });
 

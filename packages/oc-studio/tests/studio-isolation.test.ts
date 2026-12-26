@@ -3,12 +3,15 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildClientSubfolderCommandText, buildInitCommandText } from "../src/client-workspace.js";
 import { createDefaultConfig, loadConfig } from "../src/config.js";
-import { createBeforeExecuteHook } from "../src/delegation.js";
+import { createBeforeExecuteHook, createContextHook } from "../src/delegation.js";
+import { attachDelegatedChild } from "../src/delegation-workers.js";
+import { EffortStateManager } from "../src/effort-state.js";
 import { parseJsonc } from "../src/doctor/doctor-config-patch.js";
 import { applyDoctor } from "../src/doctor/doctor-installers.js";
 import { findJsonProperty, prependJsonArrayItems, scanJsonObject } from "../src/doctor/doctor-jsonc.js";
 import { DOCTOR_ALL_TARGETS, DOCTOR_TARGET_IDS } from "../src/doctor/doctor-types.js";
 import type { DoctorDeps } from "../src/doctor/doctor-types.js";
+import { assertSkillScope } from "../src/skill-scope.js";
 import { STUDIO_MCP_PATTERNS, STUDIO_SKILL_PATTERNS, matchesStudioPattern } from "../src/studio-allowlist.js";
 import { cleanupTempDirs, makeRepoFixture, makeTempDir } from "./doctor-fixtures.js";
 
@@ -152,5 +155,116 @@ describe("skill scope", () => {
     const input = { agent: "copywriter", description: "d", prompt: "p", skills: ["foreign"] };
     await expect(run(studio, "creative-director", "oc_delegate", input)).rejects.toThrow(/foreign/);
     await expect(run(studio, "creative-director", "oc_delegate", { ...input, skills: ["team-a"] })).resolves.toBeUndefined();
+  });
+});
+
+describe("Creative Lab skill ownership", () => {
+  const chairSkill = "oc-creative-lab";
+  const seatSkills = ["oc-creative-ideation", "oc-creative-critique"];
+  const labSkills = [chairSkill, ...seatSkills];
+  const production = [
+    "motion-designer", "copywriter", "art-director", "brand-strategist", "brand-guardian", "sound-designer",
+  ];
+  const modes: Array<[string, Record<string, unknown> | undefined]> = [
+    ["default", undefined],
+    ["all", { mode: "all", extraAllowed: labSkills }],
+    ["studio", { mode: "studio", extraAllowed: labSkills }],
+  ];
+
+  const setup = (skillScope?: Record<string, unknown>, directorId?: string) => {
+    const workspaceDir = makeTempDir("oc-lab-");
+    const config = loadConfig({
+      workspaceDir, packageRoot: workspaceDir, userConfigDir: workspaceDir,
+      pluginOptions: { global: { ...(skillScope ? { skillScope } : {}), ...(directorId ? { directorId } : {}) } },
+    }).config;
+    config.roles["sound-designer"] = {};
+    for (const role of Object.values(config.roles)) role.defaultSkills = labSkills;
+    const effortState = new EffortStateManager();
+    const hook = createBeforeExecuteHook({ ctx: {}, config, effortState });
+    const load = (agent: string | undefined, input: unknown, sessionID = "s") =>
+      hook({ tool: "skill", sessionID, input, ...(agent === undefined ? {} : { agent }) });
+    const delegate = (agent: string, skills: string[], caller = directorId ?? "creative-director") =>
+      hook({ tool: "oc_delegate", sessionID: "s", agent: caller, input: { agent, description: "d", prompt: "p", skills } });
+    return { config, effortState, hook, load, delegate };
+  };
+
+  describe.each(modes)("in %s mode", (_mode, skillScope) => {
+    it.each(production)("rejects every Lab skill for %s", async (role) => {
+      const { load } = setup(skillScope);
+      for (const id of labSkills) {
+        for (const input of [{ id }, { name: id }, { skill: ` ${id} ` }]) {
+          await expect(load(role, input)).rejects.toThrow(id);
+        }
+      }
+    });
+
+    it.each([undefined, "chief-director"])("gives the chair only the chair skill (directorId %s)", async (directorId) => {
+      const { load } = setup(skillScope, directorId);
+      const chair = directorId ?? "creative-director";
+      await expect(load(chair, { id: chairSkill })).resolves.toBeUndefined();
+      for (const id of seatSkills) await expect(load(chair, { id })).rejects.toThrow(id);
+      if (directorId) await expect(load("creative-director", { id: chairSkill })).rejects.toThrow(chairSkill);
+    });
+
+    it.each(production)("rejects Lab skills delegated to %s", async (role) => {
+      const { delegate } = setup(skillScope);
+      for (const id of labSkills) await expect(delegate(role, [id])).rejects.toThrow(id);
+    });
+  });
+
+  it.each([
+    { id: chairSkill, skill: 1 },
+    { id: 1, name: chairSkill },
+    { id: "", skill: chairSkill },
+    { id: "oc-gimp-core", name: chairSkill },
+  ])("rejects a Lab skill behind any alias (%o)", async (input) => {
+    await expect(setup({ mode: "all" }).load("copywriter", input)).rejects.toThrow(chairSkill);
+  });
+
+  const disguised = [
+    "OC-Creative-Lab", "OC-Creative-Ideation", " Oc-Creative-Critique ",
+    "oc-studio:oc-creative-lab", "a:b:OC-CREATIVE-CRITIQUE",
+  ];
+
+  it.each(disguised)("sees through the spelling %j on skill and oc_delegate", async (id) => {
+    const { load, delegate } = setup();
+    await expect(load("copywriter", { id })).rejects.toThrow(/Creative Lab/);
+    await expect(delegate("copywriter", [id])).rejects.toThrow(/Creative Lab/);
+  });
+
+  it("enforces ownership with the default roles when there is no config", () => {
+    const load = (agent: string, id: string) => () => assertSkillScope({ tool: "skill", input: { id } }, undefined, agent);
+    for (const id of labSkills) expect(load("copywriter", id)).toThrow(id);
+    for (const id of seatSkills) expect(load("creative-director", id)).toThrow(id);
+    expect(load("creative-director", chairSkill)).not.toThrow();
+    expect(load("build", chairSkill)).not.toThrow();
+    const delegation = { tool: "oc_delegate", input: { agent: "copywriter", skills: [chairSkill] } };
+    expect(() => assertSkillScope(delegation, undefined, "creative-director")).toThrow(chairSkill);
+  });
+
+  it("leaves non-studio agents unrestricted", async () => {
+    const { load } = setup();
+    for (const agent of ["build", "plan", "someone", "", undefined]) {
+      for (const id of labSkills) await expect(load(agent, { id })).resolves.toBeUndefined();
+    }
+  });
+
+  it("holds a tracked studio child to its role when the event omits the agent", async () => {
+    const { effortState, hook, load } = setup();
+    const launch = {
+      tool: "oc_delegate", sessionID: "lab-root", agent: "creative-director", id: "lab-call",
+      input: { agent: "copywriter", description: "d", prompt: "p" },
+    };
+    await hook(launch);
+    attachDelegatedChild(effortState, launch, "lab-tracked-child");
+    await expect(load(undefined, { id: chairSkill }, "lab-tracked-child")).rejects.toThrow(chairSkill);
+  });
+
+  it("holds a remembered studio subagent to its role after the worker is gone", async () => {
+    const { config, load } = setup();
+    createContextHook(config)({ agent: "copywriter", sessionID: "lab-remembered-child", tools: {} });
+    for (const agent of [undefined, ""]) {
+      await expect(load(agent, { id: chairSkill }, "lab-remembered-child")).rejects.toThrow(chairSkill);
+    }
   });
 });

@@ -10,6 +10,14 @@ export const HYPERFRAMES_CORE_SKILLS = [
 ];
 /** Core skills plus optional upstream skills that are expected, never required. */
 export const HYPERFRAMES_ALLOWED_SKILLS = [...HYPERFRAMES_CORE_SKILLS, "remotion-to-hyperframes"];
+export const CREATIVE_LAB_CHAIR_SKILL = "oc-creative-lab";
+export const CREATIVE_LAB_IDEATION_SKILL = "oc-creative-ideation";
+export const CREATIVE_LAB_CRITIQUE_SKILL = "oc-creative-critique";
+export const CREATIVE_LAB_SEAT_SKILLS = [CREATIVE_LAB_IDEATION_SKILL, CREATIVE_LAB_CRITIQUE_SKILL];
+/** The bare lowercase id, so case or a `namespace:` prefix cannot disguise a skill. */
+export function canonicalSkillId(id) {
+    return id.slice(id.lastIndexOf(":") + 1).trim().toLowerCase();
+}
 export const STUDIO_SKILL_PATTERNS = [
     "oc-*",
     "hyperframes*",

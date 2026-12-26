@@ -123,13 +123,17 @@ function studioHook() {
     pluginOptions: { global: { skillScope: { mode: "studio" } } },
   }).config;
   const effortState = new EffortStateManager();
-  const hook = createBeforeExecuteHook({ ctx: {}, config, effortState });
+  const hook = createBeforeExecuteHook({
+    ctx: {}, config, effortState,
+    getModelCatalog: async () => [{ providerID: "a", id: "x" }, { providerID: "b", id: "y" }],
+    getCouncilModels: () => ["a/x", "b/y"],
+  });
   const run = (tool: string, input: unknown, agent?: string, sessionID = "other") =>
     hook({ tool, sessionID, input, ...(agent === undefined ? {} : { agent }) });
-  const launch = async (agent: string, child: string) => {
+  const launch = async (agent: string, child: string, seat: Record<string, string> = {}) => {
     const event = {
       tool: "oc_delegate", sessionID: "root", agent: "creative-director", id: `call-${child}`,
-      input: { agent, description: "d", prompt: "p" },
+      input: { agent, description: "d", prompt: "p", ...seat },
     };
     await hook(event);
     attachDelegatedChild(effortState, event, child);
@@ -177,10 +181,22 @@ describe("oc_doctor_apply execution guard", () => {
 });
 
 describe("council seat skills", () => {
-  const load = (input: unknown) => studioHook().run("skill", input, "creative-lab-seat");
+  const load = async (input: unknown, seatRound = "ideation") => {
+    const { run, launch } = studioHook();
+    const child = `seat-skills-${seatRound}`;
+    await launch("creative-lab-seat", child, { seatRound, seatModel: "a/x" });
+    return run("skill", input, "creative-lab-seat", child);
+  };
 
-  it.each([{ id: "oc-creative-ideation" }, { name: "oc-creative-critique" }])("loads the round skill (%o)", async (input) => {
-    await expect(load(input)).resolves.toBeUndefined();
+  it.each([
+    ["ideation", { id: "oc-creative-ideation" }],
+    ["critique", { name: "oc-creative-critique" }],
+  ])("loads the %s round skill (%o)", async (round, input) => {
+    await expect(load(input, round)).resolves.toBeUndefined();
+  });
+
+  it.each(["oc-creative-ideation", "oc-creative-critique"])("refuses %s to an untracked seat", async (id) => {
+    await expect(studioHook().run("skill", { id }, "creative-lab-seat", "seat-untracked")).rejects.toThrow(/seat/i);
   });
 
   it.each([

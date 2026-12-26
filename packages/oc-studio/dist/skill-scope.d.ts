@@ -1,4 +1,7 @@
-/** Opt-in runtime skill scope for the studio's own roles; other agents are never restricted. */
+/**
+ * Runtime skill guard for the studio's own roles: Creative Lab ownership always,
+ * the wider scope only when opted in. Other agents are never restricted.
+ */
 import type { OcStudioConfig } from "./config.js";
 export interface SkillScopeConfig {
     mode?: "all" | "studio";

@@ -1,4 +1,5 @@
-import { STUDIO_SKILL_PATTERNS, matchesStudioPattern } from "./studio-allowlist.js";
+import { DEFAULT_ROLES } from "./default-roles.js";
+import { CREATIVE_LAB_CHAIR_SKILL, CREATIVE_LAB_SEAT_SKILLS, STUDIO_SKILL_PATTERNS, canonicalSkillId, matchesStudioPattern, } from "./studio-allowlist.js";
 function isRecord(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -31,9 +32,39 @@ export function readSkillIds(input) {
     const ids = values.map((value) => (typeof value === "string" ? value.trim() : ""));
     return ids.length > 0 && ids.every(Boolean) ? ids : undefined;
 }
+/** Not configurable: the chair skill is the director's, the round skills are the seats'. */
+function assertLabSkillOwnership(event, config, agent) {
+    const directorId = config?.global.directorId?.trim() || "creative-director";
+    const roles = config?.roles ?? DEFAULT_ROLES;
+    const isStudioRole = (role) => role === directorId || Object.hasOwn(roles, role);
+    const input = isRecord(event.input) ? event.input : {};
+    let role = agent;
+    let requested = [];
+    if (event.tool === "skill") {
+        requested = [input.id, input.name, input.skill];
+    }
+    else if (event.tool === "oc_delegate" && typeof input.agent === "string") {
+        role = input.agent.trim();
+        requested = Array.isArray(input.skills) ? input.skills : [];
+    }
+    if (!isStudioRole(role))
+        return;
+    for (const value of requested) {
+        const id = typeof value === "string" ? value.trim() : "";
+        const skill = canonicalSkillId(id);
+        if (CREATIVE_LAB_SEAT_SKILLS.includes(skill)) {
+            throw new Error(`Skill "${id}" belongs to Creative Lab seats and is not available to ${role}.`);
+        }
+        if (skill === CREATIVE_LAB_CHAIR_SKILL && role !== directorId) {
+            throw new Error(`Skill "${id}" is reserved for the Creative Lab chair (${directorId}), not ${role}.`);
+        }
+    }
+}
 export function assertSkillScope(event, config, agent) {
+    // Delegation is judged by its target, so an unnamed caller is still checked.
+    assertLabSkillOwnership(event, config, agent ?? "");
     const scope = config?.global.skillScope;
-    if (scope?.mode !== "studio" || !agent || !Object.hasOwn(config.roles, agent))
+    if (!config || scope?.mode !== "studio" || !agent || !Object.hasOwn(config.roles, agent))
         return;
     const input = isRecord(event.input) ? event.input : {};
     const assertAllowed = (id, role) => {

@@ -220,10 +220,10 @@ export function createBeforeExecuteHook(options) {
         assertSeatTool(event, effortState);
         const config = unwrapConfig(options.getConfig?.() ?? options.config);
         const callerRole = callerRoleOf(event, effortState);
-        assertSkillScope(event, config, callerRole);
+        const effectiveRole = callerRole ?? studioSubagentSessions.get(event.sessionID);
+        assertSkillScope(event, config, effectiveRole);
         // Hiding the tool is only visibility shaping; refuse the write here too.
         if (event.tool === OC_DOCTOR_APPLY_TOOL_NAME || event.tool === OC_CLIENT_INIT_TOOL_NAME) {
-            const effectiveRole = callerRole ?? studioSubagentSessions.get(event.sessionID);
             if (effectiveRole && isStudioSubagent(config, effectiveRole)) {
                 throw new Error(`${event.tool} is not available to the studio subagent "${effectiveRole}".`);
             }
@@ -232,6 +232,9 @@ export function createBeforeExecuteHook(options) {
             return;
         const callerAgent = typeof event.agent === "string" ? event.agent.trim() : "";
         const directorId = directorIdOf(config);
+        // Before the non-studio early return: no caller may launch a seat natively.
+        if (event.tool === SUBAGENT_TOOL_NAME && isRecord(event.input))
+            assertNotDirectSeatCall(event.input.agent);
         if (callerAgent.length > 0 && callerAgent !== directorId) {
             const studioRole = Object.hasOwn(config?.roles ?? {}, callerAgent);
             if (event.tool === SUBAGENT_TOOL_NAME && !studioRole)
@@ -307,7 +310,6 @@ export function createBeforeExecuteHook(options) {
         // Direct `subagent` call: always tracked; a model is only injected when the
         // caller omitted one and the session has an explicit tier lock.
         const agent = stringValue(input.agent) ?? "";
-        assertNotDirectSeatCall(agent);
         const explicitModel = resolveModelRefParts(input.model);
         let base;
         let modelRef = explicitModel

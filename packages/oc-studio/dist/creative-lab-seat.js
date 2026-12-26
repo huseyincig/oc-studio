@@ -13,7 +13,6 @@ import { readSkillIds } from "./skill-scope.js";
 import { formatModelRef } from "./variants.js";
 // No grep: searching a directory would return lines of the chair record inside it.
 const SEAT_TOOLS = new Set(["read", "glob", "list", "skill"]);
-const SEAT_SKILLS = new Set(["oc-creative-ideation", "oc-creative-critique"]);
 const SEAT_FIELDS = ["seatModel", "seatRound", "seatLens", "seatLabel"];
 const SEARCH_TOOLS = new Set(["read", "glob", "list"]);
 const PATH_ARGS = ["path", "filePath", "pattern", "file", "dir", "directory", "include"];
@@ -39,7 +38,7 @@ const seatRounds = new Map();
 const FALLBACK_PROMPT = "You are an independent council seat. Work only from the assignment, load the skill it names, " +
     "do not modify anything, and return your result as text.";
 function isSeat(agent) {
-    return typeof agent === "string" && agent.trim() === CREATIVE_LAB_SEAT_ID;
+    return typeof agent === "string" && agent.trim().toLowerCase() === CREATIVE_LAB_SEAT_ID;
 }
 function loadSeatPrompt(packageRoot) {
     try {
@@ -167,9 +166,12 @@ export function assertSeatTool(event, effortState) {
     }
     if (event.tool === "skill") {
         const round = seatRoundOf(event.sessionID, effortState);
-        const skills = round ? new Set([`oc-creative-${round}`]) : SEAT_SKILLS;
-        if (!readSkillIds(event.input)?.every((id) => skills.has(id))) {
-            throw new Error(`The council seat may load only its round skill: ${[...skills].join(" or ")}.`);
+        if (!round) {
+            throw new Error("The council seat round is not yet identified; no council skill can be loaded.");
+        }
+        const skill = `oc-creative-${round}`;
+        if (!readSkillIds(event.input)?.every((id) => id === skill)) {
+            throw new Error(`The council seat may load only its round skill: ${skill}.`);
         }
     }
     if (SEARCH_TOOLS.has(event.tool) && targetsChairRecord(event.input)) {
@@ -194,6 +196,10 @@ export function readSeatRequest(input) {
         if (field)
             throw new Error(`${field} is only valid for agent "${CREATIVE_LAB_SEAT_ID}".`);
         return undefined;
+    }
+    // Tracking and the seat guard match the id exactly, so a respelled one must not launch.
+    if (String(input.agent).trim() !== CREATIVE_LAB_SEAT_ID) {
+        throw new Error(`Use the exact agent id "${CREATIVE_LAB_SEAT_ID}".`);
     }
     if (Array.isArray(input.skills) && input.skills.length > 0) {
         throw new Error(`skills is not valid for ${CREATIVE_LAB_SEAT_ID}; council seats load only their round skill.`);
