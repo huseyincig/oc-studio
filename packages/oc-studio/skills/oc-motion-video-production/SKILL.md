@@ -291,6 +291,12 @@ clip chroma_key  # standalone
   blur/mask, bespoke grade/denoise), sidechain ducking, subtitle burn-in, or the final H.264/AAC
   encode — see `oc-ffmpeg-production`. Hand the mastered export over with stream copy; do not
   re-encode or re-normalize it a second time.
+- **Spoken raw footage -> short/Reels (clean order):** trim dead air FIRST (`clip timeline
+  silence`), then run ONE transcription pass (`clip timeline transcribe`), fix minor ASR spelling
+  typos directly in the saved transcript JSON or SRT text (without re-running Whisper), apply
+  reframe + captions (`clip timeline short` / `clip timeline captions --style ...`), and export
+  (`clip timeline export`). Never re-run Whisper repeatedly on sub-chunks or plot PIL/matplotlib
+  syllable waveforms to chase millisecond boundaries.
 
 ### MakeMyClip real boundaries (0.7.7)
 

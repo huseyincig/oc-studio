@@ -230,6 +230,12 @@ ffmpeg -i vo_track.mp4 -vn -ac 1 -ar 16000 -c:a pcm_s16le vo_track_16k.wav
 whisper-cli -m "<whisper-model-path>" -f vo_track_16k.wav -l tr -ojf -osrt -sow
 ```
 
+- **One alignment pass only:** run **at most ONE** Whisper alignment pass per audio track
+  (`clip timeline transcribe` or central `whisper-cli` — never both on the same clip, never slice
+  audio into sub-second chunks for repeated Whisper retries, and never plot PIL/matplotlib
+  waveforms to hand-measure syllables). Correct minor ASR spelling errors directly in the
+  transcript/SRT text and proceed straight to caption rendering.
+
 **Caption leak gate (mandatory before burn-in):** timing tools transcribe what was *spoken*,
 including any pronunciation-map respellings. Restore every SRT cue text from the frozen
 `<base>.caption.txt`, then prove no phonetic spelling or engine marker survived:
