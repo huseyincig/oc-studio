@@ -89,6 +89,7 @@ export declare class RateLimitState {
 export declare function normalizeParams(params: Record<string, unknown>, apiKey?: string, pageSize?: number): Record<string, string>;
 export interface PixabayClientOptions {
     apiKey: string;
+    refreshKey?: () => string;
     fetchImpl?: FetchLike;
     sleepImpl?: SleepLike;
     timeoutMs?: number;
@@ -98,11 +99,15 @@ export declare class PixabayClient {
     readonly rateLimit: RateLimitState;
     readonly timeoutMs: number;
     readonly maxRetries: number;
-    private readonly apiKey;
+    private apiKey;
+    /** Recent keys, so a request still in flight during a rotation is scrubbed too. */
+    private recentKeys;
+    private readonly refreshKey?;
     private readonly fetchImpl;
     private readonly sleepImpl?;
     constructor(options: PixabayClientOptions);
     normalizeParams(params: Record<string, unknown>): Record<string, string>;
+    refreshConfig(): string;
     get rateLimitState(): RateLimitState;
     searchImages(params: Record<string, unknown>, signal?: AbortSignal): Promise<PixabaySearchResponse<PixabayImageHit>>;
     searchVideos(params: Record<string, unknown>, signal?: AbortSignal): Promise<PixabaySearchResponse<PixabayVideoHit>>;

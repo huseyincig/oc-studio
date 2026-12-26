@@ -157,6 +157,7 @@ export function normalizeParams(
 
 export interface PixabayClientOptions {
   apiKey: string;
+  refreshKey?: () => string;
   fetchImpl?: FetchLike;
   sleepImpl?: SleepLike;
   timeoutMs?: number;
@@ -216,12 +217,17 @@ export class PixabayClient {
   readonly rateLimit = new RateLimitState();
   readonly timeoutMs: number;
   readonly maxRetries: number;
-  private readonly apiKey: string;
+  private apiKey: string;
+  /** Recent keys, so a request still in flight during a rotation is scrubbed too. */
+  private recentKeys: string[];
+  private readonly refreshKey?: () => string;
   private readonly fetchImpl: FetchLike;
   private readonly sleepImpl?: SleepLike;
 
   constructor(options: PixabayClientOptions) {
     this.apiKey = options.apiKey;
+    this.recentKeys = [options.apiKey];
+    this.refreshKey = options.refreshKey;
     this.fetchImpl = options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
     this.sleepImpl = options.sleepImpl;
     this.timeoutMs = options.timeoutMs ?? 30_000;
@@ -229,7 +235,13 @@ export class PixabayClient {
   }
 
   normalizeParams(params: Record<string, unknown>): Record<string, string> {
-    return normalizeParams(params, this.apiKey, API_PAGE_SIZE);
+    return normalizeParams(params, this.refreshConfig(), API_PAGE_SIZE);
+  }
+
+  refreshConfig(): string {
+    const key = this.refreshKey?.() ?? this.apiKey;
+    if (key !== this.apiKey) this.recentKeys = [key, ...this.recentKeys.filter((known) => known !== key)].slice(0, 8);
+    return (this.apiKey = key);
   }
 
   get rateLimitState(): RateLimitState {
@@ -259,7 +271,7 @@ export class PixabayClient {
   }
 
   private scrub(message: string): string {
-    return scrubSecret(message, this.apiKey);
+    return this.recentKeys.reduce((text, key) => scrubSecret(text, key), message);
   }
 
   private redactError(error: unknown): Error {

@@ -44,18 +44,52 @@ function readConfigKey(configPath: string): string | null {
   return null;
 }
 
+function resolveConfigPath(env: NodeJS.ProcessEnv, home: string): string {
+  const configHome =
+    env.XDG_CONFIG_HOME && env.XDG_CONFIG_HOME.trim() !== ""
+      ? expandHome(env.XDG_CONFIG_HOME.trim(), home)
+      : path.join(home, ".config");
+  return path.join(configHome, "opencode", "oc-pixabay.json");
+}
+
+function configSignature(configPath: string): string {
+  try {
+    const { mtimeMs, size, ino } = statSync(configPath);
+    return `${mtimeMs}:${size}:${ino}`;
+  } catch {
+    return "missing";
+  }
+}
+
+/**
+ * Build an on-demand key refresher that updates `config` in place and returns the active key.
+ * The user config file is only re-read when its stat signature changes; an env key never touches it.
+ */
+export function createKeyRefresher(
+  config: PixabayConfig,
+  env: NodeJS.ProcessEnv = process.env,
+  homeDir?: string,
+): () => string {
+  if (env.PIXABAY_API_KEY?.trim()) return () => config.apiKey;
+  const configPath = resolveConfigPath(env, path.resolve(homeDir ?? homedir()));
+  let seen: string | undefined;
+  return () => {
+    const signature = configSignature(configPath);
+    if (signature !== seen) {
+      seen = signature;
+      const apiKey = readConfigKey(configPath);
+      config.apiKey = apiKey ?? DEMO_API_KEY;
+      config.usingDemoKey = apiKey === null;
+    }
+    return config.apiKey;
+  };
+}
+
 /** Resolve API key and storage paths from environment, optional user config, and defaults. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, homeDir?: string): PixabayConfig {
   const home = path.resolve(homeDir ?? homedir());
   const envKey = env.PIXABAY_API_KEY?.trim();
-  let apiKey = envKey && envKey.length > 0 ? envKey : null;
-  if (!apiKey) {
-    const configHome =
-      env.XDG_CONFIG_HOME && env.XDG_CONFIG_HOME.trim() !== ""
-        ? expandHome(env.XDG_CONFIG_HOME.trim(), home)
-        : path.join(home, ".config");
-    apiKey = readConfigKey(path.join(configHome, "opencode", "oc-pixabay.json"));
-  }
+  const apiKey = envKey ? envKey : readConfigKey(resolveConfigPath(env, home));
   const usingDemoKey = apiKey === null;
   const resolvedKey = apiKey ?? DEMO_API_KEY;
 

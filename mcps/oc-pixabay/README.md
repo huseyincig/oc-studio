@@ -45,6 +45,11 @@ Provide the API key in either of these ways:
    { "apiKey": "YOUR_PIXABAY_API_KEY" }
    ```
 
+A non-empty `PIXABAY_API_KEY` always wins. Without it, the config file is checked before
+`pixabay_status` and before each API request, so creating, changing or removing it takes effect
+without restarting OpenCode (a missing or invalid file falls back to the demo key). Cached search
+results are keyed by query, not by API key, so they stay valid across a key change.
+
 Optional `PIXABAY_DATA_DIR` overrides the cache and library directory; the default is
 `~/.oc-pixabay`. Keep the key out of workspace files and version control.
 

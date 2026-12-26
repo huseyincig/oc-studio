@@ -14,6 +14,11 @@ export interface PixabayConfig {
     libraryDir: string;
     manifestPath: string;
 }
+/**
+ * Build an on-demand key refresher that updates `config` in place and returns the active key.
+ * The user config file is only re-read when its stat signature changes; an env key never touches it.
+ */
+export declare function createKeyRefresher(config: PixabayConfig, env?: NodeJS.ProcessEnv, homeDir?: string): () => string;
 /** Resolve API key and storage paths from environment, optional user config, and defaults. */
 export declare function loadConfig(env?: NodeJS.ProcessEnv, homeDir?: string): PixabayConfig;
 /** Short, non-reversible display form for an API key. */

@@ -122,17 +122,28 @@ export class PixabayClient {
     timeoutMs;
     maxRetries;
     apiKey;
+    /** Recent keys, so a request still in flight during a rotation is scrubbed too. */
+    recentKeys;
+    refreshKey;
     fetchImpl;
     sleepImpl;
     constructor(options) {
         this.apiKey = options.apiKey;
+        this.recentKeys = [options.apiKey];
+        this.refreshKey = options.refreshKey;
         this.fetchImpl = options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
         this.sleepImpl = options.sleepImpl;
         this.timeoutMs = options.timeoutMs ?? 30_000;
         this.maxRetries = Math.max(0, Math.floor(options.maxRetries ?? 3));
     }
     normalizeParams(params) {
-        return normalizeParams(params, this.apiKey, API_PAGE_SIZE);
+        return normalizeParams(params, this.refreshConfig(), API_PAGE_SIZE);
+    }
+    refreshConfig() {
+        const key = this.refreshKey?.() ?? this.apiKey;
+        if (key !== this.apiKey)
+            this.recentKeys = [key, ...this.recentKeys.filter((known) => known !== key)].slice(0, 8);
+        return (this.apiKey = key);
     }
     get rateLimitState() {
         return this.rateLimit;
@@ -154,7 +165,7 @@ export class PixabayClient {
         }
     }
     scrub(message) {
-        return scrubSecret(message, this.apiKey);
+        return this.recentKeys.reduce((text, key) => scrubSecret(text, key), message);
     }
     redactError(error) {
         if (error instanceof Error) {

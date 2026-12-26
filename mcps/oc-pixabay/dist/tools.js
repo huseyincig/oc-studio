@@ -1,7 +1,7 @@
 /** MCP tool runtime construction, strict schemas and handlers for oc-pixabay. */
 import path from "node:path";
 import process from "node:process";
-import { CACHE_TTL_SECONDS, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, loadConfig, maskedKey } from "./config.js";
+import { CACHE_TTL_SECONDS, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, createKeyRefresher, loadConfig, maskedKey } from "./config.js";
 import { PixabayClient } from "./client.js";
 import { DiskCache } from "./cache.js";
 import { IMAGE_SIZE_FIELDS, VIDEO_SIZES } from "./projections.js";
@@ -9,8 +9,10 @@ import { SearchService } from "./search.js";
 import { Library } from "./library.js";
 export function createPixabayRuntime(options = {}) {
     const config = loadConfig(options.env ?? process.env, options.homeDir);
+    const refreshKey = createKeyRefresher(config, options.env ?? process.env, options.homeDir);
     const client = new PixabayClient({
-        apiKey: config.apiKey,
+        apiKey: refreshKey(),
+        refreshKey,
         fetchImpl: options.fetchImpl,
         sleepImpl: options.sleepImpl,
         timeoutMs: options.timeoutMs,
@@ -367,6 +369,7 @@ export function createPixabayTools(runtime) {
             handler(args) {
                 assertAllowed(args, []);
                 runtime.cache.purgeExpired();
+                runtime.client.refreshConfig();
                 return textResult({
                     server: { name: "oc-pixabay", version: "0.1.1" },
                     api_key: maskedKey(runtime.config.apiKey),
