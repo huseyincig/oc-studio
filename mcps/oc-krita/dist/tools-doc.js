@@ -31,7 +31,7 @@ function snapshotMatch(snapshots, reference) {
 }
 /** Build the eight document tools bound to one runtime. */
 export function createDocTools(runtime) {
-    const status = { name: "krita_status", description: "Probe local Krita 5.x binary/version/platform/supported, install guidance, bridge plugin/discovery/live status, and optionally system fonts with cmap coverage.",
+    const status = { name: "krita_status", description: "Probe local Krita 5/6 binary/version/platform/supported, install guidance, bridge plugin/discovery/live status, and optionally system fonts with cmap coverage.",
         inputSchema: { type: "object", properties: { refresh: { type: "boolean" }, includeFonts: { type: "boolean" }, fontQuery: { type: "string" }, glyphSet: { type: "string", enum: GLYPH_SET_NAMES }, checkText: { type: "string" } } },
         async handler(args, context) {
             const refresh = argBool(args, "refresh") === true;
@@ -91,7 +91,7 @@ export function createDocTools(runtime) {
             const result = action === "install" ? await client.install({ confirmInstall: true }) : await client.uninstall({ confirmInstall: true }), bridge = await bridgeStatus(runtime, context?.signal);
             return jsonResult({ ...result, ok: true, action, bridge: bridge ?? result });
         } };
-    const create = { name: "doc_create", description: "Create a new editable Krita 5.x .kra session from an exact canvas preset/alias or explicit width/height/DPI/color model/depth/profile/FPS, with semantic layers enabled by default.",
+    const create = { name: "doc_create", description: "Create a new editable Krita 5/6 .kra session from an exact canvas preset/alias or explicit width/height/DPI/color model/depth/profile/FPS, with semantic layers enabled by default.",
         inputSchema: { type: "object", properties: { preset: { type: "string", enum: PRESET_NAMES }, width: { type: "number" }, height: { type: "number" }, dpi: { type: "number" }, colorModel: { type: "string" }, colorDepth: { type: "string", enum: COLOR_DEPTHS }, colorProfile: { type: "string" }, fps: { type: "number" }, title: { type: "string" }, semanticLayers: { type: "boolean" } } },
         async handler(args, context) {
             throwIfAborted(context?.signal);

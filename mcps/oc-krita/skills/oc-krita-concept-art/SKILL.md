@@ -1,6 +1,6 @@
 ---
 name: oc-krita-concept-art
-description: Explore visual ideas quickly in Krita 5.x through the oc-krita MCP server with value-first speedpaint thumbnails, 3-value silhouette and focal composition studies, key/fill/rim lighting and mood exploration, variation and turnaround sheets, and storyboard thumbnails with snapshot-driven iteration.
+description: Explore visual ideas quickly in Krita 5/6 (native strokes 6.x opt-in) through the oc-krita MCP server with value-first speedpaint thumbnails, 3-value silhouette and focal composition studies, key/fill/rim lighting and mood exploration, variation and turnaround sheets, and storyboard thumbnails with snapshot-driven iteration.
 ---
 
 # Krita Concept Art
@@ -15,7 +15,7 @@ and color-space work.
 
 **Naming convention:** Tool names are bare MCP names; OpenCode prefixes them with `oc-krita_`.
 **Language rule:** Prose is in English; on-canvas annotations stay in the client's target language.
-**Craft sources:** Official Krita 5.x manual (`https://docs.krita.org`) — Basic Concepts, General
+**Craft sources:** Official Krita 5/6 (native strokes 6.x opt-in) manual (`https://docs.krita.org`) — Basic Concepts, General
 Concepts/Colors, Flat Coloring, Clipping/Alpha Inheritance, and Animation.
 
 ## Exploration principles
@@ -77,6 +77,15 @@ tested without repainting the whole image:
    previews via `doc_history`.
 4. Keep one light direction per study; check `clippedHighlightsRatio` and `clippedShadowsRatio` in
    preview diagnostics so mood grading does not crush blacks or blow out the focal light.
+5. **Contact shadow:** ground each form with a tight contact shadow on the `ambient-shadow` child
+   directly where it meets its support; keep its direction consistent with the key light, tighter
+   and darker at the contact line, softer and lighter further out.
+6. **Haze:** push distant planes toward lighter, lower-contrast, softer-edged values (a low-opacity
+   fill-light or `07-effects` pass) so atmosphere separates depth without repainting the focal
+   subject; keep the focal area the darkest-to-lightest contrast anchor.
+7. **Greyscale value check:** before accepting a mood variant, preview a temporary desaturated
+   duplicate at thumbnail scale and confirm two or three clear value groups still read; if the
+   lighting mood collapses in greyscale, fix value grouping before adding color back.
 
 ## 4. Variation & turnaround sheets
 
@@ -105,6 +114,19 @@ tested without repainting the whole image:
    holds, and `toggle_onion_skin` to check continuity between poses.
 3. Use `export_frame_sequence` or `doc_render_export` with profile `animation_frames_png` for
    numbered PNG handoff; see [Animation & Color](../oc-krita-animation-color/SKILL.md).
+
+Storyboard discipline (apply to static boards and timed boards alike):
+
+- **One-line beat per panel:** write the single-line beat or shot (subject, action, camera) for a
+  panel before drawing it; if the beat needs a paragraph, the panel needs splitting.
+- **180-degree continuity:** fix the axis of action and eyelines for a scene and keep the camera on
+  the same side of that axis across panels; note the axis on a guide layer and cross it only with
+  a deliberate establishing panel.
+- **Reading order:** number panels in left-to-right, top-to-bottom reading order, keep silhouettes
+  and directional arrows pointing through that order, and check panel crops in sequence.
+- **Balloons last:** place dialogue balloons, captions, and callouts last on `06-vector-text` after
+  the art is locked, in negative space with tails pointing to the speaker; a balloon never covers
+  a face or the focal gesture.
 
 ## Concept-art QA checklist
 

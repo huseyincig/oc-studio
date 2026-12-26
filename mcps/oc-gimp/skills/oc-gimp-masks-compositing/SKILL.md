@@ -123,6 +123,32 @@ For products on white or uniform studio backgrounds, prefer a mask over pixel er
 Verify composition after each pass with `doc_inspect` (`layerCount`, `layers[].blendMode`,
 `opacity`, `hasMask`, `visible`) and `doc_render_preview` full canvas + detail crops.
 
+## Product packshot, reflection, and mockup
+
+A packshot built only from the real `oc-gimp` operations above; keep every element on its own
+duplicate layer so nothing is baked until export:
+
+1. **Clean sweep:** build the backdrop on `01-background` with `fill_layer` or a soft
+   `gradient_fill` (linear or radial) in a neutral studio color, then place the product cutout
+   from the Product cutouts section on `02-artwork`.
+2. **Contact shadow:** put a soft dark silhouette layer beneath the product: `duplicate_layer`
+   the cutout, call `doc_mask_ops { op: "add_mask", maskType: "alpha" }` on the duplicate first
+   (a `knockout_color` cutout defaults to `merge: true` and has no mask, so filling without one
+   would fill a solid rectangle), then darken it with `doc_color_grade` `curves` or `fill_layer`,
+   feather its mask, and set `blendMode` to Multiply with low `opacity` via `set_layer_props` so
+   it grounds the product without a heavy black blur baked into the cutout.
+3. **Reflection:** `duplicate_layer` the product, mirror the duplicate with `flip_layer`
+   (`axis: "vertical"`), scale it to the reflection zone with `scale_layer`, and call
+   `doc_mask_ops { op: "add_mask", maskType: "alpha" }` on the duplicate before any fill or
+   feathering. Lower its opacity with `set_layer_props`, then build the downward fade from a
+   feathered rectangular selection: `doc_selection_ops` `select_rect` over the reflection zone,
+   `feather` the selection, and `doc_selection_ops { op: "mask_from_selection" }`, tuned with
+   `feather_mask` / `levels_mask` so the reflection dissolves instead of ending in a hard edge.
+4. **Surface mockup:** for a printed-on mockup, import the surface or backdrop with `import_layer`,
+   place the artwork on its own layer above it, and set `blendMode` to Multiply via
+   `set_layer_props` so the artwork takes the surface texture; keep product shadows on the separate
+   Multiply layer from step 2 and verify the composite at full canvas and 100% zoom.
+
 ## Selection, transform, and fill helpers
 
 Composite assembly also relies on `doc_selection_ops` and `doc_edit_batch` helpers alongside masks:

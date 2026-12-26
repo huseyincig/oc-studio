@@ -135,6 +135,24 @@ For rendered video, verify the technical container before visual sign-off (see
 
 Treat a broken codec, `pix_fmt`, aspect ratio, audio track, or clipped caption as a blocker.
 
+### Modality honesty gate
+
+- If the reviewing session cannot ingest images, record `Visual check: NOT_RUN (model lacks image
+  input)` and never claim visual inspection from metadata, OCR, `ffprobe`, or ASR output.
+- If nobody listened to the audio, record `Listening check: NOT_RUN (not human-listened)`.
+- An ASR transcript match verifies words and timing only; it never verifies accent, prosody,
+  pronunciation quality, or delivery. Claiming otherwise is a reporting defect, not a pass.
+
+### Intentional vs unintended media detections
+
+Read every `oc_qa_check` timecode span (written as start-end with duration) against brief intent.
+When a finding `location` ends with `+N more`, inspect the omitted spans separately before waiving
+or approving any of them.
+A span the brief intentionally calls for — a held frame, a fade, or a deliberate silence — is logged
+as a waived timecode with the brief reason recorded. A blank, freeze, or silence the brief does not
+call for is a blocker under §3. Never waive a span by assumption or taste; the brief is the only
+waiver authority.
+
 ### Revision diff and OCR assist
 
 - **`hyperframes diff`:** frame-by-frame comparison against a previous cut or reference; use `--at`
@@ -163,7 +181,9 @@ Preserve the generated `fileHashes` and `technical` fields; keep `checked` as a 
 strings:
 
 - `qa-report.json`: `pass` (boolean), `status`, `checked` (list of path strings), `fileHashes`,
-  `technical`, `findings` (`message`, `severity`, `asset`, `location`, `fix`).
+  `technical`, `findings` (`message`, `severity`, `asset`, `location`, `fix`, `owner`, `master`).
+  `owner` names who must fix the finding; `master` is the originating source master (design source,
+  composition, timeline, script, or audio stem) the fix must change — never the final export.
 - `ocr-report.json`: `text` (detected), `expected`, and `verified` (visual confirmation).
 - `diff-report.json`: `pass` only when judged, compared files, timestamps, and `warnings`.
 
@@ -200,7 +220,8 @@ Also confirm what passed. A short list of verified checks helps the team avoid u
 ## 5. Close the loop
 
 Route each defect upstream to its root: the originating master (design source, composition,
-timeline, script, or audio stem) and the specialist who owns it. Never patch the final export. After
+timeline, script, or audio stem) and the specialist who owns it. Never patch the final export.
+Record `owner` and `master` on every structured finding so the routing survives handoff. After
 the fix, re-export and recheck only the derivatives that master feeds.
 
 When revisions return, re-check the reported findings first, then scan for regressions introduced by
@@ -223,3 +244,7 @@ approved, approved with notes, or blocked pending specific corrections.
 - Findings ranked by severity with exact locations and concrete fixes.
 - Objective failures separated from creative preferences.
 - Revisions verified against both the original findings and regressions.
+- Modality honesty gate honored (`Visual check: NOT_RUN` / `Listening check: NOT_RUN` recorded
+  whenever unavailable; ASR match never claimed as accent/prosody proof), every `oc_qa_check` span
+  read against brief intent with `+N more` locations' omitted spans inspected separately before
+  waiving or approving, and structured findings carry `owner` and `master`.

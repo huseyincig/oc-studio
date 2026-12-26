@@ -1,6 +1,6 @@
 ---
 name: oc-krita-vector-text
-description: Place editable SVG vector text and shapes in Krita 5.x through the oc-krita MCP server using doc_vector_text addShapesFromSvg on vector layers, font discovery and cmap glyph verification, German typography standards including uppercase Eszett and Komposita wrapping, Turkish and latin_ext diacritics, speech bubbles/callouts/ad overlays, and 9:16 social safe zones.
+description: Place editable SVG vector text and shapes in Krita 5/6 (native strokes 6.x opt-in) through the oc-krita MCP server using doc_vector_text addShapesFromSvg on vector layers, font discovery and cmap glyph verification, German typography standards including uppercase Eszett and Komposita wrapping, Turkish and latin_ext diacritics, speech bubbles/callouts/ad overlays, and 9:16 social safe zones.
 ---
 
 # Krita Vector & Text
@@ -15,10 +15,10 @@ type.
 **Language rule:** All instructions are in English. On-canvas copy is written in the client's target
 language and must match approved copy exactly; flag width or spelling problems rather than silently
 rewriting copy.
-**Craft sources:** Official Krita 5.x manual (`https://docs.krita.org`) — Working with Text, Basic
+**Craft sources:** Official Krita 5/6 (native strokes 6.x opt-in) manual (`https://docs.krita.org`) — Working with Text, Basic
 Concepts (vector layers), General Concepts/Colors.
 
-## The only clean editable text route in Krita 5.x
+## The only clean editable text route in Krita 5/6 (native strokes 6.x opt-in)
 
 Krita's text tool stores text as SVG shapes on a **vector layer**. Through MCP, the clean editable
 route is `doc_vector_text { op: "addShapesFromSvg" }` on `06-vector-text`, created with

@@ -1,7 +1,10 @@
 import type { DoctorExec, DoctorExecOptions, DoctorExecResult } from "./doctor-types.js";
 export declare const MAX_CAPTURE_CHARS = 4096;
 export declare const DEFAULT_TIMEOUT_MS = 15000;
-/** Environment keys whose values must never reach child tool processes. */
+/**
+ * Environment keys whose values must never reach child tool processes.
+ * `HEYGEN_API_BASE` is not a secret, but HyperFrames `media-use` treats it as consent to bill the host.
+ */
 export declare const SECRET_ENV_PATTERN: RegExp;
 export interface RunCaptureOptions extends DoctorExecOptions {
     platform?: NodeJS.Platform;
@@ -42,13 +45,11 @@ export declare function resolveWindowsSystemBinary(relativeParts: readonly strin
  * no untrusted string can escape the shim's argument list.
  */
 export declare function buildWindowsShimInvocation(file: string, args: readonly string[], env?: NodeJS.ProcessEnv): SpawnInvocation;
+type CommandLookupOptions = Pick<FindOnPathOptions, "platform" | "env" | "existsSync" | "extraDirs">;
 /** Synchronous PATH lookup used to turn extensionless commands into Windows shims. */
-export declare function resolveCommandOnPathSync(command: string, options?: {
-    platform?: NodeJS.Platform;
-    env?: NodeJS.ProcessEnv;
-    existsSync?: (path: string) => boolean;
-    extraDirs?: string[];
-}): string | undefined;
+export declare function resolveCommandOnPathSync(command: string, options?: CommandLookupOptions): string | undefined;
+/** Every PATH and `extraDirs` match in search order, for callers that must verify what they found. */
+export declare function commandMatches(command: string, options?: CommandLookupOptions): Generator<string, void>;
 export declare function expandWindowsEnv(value: string, env: NodeJS.ProcessEnv): string;
 /** Queries Windows HKCU/HKLM Path values so freshly installed tools appear without restarting OpenCode. */
 export declare function refreshWindowsPathDirs(exec: DoctorExec, env?: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<string[]>;
@@ -62,4 +63,5 @@ export declare function findOnPath(command: string, options?: FindOnPathOptions)
 export declare function runCapture(file: string, args: readonly string[], options?: RunCaptureOptions): Promise<DoctorExecResult>;
 /** Same safety contract as {@link runCapture}, also forwarding live output chunks to `onStream`. */
 export declare function runStream(file: string, args: readonly string[], options: RunCaptureOptions, onStream: StreamCallback): Promise<DoctorExecResult>;
+export {};
 //# sourceMappingURL=doctor-proc.d.ts.map

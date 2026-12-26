@@ -1,4 +1,4 @@
-/** Cross-platform Krita 5.x discovery, install guidance, and resource path resolution. */
+/** Cross-platform Krita 5/6 discovery, install guidance, and resource path resolution. */
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -320,7 +320,7 @@ async function probeKritaVersion(candidate, probe, options) {
     const raw = `${result.stdout ?? ""}\n${result.stderr ?? ""}`.trim(), parts = parseKritaVersion(raw);
     return parts ? { parts, raw } : null;
 }
-/** Detect a local Krita 5.x binary across Windows, macOS, and Linux. */
+/** Detect a local Krita 5/6 binary across Windows, macOS, and Linux. */
 export async function detectKrita(options = {}) {
     const platform = options.platform ?? process.platform, env = options.env ?? process.env;
     const fileExists = options.existsSync ?? options.fileExists ?? existsSync;
@@ -357,14 +357,15 @@ export function buildKritaInstallGuidance(platform = process.platform, foundLega
     const recommendedCommand = platform === "win32" ? "winget install --id KDE.Krita -e"
         : platform === "darwin" ? "brew install --cask krita" : "flatpak install flathub org.kde.krita";
     const alternativeCommands = platform === "win32"
-        ? ["choco install krita", "Download and run the official Krita 5.x installer from https://krita.org/en/download/"]
+        ? ["choco install krita", "Download and run the official Krita 5/6 installer from https://krita.org/en/download/"]
         : platform === "darwin"
-            ? ["Download the official Krita 5.x DMG from https://krita.org/en/download/"]
-            : ["sudo apt install -y krita", "sudo dnf install -y krita", "Download the official Krita 5.x AppImage from https://krita.org/en/download/"];
+            ? ["Download the official Krita 5/6 DMG from https://krita.org/en/download/"]
+            : ["sudo apt install -y krita", "sudo dnf install -y krita", "Download the official Krita 5/6 AppImage from https://krita.org/en/download/"];
+    const versions = "Krita 5/6 (Krita 5.x or 6.x; native paintLine strokes opt-in on 6.x)";
     const legacy = typeof foundLegacyVersion === "string" && foundLegacyVersion.trim() ? foundLegacyVersion.trim() : undefined;
     const nextStep = legacy
-        ? `A legacy Krita ${legacy} installation was detected, but Krita 5.x is required. Inform the user and offer to install Krita 5.x with "${recommendedCommand}" only after explicit user approval (never install silently), or share https://krita.org/en/download/. After installation, re-run krita_status { refresh: true }.`
-        : `Inform the user that Krita 5.x is not installed on this machine and offer to install it with "${recommendedCommand}" only after explicit user approval (never install silently), or share https://krita.org/en/download/. After installation, re-run krita_status { refresh: true }.`;
+        ? `A legacy Krita ${legacy} installation was detected, but ${versions} is required. Inform the user and offer to install it with "${recommendedCommand}" only after explicit user approval (never install silently), or share https://krita.org/en/download/. After installation, re-run krita_status { refresh: true }.`
+        : `Inform the user that ${versions} is not installed on this machine and offer to install it with "${recommendedCommand}" only after explicit user approval (never install silently), or share https://krita.org/en/download/. After installation, re-run krita_status { refresh: true }.`;
     return {
         required: true, requiresUserApproval: true, platform, recommendedCommand, alternativeCommands,
         downloadUrl: "https://krita.org/en/download/",

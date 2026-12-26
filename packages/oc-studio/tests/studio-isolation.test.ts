@@ -32,6 +32,20 @@ describe("studio allowlist", () => {
   });
 });
 
+describe("HyperFrames craft skills", () => {
+  it("are allowed under studio scope while foreign skills stay denied", async () => {
+    const workspaceDir = makeTempDir("oc-craft-");
+    const config = loadConfig({
+      workspaceDir, packageRoot: workspaceDir, userConfigDir: workspaceDir,
+      pluginOptions: { global: { skillScope: { mode: "studio" } } },
+    }).config;
+    const hook = createBeforeExecuteHook({ ctx: {}, config, effortState: {} });
+    const load = async (id: string) => hook({ tool: "skill", agent: "motion-designer", sessionID: "s", input: { id } });
+    for (const id of ["motion-doctrine", "seam-craft"]) await expect(load(id)).resolves.toBeUndefined();
+    for (const id of ["foreign", "motion-doctrine-pro", "seam"]) await expect(load(id)).rejects.toThrow(id);
+  });
+});
+
 describe("prependJsonArrayItems", () => {
   it.each(['{"a":[]}', '{"a":[1]}', '{\n  "a": [\n    // keep\n    1\n  ]\n}', '{"a":[ // only\n]}'])(
     "puts items first in %j", (text) => {

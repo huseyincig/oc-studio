@@ -55,9 +55,16 @@ use a radial `startAngle`). The limit is 400 clones per operation. Clones follow
   stay separate (different colours), overlap the lower shape slightly under the upper one.
 - Inspect joins with a region zoom at a high scale and again at 32px.
 
-## Filter preview caution
+## Filter rules
 
-**Unverified locally:** Inkscape 1.4 has been reported to preview `feDropShadow` incorrectly. If you
-author that primitive by hand, check the exported file in the target renderer as well. The
-`create_filter` kind `drop_shadow` builds the shadow from separate blur, offset, flood, composite
-and merge primitives instead. Logo masters should read correctly with no filter at all.
+**Ban on `feDropShadow` (Inkscape 1.4):** do not author the `feDropShadow` primitive — it is
+reported to preview and render incorrectly in Inkscape 1.4, so treat it as banned in masters
+authored here. Use `create_filter` with kind `drop_shadow` instead, which builds the classic
+chain `feGaussianBlur` + `feOffset` + `feFlood` + `feComposite` + `feMerge` from separate blur,
+offset, flood, composite, and merge primitives.
+
+Require `inkscape:auto-region="false"` on custom filter regions so the explicit region stands;
+`create_filter` sets this automatically for the filters it authors, and the document audit
+(the `audit` / `issues` fields returned by `doc_inspect`) checks it. Never leave an empty `filter=""` attribute on an
+element: remove it or point it at a real filter definition, because an empty reference silently
+drops the intended effect. Logo masters should read correctly with no filter at all.

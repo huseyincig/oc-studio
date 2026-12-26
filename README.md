@@ -34,7 +34,7 @@ It is built for 4 GB VRAM machines: free/local tools are first-class, no local L
 
 ## Installation
 
-**Prerequisites:** OpenCode V2 (`>=2.6.0 <3`; verified `v2.6.7`, peer `@opencode/plugin >=2.6.0 <3`) and **Node.js `>=20` on `PATH`** — a runtime prerequisite for the 4 bundled MCP servers, which `/oc-doctor` invokes via `node`. External applications (Inkscape, GIMP, Krita, …) are local installs the doctor can offer to set up.
+**Prerequisites:** OpenCode V2 (`>=2.6.0 <3`; verified `v2.6.7`, peer `@opencode/plugin >=2.6.0 <3`) and Node.js on `PATH` in three tiers, matching `upstream-manifest.json`: **Node `>=20`** for the OC-Studio plugin core and the 4 bundled MCP servers (`/oc-doctor` invokes them via `node`), **Node `>=22.19`** for HyperFrames, and **Node `>=24`** for MakeMyClip Editor. Install the highest tier for the features you use; core-only work runs at `>=20`. External applications (Inkscape, GIMP, Krita, and so on) are local installs the doctor can offer to set up.
 
 ### 1. Install from npm (recommended)
 

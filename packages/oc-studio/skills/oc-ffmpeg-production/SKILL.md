@@ -38,6 +38,14 @@ verification steps below when a platform-ready file is required. Numbered PNG se
 example from 2D frame animation) follow the same delivery path via
 `ffmpeg -framerate <fps> -i frame_%04d.png ...`.
 
+**NLE XML handoff limits (MakeMyClip):** an XML export is an editable handoff with known losses, not
+a lossless copy of the timeline. Speed, color, chroma key, reframe fill/zoom/position, rotation,
+wipe/slide/circle transitions, audio-only items, two-track media, and J/L splits are not preserved.
+DaVinci Resolve requires `xmeml`; FCPXML places captions mid-frame and can blacken title cards, and
+moving-zoom results exist only in the rendered `mp4`, never in XML. Verify any XML in the target
+editor before presenting it as the deliverable, and re-run captions after timeline cuts (see §4 for
+the matching loudness coordination).
+
 ## 2. Delivery profiles
 
 | Placement | Ratio | Resolution | Frame rate | Notes |
@@ -94,6 +102,13 @@ inside a composition.
 
 Where this method owns loudness, target **-14 LUFS integrated** and **-1 dBTP true peak**. Use
 two-pass `loudnorm` so the measurement-derived values avoid the dynamic mode's pumping artifacts.
+
+**MakeMyClip loudness coordination:** when MakeMyClip owns a timeline, its loudness is `mp4`-only:
+a two-pass EBU R128 pass to <= -1.5 dBTP true peak, with dynamic or skipped modes available. That
+pass normalizes the timeline mix; it does not level unequal source clips against each other, so
+balance stems and clips before handoff, and never add a second loudnorm pass afterward. Ownership
+stays single exactly as above: MakeMyClip for its timelines (rendered `mp4` only, matching the XML
+limits in §1), otherwise this method.
 
 Pass 1 — measure:
 
@@ -275,3 +290,6 @@ visible in a new session; re-run `ffmpeg -version` and `ffprobe -version` to con
 - Extracted frames visually inspected for glyphs, safe zones, and clean start/end frames.
 - `blackdetect`/`freezedetect` used for black or frozen stretches (no Auto-Editor needed), and
   MakeMyClip reuses this system FFmpeg via `MAKEMYCLIP_FFMPEG_PATH`.
+- NLE XML losses (§1 list, `xmeml` for DaVinci Resolve) verified in the target editor, and
+  MakeMyClip `mp4`-only loudness (two-pass EBU R128, <= -1.5 dBTP) coordinated as the single
+  loudness owner with no second pass.

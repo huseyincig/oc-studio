@@ -278,7 +278,7 @@ function paramStr(params: Record<string, number | string | boolean> | undefined,
 }
 /** Create a `<filter>` definition with realistic primitives for polish recipes. */
 export function createFilter(opts: FilterNodeOptions): SvgNode {
-  const p = opts.params, filter = createElement("filter", { id: opts.id ?? "filter", x: "-25%", y: "-25%", width: "150%", height: "150%", "color-interpolation-filters": "sRGB" });
+  const p = opts.params, filter = createElement("filter", { id: opts.id ?? "filter", x: "-25%", y: "-25%", width: "150%", height: "150%", "color-interpolation-filters": "sRGB", "inkscape:auto-region": "false" });
   const add = (name: string, attrs: Record<string, string | number | boolean | null | undefined>): SvgNode => addChild(filter, createElement(name, attrs));
   const merge = (...inputs: string[]): void => { const node = add("feMerge", {}); for (const input of inputs) addChild(node, createElement("feMergeNode", { in: input })); };
   const num = (keys: string[], fallback: number): string => fmtNum(paramNum(p, keys, fallback));

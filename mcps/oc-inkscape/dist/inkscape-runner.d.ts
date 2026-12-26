@@ -49,6 +49,8 @@ export interface PathOpResult {
     stderr: string;
     changed: boolean;
     verified: boolean;
+    geometryChanged: boolean;
+    warning?: string;
 }
 export interface ExportSpec extends InkscapeRunOptions {
     format?: ExportFormat;

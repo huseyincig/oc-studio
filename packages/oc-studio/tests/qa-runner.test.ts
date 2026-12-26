@@ -108,6 +108,44 @@ describe("findings and status", () => {
     for (const finding of result.findings) expect(finding).toMatchObject({ source: "oc_qa_check", asset: "a.mp4" });
   });
 
+  const spans = async (lines: string[]) => {
+    const result = await runQaCheck({ files: [put("a.mp4")] }, { workspaceRoot: root, ...fake({}, { stderr: lines.join("\n") }) });
+    expect(result.status).toBe("pass");
+    return result.findings.map((f) => [f.code, f.location]);
+  };
+
+  it("reports paired start, end and duration spans", async () => {
+    expect(await spans([
+      "[blackdetect @ 0x1] black_start:0 black_end:1.2 black_duration:1.2",
+      "[blackdetect @ 0x1] black_start:8 black_end:10 black_duration:2",
+      "[freezedetect @ 0x2] lavfi.freezedetect.freeze_start: 3.5",
+      "[freezedetect @ 0x2] lavfi.freezedetect.freeze_duration: 2.5",
+      "[freezedetect @ 0x2] lavfi.freezedetect.freeze_end: 6",
+      "[silencedetect @ 0x3] silence_start: -0.01",
+      "[silencedetect @ 0x3] silence_end: 4.5 | silence_duration: 4.51",
+      "    title           : silence_end: 99 | silence_duration: 99",
+    ])).toEqual([
+      ["black", "0.00s-1.20s (1.20s), 8.00s-10.00s (2.00s)"],
+      ["freeze", "3.50s-6.00s (2.50s)"],
+      ["silence", "0.00s-4.50s (4.51s)"],
+    ]);
+  });
+
+  it("falls back to the start alone and lists at most five spans", async () => {
+    expect(await spans([
+      "[freezedetect @ 0x2] lavfi.freezedetect.freeze_start: 7",
+      ...[0, 1, 2, 3, 4, 5].map((at) => `[silencedetect @ 0x3] silence_start: ${at}`),
+    ])).toEqual([
+      ["freeze", "7.00s"],
+      ["silence", "0.00s, 1.00s, 2.00s, 3.00s, 4.00s, +1 more"],
+    ]);
+  });
+
+  it("says how many spans the location omits", async () => {
+    const lines = [0, 1, 2, 3, 4, 5, 6].map((at) => `[blackdetect @ 0x1] black_start:${at} black_end:${at}.5 black_duration:0.5`);
+    expect(await spans(lines)).toEqual([["black", expect.stringMatching(/^0\.00s-0\.50s \(0\.50s\), .*4\.50s \(0\.50s\), \+2 more$/)]]);
+  });
+
   it("turns expect mismatches and missing streams into blockers", async () => {
     const result = await runQaCheck(
       { files: [put("a.mp4")], expect: { width: 1080, height: 1920, minDurationSec: 20, maxDurationSec: 5, audio: true } },

@@ -105,10 +105,14 @@ Follow the Basic Color Curves and Tone Mapping with Exposure tutorials:
 
 ## Copy-layer retouch discipline
 
-- **`duplicate_layer` before every retouch pass** (healing, clone, blemish cleanup, edge
-  de-fringing); give the copy a descriptive name and keep the untouched source plate hidden below.
+- **`duplicate_layer` before every retouch pass** (local tonal grading and edge de-fringing on the
+  copy only); give the copy a descriptive name and keep the untouched source plate hidden below.
+  Brush-based spot retouch is outside the `oc-gimp` MCP operations: do that work interactively in
+  Krita or in the desktop GIMP GUI (`doc_open_in_gimp`), then bring the result back as a new plate
+  copy for grading and export here.
 - Use `doc_selection_ops` (`select_rect`, `select_ellipse`, `feather`) to isolate a local work area
-  and `doc_mask_ops` to blend the retouch copy into the original non-destructively.
+  and `doc_mask_ops` plus `doc_color_grade` on the duplicate to blend the graded copy into the
+  original non-destructively under a mask.
 - Toggle layer visibility and use `doc_history` snapshots for before/after review; restore a
   snapshot if the retouch introduces obvious repeats, smears, or texture loss.
 - Never retouch on the flattened export, and never bake retouch into `01-background` until final
@@ -170,6 +174,19 @@ GIMP 3.x attaches **non-destructive `DrawableFilter`s** to layers. Manage them t
   downstream consumer cannot read GIMP 3.x NDE filters.
 - Verify after each `add_filter` with `doc_render_preview`; a filter that produces halos, banding,
   or unexpected color shifts should be removed rather than compensated with more filters.
+
+**Exact `add_filter` allowlist (26 operations):** `doc_filter_ops { op: "add_filter" }` accepts only
+these operation names, read from the allowlist in `mcps/oc-gimp/src/tools-edit.ts`. Any other
+`gegl:` or `gimp:` name is rejected — never guess an unsupported GEGL operation; pick the closest
+allowlisted operation, or use `doc_color_grade` for tonal work instead.
+
+- `gegl:` operations (20): `gegl:gaussian-blur`, `gegl:unsharp-mask`, `gegl:dropshadow`,
+  `gegl:vignette`, `gegl:noise-reduction`, `gegl:high-pass`, `gegl:bloom`, `gegl:emboss`,
+  `gegl:lens-blur`, `gegl:color-to-alpha`, `gegl:median-blur`, `gegl:motion-blur-linear`,
+  `gegl:pixelize`, `gegl:oilify`, `gegl:ripple`, `gegl:exposure`, `gegl:levels`,
+  `gegl:color-temperature`, `gegl:stretch-contrast`, `gegl:invert-gamma`.
+- `gimp:` operations (6): `gimp:levels`, `gimp:curves`, `gimp:brightness-contrast`,
+  `gimp:hue-saturation`, `gimp:color-balance`, `gimp:desaturate`.
 
 ## Supporting transform, gradient, and selection ops
 

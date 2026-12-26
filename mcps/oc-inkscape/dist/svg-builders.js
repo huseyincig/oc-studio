@@ -304,7 +304,7 @@ function paramStr(params, keys, fallback) {
 }
 /** Create a `<filter>` definition with realistic primitives for polish recipes. */
 export function createFilter(opts) {
-    const p = opts.params, filter = createElement("filter", { id: opts.id ?? "filter", x: "-25%", y: "-25%", width: "150%", height: "150%", "color-interpolation-filters": "sRGB" });
+    const p = opts.params, filter = createElement("filter", { id: opts.id ?? "filter", x: "-25%", y: "-25%", width: "150%", height: "150%", "color-interpolation-filters": "sRGB", "inkscape:auto-region": "false" });
     const add = (name, attrs) => addChild(filter, createElement(name, attrs));
     const merge = (...inputs) => { const node = add("feMerge", {}); for (const input of inputs)
         addChild(node, createElement("feMergeNode", { in: input })); };

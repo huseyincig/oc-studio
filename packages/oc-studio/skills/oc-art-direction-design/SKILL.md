@@ -53,6 +53,15 @@ Write these down as brief rules so every asset in the set can be checked against
 at least 3× body size; 1.618 as a useful split or scale ratio; WCAG contrast `>= 4.5:1` for body text
 and `>= 3:1` for large text and UI elements.
 
+**Poster / art-mode philosophy and refinement pass:** For a poster or art-mode piece, name the visual
+philosophy in one sentence before layout and design to it — for example, typography treated as
+integral to the visual space rather than pasted on top, with zero unintended overlaps and no
+off-page or off-safe-margin clipping. After the first layout, run a second-pass "refine without
+adding" check: tighten hierarchy, spacing, alignment, and contrast, and remove or simplify before
+adding anything new. Refinement freedom never overrides commercial copy-lock: client ads keep
+supplied copy exact (flag spelling, length, or placement problems instead of silently rewriting
+approved text); only layout and polish change in the refinement pass.
+
 **Craft references (load on demand):**
 
 - [`references/static-design-recipes.md`](references/static-design-recipes.md): ad and social sizes,

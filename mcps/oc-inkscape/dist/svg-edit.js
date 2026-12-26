@@ -153,6 +153,7 @@ const HANDLERS = {
     },
     create_filter: (root, op, stage) => {
         const id = ensureUniqueId(root, op.id, "filter"), { op: _k, targetId, applyTo, ...rest } = op;
+        root.attrs["xmlns:inkscape"] ??= "http://www.inkscape.org/namespaces/inkscape";
         insertChild(ensureDefs(root), createFilter({ ...rest, id }));
         stage.created.push(id);
         targetId && (applyFilterToNode(mustFind(root, targetId, op.op), id, applyTo ?? "both"), stage.modified.push(targetId));

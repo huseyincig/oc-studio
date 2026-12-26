@@ -43,7 +43,7 @@ export interface OcKritaRuntime {
   exportCli?(binary: KritaBinary, inputPath: string, outputPath: string, options?: KritaCliExportOptions): Promise<KritaCliExportResult>;
 }
 
-export const BRIDGE_SETUP_HINT = "Krita 5.x is installed but the bundled oc_krita_bridge PyKrita plugin is not installed. Ask the user for explicit approval before calling krita_bridge_setup { action: \"install\", confirmInstall: true }; never install silently. After installation, restart any already-running Krita instance and re-run krita_status { refresh: true }. Once the bridge is installed and enabled in kritarc, oc-krita silently auto-launches Krita in the background on demand; do not ask the user to start Krita manually.";
+export const BRIDGE_SETUP_HINT = "Krita 5/6 is installed but the bundled oc_krita_bridge PyKrita plugin is not installed. Ask the user for explicit approval before calling krita_bridge_setup { action: \"install\", confirmInstall: true }; never install silently. After installation, restart any already-running Krita instance and re-run krita_status { refresh: true }. Once the bridge is installed and enabled in kritarc, oc-krita silently auto-launches Krita in the background on demand; do not ask the user to start Krita manually.";
 export const GLYPH_SET_NAMES: NamedGlyphSet[] = ["german", "turkish", "latin_ext"];
 const defaultBridgeCache = new WeakMap<OcKritaRuntime, OcKritaBridgeClient>();
 
@@ -107,7 +107,7 @@ export function findInstalledFont(fonts: FontFaceRecord[], family: string): Font
 }
 
 export function bridgeNotRunningMessage(status: KritaBridgeStatus | null): string {
-  return `Krita live bridge is not running. Live editing, painting, vector text, filters, animation and bridge previews require Krita 5.x with the bundled oc_krita_bridge PyKrita plugin. Run krita_status for binary/bridge state. If Krita is installed but bridge.installed is false, ask the user for explicit approval before calling krita_bridge_setup { action: "install", confirmInstall: true }, then restart any already-running Krita instance and re-run krita_status { refresh: true }. When the bridge is installed and enabled in kritarc, oc-krita silently auto-launches Krita in the background on demand for live tools; do not ask the user to start Krita manually.${status?.error ? ` Bridge status: ${status.error}` : ""}`;
+  return `Krita live bridge is not running. Live editing, painting, vector text, filters, animation and bridge previews require Krita 5/6 with the bundled oc_krita_bridge PyKrita plugin. Run krita_status for binary/bridge state. If Krita is installed but bridge.installed is false, ask the user for explicit approval before calling krita_bridge_setup { action: "install", confirmInstall: true }, then restart any already-running Krita instance and re-run krita_status { refresh: true }. When the bridge is installed and enabled in kritarc, oc-krita silently auto-launches Krita in the background on demand for live tools; do not ask the user to start Krita manually.${status?.error ? ` Bridge status: ${status.error}` : ""}`;
 }
 
 /** Return the injected bridge client or a default loopback client bound to resource paths. */
@@ -274,12 +274,12 @@ export async function syncLiveDocumentToWorkingCopy(runtime: OcKritaRuntime, cli
   throw new Error(`Krita bridge operation "doc_save" failed${response?.code ? ` [${response.code}]` : ""}: ${response?.error ?? "unknown bridge error"}`);
 }
 
-/** Resolve a supported Krita 5.x binary or fail with actionable krita_status/install guidance. */
+/** Resolve a supported Krita 5/6 binary or fail with actionable krita_status/install guidance. */
 export async function requireKritaBinary(runtime: OcKritaRuntime): Promise<KritaBinary> {
   const info = await runtime.resolveBinary();
   if (info && info.supported) return info;
   const guidance = buildKritaInstallGuidance(info?.platform ?? process.platform, info?.version);
-  throw new Error(`Krita 5.x binary is missing or unsupported. Run krita_status for platform install guidance and ask the user for explicit approval before installing Krita 5.x (never install silently). ${String(guidance.nextStep ?? "")}`.trim());
+  throw new Error(`Krita 5/6 binary is missing or unsupported. Run krita_status for platform install guidance and ask the user for explicit approval before installing Krita (never install silently). ${String(guidance.nextStep ?? "")}`.trim());
 }
 
 export function auditDocumentFonts(runtime: OcKritaRuntime, data: JsonObject, glyphSet: NamedGlyphSet | undefined, refresh = false): { fontChecks: Record<string, unknown>[]; warnings: Record<string, unknown>[] } {

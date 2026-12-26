@@ -1,11 +1,12 @@
 import { statSync as fsStatSync, existsSync as fsExistsSync } from "node:fs";
-import { dirname, relative, resolve as resolveNativePath } from "node:path";
-import { scrubSecretEnv } from "./doctor/doctor-proc.js";
+import { homedir } from "node:os";
+import { dirname, resolve as resolveNativePath } from "node:path";
+import { commandMatches, scrubSecretEnv } from "./doctor/doctor-proc.js";
 import {
   createCompositionLocator, HYPERFRAMES_NO_COMPOSITION_DETAIL, isDirWithin, isSessionDirInScope,
   pickHyperframesSession, targetKeyMatch,
 } from "./hyperframes-locator.js";
-import { resolveWorkspacePath } from "./path-containment.js";
+import { canonicalizeWithExistingParents, isCanonicalPathInside, resolveWorkspacePath } from "./path-containment.js";
 import {
   binaryExtraDirs, clipChildAlive as isAlive, defaultExec, defaultFind, defaultSpawn,
   terminateChild, waitForClipUrl, withClipNoOpenEnv,
@@ -179,17 +180,30 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
     extraDirs: binaryExtraDirs(platform),
     platform,
   };
-  /** A PATH hit under the workspace's node_modules is client code, not an installed CLI. */
-  const isWorkspaceModule = (workspace: string, file: string): boolean => {
+  /** Canonical comparison form; Windows and macOS filesystems ignore case. */
+  const canonicalPath = (path: string): string => {
+    const canonical = canonicalizeWithExistingParents(path) ?? resolveNativePath(path);
+    return platform === "win32" || platform === "darwin" ? canonical.toLowerCase() : canonical;
+  };
+  /**
+   * Anything located in, or linking into, the workspace is client content, not an installed CLI.
+   * A workspace holding `$HOME` still trusts the known user-global install dirs.
+   */
+  const isWorkspaceBinary = (workspace: string, file: string): boolean => {
+    // A Windows-rooted path on a POSIX filesystem cannot name anything in the workspace.
+    if (process.platform !== "win32" && /^[A-Za-z]:[\\/]/.test(file)) return false;
+    const root = canonicalPath(workspace);
+    const within = (path: string): boolean => isCanonicalPathInside(root, path);
     const resolved = resolveNativePath(workspace, file);
-    return isDirWithin(resolved, resolveNativePath(workspace)) &&
-      relative(resolveNativePath(workspace), resolved).split(/[\\/]/).includes("node_modules");
+    const parent = canonicalPath(dirname(resolved));
+    if (within(canonicalPath(homedir())) && findOptions.extraDirs!.some((dir) => canonicalPath(dir) === parent)) return false;
+    return isDirWithin(resolved, resolveNativePath(workspace)) || within(parent) || within(canonicalPath(resolved));
   };
   /** Configured, managed or PATH-installed CLI only; never one from the client workspace. */
   const detectHyperframes = async (workspace: string): Promise<{ file: string; prefix: string[] } | undefined> => {
     if (nonEmpty(options.hyperframesBinary)) return { file: options.hyperframesBinary!.trim(), prefix: [] };
     const direct = await Promise.resolve().then(() => find("hyperframes", findOptions)).catch(() => undefined);
-    return direct && !isWorkspaceModule(workspace, direct) ? { file: direct, prefix: [] } : undefined;
+    return direct && !isWorkspaceBinary(workspace, direct) ? { file: direct, prefix: [] } : undefined;
   };
   const unavailableHyperframes = (): ToolSurfaceInfo =>
     hyperframesSurface("unavailable", { detail: "HyperFrames CLI is not installed." });
@@ -205,32 +219,33 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
           detail: HYPERFRAMES_NO_COMPOSITION_DETAIL,
         });
   };
+  /** A configured `clipBinary`, else a PATH `clip` verified as MakeMyClip. */
   const detectClip = async (workspace: string): Promise<{ file: string; prefix: string[] } | undefined> => {
     if (nonEmpty(options.clipBinary)) {
       const file = options.clipBinary!.trim();
+      // An explicit override skips the identity probe, but never selects the Windows system tool.
       if (platform === "win32" && /[\\/]clip\.exe$/i.test(file)) return undefined;
       return { file, prefix: [] };
     }
-    if (platform === "win32") {
-      const candidatePaths: string[] = [];
-      const findCandidate = async (command: string): Promise<string | undefined> =>
-        Promise.resolve().then(() => find(command, findOptions)).catch(() => undefined);
-      const cmd = await findCandidate("clip.cmd");
-      if (cmd) candidatePaths.push(cmd);
-      const plain = await findCandidate("clip");
-      if (plain && !candidatePaths.some((entry) => entry.toLowerCase() === plain.toLowerCase())) {
-        candidatePaths.push(plain);
-      }
-      for (const file of candidatePaths) {
-        if (/[\\/]clip\.exe$/i.test(file)) continue;
-        const help = await runExec({ file, prefix: [] }, ["--help"], workspace, commandTimeoutMs);
-        const raw = `${help.stdout ?? ""}\n${help.stderr ?? ""}\n${help.error ?? ""}`;
-        if (/makemyclip/i.test(raw)) return { file, prefix: [] };
-      }
-      return undefined;
+    // `clip` is a generic name on every OS, so a PATH hit must identify itself as MakeMyClip.
+    // Windows probes the npm shim first and never executes the system clip.exe.
+    const commands = platform === "win32" ? ["clip.cmd", "clip"] : ["clip"];
+    const candidates = new Map<string, string>();
+    for (const command of commands) {
+      // An injected resolver owns lookup; otherwise every match is tried, not only the first.
+      const matches = options.findOnPath
+        ? [await Promise.resolve().then(() => find(command, findOptions)).catch(() => undefined)]
+        : commandMatches(command, findOptions);
+      for (const file of matches) if (file) candidates.set(platform === "win32" ? file.toLowerCase() : file, file);
     }
-    const found = await Promise.resolve().then(() => find("clip", findOptions)).catch(() => undefined);
-    return found ? { file: found, prefix: [] } : undefined;
+    for (const file of candidates.values()) {
+      // The probe executes the candidate, so client code in the workspace is never eligible.
+      if (isWorkspaceBinary(workspace, file) || (platform === "win32" && /[\\/]clip\.exe$/i.test(file))) continue;
+      const help = await runExec({ file, prefix: [] }, ["--help"], workspace, commandTimeoutMs);
+      const raw = `${help.stdout ?? ""}\n${help.stderr ?? ""}\n${help.error ?? ""}`;
+      if (/makemyclip/i.test(raw)) return { file, prefix: [] };
+    }
+    return undefined;
   };
   const mergeSnapshot = (workspace: string, surface: ToolSurfaceInfo): void => {
     snapshotGen += 1;
@@ -363,7 +378,8 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
     return surfaces;
   };
 
-  const launch = async (first: unknown, second?: unknown, third?: unknown): Promise<LaunchToolSurfaceOutput> => {
+  /** `launch` and `stop` accept `(options)` or `(sessionID, toolId, options | project)`. */
+  const normalizeToolCall = (first: unknown, second?: unknown, third?: unknown) => {
     const call = isRecord(first)
       ? normalizeCall(first, second)
       : normalizeCall(first, {
@@ -371,9 +387,20 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
           ...(isRecord(third) ? third : typeof third === "string" ? { project: third } : {}),
         });
     const toolId = nonEmpty(call.toolId);
-    if (toolId !== "hyperframes" && toolId !== "makemyclip") {
-      return { ok: false, error: `Unsupported tool surface: ${toolId ?? "(empty)"}.` };
-    }
+    const supported = toolId === "hyperframes" || toolId === "makemyclip";
+    return { call, toolId, unsupported: supported ? undefined : `Unsupported tool surface: ${toolId ?? "(empty)"}.` };
+  };
+  const publishPreview = (workspace: string, url: string, projectDir: string, sessionID = ""): LaunchToolSurfaceOutput => {
+    const surface = hyperframesSurface("running", { url, projectDir });
+    hyperframesProbeAt.set(workspaceKey(workspace), Date.now());
+    mergeSnapshot(workspace, surface);
+    notify({ sessionID, toolId: "hyperframes", status: "running", url });
+    return { ok: true, surface };
+  };
+
+  const launch = async (first: unknown, second?: unknown, third?: unknown): Promise<LaunchToolSurfaceOutput> => {
+    const { call, toolId, unsupported } = normalizeToolCall(first, second, third);
+    if (unsupported) return { ok: false, error: unsupported };
     const workspace = resolveWorkspace(call.workspaceDir);
     const target = resolveTargetDir(workspace, call);
     if (!target.dir) return { ok: false, error: target.error ?? "Invalid project directory." };
@@ -395,14 +422,7 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
         if (launching.cancelled || disposed) return cancelled;
         const existing = resultOk(listed) ? pickHyperframesSession(parsePreviewItems(listed.stdout ?? ""), targetDir) : undefined;
         if (!existing?.url) return undefined;
-        const surface = hyperframesSurface("running", {
-          url: existing.url,
-          projectDir: existing.dir ?? targetDir,
-        });
-        hyperframesProbeAt.set(workspaceKey(workspace), Date.now());
-        mergeSnapshot(workspace, surface);
-        notify({ sessionID: call.sessionID ?? "", toolId: "hyperframes", status: "running", url: existing.url });
-        return { ok: true, surface };
+        return publishPreview(workspace, existing.url, existing.dir ?? targetDir, call.sessionID);
       };
       const launchDir = call.path ? targetDir : compositions.find(targetDir);
       if (!launchDir) return (await adoptRunningPreview()) ?? { ok: false, error: HYPERFRAMES_NO_COMPOSITION_DETAIL };
@@ -415,13 +435,7 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
       }
       if (launching.cancelled || disposed) return cancelled;
       const parsed = resultOk(run) ? selectedUrlFromOutput(run.stdout ?? "", run.stderr ?? "") : { error: resultError(run) };
-      if (parsed.url) {
-        const surface = hyperframesSurface("running", { url: parsed.url, projectDir: launchDir });
-        hyperframesProbeAt.set(workspaceKey(workspace), Date.now());
-        mergeSnapshot(workspace, surface);
-        notify({ sessionID: call.sessionID ?? "", toolId: "hyperframes", status: "running", url: parsed.url });
-        return { ok: true, surface };
-      }
+      if (parsed.url) return publishPreview(workspace, parsed.url, launchDir, call.sessionID);
       // If starting on targetDir failed (e.g. "No composition found" at workspace root),
       // adopt an already-running HyperFrames preview server if one is active.
       if (!call.path) {
@@ -440,16 +454,8 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
   };
 
   const stop = async (first: unknown, second?: unknown, third?: unknown): Promise<StopToolSurfaceOutput> => {
-    const call = isRecord(first)
-      ? normalizeCall(first, second)
-      : normalizeCall(first, {
-          ...(typeof second === "string" ? { toolId: second } : {}),
-          ...(isRecord(third) ? third : typeof third === "string" ? { project: third } : {}),
-        });
-    const toolId = nonEmpty(call.toolId);
-    if (toolId !== "hyperframes" && toolId !== "makemyclip") {
-      return { ok: false, stopped: false, error: `Unsupported tool surface: ${toolId ?? "(empty)"}.` };
-    }
+    const { call, toolId, unsupported } = normalizeToolCall(first, second, third);
+    if (unsupported) return { ok: false, stopped: false, error: unsupported };
     const workspace = resolveWorkspace(call.workspaceDir);
     const target = resolveTargetDir(workspace, call);
     if (!target.dir) return { ok: false, stopped: false, error: target.error ?? "Invalid project directory." };
@@ -519,14 +525,10 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
     }
     if (!isRecord(value)) return String(value);
     const keys = ["label", "name", "title", "text", "selector", "id", "project", "composition", "file", "path", "width", "height", "fps", "duration"];
-    const parts: string[] = [];
-    for (const key of keys) {
-      const entry = value[key];
-      if (typeof entry === "string" || typeof entry === "number" || typeof entry === "boolean") {
-        parts.push(`${key}=${String(entry).slice(0, 40)}`);
-      }
-      if (parts.length >= 4) break;
-    }
+    const parts = keys
+      .filter((key) => ["string", "number", "boolean"].includes(typeof value[key]))
+      .slice(0, 4)
+      .map((key) => `${key}=${String(value[key]).slice(0, 40)}`);
     if (parts.length > 0) return parts.join(", ");
     const keysList = Object.keys(value);
     return keysList.length > 0 ? `keys: ${keysList.slice(0, 6).join(", ")}` : "object";
@@ -623,9 +625,7 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
     };
     const resolveClip = async (): Promise<ToolSurfaceInfo> => {
       const live = liveClipFor(targetDir);
-      if (live) {
-        return makemyclipSurface("running", { url: live.url, projectDir: live.targetDir });
-      }
+      if (live) return makemyclipSurface("running", { url: live.url, projectDir: live.targetDir });
       const existing = cached.get("makemyclip");
       if (
         existing && existing.status !== "running" &&

@@ -33,7 +33,7 @@ export declare const CAPABILITIES_WITHOUT_KRITA: string[];
 export declare const CAPABILITIES_REQUIRING_KRITA: string[];
 /** Parse Krita `--version` output (for example `krita 5.2.6`). */
 export declare function parseKritaVersion(output: string): KritaVersionParts | null;
-/** Detect a local Krita 5.x binary across Windows, macOS, and Linux. */
+/** Detect a local Krita 5/6 binary across Windows, macOS, and Linux. */
 export declare function detectKrita(options?: DetectKritaOptions): Promise<KritaBinary | null>;
 /** Build install guidance payload while preserving explicit-approval requirements. */
 export declare function buildKritaInstallGuidance(platform?: NodeJS.Platform, foundLegacyVersion?: string): JsonObject;

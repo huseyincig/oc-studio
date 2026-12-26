@@ -76,6 +76,8 @@ Submitters, models, lenses, and raw transcripts are withheld.
 - Leading concept: <Concept X> — <mechanism in one sentence>
 - Concrete assumption that would break it: <what, if wrong, disproves the lead>
 - Simplest strong alternative: <Concept Y> — <mechanism in one sentence>
+- Trade-off: <what the lead gains and what it gives up versus that alternative; where the dissent sits>
+- Settling evidence: <the specific observation, test, source, or brief fact that would resolve the disagreement>
 - Strengths: <per surviving concept>
 - Weaknesses: <exact gate failures; cliché, clarity, fit, feasibility gaps>
 - Upgrade idea / synthesis: <concrete strengthening move or blend of two strong elements>
@@ -129,12 +131,15 @@ Echo collapse: <n> same-family echoes collapsed into <m> roots (<pct>% echo).
 Source: `concepts.md` -> <Concept label> | Format: <static / carousel / short-form video / intro / series>
 
 ## Beat-by-beat short-form video (when video is the chosen format)
-| Beat | Time | Range | Visual/Motion | Copy/Voiceover | Captions/Safe-Zones | Sound Design | Local Tool Route | Source master | Derivative |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Opening beat (format-appropriate) | <format timing> | <start-end s> | <hook frame> | <spoken hook + short on-screen hook> | <9:16 safe zone> | <music hit / SFX> | <tool> | <`sources/` path> | <export path> |
-| Development | <timing> | <start-end s> | <visual reset> | <one idea per beat> | <short captions/beat> | <ducked bed> | <tool> | <master> | <export> |
-| Proof | <timing> | <start-end s> | <concrete detail> | <claim + evidence> | <UTF-8, readable at phone size> | <beat-locked SFX> | <tool> | <master> | <export> |
-| Close / CTA | <timing> | <start-end s> | <held CTA frame> | <call to action> | <clear of UI bands> | <resolve> | <tool> | <master> | <export> |
+| Beat | Time | Range | Spoken | On-screen | Action / Demo | Captions/Safe-Zones | Sound Design | Local Tool Route | Source master | Derivative |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Opening beat (format-appropriate) | <format timing> | <start-end s> | <spoken hook> | <short on-screen hook, distinct from spoken> | <hook frame> | <9:16 safe zone> | <music hit / SFX> | <tool> | <`sources/` path> | <export path> |
+| Development | <timing> | <start-end s> | <one spoken idea> | <on-screen keyword or none> | <visual reset> | <short captions/beat> | <ducked bed> | <tool> | <master> | <export> |
+| Proof | <timing> | <start-end s> | <spoken claim> | <proof detail on screen> | <concrete detail shown> | <UTF-8, readable at phone size> | <beat-locked SFX> | <tool> | <master> | <export> |
+| Close / CTA | <timing> | <start-end s> | <spoken call to action> | <held CTA wording> | <held closing frame> | <clear of UI bands> | <resolve> | <tool> | <master> | <export> |
+
+Spoken word budget / real TTS check: count spoken words per beat, measure real TTS duration against
+Range before locking timings, and keep spoken VO and on-screen display copy as separate non-competing tracks.
 
 ## Static / carousel / intro variant (when selected)
 | Slide / frame | Range | Visual/Motion | Copy | Captions/Safe-Zones | Local Tool Route | Source master | Derivative |

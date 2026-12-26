@@ -100,7 +100,14 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    - Improvement: weak hierarchy, inconsistent spacing, or mismatched tone.
    - Note: optional polish with no delivery risk.
 7. Return a concise review with the asset name, exact location of the issue, why it matters, and a
-   concrete suggested fix. Confirm what passed as well as what needs revision.
+   concrete suggested fix. Confirm what passed as well as what needs revision. State `Visual check:
+   NOT_RUN (model lacks image input)` when no image input is available and `Listening check:
+   NOT_RUN (not human-listened)` when nobody listened; an ASR transcript match never verifies accent
+   or prosody. Read every `oc_qa_check` span against brief intent: intentional holds, fades, and
+   silences are waived timecodes, unintended blanks, freezes, and silences are blockers; when a
+   `location` ends with `+N more`, inspect the omitted spans separately before waiving or
+   approving. Route each
+   defect by `owner` and `master`, fixing the originating master, never the export.
 8. Close the loop: after the responsible specialist fixes the findings, re-inspect the updated
    deliverable to confirm every reported finding is resolved, then scan for regressions introduced by
    the fix (shifted safe zones, new type overflow, changed contrast). Record the final status clearly:

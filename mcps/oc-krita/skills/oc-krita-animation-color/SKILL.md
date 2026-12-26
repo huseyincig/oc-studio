@@ -1,6 +1,6 @@
 ---
 name: oc-krita-animation-color
-description: Build 2D frame-by-frame animation in Krita 5.x through the oc-krita MCP server (12 fps starter timeline, key poses to breakdowns to inbetweens to holds, transparent onion-skin layers, RAM discipline, numbered PNG sequence handoff to FFmpeg/HyperFrames) and manage color spaces with explicit RGB/CMYK model, U8/U16/F16 depth and ICC profile, manual soft-proofing and gamut checks, and web sRGB vs 300 DPI print export profiles.
+description: Build 2D frame-by-frame animation in Krita 5/6 (native strokes 6.x opt-in) through the oc-krita MCP server (12 fps starter timeline, key poses to breakdowns to inbetweens to holds, transparent onion-skin layers, RAM discipline, numbered PNG sequence handoff to FFmpeg/HyperFrames) and manage color spaces with explicit RGB/CMYK model, U8/U16/F16 depth and ICC profile, manual soft-proofing and gamut checks, and web sRGB vs 300 DPI print export profiles.
 ---
 
 # Krita Animation & Color Management
@@ -15,7 +15,7 @@ and offline preview), and missing-app/bridge setup. Load
 
 **Naming convention:** Tool names are bare MCP names; OpenCode prefixes them with `oc-krita_`.
 **Language rule:** Prose is in English; on-canvas copy stays in the client's target language.
-**Craft sources:** Official Krita 5.x manual (`https://docs.krita.org`) — Animation and General
+**Craft sources:** Official Krita 5/6 (native strokes 6.x opt-in) manual (`https://docs.krita.org`) — Animation and General
 Concepts/Colors (color models, color depth, profiles, Soft Proofing).
 
 ## Part A — 2D frame-by-frame animation

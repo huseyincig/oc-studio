@@ -34,7 +34,7 @@ OC-Studio, tek bir npm paketi (`oc-studio`) olarak sunulan yerli bir OpenCode V2
 
 ## Kurulum
 
-**Ön koşullar:** OpenCode V2 (`>=2.6.0 <3`; doğrulanan `v2.6.7`, eş bağımlılık `@opencode/plugin >=2.6.0 <3`) ve **PATH üzerinde Node.js `>=20`** — `/oc-doctor` dört paketlenmiş MCP sunucusunu `node` ile çalıştırdığı için bu bir çalışma zamanı ön koşuludur. Harici uygulamalar (Inkscape, GIMP, Krita vb.) doctor'ın kurmayı önerebileceği yerel kurulumlardır.
+**Ön koşullar:** OpenCode V2 (`>=2.6.0 <3`; doğrulanan `v2.6.7`, eş bağımlılık `@opencode/plugin >=2.6.0 <3`) ve PATH üzerinde üç katmanlı Node.js (`upstream-manifest.json` ile uyumlu): OC-Studio eklenti çekirdeği ve dört paketlenmiş MCP sunucusu için **Node `>=20`** (`/oc-doctor` bunları `node` ile çalıştırır), HyperFrames için **Node `>=22.19`** ve MakeMyClip Editor için **Node `>=24`**. Kullandığınız özelliklerin gerektirdiği en yüksek katmanı kurun; yalnızca çekirdek işleri `>=20` ile çalışır. Harici uygulamalar (Inkscape, GIMP, Krita vb.) doctor'ın kurmayı önerebileceği yerel kurulumlardır.
 
 ### 1. npm üzerinden kurulum (önerilen)
 

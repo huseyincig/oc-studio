@@ -1,6 +1,6 @@
 ---
 name: oc-krita-illustration-painting
-description: Paint illustrated artwork in Krita 5.x through the oc-krita MCP server using sketch to inking, Multiply flat colors on dedicated paint layers, Alpha-Inherited shading inside Group Layers, programmatic strokes/shapes/fills plus interactive Krita brush presets across pixel/smudge/chalk/ink/watercolor engines, non-destructive filter layers for glow and grading, and mirror-view and silhouette QA via preview renders.
+description: Paint illustrated artwork in Krita 5/6 (native strokes 6.x opt-in) through the oc-krita MCP server using sketch to inking, Multiply flat colors on dedicated paint layers, Alpha-Inherited shading inside Group Layers, programmatic strokes/shapes/fills plus interactive Krita brush presets across pixel/smudge/chalk/ink/watercolor engines, non-destructive filter layers for glow and grading, and mirror-view and silhouette QA via preview renders.
 ---
 
 # Krita Illustration & Painting
@@ -14,7 +14,7 @@ preview). Load [Vector & Text](../oc-krita-vector-text/SKILL.md) when adding on-
 
 **Naming convention:** Tool names are bare MCP names; OpenCode prefixes them with `oc-krita_`.
 **Language rule:** Prose is in English; on-canvas copy stays in the client's target language.
-**Craft sources:** Official Krita 5.x manual (`https://docs.krita.org`) — Basic Concepts, Flat
+**Craft sources:** Official Krita 5/6 (native strokes 6.x opt-in) manual (`https://docs.krita.org`) — Basic Concepts, Flat
 Coloring, Inking, Brush Engines, and Clipping/Alpha Inheritance.
 
 ## Painting sequence at a glance
@@ -105,6 +105,12 @@ preset in the Krita view for interactive painting; it does not change raster str
 doc_paint_ops { op: "list_brush_presets" }
 doc_paint_ops { op: "paint_stroke", ... }                  // raster: clean flats and lines
 ```
+
+**Batching economy:** `doc_paint_ops` runs 1..64 operations per call (a single operation or an
+`ops` array), and the call snapshots once before mutating. Group one purposeful pass into a single
+batch instead of one call per stroke, take the snapshot per pass rather than per stroke, preview
+after the batch, and fix the biggest structural flaw first (silhouette, proportion, value) before
+spending operations on texture or detail strokes.
 
 - **Raster** (no `preset`): the default and safe path for all programmatic strokes.
 - **Native** (`preset`): deferred. `Node.paintLine` segfaulted Krita 6.0.x in the background bridge,

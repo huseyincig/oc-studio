@@ -104,9 +104,32 @@ Include:
    newly verified, approved permanent brand constants back to those exact paths so downstream skills
    share one canonical handoff chain; campaign-specific findings stay in
    `projects/YYYY-MM-DD-slug/research/`.
+9. **Anti-reference:** what the work must avoid looking or sounding like; named examples, codes,
+   tones, and clichés to steer clear of.
+10. **Approver:** the named approver for the brief, its claims, and the final direction, plus the
+   evidence sign-off requires.
 
 ## 6. Check evidence hygiene
 
+### Per-claim evidence table
+
+Keep one row per claim that could enter copy or justify a concept:
+
+| Claim | Source and date observed | Classification | Confidence basis |
+| --- | --- | --- | --- |
+| One checkable statement | Source named with the date it was observed | Observed \| Inferred \| Implication | Basis stated in the row |
+
+- **Confidence basis:** `High` means 3+ independent unprompted sources within 12 months;
+  `Medium` means 2 sources or a single segment; `Low` means a single source or stale evidence.
+  State the basis, not just the label.
+- **Absence wording:** write "not observed on the checked pages as of the observation date";
+  never claim something is absent everywhere from a finite check.
+- **No competitor motive:** record visible behaviour, wording, price, and format only; never assert
+  why a competitor acted. A motive reading stays an explicitly labeled inference, never a fact.
+- **Customer quotes:** keep wording verbatim with its context (speaker segment, place, and date
+  observed); do not polish a quote into a cleaner claim than the speaker made.
+- **Grounding per concept:** every campaign concept in the brief or recommendation names the
+  evidence-table row or rows it rests on. A concept with no grounding row is a hypothesis; say so.
 - Label each conclusion as observed fact, interpretation, or recommendation.
 - Do not present a competitor pattern as proof of audience preference without supporting evidence.
 - Flag any claim that requires client confirmation before it enters published copy.

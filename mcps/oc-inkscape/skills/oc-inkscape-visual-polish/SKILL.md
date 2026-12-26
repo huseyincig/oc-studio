@@ -51,6 +51,16 @@ resources in `<defs>` so `doc_inspect` and later edits stay clean.
 - Build `<filter>` definitions in `<defs>` with `feGaussianBlur`, `feOffset`, `feFlood`, and
   `feComposite`. Expand the filter region (`x="-25%" y="-25%" width="150%" height="150%"` or
   wider) so shadows and glows are never clipped at the bounding box.
+- **Ban on `feDropShadow` (Inkscape 1.4):** do not author the `feDropShadow` primitive — it is
+  reported to preview and render incorrectly in Inkscape 1.4. Use `create_filter` with kind
+  `drop_shadow`, which builds the classic chain `feGaussianBlur` + `feOffset` + `feFlood` +
+  `feComposite` + `feMerge` instead.
+- **Custom filter regions:** require `inkscape:auto-region="false"` on custom filter regions so
+  the explicit region stands; `create_filter` sets this automatically for the filters it authors,
+  and the document audit checks it. Verify the attribute is present on hand-authored filters.
+- Never leave an empty `filter=""` attribute on an element: remove the attribute or point it at a
+  real filter definition (for example `url(#soft-shadow)`); an empty reference silently drops the
+  intended effect and can break downstream renderers.
 - **Drop shadow:** layered soft shadow (a tight low-opacity contact shadow plus a wider, softer
   ambient shadow) reads more naturally than one heavy black blur. Keep light direction consistent
   across all elements.

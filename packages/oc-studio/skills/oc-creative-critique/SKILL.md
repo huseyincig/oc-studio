@@ -60,6 +60,8 @@ Return one critique per packet, in this shape:
 - Strengths: <mechanism-level strengths, per surviving concept>
 - Weaknesses: <gate failures with exact reasons; cliché, clarity, fit, feasibility gaps>
 - Falsification: <lead; the concrete assumption that would break it; simplest strong alternative>
+- Trade-off: <what the lead gains and what it gives up versus that alternative; where the dissent sits>
+- Settling evidence: <the specific observation, test, source, or brief fact that would resolve the disagreement>
 - Upgrade idea: <one concrete strengthening move, or a synthesis of two strong elements>
 - Recommendation rationale: <lead or simpler alternative, and why it is non-dominated>
 - Valuable dissenting view: <minority position worth preserving, with its condition>

@@ -31,6 +31,22 @@ Never install an engine without approval. Optional Python engines go in isolated
 `pipx` / managed venvs only — never global system Python and never the Python bundled with GIMP or
 Krita, which can break the host applications and their MCP bridges.
 
+**`ema-lightning` footprint (weights are not the runtime):** model weights are ~34 MB, but the
+runtime requires Python 3.11–3.14 plus PyTorch `>= 2.6`; on Linux the default CUDA wheel pulls
+~1.5 GB unless a CPU-only package index is used, and the weights download on first run. Judge
+`ema-lightning` by its full runtime footprint and first-run download, never by the ~34 MB weights
+alone, before choosing it as the compact fallback.
+
+**`edge-tts` honesty (EN/DE and every other locale):** `edge-tts` is an unofficial Microsoft online
+service — the script leaves the machine to an online endpoint with no SLA and no offline guarantee,
+and voices or endpoints can change or disappear without notice. Use it only when online synthesis
+is permitted, and name a concrete offline fallback per locale before relying on it: EN —
+`hyperframes tts` (Kokoro) when the installed build covers the voice; TR — `seslen-tts`, else
+`ema-lightning` subject to the footprint above; DE — an installed offline voice only when the
+doctor report and `hyperframes tts --help` confirm German coverage, otherwise a recorded human
+stem or explicitly approved online synthesis, reporting offline DE as unavailable instead of
+implying a guarantee.
+
 ### Primary Turkish synthesis (`seslen-tts 0.3.18`)
 
 Always prepare the speech text first, then synthesize with the exact `seslen-tts` path reported by
@@ -145,13 +161,31 @@ Test any respelling on the target voice and speed before saving it to a project 
 **Resource & hardware note:** `seslen-tts` downloads ~330 MB of voice weights plus a ~360 MB
 optional `--denetim` recognizer on first run. On compact or low-RAM machines (for example <=4 GB
 RAM or tight free memory), pass `--denetimsiz`, run one synthesis at a time, and fall back to
-`edge-tts` (when online synthesis is permitted) or `ema-lightning` (34 MB) if RAM is insufficient.
+`edge-tts` (when online synthesis is permitted) or `ema-lightning` (weights ~34 MB; full runtime
+footprint per §1) if RAM is insufficient.
 
 **German and English (brief):** expand abbreviations and symbols before synthesis (`z. B.` ->
 "zum Beispiel", `MwSt.` -> "Mehrwertsteuer", `19,90 €` -> "neunzehn Euro neunzig"), respect the
 `Sie`/`du` register from the approved copy, and use punctuation as deliberate pauses. For English,
 spell out prices, dates, units, and acronyms the voice would misread, and keep contractions
 consistent with the approved tone. This general smoothing never overrides the Turkish order above.
+
+**DE/EN pre-synthesis normalization hygiene:**
+
+- **German spelling:** preserve umlauts and Eszett (`ä ö ü Ä Ö Ü ß ẞ`) exactly in the approved script
+  and in captions; never strip them to be safe for a voice. Expand numbers, decimals, dates, ranges,
+  currencies, and versions to their spoken forms before synthesis (`19,90 €`, `1.2.3`, `12.03.`),
+  and test-read long compounds aloud: where a compound would be mis-stressed or swallowed, set a
+  natural punctuation break or reword with script-author approval instead of letting the voice rush
+  it.
+- **German caption wrap:** long compounds overflow a two-line, <= 20 chars/s cue faster than English
+  equivalents. Re-break cues at phrase or compound boundaries, retime to the spoken duration, and
+  shorten the spoken line when a cue still overflows; verify the result on rendered cue frames at
+  phone size rather than shrinking text to force a fit.
+- **English acronyms and pauses:** decide the spoken form of every brand acronym or initialism
+  (letter by letter or as a word), record it in the pronunciation map, and test it on the target
+  voice; spell out numbers, dates, and units the voice would misread. Use punctuation for natural
+  pauses at phrase boundaries, and keep contractions consistent with the approved tone.
 
 ## 3. Caption design, timing, safe zones, and the leak gate
 

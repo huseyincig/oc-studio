@@ -6,8 +6,11 @@ import { killProcessGroup, trackProcessGroup } from "../process-tree.js";
 import { isWindowsRootedPath, safeWindowsRoot } from "./doctor-path.js";
 export const MAX_CAPTURE_CHARS = 4096;
 export const DEFAULT_TIMEOUT_MS = 15_000;
-/** Environment keys whose values must never reach child tool processes. */
-export const SECRET_ENV_PATTERN = /TOKEN|SECRET|API_?KEY|(?:^|_)KEY(?:_|$)|PASS(?:WORD|WD)?|_PWD\b|PRIVATE|CREDENTIAL|AUTH|ACCESS_?KEY|SESSION|COOKIE|DATABASE_URL|REDIS_URL|DSN|BEARER|HOOK/i;
+/**
+ * Environment keys whose values must never reach child tool processes.
+ * `HEYGEN_API_BASE` is not a secret, but HyperFrames `media-use` treats it as consent to bill the host.
+ */
+export const SECRET_ENV_PATTERN = /TOKEN|SECRET|API_?KEY|(?:^|_)KEY(?:_|$)|PASS(?:WORD|WD)?|_PWD\b|PRIVATE|CREDENTIAL|AUTH|ACCESS_?KEY|SESSION|COOKIE|DATABASE_URL|REDIS_URL|DSN|BEARER|HOOK|^HEYGEN_API_BASE$/i;
 /** Returns a copy of the environment with secret-looking variables removed. */
 export function scrubSecretEnv(env = process.env) {
     const result = {};
@@ -113,33 +116,44 @@ function splitPathList(value, platform) {
 }
 /** Synchronous PATH lookup used to turn extensionless commands into Windows shims. */
 export function resolveCommandOnPathSync(command, options = {}) {
+    return commandMatches(command, options).next().value ?? undefined;
+}
+/** Every PATH and `extraDirs` match in search order, for callers that must verify what they found. */
+export function* commandMatches(command, options = {}) {
     const platform = options.platform ?? process.platform;
     const env = options.env ?? process.env;
     const exists = options.existsSync ?? fsExistsSync;
-    if (/[\\/]/.test(command))
-        return exists(command) ? command : undefined;
+    if (/[\\/]/.test(command)) {
+        if (exists(command))
+            yield command;
+        return;
+    }
     const rawPath = getEnvValue(env, "PATH");
     const windowsPaths = platform === "win32" || isWindowsRootedPath(command) || isWindowsRootedPath(rawPath);
     const names = windowsPaths && !/\.[A-Za-z0-9]+$/.test(command)
         ? [...windowsExtensions(env).map((ext) => `${command}${ext}`), command]
         : [command];
     const dirs = [...splitPathList(rawPath, windowsPaths ? "win32" : platform), ...(options.extraDirs ?? [])];
+    const seen = new Set();
     for (const dir of dirs) {
         const api = windowsPaths || isWindowsRootedPath(dir) ? win32 : posix;
         if (!api.isAbsolute(dir))
             continue;
         for (const name of names) {
             const candidate = api.join(dir, name);
+            const identity = windowsPaths ? candidate.toLowerCase() : candidate;
+            if (seen.has(identity))
+                continue;
+            seen.add(identity);
             try {
                 if (exists(candidate))
-                    return candidate;
+                    yield candidate;
             }
             catch {
                 // Ignore inaccessible PATH entries.
             }
         }
     }
-    return undefined;
 }
 function parseRegPathOutput(output, valueName = "Path") {
     let fallback = null;

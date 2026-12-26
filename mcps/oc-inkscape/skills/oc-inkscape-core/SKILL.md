@@ -141,7 +141,10 @@ A render is evidence, not decoration. Run this loop on every meaningful revision
    `campaign_v01-1080x1920.png`.
 4. Verify exported files: dimensions, alpha channel, text conversion, clipping, and visual match to
    the approved preview. Use `doc_render_preview` on the final document once more when needed.
-5. Optionally call `doc_open_in_inkscape` to leave the final master open for human review.
+5. Optionally call `doc_open_in_inkscape` to leave the final master open for human review. If the
+   session file is then saved in desktop Inkscape via GUI Save As to a different file, the session
+   working copy and the GUI-saved file diverge: reopen the intended master with `doc_open` before
+   further MCP edits and never edit both copies in parallel.
 
 ## Parametric shapes, clones, and raw paths
 
@@ -157,6 +160,9 @@ A render is evidence, not decoration. Run this loop on every meaningful revision
   back into individual paths; `fit_page_to_content` runs select-all then `page-fit-to-selection` to
   resize the page to the artwork bounds (no `targetIds` needed). Snapshot with `doc_history` before
   any of these path operations and verify geometry with `doc_inspect { includeGeometry: true }`.
+  Read back the path-op result (`geometryChanged` / `changed` and `verified`) after every
+  `doc_path_ops` call: geometryChanged: false means no change was verified — read the warning and
+  inspect doc_render_preview before retrying instead of trusting the exit code.
 - **Use `<use>` clones** for repeated motifs, icons, and card tiles: define one master in `<defs>`
   and place transformed `<use href="#master">` instances. Edits to the master propagate to all
   clones; files stay smaller and visually consistent. When instances need different colors, define

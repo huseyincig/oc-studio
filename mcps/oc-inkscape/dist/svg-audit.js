@@ -253,6 +253,22 @@ function findUnpaintedShapes(root) {
     visit(root, { fill: "#000000", stroke: "none", "stroke-width": "1", visibility: "visible" });
     return found;
 }
+/** Constructs that Inkscape 1.4 silently hides or clips. */
+function findInkscapeGotchas(root) {
+    const found = [];
+    walkNodes(root, (node) => {
+        if (node.type !== "element")
+            return;
+        const tag = localName(node.name), id = node.attrs.id;
+        if (tag === "feDropShadow")
+            found.push({ code: "fe_drop_shadow", id: id ?? node.parent?.attrs.id, message: "<feDropShadow> is silently hidden in Inkscape 1.4 previews; use a feGaussianBlur + feOffset + feFlood + feMerge chain (create_filter drop_shadow)" });
+        if (tag === "filter" && ["x", "y", "width", "height"].some((key) => node.attrs[key] !== undefined) && node.attrs["inkscape:auto-region"] !== "false")
+            found.push({ code: "filter_auto_region", id, message: "<filter> has custom bounds without inkscape:auto-region=\"false\"; an Inkscape 1.4 GUI re-save may silently clip the effect" });
+        if (node.attrs.filter?.trim() === "")
+            found.push({ code: "empty_filter_attr", id, message: `Element <${tag}> has filter="" and is silently hidden in Inkscape 1.4; remove the attribute` });
+    });
+    return found;
+}
 /** Audit an SVG document for structure, multilingual type, layout, contrast and missing fonts. */
 export function auditSvgDocument(options) {
     const issues = [];
@@ -299,6 +315,8 @@ export function auditSvgDocument(options) {
         addIssue("empty_document", "error", "Document contains no drawable artwork or text");
     for (const node of findUnpaintedShapes(root))
         addIssue("unpainted_shape", "warning", `Element <${localName(node.name)}> has neither fill nor stroke and renders invisibly`, node.attrs.id);
+    for (const gotcha of findInkscapeGotchas(root))
+        addIssue(gotcha.code, "warning", gotcha.message, gotcha.id);
     const boxMap = normalizeBoxes(options.boxes), records = collectBoxRecords(root, boxMap), textRecords = records.filter((record) => record.tag === "text" && !record.hidden);
     const presetName = options.preset ? resolveCanvasPreset(options.preset)?.name ?? options.preset : undefined, safeBase = getSafeZoneRect(metrics.width, metrics.height, presetName);
     const safe = options.safeMarginPx !== undefined

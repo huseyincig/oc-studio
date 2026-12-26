@@ -22,6 +22,8 @@ import {
   KritaRunnerError, buildKritaEnv, exportWithKritaCli, launchKritaGui,
   type KritaCommandExecutor, type KritaCommandInvocation,
 } from "../src/krita-runner";
+import { createOcKritaServer, SERVER_INSTRUCTIONS } from "../src/index";
+import { BRIDGE_SETUP_HINT, bridgeNotRunningMessage } from "../src/tools-runtime";
 import type { KritaBinary, KritaBridgeDiscovery, ToolDefinition } from "../src/types";
 import { findPython3 } from "./python-probe";
 
@@ -143,6 +145,15 @@ describe("mcp-stdio", () => {
   });
 });
 
+describe("Krita version wording", () => {
+  it("says Krita 5/6 in server instructions, bridge hints and tool descriptions", () => {
+    const { tools } = createOcKritaServer({ workspaceRoot: makeTempDir(), binary: null, autoLaunchBridge: false });
+    const texts = [SERVER_INSTRUCTIONS, BRIDGE_SETUP_HINT, bridgeNotRunningMessage(null)];
+    for (const text of texts) expect(text).toContain("Krita 5/6");
+    for (const text of [...texts, ...tools.map((tool) => tool.description)]) expect(text).not.toMatch(/Krita 5(?!\/6)/);
+  });
+});
+
 describe("krita-discovery", () => {
   it("parses Krita versions, detects via KRITA_BIN, flags legacy 4.x and returns null when missing", async () => {
     expect(parseKritaVersion("krita 5.2.9")).toMatchObject({ major: 5, minor: 2, patch: 9, raw: "krita 5.2.9" });
@@ -233,6 +244,15 @@ describe("krita-discovery", () => {
     expect(String(legacy.nextStep)).toContain("legacy Krita 4.4.8");
     expect(String(legacy.nextStep)).toContain("winget install --id KDE.Krita -e");
     expect(String(legacy.nextStep)).toMatch(/explicit user approval/i);
+    const label = "Krita 5/6 (Krita 5.x or 6.x; native paintLine strokes opt-in on 6.x)";
+    expect(String(legacy.nextStep)).toContain(label);
+    expect(String(win.nextStep)).toContain(label);
+    for (const platform of ["win32", "darwin", "linux"] as const) {
+      const guidance = buildKritaInstallGuidance(platform);
+      const text = [guidance.nextStep, ...(guidance.alternativeCommands as string[])].join("\n");
+      expect(text).toContain("official Krita 5/6");
+      expect(text).not.toMatch(/(?<!or )(?<!\()Krita 5\.x/);
+    }
   });
 });
 

@@ -17,6 +17,8 @@ export const STUDIO_SKILL_PATTERNS = [
     "reverse-any-video",
     "style-sampling",
     "remotion-to-hyperframes",
+    "motion-doctrine",
+    "seam-craft",
     "makemyclip*",
     "editor",
     "browser",

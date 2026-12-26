@@ -179,7 +179,7 @@ export function createEditTools(runtime: OcInkscapeRuntime): ToolDefinition[] {
   };
   const pathOps: ToolDefinition = {
     name: "doc_path_ops",
-    description: "Run verified Inkscape boolean, stroke, path conversion, simplify, inset/outset, page-fit and trace actions.",
+    description: "Run verified Inkscape boolean, stroke, path conversion, simplify, inset/outset, page-fit and trace actions. If geometryChanged is false, check the warning and preview the result.",
     inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: PATH_OPS }, targetIds: { type: "array", items: { type: "string" } }, targetId: { type: "string" }, label: { type: "string" } }, required: ["docId", "op"] },
     async handler(args, context: ToolContext) {
       const docId = reqString(args, "docId"), op = reqString(args, "op") as PathOpKind;

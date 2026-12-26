@@ -45,11 +45,15 @@ The single `oc-studio` package bundles:
 ## Requirements
 
 - OpenCode Desktop / host v2.6.x; peer dependency `@opencode/plugin >=2.6.0 <3` (lockfile: `2.6.7`).
-- Node.js >= 20 on `PATH` as a **runtime prerequisite**: the bundled MCP servers are invoked via
-  `node` (`node_modules/oc-studio/mcps/oc-<name>/dist/index.js` for npm installs), so npm users
-  need Node `>=20` even without building from source; npm is also used for workspace builds and
-  tests. Prebuilt `dist/` artifacts are tracked in git for the local checkout. External applications
-  (Inkscape, GIMP, Krita, etc.) are installed separately as local tools, wired by `/oc-doctor`.
+- Node.js on `PATH` in three tiers, matching `upstream-manifest.json`: **Node >= 20** for the
+  OC-Studio plugin core and the bundled MCP servers, which are invoked via `node`
+  (the `dist/index.js` entry of each bundled server for npm installs), so npm users need
+  Node `>=20` even without building from source; **Node >= 22.19** for HyperFrames (the
+  `node` floor in the manifest); and **Node >= 24** for MakeMyClip Editor (the
+  `node-makemyclip` floor). Install the highest tier for the features you use; core-only work
+  runs at `>=20`, and npm is also used for workspace builds and tests. Prebuilt `dist/`
+  artifacts are tracked in git for the local checkout. External applications (Inkscape, GIMP,
+  Krita, etc.) are installed separately as local tools, wired by `/oc-doctor`.
 
 ## Package exports
 

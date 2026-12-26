@@ -21,6 +21,11 @@ Read `brand/profile.md`, `brand/brand-voice.md`, and `brand/brand-kit.json` (esp
 
 Write a single sentence stating what the reader should think or do after seeing the piece.
 
+**Intake diagnosis (state in one line before drafting):** `Intake: A`, `Intake: B`, or `Intake: C`.
+A means blank or generic input, so draft fresh from the brief and proof. B means real brand voice
+is present in the input, so preserve its cadence, vocabulary, and register while drafting. C means
+a point-edit only, so preserve scope and change only the named lines or claims.
+
 ## 2. Find the angle
 
 Generate two or three distinct angles before committing to lines:
@@ -32,6 +37,18 @@ Generate two or three distinct angles before committing to lines:
 
 Choose the angle that best fits the audience's decision stage and the brand's voice. Keep other
 angles as labeled alternates rather than mixing them in one piece.
+
+### Decompose-and-lock + 3-question gate (headlines and hooks)
+
+Decompose a candidate headline or hook into audience, promise, proof, and action, then lock the
+brief-approved claim and proof wording: variants may change order, emphasis, and rhythm, but never
+weaken, widen, or swap a locked element. Run every candidate through three questions before it
+leads:
+
+1. **Picture it:** can the viewer picture one concrete scene, result, or moment from these words?
+2. **Provable:** does evidence support every word, number, and comparison as written?
+3. **Competitor-swap:** if a competitor name replaced the brand unchanged, would the line still
+   work? If yes, add the brand-true detail or proof that breaks the swap, or reject the line.
 
 ### Carousel angle briefing
 
@@ -92,6 +109,50 @@ Pick only what the argument needs; judge length on the laid-out slide.
   `V<n>-<variable>-<a|b>`), change only the named variable, and hold format, offer, CTA, tone, and
   mandatory disclosures constant across the pair.
 
+### Revision pass: 5-sweep sequence
+
+Run revision as five separate sweeps, in order, and do not merge them into one rushed edit:
+
+1. **Clarity:** one reading, one meaning; cut words that force a second parse.
+2. **So What:** every line answers why this audience should care now.
+3. **Prove It:** each claim carries its proof or is cut down to what proof supports.
+4. **Specificity:** replace vague wording with the specific number, name, or detail; where a
+   needed number or fact is missing, mark it with a `NEED:` flag naming the missing value and
+   request it — never invent the value.
+5. **Zero Risk:** remove unsupported absolutes and risk the copy, CTA, offer, or disclosure cannot
+   honor; confirm the landing destination matches the promise.
+
+### Structural AI-tell list
+
+Drafted copy often carries recognizable machine-shaped tells; rewrite them into plain brand voice:
+
+- **Contrast reveal:** the staged "not X, but Y" turn used as a reflex.
+- **Negation list:** stacked not / no / never clauses instead of one positive claim.
+- **Trailing pile-on:** extra clauses tacked after a complete sentence to fake a punchline.
+- **Self-answered question:** posing a question only to answer it in the next breath.
+- **Colon reveal:** a setup ending in a colon that manufactures suspense for an ordinary payoff.
+- **Stock phrases:** category filler and generic intensifiers that any brand could say.
+- **Em dashes in short copy:** em-dash chains in hooks and headlines in place of direct punctuation.
+
+### Declined-claim unlock path
+
+When the strongest desired claim is declined as unprovable, do not soften it into circulation.
+Name the closest supportable alternative and use that wording instead, and state the exact evidence
+that would unlock the stronger claim (the source, test, certification, or confirmation required, and
+from whom). Block the four leakage paths that smuggle a declined claim back in: a dropped condition
+(the qualifier quietly removed so a limited claim reads unlimited), implication-as-fact (hinting the
+claim as if established), a softer declined claim (the same unsupported claim reworded weaker but
+still implying it), and an invented credential (authority, certification, or number the brand does
+not hold).
+
+### Awareness-stage tag and variant hypothesis
+
+Tag each piece with its awareness stage: `problem-aware`, `solution-aware`, or `product-aware`, and
+write to that stage instead of arguing further back than the audience already is. State a falsifiable
+variant hypothesis only when the brief itself names a metric: name the metric, the control or sibling
+variant, and the expected direction, so the result can prove the hypothesis wrong. Never invent ad
+metrics, benchmarks, or ad-buying APIs to complete a hypothesis the brief did not supply.
+
 ## 6. Deliver copy-ready output
 
 Return clearly labeled sections with the format, placement, and intended use for each block. Keep
@@ -103,6 +164,8 @@ questions or claims awaiting verification.
 
 - One central message and one CTA per piece.
 - First line or first seconds earn attention honestly.
-- Claims are specific, truthful, and supportable.
+- Claims are specific, truthful, and supportable; declined claims follow the unlock path with no leakage.
+- Intake diagnosis, decompose-and-lock gate, 5-sweep revision, awareness tag, and (only where the
+  brief states a metric) a falsifiable variant hypothesis are applied.
 - Voice and key terms match the brand across all variants.
 - Copy reads cleanly at the intended size and without sound where applicable.

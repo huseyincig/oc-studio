@@ -44,7 +44,7 @@ export interface OcKritaRuntime {
     launchGui(binary: KritaBinary, filePath: string): LaunchGuiOutcome | Promise<LaunchGuiOutcome>;
     exportCli?(binary: KritaBinary, inputPath: string, outputPath: string, options?: KritaCliExportOptions): Promise<KritaCliExportResult>;
 }
-export declare const BRIDGE_SETUP_HINT = "Krita 5.x is installed but the bundled oc_krita_bridge PyKrita plugin is not installed. Ask the user for explicit approval before calling krita_bridge_setup { action: \"install\", confirmInstall: true }; never install silently. After installation, restart any already-running Krita instance and re-run krita_status { refresh: true }. Once the bridge is installed and enabled in kritarc, oc-krita silently auto-launches Krita in the background on demand; do not ask the user to start Krita manually.";
+export declare const BRIDGE_SETUP_HINT = "Krita 5/6 is installed but the bundled oc_krita_bridge PyKrita plugin is not installed. Ask the user for explicit approval before calling krita_bridge_setup { action: \"install\", confirmInstall: true }; never install silently. After installation, restart any already-running Krita instance and re-run krita_status { refresh: true }. Once the bridge is installed and enabled in kritarc, oc-krita silently auto-launches Krita in the background on demand; do not ask the user to start Krita manually.";
 export declare const GLYPH_SET_NAMES: NamedGlyphSet[];
 export declare function argString(args: JsonObject, key: string): string | undefined;
 export declare function reqString(args: JsonObject, key: string): string;
@@ -72,7 +72,7 @@ export declare function callBridgeChecked(runtime: OcKritaRuntime, client: OcKri
 export declare function callLiveBridge(runtime: OcKritaRuntime, op: string, args: JsonObject, signal?: AbortSignal): Promise<JsonObject>;
 export declare function persistBridgeWorkingCopy(runtime: OcKritaRuntime, client: OcKritaBridgeClient, session: DocumentSession, signal?: AbortSignal): Promise<DocumentSession>;
 export declare function syncLiveDocumentToWorkingCopy(runtime: OcKritaRuntime, client: OcKritaBridgeClient, session: DocumentSession, signal?: AbortSignal): Promise<JsonObject | null>;
-/** Resolve a supported Krita 5.x binary or fail with actionable krita_status/install guidance. */
+/** Resolve a supported Krita 5/6 binary or fail with actionable krita_status/install guidance. */
 export declare function requireKritaBinary(runtime: OcKritaRuntime): Promise<KritaBinary>;
 export declare function auditDocumentFonts(runtime: OcKritaRuntime, data: JsonObject, glyphSet: NamedGlyphSet | undefined, refresh?: boolean): {
     fontChecks: Record<string, unknown>[];

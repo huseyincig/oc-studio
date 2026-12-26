@@ -98,7 +98,7 @@ from `weavefox.cn` or any other service.
 
 ## 5. AntV DSL quick rules
 
-First line `infographic <template>`; indent by two spaces.
+First line is `infographic` followed by the template name; indent by two spaces.
 
 ```text
 infographic list-row-simple-horizontal-arrow
@@ -115,10 +115,7 @@ data
       desc Export and verify
       icon lucide/send
 theme
-  palette
-    - "#1F4E79"
-    - "#2E8B8B"
-    - "#D9822B"
+  palette #1F4E79 #2E75B6 #2E8B8B #D9822B
 ```
 
 The example is illustrative; confirm the template name with `action: "templates"`.
@@ -130,8 +127,23 @@ The example is illustrative; confirm the template name with `action: "templates"
 | `compare-*` | `compares` |
 | `hierarchy-*` | `root` (`hierarchy-structure` uses `items`) |
 | `chart-*` | `values` |
+| `relation-*` | `nodes` + `relations` (nodes are the entities; relations connect them) |
+| `sequence-interaction-*` | `sequences` + `relations` + `children` + `step` |
+| `compare-binary-*` | `compares` with exact two root branches only; criteria and detail go under each branch in `children` |
+| `compare-swot` | `compares` with four entries, one per SWOT quadrant (strengths, weaknesses, opportunities, threats), each quadrant holding its own items |
+| `quadrant-*` | `compares` with four quadrant entries, one item set per quadrant |
 
-- `icon` takes `lucide/<name>` or a local keyword.
+Confirm the exact template name and its required item counts with `action: "templates"` before
+authoring; a wrong root-branch or quadrant count fails or, worse, renders a misleading shape.
+
+- `icon` takes a local Lucide name (for example `lucide/pencil`) or a local keyword.
+- **Icon default:** never rely on a template default icon. Every icon field names an icon installed
+  locally with `oc_icons` first; check the rendered result for a placeholder fallback and install
+  the named icon, then re-render. Remote icons are never fetched.
+- **Language lock:** rendered labels stay in the brief language. Override template default labels
+  instead of shipping them, and never let a template default language replace the brief language
+  for titles, axis labels, or legends.
 - Never use `ref:search:`, `ref:url:`, or `ref:remote:` (or an equivalent object source); they request
   remote resources.
-- Set `theme` `palette` from `brand/brand-kit.json`.
+- Set `theme` `palette` from `brand/brand-kit.json` as bare values with no quotes and no commas
+  (see the example above).

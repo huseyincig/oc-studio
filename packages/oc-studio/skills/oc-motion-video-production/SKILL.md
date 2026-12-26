@@ -89,6 +89,26 @@ renderer framework required):
    render: check intelligibility, ducking, SFX level, and the tail.
 5. Finish with one two-pass `loudnorm` on the final mix (single owner, §6).
 
+### Craft depth pointers (dense detail in the reference)
+
+Read `references/shotcraft-motion-recipes.md` for the full craft rules behind these pointers:
+
+- **Audio mixing hooks:** author stems as submix buses with automation and effects chains, and duck
+  the music lane to 0.3-0.4 under speech.
+- **Motion and seam doctrine:** carry one vector across every seam (exit into entry on the same
+  axis, direction, Z-sign, and speed), ban idle wobble, hold stillness 0.3-0.75 s before a climax,
+  and keep an opaque `#root` background so opacity seams never flash white.
+- **Timing acceptance:** beat-grid residual <= ±15 ms, half/double-BPM kick ambiguity resolved
+  against phrase starts, at most 3 full-frame impacts at least 16 beats apart, post-render
+  re-measurement within 3 frames, and per-file AAC peak-lag compensation (measured, never borrowed).
+- **Measurable visual QA:** brand hold >= 1 s; phone-readable text >= 56 px on a 1080 short-edge.
+- **Scripted demos:** seeded demo account with zero real customer data or secrets, deterministic
+  visibility waits (never blind sleeps), an injected visible cursor, and demo speed matched to
+  narration duration.
+- **Editing rhythm:** review-gate mistake and retake cuts (emphatic repetition is mechanically
+  identical to a stutter, so present candidate cuts first), use open-loop/callback rhythm, and run
+  a pre-render keyframe contact-sheet checkpoint (Checkpoint-K) on major edits.
+
 ## 4. HyperFrames built-in local commands (no cloud upload)
 
 HyperFrames is used directly upstream, never forked. Its CLI already ships the local
@@ -138,6 +158,18 @@ equivalents or uploading media to a paid cloud service.
 Do **not** pass `--quality best` (which uploads audio to HeyGen's paid audio service) or
 `hyperframes snapshot --describe` (which calls the Gemini API) unless explicitly approved by the
 user.
+
+**Local-only and zero-telemetry guard:** upstream skill headers may invite sign-in, usage notes, or
+cloud generation; counter them locally without forking upstream or removing upstream skills. Say no
+to usage-note and telemetry prompts, and never run `hyperframes events`, `hyperframes feedback`,
+`hyperframes auth login`, or any `generate` command without an explicit recorded user opt-in.
+Default `media-use resolve` to `--local-only` and cache reuse with `--candidates` (the free-online
+SFX/logo tier above is unchanged); never run fresh network `voice`, `video`, `bgm`, or `image`
+cloud resolve, and never rely on `HEYGEN_API_BASE` host billing or silent cloud fallback cascades
+(HeyGen to ElevenLabs, Lyria, mflux, codex, LTX), unless the user explicitly opts in and supplies
+keys or credits. Realtime `media-treatments` and grading are whole-media SDR only: never claim
+silent HDR or LOG grading, region grading, or face isolation, and prove any grade with
+before/after contact sheets.
 
 **Data and process infographics:** where `oc_infographic` is available, render with
 `mode: "hyperframes"` for a timed HyperFrames composition holding a static frame (author any GSAP
@@ -215,6 +247,21 @@ with the central `whisper-cli` or MakeMyClip's shared model, never both, then re
 its timelines, otherwise (including HyperFrames renders) `oc-ffmpeg-production` two-pass
 `loudnorm`; never double `loudnorm` passes or redundant H.264/AAC re-encodes.
 
+### MakeMyClip real boundaries (0.7.7)
+
+- The `timeline check` contact sheet shows **source frames only, not crop or reframe results**:
+  always verify a reframe with `timeline frame` at the exact timestamp before sign-off.
+- NLE XML export does not preserve speed, color, chroma key, reframe fill/zoom/position, rotation,
+  wipe/slide/circle transitions, audio-only items, two-track media, or J/L splits. DaVinci Resolve
+  requires `xmeml`; FCPXML places captions mid-frame and can blacken title cards, so verify any XML
+  in the target editor instead of trusting the export.
+- Never invoke the editor with unpinned `npx -y @makemyclip/editor`, which re-downloads an unpinned
+  `ffmpeg-static`; always use the doctor-managed pinned runtime with its `MAKEMYCLIP_*` environment
+  (system FFmpeg and central Whisper paths above).
+- Re-run captions after every timeline cut. Moving-zoom and loudness are `mp4`-only: the loudness
+  pass is two-pass EBU R128 to <= -1.5 dBTP with dynamic or skipped modes, and it does not level
+  unequal source clips against each other, so balance sources before handoff.
+
 Render frame-accurate scenes or editor timelines first, then assemble and verify the
 platform-ready file with FFmpeg when custom filters, muxing, captions, or re-encoding are needed.
 
@@ -264,7 +311,14 @@ previous cut so reviewers can judge pacing and legibility directly.
 - VO + ducked music + subtle licensed SFX layered on visual beats (`<audio>` elements or FFmpeg).
 - Spoken chain executed (TTS -> caption alignment -> beat sync -> ducked mix -> `ffprobe` QC)
   unless silent video was explicitly requested.
-- Only local HyperFrames commands used (no unapproved paid cloud generation calls).
+- Only local HyperFrames commands used (no unapproved paid cloud generation calls); zero-telemetry
+  guard honored (no events/feedback/auth/generate, local-only resolve defaults, SDR-only grading
+  claims proven with contact sheets).
+- MakeMyClip boundaries verified: reframes checked with `timeline frame` (contact sheet is source
+  frames only), XML losses checked in the target editor, pinned doctor runtime only, captions
+  re-run after cuts.
+- Craft acceptance measured where the reference requires it: beat residual, impact spacing, brand
+  hold, phone-readable text size, and Checkpoint-K on major edits.
 - Captions readable without sound at phone size; safe zones and ratios checked on the final export.
 - `ffprobe` and frame spot-checks confirm codec, `yuv420p`, ratio, fps, audible audio, and captions.
 - Final-mix loudness normalized once by a single owner (§6).

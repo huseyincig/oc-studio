@@ -76,17 +76,35 @@ export const warning = (asset: string, code: string, message: string, location?:
 
 // Anchored to the filter's own log prefix so file metadata echoed by ffmpeg cannot match.
 const DETECTIONS = [
-  { code: "black", label: "Black frames", pattern: /^\[[^\]]*blackdetect[^\]]*\] black_start:\s*(-?[\d.]+)/gm },
-  { code: "freeze", label: "Frozen picture", pattern: /^\[[^\]]*freezedetect[^\]]*\] lavfi\.freezedetect\.freeze_start:\s*(-?[\d.]+)/gm },
-  { code: "silence", label: "Silence", pattern: /^\[[^\]]*silencedetect[^\]]*\] silence_start:\s*(-?[\d.]+)/gm },
+  { code: "black", label: "Black frames", line: /^\[[^\]]*blackdetect[^\]]*\] black_.*$/gm },
+  { code: "freeze", label: "Frozen picture", line: /^\[[^\]]*freezedetect[^\]]*\] lavfi\.freezedetect\.freeze_.*$/gm },
+  { code: "silence", label: "Silence", line: /^\[[^\]]*silencedetect[^\]]*\] silence_.*$/gm },
 ];
+const SPAN_FIELD = /(?:black|freeze|silence)_(start|end|duration):\s*(-?[\d.]+)/g;
+
+type Span = Partial<Record<"start" | "end" | "duration", string>>;
+
+const formatSpan = ({ start, end, duration }: Span): string =>
+  `${start}${end ? `-${end}` : ""}${duration ? ` (${duration})` : ""}`;
+
+/** ffmpeg logs a span over one line or several; each `start` opens the next one. */
+function detectionSpans(lines: string): Span[] {
+  const spans: Span[] = [];
+  for (const [, field, value] of lines.matchAll(SPAN_FIELD)) {
+    if (field === "start") spans.push({});
+    const span = spans.at(-1);
+    if (span) span[field as keyof Span] = `${Math.max(0, Number(value)).toFixed(2)}s`;
+  }
+  return spans;
+}
 
 export function detectionFindings(asset: string, stderr: string): QaFinding[] {
   const log = stderr.replace(/\r/g, "\n");
-  return DETECTIONS.flatMap(({ code, label, pattern }) => {
-    const starts = [...log.matchAll(pattern)].map((match) => `${Math.max(0, Number(match[1])).toFixed(1)}s`);
-    if (starts.length === 0) return [];
-    return [warning(asset, code, `${label} detected (${starts.length}x).`, `from ${starts.slice(0, 5).join(", ")}`)];
+  return DETECTIONS.flatMap(({ code, label, line }) => {
+    const spans = detectionSpans((log.match(line) ?? []).join("\n"));
+    if (spans.length === 0) return [];
+    const omitted = spans.length > 5 ? `, +${spans.length - 5} more` : "";
+    return [warning(asset, code, `${label} detected (${spans.length}x).`, `${spans.slice(0, 5).map(formatSpan).join(", ")}${omitted}`)];
   });
 }
 

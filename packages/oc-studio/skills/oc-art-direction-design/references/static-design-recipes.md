@@ -61,6 +61,24 @@ Recheck the smallest tier on a phone; a proportional scale can fall below legibi
 **Print:** add 3 mm bleed on every side, keep essential content at least 3 mm inside the trim, supply
 300 DPI raster content, and confirm color profile and marks with the printer.
 
+### Company brochure / flyer archetype
+
+A multi-panel print-and-screen piece built from the same poster system, not a separate layout world:
+
+- **Front cover hook + brand lockup:** brand lockup in a consistent corner, one short hook headline,
+  and one hero visual; keep cover margins quiet so the piece reads at arm's length.
+- **Structured offer/proof panels:** services or offers in aligned panels with icons or numbers,
+  proof points (figures, guarantees, testimonial snippets) only where they are verified, and a
+  consistent grid and type scale across pages or faces.
+- **Clear contact/QR block:** a single contact block with address, phone, web, and email, plus one
+  QR code to the landing or contact page at a scannable size; test the scan from the printed-size
+  proof before final export.
+- **Print bleed vs digital PDF:** print output keeps 3 mm bleed, 300 DPI raster content, and safe
+  margins as in section 2; the digital PDF is a separate no-bleed screen export. Build the brochure
+  with the existing Inkscape vector master (live type and lockup) and GIMP raster panels where
+  needed, and export print/digital PDF through their existing export profiles — no separate DTP
+  system.
+
 ## 3. Banner archetypes
 
 | Archetype | Recipe |

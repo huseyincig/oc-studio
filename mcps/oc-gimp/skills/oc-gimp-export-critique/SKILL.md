@@ -41,6 +41,13 @@ A render is evidence, not decoration. Run this loop on every meaningful revision
 Never declare an image correct from tool arguments or exit codes alone — visually inspect the
 returned PNGs.
 
+## Preview-one-first for multi-file work
+
+When the same recipe will run across a folder of files (one session per file), run it on **one
+representative file first**, inspect the full-canvas and 100% zoom `doc_render_preview` results,
+fix the recipe, and only then repeat it across the folder. Never process a whole folder sight
+unseen from tool arguments alone.
+
 ## Critique checklist
 
 | Check | Pass condition |
@@ -102,6 +109,9 @@ Selection rules:
   regresses the image.
 - Confirm the master path was not overwritten by the export path, then verify exported dimensions,
   alpha channel, file size, and visual parity with the final `doc_render_preview`.
+- If the master is opened in desktop GIMP (`doc_open_in_gimp`) and saved there via GUI Save As to a
+  different file, the session working copy and the GUI-saved file diverge: reopen the intended
+  master with `doc_open` before further MCP edits and never edit both copies in parallel.
 
 ## Common failures and fixes
 

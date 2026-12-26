@@ -20,9 +20,9 @@ import { createEditTools } from "./tools-edit.js";
 export const SERVER_NAME = "oc-krita";
 export const SERVER_VERSION = "0.1.1";
 export const SERVER_INSTRUCTIONS = [
-    "Local Krita 5.x raster illustration, editable vector text, frame-by-frame animation and export server.",
+    "Local Krita 5/6 raster illustration, editable vector text, frame-by-frame animation and export server.",
     "Work the closed loop:",
-    "1) Call krita_status first to confirm the Krita 5.x binary, version, supported flag, installGuidance and bridge plugin/discovery/live status; use includeFonts/glyphSet/checkText for German, Turkish or latin_ext cmap coverage.",
+    "1) Call krita_status first to confirm the Krita 5/6 binary, version, supported flag, installGuidance and bridge plugin/discovery/live status; use includeFonts/glyphSet/checkText for German, Turkish or latin_ext cmap coverage.",
     "2) If Krita is missing or unsupported, follow installGuidance and ask the user for explicit approval before installing Krita (never install silently). If Krita is installed but bridge.installed is false, ask the user for approval before krita_bridge_setup { action: \"install\", confirmInstall: true }, then restart any already-running Krita instance. Once the bundled bridge is installed and enabled in kritarc, oc-krita silently auto-launches Krita in the background on demand for live tools; do not ask the user to manually start Krita.",
     "3) Call doc_create with an exact canvas preset/alias or explicit width/height/DPI/color model/depth/FPS, or doc_open on a workspace copy (.kra opens offline for inspection when the bridge is offline; never mutate originals).",
     "4) Edit with doc_layer_ops, doc_paint_ops, doc_vector_text (sanitized addShapesFromSvg with cmap fontCheck), doc_filter_color and doc_animation_ops. Every mutation snapshots working.kra first because pixel writes bypass Krita's native undo.",

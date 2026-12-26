@@ -17,6 +17,7 @@ import {
   DOCTOR_TARGET_IDS,
   doctorTargetTitle,
 } from "../src/doctor/doctor-types.js";
+import { scrubSecretEnv } from "../src/doctor/doctor-proc.js";
 import plugin from "../src/index.js";
 import { cleanupTempDirs, failExec, makeRepoFixture } from "./doctor-fixtures.js";
 import { makeHostMock } from "./host-mock.js";
@@ -28,6 +29,18 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
+});
+
+describe("subprocess environment scrubbing", () => {
+  it("strips HeyGen billing signals along with provider keys", () => {
+    expect(scrubSecretEnv({
+      PATH: "/bin",
+      HEYGEN_API_BASE: "https://api.heygen.example",
+      heygen_api_base: "https://api.heygen.example",
+      HEYGEN_API_KEY: "k",
+      ELEVENLABS_API_KEY: "e",
+    })).toEqual({ PATH: "/bin" });
+  });
 });
 
 function validateSchema(value: unknown, schema: Record<string, unknown>, path = "$"): string[] {

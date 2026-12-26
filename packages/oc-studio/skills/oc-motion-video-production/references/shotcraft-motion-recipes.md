@@ -151,4 +151,72 @@ overlap check covered registry names and selected descriptions, not all block so
   No blur.
 - Source card: `references/shots/transition/card-flock-tumble.md`.
 
+## Craft depth — HyperFrames audio mixing
+
+- Bus the mix instead of stacking loose clips: voice, music, and SFX each feed a submix bus, grouped
+  in the composition with `<hf-audio-group>` elements so a bus gain or mute moves together.
+- Tag automation lanes with `data-automation` (for example the ducking lane that lowers the music bus
+  under speech) and effects processing with `data-fx-chain`, keeping the chain readable in the HTML
+  instead of hiding it in render settings.
+- Ducking lane: run the music bed at 0.3-0.4 of its unducked level while voice is present; verify
+  intelligibility in an audio-only export mix, not by trusting the numbers.
+
+## Craft depth — motion doctrine and seam craft
+
+- **Vector continuity:** at every seam, the outgoing exit and incoming entry share one vector: same
+  axis, same travel direction, same Z-sign (depth direction), and matched speed. A cut can land on
+  the beat and still pop when the vector breaks.
+- **Ban idle wobble:** no perpetual micro-oscillation to fake liveliness. Movement is motivated by
+  the story beat, or the frame is still.
+- **Stillness before climax:** hold a true still for 0.3-0.75 s immediately before the climax reveal
+  or impact; the contrast is what makes the climax land.
+- **White-flash guard:** keep the `#root` background opaque (the intended ground color, never
+  transparent). At opacity seams, a transparent root composites over the default white page
+  background and flashes white for a frame; an opaque root removes the flash by construction.
+
+## Craft depth — beat-grid and SFX timing acceptance
+
+- **Beat residual <= ±15 ms:** measure the placed hit against its beat or onset; accept only when
+  the absolute residual is within 15 ms.
+- **Half/double-BPM disambiguation:** a grid can lock at half or double the musical tempo and still
+  look regular. Decide with the kick pattern and phrase starts: downbeats must coincide with
+  musical phrase boundaries or energy drops, not merely with every repeated pulse.
+- **Impact budget:** at most 3 full-frame impacts in a short-form piece, spaced at least 16 beats
+  apart, so impacts stay events instead of wallpaper.
+- **Post-render re-measure <= 3f:** after rendering, re-measure the hits in the rendered file;
+  drift beyond 3 frames fails acceptance even when the authored timeline measured clean.
+- **AAC peak-lag compensation:** AAC encoder priming shifts peaks later than the authored
+  timestamps. Place each sound effect with `from = target - peak_lag - output_offset`, where
+  `target` is the intended timeline hit, `peak_lag` is measured per file, and `output_offset` is
+  measured per encode pipeline. Measure both on the actual pipeline; never borrow constants from
+  another file, pipeline, or machine.
+
+## Craft depth — measurable visual QA
+
+- **Brand hold >= 1 s:** the brand mark or end card stays legible on screen for at least 1 s.
+- **Phone-readable text >= 56 px:** essential text is at least 56 px on a 1080 short-edge canvas,
+  checked on the actual exported frames at phone size, not on a desktop monitor zoom.
+
+## Craft depth — scripted product and screen demos
+
+- Use a seeded demo account carrying synthetic data only: zero real customer data, credentials,
+  tokens, or secrets on screen, in recordings, or in project files.
+- Drive steps with deterministic visibility waits (wait until the element or state is actually
+  present); never use blind sleeps or fixed delays and hope the UI caught up.
+- Inject a visible cursor so the viewer can follow scripted actions; a demo without a visible
+  pointer reads as unexplained things happening.
+- Match demo speed to narration duration: time each step to the spoken line it accompanies, and
+  retime the demo or the script instead of rushing clicks to fit audio.
+
+## Craft depth — retake cutting, narrative rhythm, and Checkpoint-K
+
+- **Review-gated mistake/retake cutting:** emphatic repetition (a speaker stressing a point by
+  repeating it) is mechanically identical to a stutter or false start, so never auto-delete repeated
+  lines. Present candidate cuts with timecodes and the reason for each, and cut only after review.
+- **Open-loop and callback rhythm:** open a question or motif early and pay it off later; close by
+  calling the opening motif back so the ending resolves the opening instead of stopping abruptly.
+- **Checkpoint-K:** on major edits, before the final render, build a keyframe contact sheet (one
+  frame per beat or scene) and review seams, holds, captions, and the brand hold against it. Fix
+  the source composition or timeline, then render; never patch the sheet or the export.
+
 Source paths are relative to the upstream `Vincentwei1021/video-shotcraft` repository.

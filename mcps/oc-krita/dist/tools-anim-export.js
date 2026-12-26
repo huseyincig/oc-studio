@@ -488,7 +488,7 @@ export function createAnimExportTools(runtime) {
                         source = "krita-cli";
                     }
                     else
-                        throw new Error(`${bridgeWarning ?? "Krita live bridge is not running"} Format "${format}" requires the live bridge or an available Krita 5.x CLI export.`);
+                        throw new Error(`${bridgeWarning ?? "Krita live bridge is not running"} Format "${format}" requires the live bridge or an available Krita 5/6 CLI export.`);
                 }
                 return verifyOutput(staged, format);
             }), entry = { outputPath: outPath, path: outPath, relativePath: toPosix(safe.relativePath), ...verified };

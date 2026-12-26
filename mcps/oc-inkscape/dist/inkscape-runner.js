@@ -1,9 +1,9 @@
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { rename, unlink, readFile } from "node:fs/promises";
 import { checkFreshOutput, snapshotOutputFile } from "./output-freshness.js";
 import { killProcessGroup, trackProcessGroup } from "./process-tree.js";
+import { comparePathOpGeometry } from "./svg-geometry-digest.js";
 import path from "node:path";
 import process from "node:process";
 import { StringDecoder } from "node:string_decoder";
@@ -337,9 +337,9 @@ export async function runPathOps(binary, svgPath, op, targetIds, options = {}) {
     const chain = buildActionChain(buildPathOpSteps(op, targetIds)), dir = path.dirname(svgPath);
     const tempPath = path.join(dir, `.${path.basename(svgPath)}.oc-${process.pid}-${++tempSequence}.tmp.svg`);
     const args = [`--actions=${chain}`, "--export-type=svg", `--export-filename=${tempPath}`, svgPath], startedAt = Date.now();
-    let beforeHash;
+    let before;
     try {
-        beforeHash = createHash("sha256").update(await readFile(svgPath)).digest("hex");
+        before = await readFile(svgPath);
     }
     catch (error) {
         throw new InkscapeRunnerError(`Unable to read SVG before path operation: ${error instanceof Error ? error.message : String(error)}`);
@@ -357,11 +357,12 @@ export async function runPathOps(binary, svgPath, op, targetIds, options = {}) {
         }
         if (fatalMarker && !GENERIC_STDERR_MARKERS.has(fatalMarker))
             assertCommandSuccess(result, `Inkscape path operation "${op}"`);
-        const afterHash = createHash("sha256").update(await readFile(tempPath)).digest("hex");
+        const after = await readFile(tempPath), changed = !after.equals(before);
+        const geometry = comparePathOpGeometry(before.toString("utf8"), after.toString("utf8"), op in BOOLEAN_OPS, changed);
         if (options.signal?.aborted)
             throw createAbortError(options.signal);
         await rename(tempPath, svgPath);
-        return { op, outputPath: svgPath, tempPath, stdout: result.stdout, stderr: result.stderr, changed: afterHash !== beforeHash, verified: true };
+        return { op, outputPath: svgPath, tempPath, stdout: result.stdout, stderr: result.stderr, changed, verified: true, ...geometry };
     }
     catch (error) {
         try {

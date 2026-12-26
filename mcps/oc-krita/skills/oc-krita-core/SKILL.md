@@ -1,6 +1,6 @@
 ---
 name: oc-krita-core
-description: Load for any digital painting or illustration task in Krita 5.x through the oc-krita MCP server; provides the five-stage painting loop, KRA master vs export separation, semantic layer stack with Alpha Inheritance clipping groups, doc_history snapshot undo, the Krita 5.x offline/bridge truth table, mandatory missing-app and bridge setup workflows, and links to the four companion skills.
+description: Load for any digital painting or illustration task in Krita 5/6 (native strokes 6.x opt-in) through the oc-krita MCP server; provides the five-stage painting loop, KRA master vs export separation, semantic layer stack with Alpha Inheritance clipping groups, doc_history snapshot undo, the Krita 5/6 (native strokes 6.x opt-in) offline/bridge truth table, mandatory missing-app and bridge setup workflows, and links to the four companion skills.
 ---
 
 # Krita Core: Digital Painting & Illustration Loop
@@ -16,7 +16,7 @@ OpenCode session they are prefixed with `oc-krita_` (for example `oc-krita_doc_i
 target language and script (German, English, Turkish, or any other language as briefed); never
 translate approved client copy.
 
-**Craft sources:** Grounded in the official Krita 5.x manual at `https://docs.krita.org`
+**Craft sources:** Grounded in the official Krita 5/6 (native strokes 6.x opt-in) manual at `https://docs.krita.org`
 (Basic Concepts, General Concepts/Colors, Flat Coloring, Inking, Brush Engines, Clipping and Alpha
 Inheritance, Working with Text, Soft Proofing, Animation). Tool contracts are grounded in
 `mcps/oc-krita/src/types.ts`.
@@ -128,6 +128,9 @@ and color-space conversion.
 - **Export** (`doc_render_export`): a derived flattened deliverable (`png`, `jpg`, `jpeg`, `webp`,
   `tiff`, `psd`, `pdf`, `kra`) or a layer/frame set (`layers_png`, `animation_frames_png`) at a
   distinct path. Bake or flatten only on a duplicate or export copy.
+- If the session `.kra` is opened in desktop Krita (`doc_open_in_krita`) and saved there via GUI
+  Save As to a different file, the session working copy and the GUI-saved file diverge: reopen the
+  intended master with `doc_open` before further MCP edits and never edit both copies in parallel.
 
 ## Alpha Inheritance clipping groups
 
@@ -172,30 +175,30 @@ authoritative undo mechanism.
   `action: "restore"` to bring the undone work back.
 - Keep incremental versioned masters (`name_v01.kra`, `name_v02.kra`) for major direction changes.
 
-## Krita 5.x truth table
+## Krita 5/6 (native strokes 6.x opt-in) truth table
 
 | Tempting assumption | Actual behavior | Correct response |
 | --- | --- | --- |
 | All 14 tools need a live Krita bridge | Offline `.kra` paths work without the live bridge: `doc_open` for `.kra`, `doc_inspect`, `doc_save`, `doc_history`, font/cmap discovery and offline merged preview extraction in `doc_render_export { mode: "preview" }`; live painting, layer ops, vector text, filters, animation and bridge previews need `oc_krita_bridge` | Use `krita_status` to see `installed` and `bridge` state; choose offline `.kra` work or the live bridge path explicitly |
-| Krita 5.x alone enables painting | Live painting, brush presets, layer ops, vector text, filters, and animation need the bundled authenticated `oc_krita_bridge` PyKrita plugin running over loopback; once installed and enabled, live tools auto-launch a managed silent background Krita (`autoLaunchBridge` in `krita_status`) | Follow the bridge setup workflow below; do not ask for a manual Krita restart after install |
+| Krita 5/6 (native strokes 6.x opt-in) alone enables painting | Live painting, brush presets, layer ops, vector text, filters, and animation need the bundled authenticated `oc_krita_bridge` PyKrita plugin running over loopback; once installed and enabled, live tools auto-launch a managed silent background Krita (`autoLaunchBridge` in `krita_status`) | Follow the bridge setup workflow below; do not ask for a manual Krita restart after install |
 | A filter layer or filter mask works on any selection | Krita `createFilterLayer`/`createFilterMask` need a non-empty selection; an empty selection silently skips the effect | The bridge creates a full-canvas selection when the active one is missing/empty; use `set_selection` for local effects and pass explicit `filter` when needed |
 | Documents can be closed programmatically | Upstream Krita/Qt timer crash on programmatic document close | **Never close documents programmatically**; leave the document open and let the user close Krita |
 | Repeated destructive direct transforms are safe in one process | Repeated destructive direct transforms in a single Krita process can destabilize state or compound quality loss | Snapshot with `doc_history`, batch purposeful edits, and verify between passes; avoid repeated destructive transforms |
 | A successful tool call proves visual correctness | Pixel writes can land on the wrong layer, with wrong pressure/blend mode, or bypass native undo | Verify with `doc_inspect` and visually inspect `doc_render_export { mode: "preview" }` |
 | Krita's soft-proofing changes exported pixels | Soft proofing is a **view-only** proofing display | Use the manual soft-proofing and gamut-warning checklist in `../oc-krita-animation-color/SKILL.md` |
-| Krita 5.x text can be rasterized early and edited later | Rasterizing text destroys editability | Use `doc_vector_text { op: "addShapesFromSvg" }` on `06-vector-text` and keep it live until final QA |
+| Krita 5/6 (native strokes 6.x opt-in) text can be rasterized early and edited later | Rasterizing text destroys editability | Use `doc_vector_text { op: "addShapesFromSvg" }` on `06-vector-text` and keep it live until final QA |
 
 ## Mandatory missing-app / bridge setup workflow
 
 ### If `krita_status` shows `installed: false`
 
-1. **Proactively inform the user** that Krita 5.x is not installed on this machine before attempting
+1. **Proactively inform the user** that Krita 5/6 (native strokes 6.x opt-in) is not installed on this machine before attempting
    painting or export.
 2. Explain what still works **offline without Krita**: `.kra` sessions via `doc_open` (`.kra` only),
    `doc_inspect`, `doc_save`, `doc_history`, font/cmap inspection (`includeFonts: true`,
    `checkFonts: true`), and offline merged preview extraction via
    `doc_render_export { mode: "preview" }`. Painting, brush strokes, live layer/animation
-   operations, vector text, filters, and CLI exports/renders **require Krita 5.x**.
+   operations, vector text, filters, and CLI exports/renders **require Krita 5/6 (native strokes 6.x opt-in)**.
 3. **Offer to install Krita using `installGuidance.recommendedCommand` ONLY after explicit user
    approval**, never silently (`winget install --id KDE.Krita -e` on Windows). You may also share
    `installGuidance.downloadUrl` for a manual install.
