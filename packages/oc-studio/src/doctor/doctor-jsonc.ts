@@ -292,7 +292,9 @@ export function deleteJsonProperty(text: string, scan: JsonObjectScan, prop: Jso
   }
   const previous = index > 0 ? scan.props[index - 1] : undefined;
   if (previous?.commaIndex !== undefined) {
-    return text.slice(0, previous.commaIndex) + text.slice(prop.valueEnd);
+    // Comments between the previous entry and this one belong to the user.
+    const between = text.slice(previous.commaIndex + 1, prop.keyStart);
+    return text.slice(0, previous.commaIndex) + (between.trim() ? between : "") + text.slice(prop.valueEnd);
   }
   return text.slice(0, prop.keyStart) + text.slice(prop.valueEnd);
 }
@@ -356,14 +358,44 @@ export function mapJsonArrayStrings(
       continue;
     }
     if (item.comma !== undefined) {
-      result = result.slice(0, item.start) + result.slice(skipJsonTrivia(result, item.comma + 1));
+      // Skip whitespace only, so a comment before the next item survives.
+      let after = item.comma + 1;
+      while (/\s/.test(result[after] ?? "")) after += 1;
+      result = result.slice(0, item.start) + result.slice(after);
       continue;
     }
     result = result.slice(0, item.start) + result.slice(item.end);
-    const previous = items[position - 1]?.comma;
-    if (previous !== undefined) result = result.slice(0, previous) + result.slice(previous + 1);
+    const previous = items[position - 1];
+    if (previous?.comma !== undefined) {
+      result = result.slice(0, previous.comma) + result.slice(previous.comma + 1);
+      // Removing that item too must not slice past its already deleted comma.
+      delete previous.comma;
+    }
   }
   return result;
+}
+
+/** Inserts items right after an existing array's opening bracket, so prior entries stay last. */
+export function prependJsonArrayItems(
+  text: string,
+  prop: JsonPropertySpan,
+  items: unknown[],
+  warnings: string[],
+): string {
+  if (items.length === 0) return text;
+  const open = skipJsonTrivia(text, prop.valueStart);
+  if (text[open] !== "[") {
+    warnings.push(`Skipping "${prop.key}": existing value is not an array.`);
+    return text;
+  }
+  const eol = detectEol(text);
+  const propIndent = lineIndentAt(text, prop.keyStart);
+  const itemIndent = `${propIndent}  `;
+  const rendered = items.map((item) => formatJsonLiteral(item, itemIndent, eol)).join(`,${eol}${itemIndent}`);
+  const empty = skipJsonTrivia(text, open + 1) >= prop.valueEnd - 1;
+  const rest = text.slice(open + 1);
+  const tail = empty && rest.startsWith("]") ? `${eol}${propIndent}${rest}` : rest;
+  return `${text.slice(0, open + 1)}${eol}${itemIndent}${rendered}${empty ? "" : ","}${tail}`;
 }
 
 /** Appends items before an existing array's closing bracket, preserving prior entries/comments. */

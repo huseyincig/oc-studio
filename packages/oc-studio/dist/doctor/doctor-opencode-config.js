@@ -1,8 +1,8 @@
-import { lstatSync, realpathSync } from "node:fs";
-import { posix, win32 } from "node:path";
-import { OPENCODE_MCP_SERVERS, existingMcpSkillDirs, isOcStudioPluginReference, isUsableMcpEntry, parseJsonc, staleManagedMcpCommand, staleManagedSkillDir, } from "./doctor-config-patch.js";
+import { OPENCODE_MCP_SERVERS, isOcStudioPluginReference, isUsableMcpEntry, parseJsonc, staleManagedMcpCommand, staleManagedSkillDir, } from "./doctor-config-patch.js";
+import { findLegacyEntries } from "./doctor-config-legacy.js";
 import { resolvedMakeMyClipEnv } from "./doctor-makemyclip-config.js";
 import { isWindowsRootedPath, pathApiFor } from "./doctor-path.js";
+import { isProjectConfigPath, isProjectConfigPathConfined, opencodeConfigCandidates, selectOpenCodeConfigPath, } from "./doctor-opencode-paths.js";
 import { getEnvValue } from "./doctor-proc.js";
 import { probeFfmpeg } from "./doctor-probes-apps.js";
 import { isMakeMyClipInstalled, probeMakeMyClip, probeMakeMyClipSkills, probeWhisperCpp, probeWhisperModel, } from "./doctor-video-tools.js";
@@ -10,106 +10,7 @@ import { doctorTargetTitle } from "./doctor-types.js";
 function isRecord(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-function lstatSafe(candidatePath) {
-    try {
-        return lstatSync(candidatePath);
-    }
-    catch {
-        return undefined;
-    }
-}
-function realpathSafe(candidatePath) {
-    try {
-        return realpathSync(candidatePath);
-    }
-    catch {
-        return undefined;
-    }
-}
-function isWithinRoot(api, root, target) {
-    const normalize = (value) => api === win32 ? value.toLowerCase() : value;
-    const rel = api.relative(normalize(api.resolve(root)), normalize(api.resolve(target)));
-    return rel === "" || (rel !== ".." && !rel.startsWith(`..${api.sep}`) && !api.isAbsolute(rel));
-}
-export function isProjectConfigPathConfined(deps, candidatePath) {
-    const api = pathApiFor(deps.platform, deps.workspaceDir, candidatePath);
-    const workspacePath = api.resolve(deps.workspaceDir);
-    const resolvedCandidate = api.resolve(candidatePath);
-    if (!isWithinRoot(api, workspacePath, resolvedCandidate))
-        return false;
-    const realWorkspace = realpathSafe(workspacePath);
-    const root = realWorkspace ?? workspacePath;
-    const directory = api.dirname(resolvedCandidate);
-    const dirStat = lstatSafe(directory);
-    if (dirStat !== undefined) {
-        const realDir = realpathSafe(directory);
-        if (!realDir || !isWithinRoot(api, root, realDir))
-            return false;
-    }
-    const fileStat = lstatSafe(resolvedCandidate);
-    if (fileStat !== undefined) {
-        const realFile = realpathSafe(resolvedCandidate);
-        if (!realFile || !isWithinRoot(api, root, realFile))
-            return false;
-    }
-    return true;
-}
-function globalConfigDir(deps) {
-    const xdg = getEnvValue(deps.env, "XDG_CONFIG_HOME")?.trim();
-    const api = pathApiFor(deps.platform, deps.workspaceDir, deps.homeDir, xdg);
-    return xdg ? api.join(xdg, "opencode") : api.join(deps.homeDir, ".config", "opencode");
-}
-/** Lists project/global opencode.json(c) candidates in stable order for the chosen scope. */
-export function opencodeConfigCandidates(deps, scope) {
-    const xdg = getEnvValue(deps.env, "XDG_CONFIG_HOME")?.trim();
-    const api = pathApiFor(deps.platform, deps.workspaceDir, deps.homeDir, xdg);
-    const projectDir = api.join(deps.workspaceDir, ".opencode");
-    const globalDir = globalConfigDir(deps);
-    const rawProject = [api.join(projectDir, "opencode.json"), api.join(projectDir, "opencode.jsonc")];
-    const project = rawProject.filter((candidate) => isProjectConfigPathConfined(deps, candidate));
-    const global = [api.join(globalDir, "opencode.json"), api.join(globalDir, "opencode.jsonc")];
-    if (deps.platform === "win32" && !getEnvValue(deps.env, "XDG_CONFIG_HOME")?.trim()) {
-        const appData = getEnvValue(deps.env, "APPDATA")?.trim();
-        if (appData) {
-            const fallback = api.join(appData, "opencode");
-            global.push(api.join(fallback, "opencode.json"), api.join(fallback, "opencode.jsonc"));
-        }
-    }
-    return {
-        project: scope === "global" ? [] : project,
-        global: scope === "project" ? [] : global,
-    };
-}
-/** True when the selected config path is one of the project-local config candidates. */
-export function isProjectConfigPath(deps, candidatePath) {
-    const api = pathApiFor(deps.platform, deps.workspaceDir, candidatePath);
-    const normalize = (value) => api === win32 ? value.toLowerCase() : value;
-    const target = normalize(api.resolve(candidatePath));
-    return opencodeConfigCandidates(deps, "project").project.some((projectPath) => normalize(api.resolve(projectPath)) === target);
-}
-/** Selects the file `opencode-config` patches: existing project, else existing global, else project default. */
-export function selectOpenCodeConfigPath(deps, scope) {
-    const candidates = opencodeConfigCandidates(deps, scope);
-    for (const candidate of [...candidates.project, ...candidates.global]) {
-        try {
-            if (deps.existsSync(candidate))
-                return candidate;
-        }
-        catch {
-            // Try the next candidate.
-        }
-    }
-    if (scope === "global")
-        return candidates.global[0];
-    const api = pathApiFor(deps.platform, deps.workspaceDir);
-    const fallback = api.join(deps.workspaceDir, ".opencode", "opencode.json");
-    if (!isProjectConfigPathConfined(deps, fallback)) {
-        const error = new Error(`config-io-error: refusing to use project config path outside workspace: ${fallback}`);
-        error.code = "config-io-error";
-        throw error;
-    }
-    return fallback;
-}
+export { isProjectConfigPath, isProjectConfigPathConfined, opencodeConfigCandidates, selectOpenCodeConfigPath, } from "./doctor-opencode-paths.js";
 function hasOcStudioPluginEntry(entries, packageRoot, platform) {
     return entries.some((entry) => {
         const raw = isRecord(entry) ? entry.package : entry;
@@ -179,6 +80,8 @@ export function inspectOpenCodeConfig(deps, scope = "all", options = {}) {
     let makeMyClipServerPresent = false;
     const makeMyClipEntries = [];
     const presentServers = new Set();
+    const declaredServers = new Set();
+    const legacyManaged = [];
     const disabledServers = new Set();
     const legacyEnabled = [];
     const legacyTopLevel = [];
@@ -193,12 +96,18 @@ export function inspectOpenCodeConfig(deps, scope = "all", options = {}) {
                 if (typeof entry === "string")
                     skillEntries.push(entry);
         }
+        const legacy = findLegacyEntries(record.data);
+        const isLegacy = (label) => legacy.some((item) => item.label === label);
+        legacyManaged.push(...legacy.map((item) => `${item.label} in ${record.path}`));
         const mcp = record.data.mcp;
         if (!isRecord(mcp))
             continue;
         if (isRecord(mcp.servers)) {
             for (const server of OPENCODE_MCP_SERVERS) {
                 const entry = mcp.servers[server];
+                if (entry === undefined || isLegacy(`mcp.servers.${server}`))
+                    continue;
+                declaredServers.add(server);
                 if (!isRecord(entry) || !isUsableMcpEntry(entry, deps.existsSync))
                     continue;
                 presentServers.add(server);
@@ -216,14 +125,14 @@ export function inspectOpenCodeConfig(deps, scope = "all", options = {}) {
             }
         }
         for (const server of OPENCODE_MCP_SERVERS) {
-            if (server in mcp)
+            if (server in mcp && !isLegacy(`mcp.${server}`))
                 legacyTopLevel.push({ server, file: record.path });
         }
     }
-    const expectedSkills = existingMcpSkillDirs(deps.packageRoot, deps.existsSync, deps.platform);
     const knownSkills = new Set(skillEntries.map((entry) => skillKey(entry, deps.platform)));
-    const missingSkills = expectedSkills.filter((dir) => !knownSkills.has(skillKey(dir, deps.platform)));
-    const missingServers = OPENCODE_MCP_SERVERS.filter((server) => !presentServers.has(server));
+    const missingSkills = [];
+    // The plugin registers its servers itself; only a broken user-declared entry needs repair.
+    const missingServers = OPENCODE_MCP_SERVERS.filter((server) => declaredServers.has(server) && !presentServers.has(server));
     let targetIsProject = false;
     let selectedPatchPath;
     try {
@@ -240,21 +149,23 @@ export function inspectOpenCodeConfig(deps, scope = "all", options = {}) {
     catch {
         patchPath = candidates.global[0] ?? "";
     }
-    // Only the file opencode-config patches can be repaired, so only it is reported.
+    // opencode-config repairs existing entries in every in-scope file, so all are reported.
     const staleManaged = [];
-    for (const record of records.filter((item) => item.path === patchPath)) {
+    for (const record of records) {
         const mcp = record.data.mcp;
         const servers = isRecord(mcp) && isRecord(mcp.servers) ? mcp.servers : {};
+        const legacy = new Set(findLegacyEntries(record.data).map((item) => item.label));
         for (const server of OPENCODE_MCP_SERVERS) {
             const entry = servers[server];
-            if (!isRecord(entry) || entry.type !== "local" || !isUsableMcpEntry(entry, deps.existsSync))
+            if (legacy.has(`mcp.servers.${server}`) || !isRecord(entry) || entry.type !== "local" || !isUsableMcpEntry(entry, deps.existsSync))
                 continue;
             if (staleManagedMcpCommand(entry.command, server, deps.packageRoot, deps.platform, deps.existsSync)) {
                 staleManaged.push(`mcp.servers.${server}`);
             }
         }
         for (const entry of Array.isArray(record.data.skills) ? record.data.skills : []) {
-            if (typeof entry === "string" && staleManagedSkillDir(entry, deps.packageRoot, deps.platform, deps.existsSync)) {
+            if (typeof entry === "string" && !legacy.has(`skills: ${entry}`) &&
+                staleManagedSkillDir(entry, deps.packageRoot, deps.platform, deps.existsSync)) {
                 staleManaged.push(`skills: ${entry}`);
             }
         }
@@ -301,12 +212,12 @@ export function inspectOpenCodeConfig(deps, scope = "all", options = {}) {
         const targetEntries = makeMyClipEntries.filter((item) => item.file === patchPath);
         const entryToCheck = targetEntries[targetEntries.length - 1] ?? makeMyClipEntries[makeMyClipEntries.length - 1];
         if (entryToCheck && !Object.prototype.hasOwnProperty.call(entryToCheck.entry, "url")) {
-            const rawEnv = isRecord(entryToCheck.entry.env) ? entryToCheck.entry.env : {};
+            const rawEnv = isRecord(entryToCheck.entry.environment) ? entryToCheck.entry.environment : {};
             for (const [key, expected] of Object.entries(desiredEnv)) {
                 const current = typeof rawEnv[key] === "string" ? rawEnv[key].trim() : "";
                 if (current.length === 0) {
-                    makeMyClipEnvIssues.push(`mcp.servers.makemyclip-editor.env.${key} (missing)`);
-                    missingMakeMyClip.push(`mcp.servers.makemyclip-editor.env.${key}`);
+                    makeMyClipEnvIssues.push(`mcp.servers.makemyclip-editor.environment.${key} (missing)`);
+                    missingMakeMyClip.push(`mcp.servers.makemyclip-editor.environment.${key}`);
                     continue;
                 }
                 if (current === expected)
@@ -319,8 +230,8 @@ export function inspectOpenCodeConfig(deps, scope = "all", options = {}) {
                     currentExists = false;
                 }
                 if (!currentExists) {
-                    makeMyClipEnvIssues.push(`mcp.servers.makemyclip-editor.env.${key} (stale path)`);
-                    missingMakeMyClip.push(`mcp.servers.makemyclip-editor.env.${key}`);
+                    makeMyClipEnvIssues.push(`mcp.servers.makemyclip-editor.environment.${key} (stale path)`);
+                    missingMakeMyClip.push(`mcp.servers.makemyclip-editor.environment.${key}`);
                 }
             }
         }
@@ -331,6 +242,7 @@ export function inspectOpenCodeConfig(deps, scope = "all", options = {}) {
         missingServers.length === 0 &&
         missingSkills.length === 0 &&
         staleManaged.length === 0 &&
+        legacyManaged.length === 0 &&
         missingMakeMyClip.length === 0 &&
         legacyEnabled.length === 0 &&
         legacyTopLevel.length === 0 &&
@@ -345,6 +257,7 @@ export function inspectOpenCodeConfig(deps, scope = "all", options = {}) {
         legacyTopLevel,
         missingSkills,
         staleManaged,
+        legacyManaged,
         errors,
         patchPath,
         makeMyClipInstalled,
@@ -462,6 +375,16 @@ export function probeOpenCodeConfig(deps, scope = "all", options = {}) {
             summary: `OpenCode configuration is missing ${f.missingMakeMyClip.join(", ")}.`,
             ...(f.files.length > 0 ? { detail: `files=${f.files.join("; ")}` } : {}),
             hint: "Apply the opencode-config target to merge the MakeMyClip entries safely.",
+        };
+    }
+    if (f.legacyManaged.length > 0) {
+        return {
+            ...base,
+            status: "warning",
+            fixable: true,
+            summary: `Static oc-studio 0.1.0 entries are no longer needed: ${f.legacyManaged.join(", ")}.`,
+            detail: `files=${f.files.join("; ")}`,
+            hint: "Apply the opencode-config target to remove them; the plugin now registers its MCP servers and skills.",
         };
     }
     const legacy = [

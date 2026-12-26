@@ -1,19 +1,16 @@
-import { randomBytes } from "node:crypto";
-import { closeSync, existsSync as fsExistsSync, fchmodSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readlinkSync, realpathSync, renameSync, statSync, unlinkSync, writeSync, } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { existsSync as fsExistsSync, readFileSync, statSync } from "node:fs";
+import { OPENCODE_MCP_SERVERS, defaultMcpCommand, isMonorepoCheckout, mcpsRootOf, } from "../bundled-mcps.js";
+import { writeFileAtomicSync } from "./atomic-write.js";
 import { appendJsonArrayItems, deleteJsonProperty, findJsonProperty, insertJsonProperty, mapJsonArrayStrings, parseJsonc, scanJsonObject, setJsonPropertyValue, skipJsonTrivia, } from "./doctor-jsonc.js";
 import { isWindowsRootedPath, pathApiFor } from "./doctor-path.js";
 import { fileUrlFor, isOcStudioPluginReference } from "./doctor-plugin-ref.js";
 import { patchMakeMyClipConfigText } from "./doctor-makemyclip-config.js";
+export { OPENCODE_MCP_SERVERS, defaultMcpCommand, existingMcpSkillDirs, isMonorepoCheckout, mcpsRootOf, repoRootOf, } from "../bundled-mcps.js";
+export { writeFileAtomicSync } from "./atomic-write.js";
 export { parseJsonc, stripJsonc } from "./doctor-jsonc.js";
 export { isOcStudioPluginReference } from "./doctor-plugin-ref.js";
-export const OPENCODE_MCP_SERVERS = ["oc-inkscape", "oc-gimp", "oc-krita", "oc-pixabay"];
 function isRecord(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-/** Resolves the workspace repo root from the installed package root. */
-export function repoRootOf(packageRoot, platform = process.platform) {
-    return pathApiFor(platform, packageRoot).resolve(packageRoot, "..", "..");
 }
 function safeExists(existsSync, candidatePath) {
     try {
@@ -22,61 +19,6 @@ function safeExists(existsSync, candidatePath) {
     catch {
         return false;
     }
-}
-/**
- * True only for `<repoRoot>/packages/oc-studio` next to `<repoRoot>/mcps`. An npm
- * install under `node_modules` never counts, even beside an unrelated `mcps` folder.
- */
-export function isMonorepoCheckout(packageRoot, existsSync = fsExistsSync, platform = process.platform) {
-    const api = pathApiFor(platform, packageRoot);
-    const resolved = api.resolve(packageRoot);
-    const fold = (value) => platform === "win32" || isWindowsRootedPath(packageRoot) ? value.toLowerCase() : value;
-    if (resolved.split(/[\\/]/).some((segment) => fold(segment) === "node_modules"))
-        return false;
-    if (fold(api.basename(resolved)) !== "oc-studio")
-        return false;
-    if (fold(api.basename(api.dirname(resolved))) !== "packages")
-        return false;
-    return safeExists(existsSync, api.resolve(repoRootOf(resolved, platform), "mcps"));
-}
-/**
- * Resolves the MCP servers root for both layouts:
- * git monorepo checkout (`<repoRoot>/mcps`) and single-package npm install
- * (`<packageRoot>/mcps` bundled by `scripts/bundle-mcps.mjs`).
- */
-export function mcpsRootOf(packageRoot, existsSync = fsExistsSync, platform = process.platform) {
-    const api = pathApiFor(platform, packageRoot);
-    const repoMcps = api.resolve(repoRootOf(packageRoot, platform), "mcps");
-    if (isMonorepoCheckout(packageRoot, existsSync, platform))
-        return repoMcps;
-    const packageMcps = api.resolve(packageRoot, "mcps");
-    if (safeExists(existsSync, packageMcps))
-        return packageMcps;
-    // Nothing on disk yet: the path layout alone decides which root to report.
-    return isMonorepoCheckout(packageRoot, () => true, platform) ? repoMcps : packageMcps;
-}
-/** Returns the forward-slash normalized default MCP entry script for a server. */
-export function defaultMcpCommand(packageRoot, server, platform = process.platform, existsSync = fsExistsSync) {
-    return pathApiFor(platform, packageRoot)
-        .resolve(mcpsRootOf(packageRoot, existsSync, platform), server, "dist", "index.js")
-        .replace(/\\/g, "/");
-}
-/** Lists bundled MCP skill directories that exist on disk, normalized to forward slashes. */
-export function existingMcpSkillDirs(packageRoot, existsSync = fsExistsSync, platform = process.platform) {
-    const api = pathApiFor(platform, packageRoot);
-    const mcpsRoot = mcpsRootOf(packageRoot, existsSync, platform);
-    const dirs = [];
-    for (const server of OPENCODE_MCP_SERVERS) {
-        const dir = api.resolve(mcpsRoot, server, "skills").replace(/\\/g, "/");
-        try {
-            if (existsSync(dir))
-                dirs.push(dir);
-        }
-        catch {
-            // An inaccessible directory is simply not registered.
-        }
-    }
-    return dirs;
 }
 function defaultPluginEntry(packageRoot, platform, existsSync) {
     // Only a git monorepo checkout registers the local package file URL;
@@ -94,13 +36,6 @@ function hasOcStudioPlugin(entries, packageRoot, platform) {
 function skillKey(value, platform) {
     const normalized = value.trim().replace(/\\/g, "/").replace(/\/+$/, "");
     return platform === "win32" || isWindowsRootedPath(value) ? normalized.toLowerCase() : normalized;
-}
-function defaultServerEntry(server, packageRoot, platform, existsSync) {
-    return {
-        type: "local",
-        command: ["node", defaultMcpCommand(packageRoot, server, platform, existsSync)],
-        protocol: "legacy",
-    };
 }
 function scanRoot(text) {
     return scanJsonObject(text, skipJsonTrivia(text, 0));
@@ -232,14 +167,12 @@ export function isUsableMcpEntry(entry, existsSync) {
         return urlUsable;
     return commandIsUsable(entry.command, existsSync) || urlUsable;
 }
+/** Repairs an existing oc-studio entry; missing ones are registered by the plugin itself. */
 function patchOurServerEntry(initialText, server, packageRoot, platform, warnings, existsSync) {
     let text = initialText;
     const servers = scanServersObject(text);
-    if (!servers)
+    if (!servers || !findJsonProperty(servers, server))
         return text;
-    if (!findJsonProperty(servers, server)) {
-        return insertJsonProperty(text, servers, server, defaultServerEntry(server, packageRoot, platform, existsSync));
-    }
     let state = readEntryState(text, server);
     if (!state) {
         warnings.push(`Skipping mcp.servers.${server}: existing value is not an object.`);
@@ -283,10 +216,38 @@ function upsertTopLevelArray(text, key, items, warnings) {
         return insertJsonProperty(text, root, key, items);
     return appendJsonArrayItems(text, prop, items, warnings);
 }
+/** Moves V1 top-level `mcp.<server>` entries under `mcp.servers`. */
+function migrateTopLevelServers(input, mcp) {
+    const legacy = OPENCODE_MCP_SERVERS.filter((server) => isRecord(mcp[server]));
+    if (legacy.length === 0)
+        return input;
+    let text = input;
+    if (mcp.servers === undefined) {
+        const servers = Object.fromEntries(legacy.map((server) => [server, mcp[server]]));
+        const mcpOpen = skipJsonTrivia(text, findJsonProperty(scanRoot(text), "mcp").valueStart);
+        text = insertJsonProperty(text, scanJsonObject(text, mcpOpen), "servers", servers);
+    }
+    else {
+        for (const server of legacy) {
+            const servers = scanServersObject(text);
+            if (servers && !findJsonProperty(servers, server)) {
+                text = insertJsonProperty(text, servers, server, mcp[server]);
+            }
+        }
+    }
+    for (const server of legacy) {
+        const mcpOpen = skipJsonTrivia(text, findJsonProperty(scanRoot(text), "mcp").valueStart);
+        const mcpScan = scanJsonObject(text, mcpOpen);
+        const prop = findJsonProperty(mcpScan, server);
+        if (prop)
+            text = deleteJsonProperty(text, mcpScan, prop);
+    }
+    return text;
+}
 /**
- * Patches top-level `plugins`, `mcp.servers`, and `skills` spans in place,
- * preserving comments, existing keys, user-customized commands, and
- * `disabled: true`. Strips legacy V1 `enabled` only from oc-studio MCP entries.
+ * Patches top-level `plugins`, existing oc-studio `mcp.servers` entries, and
+ * managed `skills` paths in place, preserving comments, existing keys,
+ * user-customized commands, and `disabled: true`.
  */
 export function patchOpenCodeConfigText(input, options) {
     const platform = options.platform ?? process.platform;
@@ -297,93 +258,41 @@ export function patchOpenCodeConfigText(input, options) {
     if (!isRecord(initial))
         throw new Error("OpenCode config must be a JSON object.");
     // 1. plugins: ensure oc-studio is registered.
-    const pluginEntry = options.pluginEntry ?? defaultPluginEntry(options.packageRoot, platform, exists);
-    if (initial.plugins === undefined) {
-        text = insertJsonProperty(text, scanRoot(text), "plugins", [pluginEntry]);
+    if (options.ensurePlugin !== false) {
+        const pluginEntry = options.pluginEntry ?? defaultPluginEntry(options.packageRoot, platform, exists);
+        if (initial.plugins === undefined) {
+            text = insertJsonProperty(text, scanRoot(text), "plugins", [pluginEntry]);
+        }
+        else if (!Array.isArray(initial.plugins)) {
+            warnings.push('Skipping "plugins": existing value is not an array.');
+        }
+        else if (!hasOcStudioPlugin(initial.plugins, options.packageRoot, platform)) {
+            text = upsertTopLevelArray(text, "plugins", [pluginEntry], warnings);
+        }
     }
-    else if (!Array.isArray(initial.plugins)) {
-        warnings.push('Skipping "plugins": existing value is not an array.');
-    }
-    else if (!hasOcStudioPlugin(initial.plugins, options.packageRoot, platform)) {
-        text = upsertTopLevelArray(text, "plugins", [pluginEntry], warnings);
-    }
-    // 2. skills: repair outdated managed paths, then union with existing MCP skill directories on disk.
+    // 2. skills: repair outdated managed paths and add the MakeMyClip skill root when requested.
     text = repairStaleSkillDirs(text, options.packageRoot, platform, exists);
-    const afterPlugins = parseJsonc(text);
-    if (isRecord(afterPlugins)) {
-        if (afterPlugins.skills !== undefined && !Array.isArray(afterPlugins.skills)) {
+    const makeMyClipSkill = options.makeMyClip?.skillDir?.trim();
+    if (makeMyClipSkill) {
+        const current = parseJsonc(text).skills;
+        if (current !== undefined && !Array.isArray(current)) {
             warnings.push('Skipping "skills": existing value is not an array.');
         }
-        else {
-            const existing = Array.isArray(afterPlugins.skills) ? afterPlugins.skills : [];
-            const seen = new Set(existing
-                .filter((entry) => typeof entry === "string")
-                .map((entry) => skillKey(entry, platform)));
-            const missing = existingMcpSkillDirs(options.packageRoot, exists, platform).filter((entry) => !seen.has(skillKey(entry, platform)));
-            for (const entry of missing)
-                seen.add(skillKey(entry, platform));
-            const makeMyClipSkill = options.makeMyClip?.skillDir?.trim();
-            if (makeMyClipSkill && !seen.has(skillKey(makeMyClipSkill, platform))) {
-                missing.push(makeMyClipSkill);
-            }
-            text = upsertTopLevelArray(text, "skills", missing, warnings);
+        else if (!(current ?? []).some((entry) => typeof entry === "string" && skillKey(entry, platform) === skillKey(makeMyClipSkill, platform))) {
+            text = upsertTopLevelArray(text, "skills", [makeMyClipSkill], warnings);
         }
     }
-    // 3. mcp.servers: ensure mcp/servers objects, migrate legacy top-level entries, and patch our servers.
+    // 3. mcp.servers: migrate legacy top-level entries and repair our existing servers.
     const data = parseJsonc(text);
-    if (!isRecord(data))
-        throw new Error("OpenCode config must be a JSON object.");
     if (data.mcp !== undefined && !isRecord(data.mcp)) {
         warnings.push('Skipping "mcp": existing value is not an object.');
     }
-    else if (data.mcp === undefined) {
-        const servers = {};
-        for (const server of OPENCODE_MCP_SERVERS) {
-            servers[server] = defaultServerEntry(server, options.packageRoot, platform, exists);
-        }
-        text = insertJsonProperty(text, scanRoot(text), "mcp", { servers });
-    }
-    else {
-        const mcp = data.mcp;
-        if (mcp.servers !== undefined && !isRecord(mcp.servers)) {
+    else if (isRecord(data.mcp)) {
+        if (data.mcp.servers !== undefined && !isRecord(data.mcp.servers)) {
             warnings.push('Skipping "mcp.servers": existing value is not an object.');
         }
         else {
-            const legacy = new Map();
-            for (const server of OPENCODE_MCP_SERVERS) {
-                if (isRecord(mcp[server]))
-                    legacy.set(server, { ...mcp[server] });
-            }
-            if (mcp.servers === undefined) {
-                const servers = {};
-                for (const server of OPENCODE_MCP_SERVERS) {
-                    servers[server] =
-                        legacy.get(server) ?? defaultServerEntry(server, options.packageRoot, platform, exists);
-                }
-                const mcpProp = findJsonProperty(scanRoot(text), "mcp");
-                const mcpOpen = skipJsonTrivia(text, mcpProp.valueStart);
-                text = insertJsonProperty(text, scanJsonObject(text, mcpOpen), "servers", servers);
-            }
-            else {
-                for (const [server, entry] of legacy) {
-                    const serversScan = scanServersObject(text);
-                    if (serversScan && !findJsonProperty(serversScan, server)) {
-                        text = insertJsonProperty(text, serversScan, server, entry);
-                    }
-                }
-            }
-            for (const server of legacy.keys()) {
-                const mcpProp = findJsonProperty(scanRoot(text), "mcp");
-                if (!mcpProp)
-                    break;
-                const mcpOpen = skipJsonTrivia(text, mcpProp.valueStart);
-                if (text[mcpOpen] !== "{")
-                    break;
-                const mcpScan = scanJsonObject(text, mcpOpen);
-                const legacyProp = findJsonProperty(mcpScan, server);
-                if (legacyProp)
-                    text = deleteJsonProperty(text, mcpScan, legacyProp);
-            }
+            text = migrateTopLevelServers(text, data.mcp);
             for (const server of OPENCODE_MCP_SERVERS) {
                 text = patchOurServerEntry(text, server, options.packageRoot, platform, warnings, exists);
             }
@@ -407,77 +316,6 @@ function configIoError(targetPath, cause) {
     const error = new Error(`config-io-error: unable to read OpenCode config ${targetPath}: ${detail}`);
     error.code = "config-io-error";
     return error;
-}
-function resolveAtomicWriteTarget(targetPath) {
-    try {
-        if (!lstatSync(targetPath).isSymbolicLink())
-            return targetPath;
-    }
-    catch {
-        return targetPath;
-    }
-    try {
-        return realpathSync(targetPath);
-    }
-    catch {
-        try {
-            return resolve(dirname(targetPath), readlinkSync(targetPath));
-        }
-        catch {
-            return targetPath;
-        }
-    }
-}
-/** Writes atomically via a same-directory hidden temp file, fsync, and rename (zero `.bak` files). */
-export function writeFileAtomicSync(targetPath, content) {
-    const writeTarget = resolveAtomicWriteTarget(targetPath);
-    const directory = dirname(writeTarget);
-    mkdirSync(directory, { recursive: true });
-    const tempPath = join(directory, `.${basename(writeTarget)}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`);
-    let mode = 0o600;
-    try {
-        const existing = statSync(writeTarget);
-        if (existing.isFile())
-            mode = existing.mode & 0o777;
-    }
-    catch {
-        // Missing or unreadable target: create with private default permissions.
-    }
-    let fd;
-    try {
-        fd = openSync(tempPath, "wx", mode);
-        if (process.platform !== "win32") {
-            try {
-                fchmodSync(fd, mode);
-            }
-            catch {
-                // Mode preservation is best-effort on filesystems without POSIX modes.
-            }
-        }
-        const data = typeof content === "string" ? Buffer.from(content, "utf8") : content;
-        writeSync(fd, data);
-        fsyncSync(fd);
-        closeSync(fd);
-        fd = undefined;
-        renameSync(tempPath, writeTarget);
-    }
-    catch (error) {
-        if (fd !== undefined) {
-            try {
-                closeSync(fd);
-            }
-            catch {
-                // Ignore close errors while unwinding.
-            }
-        }
-        try {
-            unlinkSync(tempPath);
-        }
-        catch {
-            // Temp file may not exist or may already be renamed.
-        }
-        throw error;
-    }
 }
 /** Reads, patches, and atomically writes an OpenCode config file. */
 export function applyOpenCodeConfigPatch(options) {

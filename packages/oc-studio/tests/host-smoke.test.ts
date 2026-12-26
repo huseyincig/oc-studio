@@ -282,7 +282,8 @@ describe("compiled dist artifacts", () => {
     const host = makeHostMock(tempDirs);
     const cleanup = await pluginDefault.setup(host.ctx);
     expect(host.agents.size).toBe(7);
-    expect(host.skills.size).toBe(14);
+    expect(host.skills.size).toBe(30);
+    expect([...host.mcpServers.keys()]).toEqual(["oc-inkscape", "oc-gimp", "oc-krita", "oc-pixabay"]);
     expect([...host.commands.keys()]).toEqual([
       "oc-low",
       "oc-balanced",
@@ -337,6 +338,7 @@ describe("compiled dist artifacts", () => {
       "command.transform",
       "tool.transform",
       "skill.transform",
+      "mcp.transform",
       "agent.transform",
     ]);
   });
@@ -436,6 +438,19 @@ describe("locally installed opencode V2 binary", () => {
       expect(agentRes.ok).toBe(true);
       const agentText = await agentRes.text();
       expect(agentText).toContain('"creative-director"');
+
+      // Both come from memory: the project config names only the plugin.
+      const listed = async (path: string, pattern: RegExp): Promise<string> => {
+        let text = "";
+        for (let attempt = 0; attempt < 40 && !pattern.test(text); attempt += 1) {
+          if (attempt > 0) await new Promise<void>((done) => setTimeout(done, 250));
+          const res = await fetch(`${baseUrl}${path}`, { headers });
+          if (res.ok) text = await res.text();
+        }
+        return text;
+      };
+      expect(await listed("/api/mcp", /"oc-inkscape"/)).toMatch(/"oc-inkscape"/);
+      expect(await listed("/api/skill", /"oc-inkscape-core"/)).toMatch(/"oc-inkscape-core"/);
 
       const rpcRes = await fetch(`${baseUrl}/api/rpc/oc-studio/getState`, {
         method: "POST",

@@ -10,10 +10,14 @@ The module does not install Inkscape or bundle fonts. It operates only on files 
 
 This server is **bundled inside the single `oc-studio` npm package** — it is not published as a
 separate npm package (never fetch it as a standalone npx package). For npm users the primary setup is
-installing `oc-studio` and running `/oc-doctor`, which wires
-`node_modules/oc-studio/mcps/oc-inkscape/dist/index.js` and its skill directory automatically.
-The manual registration snippets below use checkout paths (`mcps/oc-inkscape/dist/index.js`) for
-contributor/development setups.
+installing `oc-studio` and running `/oc-doctor`: the server and its skills are registered in memory
+from the loaded package via `ctx.mcp.transform` + `ctx.skill.transform`, resolving
+`node_modules/oc-studio/mcps/oc-inkscape/dist/index.js` at runtime with zero static npm-cache paths
+in `opencode.jsonc` (completely upgrade-proof under `opencode plugin update`). A user
+`opencode.json` entry (for example `disabled: true`) and user `.opencode/skills/*` skills still win
+automatically, and `/oc-doctor` safely removes stale `0.1.0` static cache entries while preserving
+custom user keys/env/overrides. The manual registration snippets below use checkout paths
+(`mcps/oc-inkscape/dist/index.js`) for contributor/development setups.
 
 ## Prerequisites
 
@@ -69,8 +73,9 @@ contributor/development setups.
    `"codemode": false` on the server entry when you want the 14 tools listed directly as
    `oc-inkscape_<tool>`, or call them through `execute`/`search()` in Code Mode. If the package is
    installed from npm instead of a local checkout, there is no separate `oc-inkscape` npm package
-   to fetch: run `/oc-doctor` (it wires `node_modules/oc-studio/mcps/oc-inkscape/dist/index.js`
-   and the bundled skills), or register that bundled `dist/index.js` path manually.
+   to fetch: run `/oc-doctor` (the server and bundled skills register in memory from the loaded
+   package; `/oc-doctor` only removes stale `0.1.0` static entries, preserving custom user
+   overrides), or register that bundled `dist/index.js` path manually as an explicit override.
 
 4. Reload OpenCode Desktop and confirm the 14 tools appear as `oc-inkscape_<tool>` in a session.
 5. Run a non-destructive smoke check: call `oc-inkscape_inkscape_status`, then `oc-inkscape_doc_create`

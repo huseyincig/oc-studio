@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { existingMcpSkillDirs } from "./bundled-mcps.js";
 function stripQuotes(value) {
     const trimmed = value.trim();
     if (trimmed.length >= 2 &&
@@ -57,7 +58,20 @@ function skillsRoot(packageRoot) {
  */
 export function loadBundledSkills(packageRoot) {
     const root = skillsRoot(packageRoot);
-    if (!root || !existsSync(root))
+    return root ? loadSkillsFrom(root) : [];
+}
+/** The agency skills followed by the skills shipped with each bundled MCP server. */
+export function loadAllBundledSkills(packageRoot) {
+    const byId = new Map();
+    const skills = [...loadBundledSkills(packageRoot), ...existingMcpSkillDirs(packageRoot).flatMap(loadSkillsFrom)];
+    for (const skill of skills)
+        if (!byId.has(skill.id))
+            byId.set(skill.id, skill);
+    return [...byId.values()];
+}
+/** Scans `<root>/<dir>/SKILL.md`. */
+export function loadSkillsFrom(root) {
+    if (!existsSync(root))
         return [];
     let dirNames = [];
     try {
@@ -94,17 +108,28 @@ export function loadBundledSkills(packageRoot) {
     }
     return skills;
 }
+/** A registration left pointing into another npm install of oc-studio. */
+function isStaleNpmSkill(existing, path) {
+    const current = existing.path;
+    if (typeof current !== "string" || current === path)
+        return false;
+    return /\/node_modules\/oc-studio\/(?:mcps\/[^/]+\/)?skills\/[^/]+\/SKILL\.md$/i.test(current.replace(/\\/g, "/"));
+}
 /**
  * Adds bundled skills through the skill editor, skipping any skill whose id
  * (or name) is already registered so user skills always shadow bundled ones.
- * Returns the ids that were added.
+ * A stale npm-installed copy is refreshed in place. Returns the ids that were added.
  */
 export function registerBundledSkills(editor, skills) {
     const added = [];
     for (const skill of skills) {
         const existing = editor.get(skill.id);
-        if (existing !== undefined && existing !== null)
+        if (existing !== undefined && existing !== null) {
+            if (isStaleNpmSkill(existing, skill.path)) {
+                editor.update?.(skill.id, (current) => Object.assign(current, skill));
+            }
             continue;
+        }
         if (skill.name !== skill.id) {
             const byName = editor.get(skill.name);
             if (byName !== undefined && byName !== null)

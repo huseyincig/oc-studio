@@ -1,6 +1,6 @@
 {
   "name": "oc-pixabay",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Zero-dependency Pixabay media search and library MCP server for OC-Studio",
   "type": "module",

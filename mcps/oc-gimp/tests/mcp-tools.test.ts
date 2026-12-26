@@ -207,7 +207,7 @@ describe("oc-gimp MCP tools", () => {
     const { workspaceRoot, calls, server, runtime } = createHarness();
     const initialized = await request(server, "initialize", { protocolVersion: "2025-03-26" });
     expect(initialized.instructions).toEqual(expect.stringContaining("closed loop"));
-    expect(initialized.serverInfo).toMatchObject({ name: "oc-gimp", version: "0.1.0" });
+    expect(initialized.serverInfo).toMatchObject({ name: "oc-gimp", version: "0.1.1" });
     const listed = await request(server, "tools/list");
     expect(listed.tools).toHaveLength(14);
     expect(listed.tools.map((tool: { name: string }) => tool.name).sort()).toEqual(TOOL_NAMES);

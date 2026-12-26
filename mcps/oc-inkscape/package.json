@@ -1,6 +1,6 @@
 {
   "name": "oc-inkscape",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Zero-dependency Windows-first Inkscape MCP server and modular agency vector design skills for OC-Studio",
   "type": "module",

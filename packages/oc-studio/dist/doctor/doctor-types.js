@@ -28,12 +28,14 @@ export const DOCTOR_TARGET_IDS = [
     "whisper-model",
     "opencode-config",
     "oc-studio-models",
+    "studio-isolation",
     "repo-update",
 ];
 /** Opt-in tools: a missing one is reported `ok` + `fixable` and is installed only when named. */
 export const DOCTOR_OPTIONAL_TARGETS = ["tesseract", "ema-lightning", "seslen-tts", "cmudict", "antv-infographic"];
 /** Targets expanded from `"all"`: every actionable target except the explicit-only ones. */
-export const DOCTOR_ALL_TARGETS = DOCTOR_TARGET_IDS.filter((id) => id !== "repo-update" && id !== "oc-studio-models" && !DOCTOR_OPTIONAL_TARGETS.includes(id));
+export const DOCTOR_ALL_TARGETS = DOCTOR_TARGET_IDS.filter((id) => id !== "repo-update" && id !== "oc-studio-models" && id !== "studio-isolation" &&
+    !DOCTOR_OPTIONAL_TARGETS.includes(id));
 /** Which OpenCode config file(s) a doctor run inspects or patches. */
 export const DOCTOR_SCOPES = ["all", "project", "global"];
 function defaultHome(platform, env) {
@@ -131,6 +133,7 @@ export function doctorTargetTitle(target) {
         "whisper-model": "Whisper.cpp multilingual model (ggml-small.bin)",
         "opencode-config": "OpenCode configuration",
         "oc-studio-models": "Role Model & Variant Preset",
+        "studio-isolation": "Studio skill/MCP isolation (project)",
         "repo-update": "Repository update",
     };
     return titles[target];

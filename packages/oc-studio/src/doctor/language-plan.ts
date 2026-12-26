@@ -1,6 +1,8 @@
 /** Pure planner: which tools the chosen production languages and hardware call for. */
 import { tesseractLangsFor } from "../language-config.js";
-import type { DoctorItem, DoctorTargetId, LanguageDownloadEstimate, LanguageInstallPlan } from "./doctor-types.js";
+import type {
+  DoctorItem, DoctorReport, DoctorTargetId, LanguageDownloadEstimate, LanguageInstallPlan,
+} from "./doctor-types.js";
 import type { HardwareReport } from "./hardware-profile.js";
 import { upstream } from "./upstream-manifest.js";
 
@@ -16,8 +18,17 @@ function manifestMB(component: "whisper-model" | "cmudict"): number {
 const estimate = (target: DoctorTargetId, label: string, approxMB: number | null = null): LanguageDownloadEstimate =>
   ({ target, label, approxMB });
 
-function upfrontFor(target: DoctorTargetId): LanguageDownloadEstimate {
+/** Report line shown while no production language is saved. */
+export function languageChoiceLines(report: DoctorReport): string[] {
+  return report.languagePlan?.configured === false
+    ? ["production language choice needed (Turkish, English, German, another language, or not sure yet): save the user's answer as productionLanguages with oc_doctor_apply."]
+    : [];
+}
+
+function upfrontFor(target: DoctorTargetId, ocrLanguages: readonly string[]): LanguageDownloadEstimate {
   switch (target) {
+    case "tesseract":
+      return estimate(target, `Tesseract OCR language packs (${ocrLanguages.join(", ")})`);
     case "whisper-model":
       return estimate(target, "Shared multilingual Whisper model (ggml-small.bin)", manifestMB(target));
     case "cmudict":
@@ -58,7 +69,13 @@ export function buildLanguageInstallPlan(
     else deferredTargets.push(target);
   }
 
-  const upfrontDownloads = recommendedTargets.map(upfrontFor);
+  // Only an installed Tesseract that lacks packs; a missing one stays opt-in.
+  if (items.some((item) => item.target === "tesseract" && item.path !== undefined && item.fixable)) {
+    recommendedTargets.push("tesseract");
+  }
+
+  const ocrLanguages = tesseractLangsFor(languages);
+  const upfrontDownloads = recommendedTargets.map((target) => upfrontFor(target, ocrLanguages));
   const firstUseDownloads: LanguageDownloadEstimate[] = [];
   const notes: string[] = [];
   // Voice weights arrive on first use, so they are disclosed even once the packages are installed.
@@ -95,7 +112,7 @@ export function buildLanguageInstallPlan(
     recommendedTargets,
     deferredTargets,
     alreadyInstalled,
-    ocrLanguages: tesseractLangsFor(languages),
+    ocrLanguages,
     upfrontDownloads,
     firstUseDownloads,
     notes,

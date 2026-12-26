@@ -18,7 +18,7 @@ export * from "./search.js";
 export * from "./library.js";
 export * from "./tools.js";
 export const SERVER_NAME = "oc-pixabay";
-export const SERVER_VERSION = "0.1.0";
+export const SERVER_VERSION = "0.1.1";
 export const DEFAULT_PROTOCOL_VERSION = "2025-06-18";
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 export const MAX_LINE_BYTES = 16 * 1024 * 1024;

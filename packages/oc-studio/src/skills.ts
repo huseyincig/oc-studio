@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { existingMcpSkillDirs } from "./bundled-mcps.js";
 
 /** A bundled skill discovered on disk, shaped like host `Skill.Info`. */
 export interface BundledSkill {
@@ -23,6 +24,7 @@ export interface SkillInfoLike {
 export interface SkillEditorLike {
   get(id: string): unknown;
   add(skill: SkillInfoLike): void;
+  update?(id: string, update: (skill: SkillInfoLike) => void): void;
 }
 
 function stripQuotes(value: string): string {
@@ -83,7 +85,20 @@ function skillsRoot(packageRoot: string): string | undefined {
  */
 export function loadBundledSkills(packageRoot: string): BundledSkill[] {
   const root = skillsRoot(packageRoot);
-  if (!root || !existsSync(root)) return [];
+  return root ? loadSkillsFrom(root) : [];
+}
+
+/** The agency skills followed by the skills shipped with each bundled MCP server. */
+export function loadAllBundledSkills(packageRoot: string): BundledSkill[] {
+  const byId = new Map<string, BundledSkill>();
+  const skills = [...loadBundledSkills(packageRoot), ...existingMcpSkillDirs(packageRoot).flatMap(loadSkillsFrom)];
+  for (const skill of skills) if (!byId.has(skill.id)) byId.set(skill.id, skill);
+  return [...byId.values()];
+}
+
+/** Scans `<root>/<dir>/SKILL.md`. */
+export function loadSkillsFrom(root: string): BundledSkill[] {
+  if (!existsSync(root)) return [];
   let dirNames: string[] = [];
   try {
     dirNames = readdirSync(root, { withFileTypes: true })
@@ -118,10 +133,17 @@ export function loadBundledSkills(packageRoot: string): BundledSkill[] {
   return skills;
 }
 
+/** A registration left pointing into another npm install of oc-studio. */
+function isStaleNpmSkill(existing: unknown, path: string): boolean {
+  const current = (existing as { path?: unknown }).path;
+  if (typeof current !== "string" || current === path) return false;
+  return /\/node_modules\/oc-studio\/(?:mcps\/[^/]+\/)?skills\/[^/]+\/SKILL\.md$/i.test(current.replace(/\\/g, "/"));
+}
+
 /**
  * Adds bundled skills through the skill editor, skipping any skill whose id
  * (or name) is already registered so user skills always shadow bundled ones.
- * Returns the ids that were added.
+ * A stale npm-installed copy is refreshed in place. Returns the ids that were added.
  */
 export function registerBundledSkills(
   editor: SkillEditorLike,
@@ -130,7 +152,12 @@ export function registerBundledSkills(
   const added: string[] = [];
   for (const skill of skills) {
     const existing: unknown = editor.get(skill.id);
-    if (existing !== undefined && existing !== null) continue;
+    if (existing !== undefined && existing !== null) {
+      if (isStaleNpmSkill(existing, skill.path)) {
+        editor.update?.(skill.id, (current) => Object.assign(current, skill));
+      }
+      continue;
+    }
     if (skill.name !== skill.id) {
       const byName: unknown = editor.get(skill.name);
       if (byName !== undefined && byName !== null) continue;

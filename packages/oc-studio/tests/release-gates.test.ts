@@ -32,20 +32,20 @@ function fixture(files: Record<string, string>): string {
 describe("release package gate", () => {
   const manifest = {
     name: "oc-studio",
-    version: "0.1.0",
+    version: "0.1.1",
     publishConfig: { access: "public" },
-    repository: { directory: PKG },
+    repository: { url: "git+https://github.com/huseyincig/oc-studio.git", directory: PKG },
     files: ["CHANGELOG.md"],
   };
   const toml = (version: string) => `contract = "1.23"\nentry = "init.js"\nversion = "${version}"\n`;
-  const mcpManifest = (override: object = {}) => JSON.stringify({ private: true, version: "0.1.0", ...override });
+  const mcpManifest = (override: object = {}) => JSON.stringify({ private: true, version: "0.1.1", ...override });
   const monorepo: Record<string, string> = {
     "CHANGELOG.md": "# Changelog\n",
     [`${PKG}/CHANGELOG.md`]: "# Changelog\n",
     [`${PKG}/package.json`]: JSON.stringify(manifest),
     [`${PKG}/upstream-manifest.json`]: '{"schemaVersion":1}',
     [`${PKG}/examples/oc-studio.opencode-go.json`]: "{}",
-    [`${PKG}/gui-experimental/plugin.toml`]: toml("0.1.0"),
+    [`${PKG}/gui-experimental/plugin.toml`]: toml("0.1.1"),
     [`${PKG}/gui-experimental/init.js`]: "",
     ...Object.fromEntries(MCPS.map((id) => [`${PKG}/mcps/oc-${id}/dist/index.js`, ""])),
     ...Object.fromEntries(MCPS.map((id) => [`mcps/oc-${id}/package.json`, mcpManifest()])),
@@ -65,6 +65,13 @@ describe("release package gate", () => {
     ["missing publishConfig", withManifest({ publishConfig: undefined }), /publishConfig\.access/],
     ["restricted publishConfig", withManifest({ publishConfig: { access: "restricted" } }), /publishConfig\.access/],
     ["a wrong repository directory", withManifest({ repository: {} }), /repository\.directory/],
+    ["an unnormalized repository url",
+      withManifest({ repository: { url: "https://github.com/huseyincig/oc-studio.git", directory: PKG } }),
+      /repository\.url/],
+    ["a bin field", withManifest({ bin: { "oc-gimp": "./mcps/oc-gimp/dist/index.js" } }), /bin must not be declared/],
+    ["a stale MCP SERVER_VERSION",
+      { ...monorepo, "mcps/oc-gimp/src/index.ts": 'export const SERVER_VERSION = "0.1.0";\n' },
+      /oc-gimp\/src\/index\.ts: SERVER_VERSION/],
     ["a plugin.toml version mismatch", { ...monorepo, [`${PKG}/gui-experimental/plugin.toml`]: toml("0.2.0") },
       /plugin\.toml: version/],
     ["CHANGELOG.md drift", { ...monorepo, [`${PKG}/CHANGELOG.md`]: "# Old\n" }, /CHANGELOG\.md.*differs/],
@@ -93,6 +100,10 @@ describe("release package gate", () => {
     const studio = readJson(`${PKG}/package.json`);
     expect(studio.author).toBe("Hüseyin Hadi Çığ (https://github.com/huseyincig)");
     expect(studio.files).toContain("CHANGELOG.md");
+    expect(studio.version).toBe("0.1.1");
+    expect(studio).not.toHaveProperty("bin");
+    expect(studio.repository.url).toBe("git+https://github.com/huseyincig/oc-studio.git");
+    for (const id of MCPS) expect(readJson(`mcps/oc-${id}/package.json`).version).toBe("0.1.1");
   });
 });
 

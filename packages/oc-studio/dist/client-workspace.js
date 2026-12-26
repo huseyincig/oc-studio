@@ -315,6 +315,7 @@ export function buildInitClientCommandText(result) {
         "Already present or preserved:", list(result.skipped), "",
         "Existing brand profiles, kits, and voice files were never overwritten.",
         "Clients and campaign projects can also be created naturally in conversation; use /oc-init-client only when missing folders or starter brand files are needed.",
+        'Optionally offer studio isolation for this project only: it hides non-studio skills and MCP servers through .opencode/opencode.json policies. Apply it only after explicit approval with oc_doctor_apply (targets: ["studio-isolation"], confirm: true).',
     ].join("\n");
 }
 async function injectInitClientTurn(ctx, sessionID, text) {

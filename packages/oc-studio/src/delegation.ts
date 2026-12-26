@@ -26,6 +26,7 @@ import {
 import { formatModelRef } from "./variants.js";
 import {
   attachDelegatedChild,
+  callerRoleOf,
   releaseDelegatedWorker,
   trackDelegatedWorker,
 } from "./delegation-workers.js";
@@ -51,6 +52,8 @@ import {
 import type { ModelRefParts } from "./delegation-models.js";
 import { attachClaimReceipt, isUnfinished, resultTextOf } from "./delegation-receipt.js";
 import { resultExcerptOf } from "./result-excerpt.js";
+import { DEFAULT_ROLES } from "./default-roles.js";
+import { assertSkillScope } from "./skill-scope.js";
 
 export { findModelInfo, resolveModelRefParts } from "./delegation-models.js";
 export type { ModelRefParts } from "./delegation-models.js";
@@ -175,6 +178,12 @@ export function registerDelegationTool(
 /** Roles besides the director that may see `oc_icons` and `oc_infographic`. */
 const ICON_ROLE_IDS = new Set(["art-director", "motion-designer"]);
 
+/** Every studio role except the director; build, plan and custom agents are not one. */
+function isStudioSubagent(config: OcStudioConfig | undefined, agent: string): boolean {
+  if (agent === directorIdOf(config)) return false;
+  return Object.hasOwn(config?.roles ?? {}, agent) || Object.hasOwn(DEFAULT_ROLES, agent);
+}
+
 /**
  * Creates a session `context` hook that hides director-only tools
  * (`oc_delegate`, `oc_doctor_apply`) from every agent except the configured
@@ -199,7 +208,11 @@ export function createContextHook(
       if (String(event.agent ?? "") !== directorId) {
         const record = tools as Record<string, unknown>;
         delete record[DELEGATE_TOOL_NAME];
-        delete record[OC_DOCTOR_APPLY_TOOL_NAME];
+        // Only studio subagents lose the installer; build, plan and custom agents keep it.
+        const agent = String(event.agent ?? "");
+        if (!agent || isStudioSubagent(unwrapConfig(typeof config === "function" ? config() : config), agent)) {
+          delete record[OC_DOCTOR_APPLY_TOOL_NAME];
+        }
         if (!ICON_ROLE_IDS.has(String(event.agent ?? ""))) {
           delete record[OC_ICONS_TOOL_NAME];
           delete record[OC_INFOGRAPHIC_TOOL_NAME];
@@ -248,9 +261,15 @@ export function createBeforeExecuteHook(
     if (!event || typeof event !== "object") return;
     // Before the tool-name filter: the seat is limited to its allowlist for every tool.
     assertSeatTool(event, effortState);
+    const config = unwrapConfig(options.getConfig?.() ?? options.config);
+    const callerRole = callerRoleOf(event, effortState);
+    assertSkillScope(event, config, callerRole);
+    // Hiding the tool is only visibility shaping; refuse the install here too.
+    if (event.tool === OC_DOCTOR_APPLY_TOOL_NAME && callerRole && isStudioSubagent(config, callerRole)) {
+      throw new Error(`${event.tool} is not available to the studio subagent "${callerRole}".`);
+    }
     if (event.tool !== DELEGATE_TOOL_NAME && event.tool !== SUBAGENT_TOOL_NAME) return;
     const callerAgent = typeof event.agent === "string" ? event.agent.trim() : "";
-    const config = unwrapConfig(options.getConfig?.() ?? options.config);
     const directorId = directorIdOf(config);
     if (callerAgent.length > 0 && callerAgent !== directorId) {
       const studioRole = Object.hasOwn(config?.roles ?? {}, callerAgent);

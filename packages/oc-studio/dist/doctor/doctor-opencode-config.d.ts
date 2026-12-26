@@ -1,6 +1,6 @@
 import type { MakeMyClipPatchOptions, OpenCodeMcpServerName } from "./doctor-config-patch.js";
 import type { DoctorDeps, DoctorItem, DoctorScope } from "./doctor-types.js";
-export declare function isProjectConfigPathConfined(deps: DoctorDeps, candidatePath: string): boolean;
+export { isProjectConfigPath, isProjectConfigPathConfined, opencodeConfigCandidates, selectOpenCodeConfigPath, } from "./doctor-opencode-paths.js";
 export interface OpenCodeInspectionOptions {
     makeMyClipInstalled?: boolean;
     makeMyClipSkillDir?: string;
@@ -26,6 +26,8 @@ export interface OpenCodeConfigFindings {
     }>;
     missingSkills: string[];
     staleManaged: string[];
+    /** Static npm-managed entries from 0.1.0, across every in-scope file. */
+    legacyManaged: string[];
     errors: string[];
     patchPath: string;
     makeMyClipInstalled: boolean;
@@ -35,15 +37,6 @@ export interface OpenCodeConfigFindings {
     makeMyClipEnvIssues: string[];
     ok: boolean;
 }
-/** Lists project/global opencode.json(c) candidates in stable order for the chosen scope. */
-export declare function opencodeConfigCandidates(deps: DoctorDeps, scope: DoctorScope): {
-    project: string[];
-    global: string[];
-};
-/** True when the selected config path is one of the project-local config candidates. */
-export declare function isProjectConfigPath(deps: DoctorDeps, candidatePath: string): boolean;
-/** Selects the file `opencode-config` patches: existing project, else existing global, else project default. */
-export declare function selectOpenCodeConfigPath(deps: DoctorDeps, scope: DoctorScope): string;
 /** Inspects OpenCode V2 config files for plugin, MCP servers, skills, and legacy V1 keys. */
 export declare function inspectOpenCodeConfig(deps: DoctorDeps, scope?: DoctorScope, options?: OpenCodeInspectionOptions): OpenCodeConfigFindings;
 /** Resolves the parent skills root directory for a discovered `<skill>/SKILL.md` file. */

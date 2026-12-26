@@ -178,7 +178,7 @@ describe("oc-inkscape MCP tools", () => {
 
     const initialized = await request(server, "initialize", { protocolVersion: "2025-03-26" });
     expect(initialized.instructions).toEqual(expect.stringContaining("closed loop"));
-    expect(initialized.serverInfo).toMatchObject({ name: "oc-inkscape", version: "0.1.0" });
+    expect(initialized.serverInfo).toMatchObject({ name: "oc-inkscape", version: "0.1.1" });
     const listed = await request(server, "tools/list");
     expect(listed.tools).toHaveLength(14);
     expect(listed.tools.map((tool: { name: string }) => tool.name).sort()).toEqual(TOOL_NAMES);

@@ -4,11 +4,16 @@
 below are **bundled inside the single `oc-studio` npm package** — they are not published as
 separate npm packages (there is no standalone npx install for any of them). OC-Studio does not bundle or
 install the external applications themselves; each module connects to a tool that is already
-present on the user's machine, and is activated only when registered in `opencode.json`. For npm
-users, `/oc-doctor` is the primary setup: it wires `node_modules/oc-studio/mcps/oc-<name>/dist/index.js`
-and the matching skill directories automatically (Node.js `>=20` on `PATH` is the runtime
-prerequisite — the servers are invoked via `node`). The checkout paths in this guide
-(`mcps/oc-<name>/dist/index.js`) are the contributor/development manual option.
+present on the user's machine. For npm users the primary setup needs no `opencode.json` entries at
+all: all four servers and all 30 bundled skills (14 agency + 16 MCP) are registered in memory from
+the loaded package via `ctx.mcp.transform` + `ctx.skill.transform`, resolving
+`node_modules/oc-studio/mcps/oc-<name>/dist/index.js` at runtime (Node.js `>=20` on `PATH` is the
+runtime prerequisite — the servers are invoked via `node`). Zero static npm-cache paths are written
+to `opencode.jsonc`, so `opencode plugin update` is completely upgrade-proof. User `opencode.json`
+MCP entries still win automatically (for example `disabled: true` or a custom `PIXABAY_API_KEY`),
+`/oc-doctor` safely removes stale `0.1.0` static cache entries while preserving custom user
+keys/env/overrides, and the checkout paths in this guide (`mcps/oc-<name>/dist/index.js`) remain the
+contributor/development manual option.
 
 This design keeps the core agency role prompts and methodology skills portable across studios with
 different toolchains. Inkscape, GIMP 3, Krita 5, and Pixabay stock sourcing use modular
@@ -35,9 +40,14 @@ platform-ready video is required.
 ### Missing tools: `/oc-doctor`, `oc_doctor`, `oc_doctor_apply`
 
 For environment setup, missing local applications or MCPs, and updates, run `/oc-doctor` or
-`oc_doctor` for a **read-only** check. Missing items are presented in the user's language with one
-choice: install/fix all or selected targets. A single `oc_doctor_apply` (`confirm: true`) then
-performs the batch install/fix silently and automatically re-verifies the environment.
+`oc_doctor` for a **read-only** check (a direct report surfaces the first-run production language
+question while `global.productionLanguages` is unset). Missing items are presented in the user's
+language with one choice: install/fix all or selected targets. A single `oc_doctor_apply`
+(`confirm: true`) then performs the batch install/fix silently and automatically re-verifies the
+environment; it is available in primary sessions (including `build` and `creative-director`) and
+blocked only for delegated non-director studio subagents. First-run setup is single-approval:
+`targets: ["recommended"]` (requires languages) or `targets: ["all"]` with `productionLanguages`
+installs language-dependent tools in that one confirmation.
 
 Windows caveats: installers may trigger a UAC elevation prompt, a newly installed CLI may need a
 PATH refresh or new session, and Krita's PyKrita bridge auto-launches Krita silently in the
@@ -77,8 +87,8 @@ The root `package.json` includes `mcps/*` in `workspaces` and excludes `mcps/_te
 | [`oc-krita/`](./oc-krita/README.md) | Zero-dependency Krita 5+ hybrid MCP server (14 tools) + authenticated loopback PyKrita bridge plugin + offline `.kra` inspector plus 5 role-agnostic illustration/animation skills: core loop, illustration & painting, concept art, vector text, and 2D animation & color management. |
 | [`oc-pixabay/`](./oc-pixabay/README.md) | 8-tool stock sourcing MCP server (photos, illustrations, vectors, B-roll video) + role-agnostic `oc-pixabay-stock` skill: token-lean slim hits, 24h disk cache, free cached pagination/detail, and `workspace_path` downloads into `assets/stock/` or `projects/YYYY-MM-DD-slug/assets/stock/` with project-scoped `ATTRIBUTION.md` compliance. |
 
-See each module's README for OpenCode V2 `mcp.servers` + `skills` registration, multilingual font
-verification, and Windows 11 notes.
+See each module's README for its in-memory registration, the contributor/development manual
+`mcp.servers` + `skills` override option, multilingual font verification, and Windows 11 notes.
 
 ## Creating a new module from `_template`
 
@@ -95,11 +105,17 @@ See `mcps/_template/README.md` for the template's checklist.
 ## `opencode.json` registration examples
 
 **Primary setup (npm users):** install the single `oc-studio` package (`opencode plugin add
-oc-studio` or `"oc-studio"` / `"oc-studio@0.1.0"` in `plugins`) and run `/oc-doctor` — it wires the
-bundled servers from `node_modules/oc-studio/mcps/oc-<name>/dist/index.js` (and their `skills/`
-directories) into `opencode.json` automatically. **Contributor/development manual option:** the
-checkout snippets below point at `mcps/oc-<name>/dist/index.js` inside a git clone. Node.js `>=20`
-on `PATH` runs all four servers in both cases.
+oc-studio` or `"oc-studio"` / `"oc-studio@0.1.1"` in `plugins`) and run `/oc-doctor`. No
+`opencode.json` wiring is needed or written: the bundled servers (from
+`node_modules/oc-studio/mcps/oc-<name>/dist/index.js`) and their `skills/` directories register in
+memory via `ctx.mcp.transform` + `ctx.skill.transform`, so `opencode plugin update` is
+upgrade-proof. `/oc-doctor` only detects and safely removes stale `0.1.0` static cache entries,
+preserving custom user keys/env/overrides (for example `disabled: true` or a custom
+`PIXABAY_API_KEY`); user `.opencode/skills/*` skills shadow bundled ones. **Contributor/development
+manual option:** the checkout snippets below point at `mcps/oc-<name>/dist/index.js` inside a git
+clone. Node.js `>=20` on `PATH` runs all four servers in both cases. The same doctor also writes the
+upstream `makemyclip-editor` entry under `mcp.servers` with the OpenCode V2 `environment` key
+(not legacy `env`), creating `mcp.servers` when absent.
 
 On Windows (OpenCode V2), user configuration lives at `~/.config/opencode/opencode.json` (or
 `opencode.jsonc`, honoring `XDG_CONFIG_HOME` when set), with project-level overrides in
@@ -107,9 +123,11 @@ On Windows (OpenCode V2), user configuration lives at `~/.config/opencode/openco
 V2 does not place server names directly under `mcp`, and servers are enabled by default unless
 `"disabled": true` is set); OpenCode prefixes tool names with `<server>_<tool>`.
 
-The snippets below are illustrative templates. Replace each command, script path, and argument with
+The snippets below are illustrative contributor/development templates (they also show the shape a
+user override entry takes). Replace each command, script path, and argument with
 the actual installed executable or package for your machine, and confirm the exact MCP server
-package name from its documentation before use. For npm installs the bundled equivalents are
+package name from its documentation before use. For npm installs the bundled entrypoints the plugin
+resolves in memory are
 `node_modules/oc-studio/mcps/oc-inkscape/dist/index.js`, `node_modules/oc-studio/mcps/oc-gimp/dist/index.js`,
 `node_modules/oc-studio/mcps/oc-krita/dist/index.js`, and `node_modules/oc-studio/mcps/oc-pixabay/dist/index.js`
 (with matching `.../skills` directories).

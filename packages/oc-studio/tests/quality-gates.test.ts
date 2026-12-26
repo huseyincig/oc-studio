@@ -80,13 +80,12 @@ describe("prompt budget gate", () => {
 
 describe("package gate", () => {
   const manifest = {
-    version: "0.1.0",
+    version: "0.1.1",
     publishConfig: { access: "public" },
     exports: { ".": { types: "./dist/index.d.ts", default: "./dist/index.js" } },
-    bin: { tool: "./dist/index.js" },
     files: ["dist"],
   };
-  const toml = 'contract = "1.23"\nentry = "init.js"\nversion = "0.1.0"\n[[stores]]\nname = "x"\n';
+  const toml = 'contract = "1.23"\nentry = "init.js"\nversion = "0.1.1"\n[[stores]]\nname = "x"\n';
   const valid: Record<string, string> = {
     "package.json": JSON.stringify(manifest),
     "CHANGELOG.md": "",
@@ -110,7 +109,8 @@ describe("package gate", () => {
   });
 
   it.each([
-    ["escaping target", { bin: "../outside.js" }, /outside\.js/],
+    ["escaping target", { files: ["../outside.js"] }, /outside\.js/],
+    ["a bin field", { bin: "./dist/index.js" }, /bin must not be declared/],
     ["glob in files", { files: ["dist/*.js"] }, /glob/],
     ["missing nested condition", { exports: { "./x": { node: { default: "./dist/gone.js" } } } }, /gone\.js/],
   ])("rejects %s", (_name, override, expected) => {
@@ -119,7 +119,7 @@ describe("package gate", () => {
 
   it("rejects a target that leaves the package through a symlink", () => {
     const outside = fixture({ "secret.js": "" });
-    const root = fixture({ ...valid, "package.json": JSON.stringify({ ...manifest, bin: "./link.js" }) });
+    const root = fixture({ ...valid, "package.json": JSON.stringify({ ...manifest, files: ["link.js"] }) });
     symlinkSync(join(outside, "secret.js"), join(root, "link.js"));
     expect(pack.checkPackage(root).errors.join("\n")).toMatch(/link\.js.*escapes/);
   });

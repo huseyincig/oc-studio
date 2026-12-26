@@ -19,6 +19,7 @@ export interface HostMock {
   syntheticCalls: unknown[];
   promptCalls: unknown[];
   mcpReloads: number;
+  mcpServers: Map<string, Record<string, unknown>>;
   skillReloads: number;
   rpcId: string | undefined;
   rpcHandlers: Record<string, (input: unknown) => Promise<Record<string, unknown>>> | undefined;
@@ -64,6 +65,7 @@ export function makeHostMock(tempDirs: string[]): HostMock {
     syntheticCalls,
     promptCalls,
     mcpReloads: 0,
+    mcpServers: new Map(),
     skillReloads: 0,
     rpcId: undefined,
     rpcHandlers: undefined,
@@ -139,6 +141,16 @@ export function makeHostMock(tempDirs: string[]): HostMock {
       },
     },
     mcp: {
+      transform: async (cb: (editor: unknown) => void) => {
+        cb({
+          get: (name: string) => mock.mcpServers.get(name),
+          set: (name: string, config: Record<string, unknown>) => { mock.mcpServers.set(name, config); },
+          update: (name: string, update: (config: Record<string, unknown>) => void) => {
+            update(mock.mcpServers.get(name)!);
+          },
+        });
+        return reg("mcp.transform");
+      },
       list: async () => ({ location: { directory: workspaceDir }, data: [] }),
       reload: async () => {
         mock.mcpReloads += 1;

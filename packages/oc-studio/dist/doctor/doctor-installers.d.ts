@@ -6,6 +6,8 @@ export interface DoctorApplyOptions {
     targets: readonly string[];
     scope?: DoctorScope;
     signal?: AbortSignal;
+    /** Also install what the saved production languages call for. */
+    includeRecommended?: boolean;
 }
 /** Applies install/fix targets sequentially, re-probing before and after. */
 export declare function applyDoctor(deps: DoctorDeps, options: DoctorApplyOptions): Promise<DoctorApplyResult>;

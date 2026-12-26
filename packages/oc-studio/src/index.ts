@@ -10,8 +10,7 @@ import { EffortStateManager } from "./effort-state.js";
 import { loadRolePrompts } from "./roles.js";
 import { registerStudioAgents } from "./creative-lab-seat.js";
 import type { AgentEditorLike } from "./roles.js";
-import { loadBundledSkills, registerBundledSkills } from "./skills.js";
-import type { SkillEditorLike } from "./skills.js";
+import { registerBundledMedia } from "./bundled-media.js";
 import { createAfterExecuteHook, createBeforeExecuteHook, createContextHook } from "./delegation.js";
 import { createSeatModelSource } from "./seat-models.js";
 import { ModelCooldownStore, coolRolePrimary } from "./model-fallback.js";
@@ -436,7 +435,6 @@ export default Plugin.define({
         remove: async (key: string): Promise<void> => ctx.storage.remove(key),
       };
       const effortState = new EffortStateManager(storageAdapter, config.global.defaultEffort);
-      const bundledSkills = loadBundledSkills(packageRoot);
       const getModelCatalog = async (): Promise<ModelInfoLike[]> => loadModelCatalog(ctx);
       const commandCtx: CommandContextLike = ctx;
       const doctorModelHost = ctx as unknown as {
@@ -509,11 +507,7 @@ export default Plugin.define({
         }),
       );
       await seats.refresh();
-      handles.push(
-        await ctx.skill.transform((editor) => {
-          registerBundledSkills(editor as unknown as SkillEditorLike, bundledSkills);
-        }),
-      );
+      await registerBundledMedia(ctx, packageRoot, handles);
       handles.push(
         await ctx.tool.transform((editor) => {
           registerStudioTools(editor, {

@@ -1,7 +1,10 @@
 import { mkdirSync } from "node:fs";
 import { classifyExecFailure, failedAction, failureDetail } from "./doctor-apply-results.js";
 import { applyCmudictInstall } from "./doctor-cmudict.js";
-import { applyOpenCodeConfigPatch, repoRootOf } from "./doctor-config-patch.js";
+import { repoRootOf } from "./doctor-config-patch.js";
+import { applyOpencodeConfig } from "./doctor-opencode-apply.js";
+import { assertRecommendable, validateTargets } from "./doctor-apply-targets.js";
+import { applyStudioIsolation } from "../studio-isolation.js";
 import { isGitMonorepoCheckout } from "./doctor-repo-probe.js";
 import { installKritaBridge } from "./doctor-krita-bridge.js";
 import { FLATHUB_REPO_URL, planInstallTarget, planNativeLinuxFallback } from "./doctor-install-catalog.js";
@@ -11,7 +14,6 @@ import { pathApiFor } from "./doctor-path.js";
 import { scrubInstallerEnv } from "./doctor-proc.js";
 import { applyOcStudioModels } from "./doctor-models.js";
 import { completeWindowsTesseract, inspectTesseract } from "./doctor-optional-tools.js";
-import { detectMakeMyClipConfig, isProjectConfigPath, selectOpenCodeConfigPath } from "./doctor-opencode-config.js";
 import { runDoctor } from "./doctor-probes-env.js";
 import { linkSeslenTts } from "./doctor-seslen-tts.js";
 import { applyWhisperCppInstall, applyWhisperModelInstall, linkManagedMakeMyClip } from "./doctor-video-install.js";
@@ -34,6 +36,8 @@ export interface DoctorApplyOptions {
   targets: readonly string[];
   scope?: DoctorScope;
   signal?: AbortSignal;
+  /** Also install what the saved production languages call for. */
+  includeRecommended?: boolean;
 }
 
 function mergeCommandEnv(base: NodeJS.ProcessEnv, override: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -82,38 +86,6 @@ async function applyRepoUpdate(deps: DoctorDeps, signal?: AbortSignal): Promise<
     }
   }
   return { target, status: "fixed", message: "Repository updated, dependencies installed, and dist rebuilt." };
-}
-
-async function applyOpencodeConfig(deps: DoctorDeps, scope: DoctorScope): Promise<DoctorApplyAction> {
-  const target: DoctorTargetId = "opencode-config";
-  const path = selectOpenCodeConfigPath(deps, scope);
-  const isProjectConfig = isProjectConfigPath(deps, path);
-  try {
-    const makeMyClip = await detectMakeMyClipConfig(deps, isProjectConfig);
-    const result = applyOpenCodeConfigPatch({
-      path,
-      packageRoot: deps.packageRoot,
-      platform: deps.platform,
-      existsSync: deps.existsSync,
-      readText: deps.readText,
-      ...(makeMyClip ? { makeMyClip } : {}),
-    });
-    try { await deps.reloadMcp?.(); } catch { /* best effort */ }
-    try { await deps.reloadSkill?.(); } catch { /* best effort */ }
-    if (!result.changed) {
-      return { target, status: "already_ok", message: `OpenCode configuration already satisfied requirements at ${path}.` };
-    }
-    const warningText = result.warnings.length > 0 ? ` Warnings: ${result.warnings.join(" ")}` : "";
-    return { target, status: "fixed", message: `Updated OpenCode configuration at ${path}.${warningText}` };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    const code =
-      (error as { code?: unknown } | undefined)?.code === "config-io-error" ||
-      message.startsWith("config-io-error")
-        ? "config-io-error"
-        : "config-invalid";
-    return failedAction(target, `Unable to update OpenCode configuration: ${message}`, code);
-  }
 }
 
 async function applyKritaBridge(deps: DoctorDeps, before?: DoctorReport): Promise<DoctorApplyAction> {
@@ -340,6 +312,7 @@ async function applyInstallTarget(
 ): Promise<DoctorApplyAction> {
   if (target === "repo-update") return applyRepoUpdate(deps, signal);
   if (target === "opencode-config") return applyOpencodeConfig(deps, scope);
+  if (target === "studio-isolation") return applyStudioIsolation(deps);
   if (target === "oc-studio-models") return applyModelsWithReload(deps, scope);
   if (target === "krita-bridge") return applyKritaBridge(deps, before);
   if (target === "realesrgan") return applyRealesrganInstall(deps, signal);
@@ -418,18 +391,6 @@ function validateScope(scope: string | undefined): DoctorScope {
   }
   return resolved as DoctorScope;
 }
-function validateTargets(raw: readonly string[]): Array<DoctorTargetId | "all"> {
-  if (!Array.isArray(raw) || raw.length === 0) {
-    throw new TypeError("invalid-targets: targets must be a non-empty array.");
-  }
-  const allowed = new Set<string>(["all", ...DOCTOR_TARGET_IDS]);
-  for (const target of raw) {
-    if (typeof target !== "string" || !allowed.has(target)) {
-      throw new TypeError(`invalid-targets: unknown target ${String(target)}`);
-    }
-  }
-  return [...new Set(raw)] as Array<DoctorTargetId | "all">;
-}
 
 /** Applies install/fix targets sequentially, re-probing before and after. */
 export async function applyDoctor(
@@ -440,10 +401,11 @@ export async function applyDoctor(
     throw new TypeError("confirmation-required: oc_doctor_apply requires confirm: true.");
   }
   const scope = validateScope(options.scope);
-  const validated = validateTargets(options.targets);
+  const validated = validateTargets(options.targets, options.includeRecommended === true);
   const signal = options.signal ?? deps.signal;
   const activeDeps = signal && deps.signal !== signal ? { ...deps, signal } : deps;
   const before = await runDoctor(activeDeps, { scope });
+  assertRecommendable(options.includeRecommended, before.languagePlan?.configured);
   const fromAll = validated.includes("all");
   const explicitTargets = new Set(validated.filter((target): target is DoctorTargetId => target !== "all"));
   const unsupportedSkip = (target: DoctorTargetId): DoctorItem | undefined => {
@@ -463,6 +425,9 @@ export async function applyDoctor(
     }
   }
   for (const target of validated) if (target !== "all") selected.add(target);
+  if (options.includeRecommended) {
+    for (const target of before.languagePlan?.recommendedTargets ?? []) selected.add(target);
+  }
   const beforeMakeMyClip = before.items.find((item) => item.target === "makemyclip");
   const makeMyClipInBatch = selected.has("makemyclip") &&
     !(beforeMakeMyClip && isMakeMyClipInstalled(beforeMakeMyClip)) && !unsupportedSkip("makemyclip");
@@ -487,7 +452,7 @@ export async function applyDoctor(
       continue;
     }
     const current = before.items.find((item) => item.target === target);
-    const selfChecksOk = target === "repo-update" || target === "oc-studio-models";
+    const selfChecksOk = target === "repo-update" || target === "oc-studio-models" || target === "studio-isolation";
     const forceOpencodeAfterMakeMyClip = makeMyClipInBatch && target === "opencode-config";
     const optionalPending = DOCTOR_OPTIONAL_TARGETS.includes(target) && current?.fixable === true;
     if (!selfChecksOk && !optionalPending && !forceOpencodeAfterMakeMyClip && (current?.status === "ok" || (current?.status === "warning" && !current.fixable))) {

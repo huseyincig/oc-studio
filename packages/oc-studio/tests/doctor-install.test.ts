@@ -153,19 +153,9 @@ describe("oc_doctor_apply orchestration", () => {
     expect(result.after.items.find((item) => item.target === "opencode-config")?.status).toBe("ok");
     const configPath = join(fx.workspaceDir, ".opencode", "opencode.json");
     expect(fsExistsSync(configPath)).toBe(true);
-    const config = JSON.parse(readFileSync(configPath, "utf8")) as {
-      mcp: { servers: Record<string, { type: string; command: string[]; protocol?: string }> };
-      skills: string[];
-    };
-    expect(config.mcp.servers["oc-pixabay"]).toEqual({
-      type: "local",
-      command: [
-        "node",
-        join(fx.root, "mcps", "oc-pixabay", "dist", "index.js").replace(/\\/g, "/"),
-      ],
-      protocol: "legacy",
-    });
-    expect(config.skills).toContain(join(fx.root, "mcps", "oc-pixabay", "skills").replace(/\\/g, "/"));
+    const written = readFileSync(configPath, "utf8");
+    expect((JSON.parse(written) as { plugins: string[] }).plugins).toHaveLength(1);
+    expect(written).not.toMatch(/"oc-(inkscape|gimp|krita|pixabay)"|mcps\/oc-/);
     const fallbackApt = join(fx.binDir, "apt-get");
     const fallbackSudo = join(fx.binDir, "sudo");
     expect(

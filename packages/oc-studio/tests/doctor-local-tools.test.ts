@@ -66,7 +66,7 @@ describe("doctor local tool targets and paths", () => {
   it("registers yt-dlp, realesrgan, rembg, and edge-tts with titles and explicit-only exclusions", () => {
     expect(DOCTOR_TARGET_IDS.indexOf("yt-dlp")).toBe(DOCTOR_TARGET_IDS.indexOf("hyperframes-skills") + 1);
     expect(DOCTOR_TARGET_IDS.indexOf("edge-tts")).toBe(DOCTOR_TARGET_IDS.indexOf("rembg") + 1);
-    expect(DOCTOR_TARGET_IDS.slice(-8)).toEqual([
+    expect(DOCTOR_TARGET_IDS.slice(-9)).toEqual([
       "scenedetect",
       "makemyclip",
       "makemyclip-skills",
@@ -74,6 +74,7 @@ describe("doctor local tool targets and paths", () => {
       "whisper-model",
       "opencode-config",
       "oc-studio-models",
+      "studio-isolation",
       "repo-update",
     ]);
     for (const target of ["yt-dlp", "realesrgan", "rembg", "edge-tts"] as const) {

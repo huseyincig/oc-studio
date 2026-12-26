@@ -271,9 +271,9 @@ export declare const OC_DOCTOR_APPLY_INPUT_SCHEMA: {
             readonly minItems: 1;
             readonly items: {
                 readonly type: "string";
-                readonly enum: readonly ["all", "inkscape", "gimp", "krita", "krita-bridge", "ffmpeg", "hyperframes", "hyperframes-skills", "yt-dlp", "realesrgan", "rembg", "edge-tts", "tesseract", "ema-lightning", "seslen-tts", "cmudict", "antv-infographic", "scenedetect", "makemyclip", "makemyclip-skills", "whisper-cpp", "whisper-model", "opencode-config", "oc-studio-models", "repo-update"];
+                readonly enum: readonly ["all", "recommended", "inkscape", "gimp", "krita", "krita-bridge", "ffmpeg", "hyperframes", "hyperframes-skills", "yt-dlp", "realesrgan", "rembg", "edge-tts", "tesseract", "ema-lightning", "seslen-tts", "cmudict", "antv-infographic", "scenedetect", "makemyclip", "makemyclip-skills", "whisper-cpp", "whisper-model", "opencode-config", "oc-studio-models", "studio-isolation", "repo-update"];
             };
-            readonly description: `One or more target ids, or "all" for every missing/outdated target except explicit-only ${string}.`;
+            readonly description: `One or more target ids, "all" for every missing/outdated target except explicit-only ${string}, or "recommended" for the tools the saved production languages call for ("all" sent with productionLanguages includes them).`;
         };
         readonly productionLanguages: {
             readonly type: "array";

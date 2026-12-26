@@ -11,7 +11,7 @@ const MODEL_TARGET = "oc-studio-models";
 const ALL_ASSIGNED_SUMMARY = "All agency roles have explicit model assignments.";
 const NO_OVERRIDES_SUMMARY = "No role-specific model overrides configured; roles inherit the active session model.";
 const NO_OVERRIDES_HINT = "Roles inherit the active session model. For optional explicit role models, see examples/oc-studio.example.json and examples/oc-studio.opencode-go.json.";
-const PRESET_HINT = 'This recommendation is explicit-only and never included by "all". Apply it to project (.opencode/oc-studio.json) or global (~/.config/opencode/oc-studio.json) oc-studio.json with oc_doctor_apply (targets: ["oc-studio-models"], confirm: true).';
+const PRESET_HINT = 'This recommendation is explicit-only and never included by "all". oc_doctor_apply (targets: ["oc-studio-models"], confirm: true) writes the global oc-studio.json (~/.config/opencode/oc-studio.json) by default; pass scope: "project" for .opencode/oc-studio.json.';
 function isRecord(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -57,7 +57,7 @@ function acceptsPresetFallback(targetRole, effectiveFallback) {
     return effectiveFallback === undefined && !(isRecord(targetRole) && targetRole.fallback !== undefined);
 }
 function targetConfigPathFor(deps, scope) {
-    return studioConfigPath(deps, scope === "global" ? "global" : "project");
+    return studioConfigPath(deps, scope === "project" ? "project" : "global");
 }
 function baseItem(deps, scope) {
     return {
@@ -121,7 +121,7 @@ function isSymlink(candidatePath) {
 }
 /** Refuses a project target reached through a symlink, including one that stays inside the workspace. */
 export function unsafeProjectTarget(deps, scope, targetPath) {
-    if (scope === "global")
+    if (scope !== "project")
         return undefined;
     const directory = pathApiFor(deps.platform, deps.workspaceDir).dirname(targetPath);
     if (!isSymlink(directory) &&

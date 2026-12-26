@@ -16,7 +16,7 @@ import { createDocTools } from "./tools-doc.js";
 import { createEditTools } from "./tools-edit.js";
 import { createExportTools } from "./tools-export.js";
 export const SERVER_NAME = "oc-inkscape";
-export const SERVER_VERSION = "0.1.0";
+export const SERVER_VERSION = "0.1.1";
 export const SERVER_INSTRUCTIONS = [
     "Local Inkscape vector design server. Work the closed loop:",
     "1) Call inkscape_status first to confirm the binary, version and fonts (use glyphSet/checkText for German, Turkish or latin_ext coverage).",

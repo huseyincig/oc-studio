@@ -18,7 +18,7 @@ import { createExportTools } from "./tools-export.js";
 import type { GimpBinary, ToolDefinition } from "./types.js";
 
 export const SERVER_NAME = "oc-gimp";
-export const SERVER_VERSION = "0.1.0";
+export const SERVER_VERSION = "0.1.1";
 export const SERVER_INSTRUCTIONS = [
   "Local GIMP 3.x raster design server. Work the closed loop:",
   "1) Call gimp_status first to confirm the binary, version, supported flag and fonts (use glyphSet/checkText for German, Turkish or latin_ext coverage).",

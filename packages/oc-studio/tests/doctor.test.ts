@@ -442,24 +442,12 @@ describe("dual-layout MCP and plugin resolution", () => {
       platform,
       existsSync: fx.deps.existsSync,
     });
-    const parsed = parseJsonc(patched.content) as {
-      plugins: string[];
-      mcp: { servers: Record<string, { command: string[] }> };
-      skills: string[];
-    };
+    const parsed = parseJsonc(patched.content) as { plugins: string[] };
     expect(parsed.plugins[0]).toMatch(/^file:\/\//);
     expect(parsed.plugins[0]).toContain("oc-studio");
     expect(isOcStudioPluginReference("oc-studio@0.1.0", fx.packageRoot, platform)).toBe(true);
     expect(isOcStudioPluginReference("oc-studio-other", fx.packageRoot, platform)).toBe(false);
-    for (const server of ["oc-inkscape", "oc-gimp", "oc-krita", "oc-pixabay"]) {
-      expect(parsed.mcp.servers[server]?.command).toEqual([
-        "node",
-        join(fx.root, "mcps", server, "dist", "index.js").replace(/\\/g, "/"),
-      ]);
-      expect(parsed.skills).toContain(
-        join(fx.root, "mcps", server, "skills").replace(/\\/g, "/"),
-      );
-    }
+    expect(Object.keys(parsed)).toEqual(["plugins"]);
   });
 });
 

@@ -148,7 +148,8 @@ describe("seat tool allowlist", () => {
   });
 
   it.each(allowed)("allows %s", async (tool) => {
-    await expect(makeHook().hook({ tool, sessionID: "child", agent: SEAT, input: {} })).resolves.toBeUndefined();
+    const input = tool === "skill" ? { id: "oc-creative-ideation" } : {};
+    await expect(makeHook().hook({ tool, sessionID: "child", agent: SEAT, input })).resolves.toBeUndefined();
   });
 });
 

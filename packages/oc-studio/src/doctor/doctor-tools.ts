@@ -2,6 +2,7 @@ import { normalizeProductionLanguages } from "../language-config.js";
 import { applyDoctor } from "./doctor-installers.js";
 import { readProductionLanguages, saveProductionLanguages } from "./doctor-languages.js";
 import { runDoctor } from "./doctor-probes-env.js";
+import { languageChoiceLines } from "./language-plan.js";
 import { DOCTOR_OPTIONAL_TARGETS, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, createDoctorDeps } from "./doctor-types.js";
 import type {
   DoctorApplyResult,
@@ -14,7 +15,8 @@ export const OC_DOCTOR_TOOL_NAME = "oc_doctor";
 export const OC_DOCTOR_APPLY_TOOL_NAME = "oc_doctor_apply";
 
 const MAX_PRODUCTION_LANGUAGES = 12;
-const EXPLICIT_ONLY = ["repo-update", "oc-studio-models", ...DOCTOR_OPTIONAL_TARGETS];
+const EXPLICIT_ONLY = ["repo-update", "oc-studio-models", "studio-isolation", ...DOCTOR_OPTIONAL_TARGETS];
+const RECOMMENDED = "recommended";
 const EXPLICIT_ONLY_TEXT = `${EXPLICIT_ONLY.slice(0, -1).join(", ")}, and ${EXPLICIT_ONLY.at(-1)}`;
 const STRINGS = { type: "array", items: { type: "string" } } as const;
 const OBJECTS = { type: "array", items: { type: "object" } } as const;
@@ -149,8 +151,8 @@ export const OC_DOCTOR_APPLY_INPUT_SCHEMA = {
     targets: {
       type: "array",
       minItems: 1,
-      items: { type: "string", enum: ["all", ...DOCTOR_TARGET_IDS] },
-      description: `One or more target ids, or "all" for every missing/outdated target except explicit-only ${EXPLICIT_ONLY_TEXT}.`,
+      items: { type: "string", enum: ["all", RECOMMENDED, ...DOCTOR_TARGET_IDS] },
+      description: `One or more target ids, "all" for every missing/outdated target except explicit-only ${EXPLICIT_ONLY_TEXT}, or "recommended" for the tools the saved production languages call for ("all" sent with productionLanguages includes them).`,
     },
     productionLanguages: {
       type: "array",
@@ -275,7 +277,7 @@ function validateApplyInput(input: unknown): { targets: string[]; scope: DoctorS
   if (!isRecord(input) || input.confirm !== true) {
     throw new TypeError("confirmation-required: oc_doctor_apply requires confirm: true.");
   }
-  const allowed = new Set<string>(["all", ...DOCTOR_TARGET_IDS]);
+  const allowed = new Set<string>(["all", RECOMMENDED, ...DOCTOR_TARGET_IDS]);
   const productionLanguages = validateLanguages(input.productionLanguages);
   const targets = input.targets === undefined && productionLanguages ? [] : input.targets;
   if (!Array.isArray(targets) || (targets.length === 0 && !productionLanguages)) {
@@ -321,6 +323,7 @@ export function formatDoctorReport(report: DoctorReport): string {
     }
     for (const note of plan.notes) lines.push(`language note: ${note}`);
   }
+  lines.push(...languageChoiceLines(report));
   if (report.missing.length > 0) lines.push(`missing targets: ${report.missing.join(", ")}`);
   if (report.outdated.length > 0) lines.push(`outdated/unsupported targets: ${report.outdated.join(", ")}`);
   if (report.warnings.length > 0) lines.push(`warnings: ${report.warnings.join(" | ")}`);
@@ -438,7 +441,9 @@ export function registerDoctorTools(
         const applied = parsed.targets.length === 0
           ? saveOnlyResult(parsed.scope, await runDoctor(deps, { scope: parsed.scope }))
           : await applyDoctor(deps, {
-              confirm: true, targets: parsed.targets, scope: parsed.scope,
+              confirm: true, targets: parsed.targets.filter((target) => target !== RECOMMENDED), scope: parsed.scope,
+              includeRecommended: parsed.targets.includes(RECOMMENDED) ||
+                (parsed.targets.includes("all") && parsed.productionLanguages !== undefined),
               ...(context?.signal ? { signal: context.signal } : {}),
             });
         // Re-read: an install such as oc-studio-models can change what the loader resolves.

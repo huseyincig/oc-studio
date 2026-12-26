@@ -12,6 +12,7 @@ const BUNDLED_MCPS = ["inkscape", "gimp", "krita", "pixabay"];
 const GLOB = /[*?[\]{}!]/;
 const SEMVER = /^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 const EXAMPLE_CONFIG = "examples/oc-studio.opencode-go.json";
+const REPOSITORY_URL = "git+https://github.com/huseyincig/oc-studio.git";
 
 function leaves(value, label) {
   if (value && typeof value === "object") {
@@ -60,7 +61,7 @@ export function checkPackage(packageDir = PACKAGE_DIR) {
 
   const pkg = readJson("package.json");
   if (pkg) {
-    for (const field of ["exports", "bin", "files"]) {
+    for (const field of ["exports", "files"]) {
       for (const [label, target] of leaves(pkg[field], field)) requireFile(target, label);
     }
     if (!SEMVER.test(pkg.version ?? "")) errors.push("package.json: version must be valid SemVer");
@@ -68,6 +69,11 @@ export function checkPackage(packageDir = PACKAGE_DIR) {
     if (pkg.name === "oc-studio" && pkg.repository?.directory !== "packages/oc-studio") {
       errors.push('package.json: repository.directory must be "packages/oc-studio"');
     }
+    if (pkg.name === "oc-studio" && pkg.repository?.url !== REPOSITORY_URL) {
+      errors.push(`package.json: repository.url must be "${REPOSITORY_URL}"`);
+    }
+    // Bundled MCPs are registered by the plugin and started with node.
+    if (pkg.bin !== undefined) errors.push("package.json: bin must not be declared");
   }
   readJson(EXAMPLE_CONFIG);
 
@@ -86,6 +92,11 @@ export function checkPackage(packageDir = PACKAGE_DIR) {
     if (!mcp) continue;
     if (mcp.private !== true) errors.push(`mcps/oc-${id}/package.json: private must be true`);
     if (mcp.version !== pkg?.version) errors.push(`mcps/oc-${id}/package.json: version must equal the package version`);
+    const entry = `../../mcps/oc-${id}/src/index.ts`;
+    if (!existsSync(resolve(base, entry))) continue;
+    if (/SERVER_VERSION = "([^"]*)"/.exec(read(entry) ?? "")?.[1] !== pkg?.version) {
+      errors.push(`mcps/oc-${id}/src/index.ts: SERVER_VERSION must equal the package version`);
+    }
   }
   for (const id of BUNDLED_MCPS) requireFile(`mcps/oc-${id}/dist/index.js`, "bundled MCP");
 

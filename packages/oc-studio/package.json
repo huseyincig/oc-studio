@@ -1,6 +1,6 @@
 {
   "name": "oc-studio",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pure OpenCode V2 AI creative agency orchestration plugin, Rune Desktop Studio, and bundled local media MCP servers",
   "type": "module",
   "license": "MIT",
@@ -10,7 +10,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/huseyincig/oc-studio.git",
+    "url": "git+https://github.com/huseyincig/oc-studio.git",
     "directory": "packages/oc-studio"
   },
   "homepage": "https://github.com/huseyincig/oc-studio#readme",
@@ -30,12 +30,6 @@
     "krita",
     "pixabay"
   ],
-  "bin": {
-    "oc-inkscape": "./mcps/oc-inkscape/dist/index.js",
-    "oc-gimp": "./mcps/oc-gimp/dist/index.js",
-    "oc-krita": "./mcps/oc-krita/dist/index.js",
-    "oc-pixabay": "./mcps/oc-pixabay/dist/index.js"
-  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

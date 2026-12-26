@@ -6,6 +6,7 @@ import { DEFAULT_ROLES } from "./default-roles.js";
 import { normalizeFallback, normalizeVariantsByEffort } from "./model-config.js";
 import { applyProductionLanguages } from "./language-config.js";
 import { isSafePromptFile } from "./path-containment.js";
+import { normalizeSkillScope } from "./skill-scope.js";
 import { applyRuntimeSections } from "./runtime-config.js";
 import { normalizeHardwareConfig } from "./hardware-config.js";
 import { DEFAULT_WATCHDOG_CONFIG, normalizeWatchdogConfig } from "./watchdog-config.js";
@@ -181,6 +182,11 @@ function applyLayer(raw, config, warnings, source, promptRoots) {
         }
         if (globalRaw.creativeLab !== undefined) {
             config.global.creativeLab = normalizeCreativeLabConfig(globalRaw.creativeLab, config.global.creativeLab, warnings, `creativeLab in ${source}`);
+        }
+        if (globalRaw.skillScope !== undefined) {
+            const scope = normalizeSkillScope(globalRaw.skillScope, config.global.skillScope, warnings, `skillScope in ${source}`);
+            if (scope)
+                config.global.skillScope = scope;
         }
         applyRuntimeSections(config.global, globalRaw, warnings, source);
     }

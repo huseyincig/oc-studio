@@ -51,10 +51,7 @@ describe("monorepo checkout detection", () => {
     const { packageRoot } = makeNpmInstall();
     expect(mcpsRootOf(packageRoot, existsSync)).toBe(join(packageRoot, "mcps"));
     const patched = JSON.parse(patchOpenCodeConfigText("{}", { packageRoot }).content);
-    expect(patched.plugins).toEqual(["oc-studio"]);
-    expect(patched.mcp.servers["oc-gimp"].command[1]).toBe(
-      join(packageRoot, "mcps", "oc-gimp", "dist", "index.js").replace(/\\/g, "/"),
-    );
+    expect(patched).toEqual({ plugins: ["oc-studio"] });
   });
 
   it("never runs repo-update commands for an npm install inside a git project", async () => {
@@ -72,7 +69,7 @@ describe("monorepo checkout detection", () => {
       },
       fetchImpl: (async () => new Response("{}")) as typeof fetch,
     });
-    expect((await probeRepoUpdate(deps)).status).toBe("skipped");
+    expect((await probeRepoUpdate(deps)).summary).toMatch(/^Installed via npm/);
     const result = await applyDoctor(deps, { confirm: true, targets: ["repo-update"] });
     expect(result.actions[0]).toMatchObject({ status: "skipped", errorCode: "not-a-checkout" });
     expect(calls.filter((call) => /git (pull|status)|npm (install|run)/.test(call))).toEqual([]);
@@ -80,7 +77,7 @@ describe("monorepo checkout detection", () => {
 
   it("does not adopt an ancestor git repository for a checkout without its own .git", async () => {
     const fx = makeRepoFixture({ exec: async (file, args) => execResult(file, args, { stdout: "true\n" }) });
-    expect((await probeRepoUpdate(fx.deps)).status).toBe("skipped");
+    expect((await probeRepoUpdate(fx.deps)).summary).toMatch(/^Source checkout without \.git/);
   });
 });
 
@@ -143,7 +140,7 @@ describe("stale managed config repair", () => {
     writeFileSync(path, complete);
     expect(probeOpenCodeConfig(fx.deps).status).toBe("ok");
     const config = JSON.parse(complete);
-    config.skills.push(`${oldRoot}/oc-gimp/skills`);
+    config.skills = [`${oldRoot}/oc-gimp/skills`];
     writeFileSync(path, JSON.stringify(config));
     expect(inspectOpenCodeConfig(fx.deps).staleManaged).toEqual([`skills: ${oldRoot}/oc-gimp/skills`]);
     expect(probeOpenCodeConfig(fx.deps)).toMatchObject({ status: "outdated", fixable: true });

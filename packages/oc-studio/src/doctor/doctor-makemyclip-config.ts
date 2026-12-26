@@ -1,6 +1,7 @@
 import { existsSync as fsExistsSync } from "node:fs";
 import {
-  findJsonProperty, insertJsonProperty, parseJsonc, scanJsonObject, setJsonPropertyValue, skipJsonTrivia,
+  deleteJsonProperty, findJsonProperty, insertJsonProperty, parseJsonc, scanJsonObject, setJsonPropertyValue,
+  skipJsonTrivia,
 } from "./doctor-jsonc.js";
 import type { JsonObjectScan } from "./doctor-jsonc.js";
 
@@ -80,21 +81,70 @@ function readEntryState(text: string, server: string): EntryState | undefined {
   }
 }
 
+/** Creates `mcp.servers` when absent; unchanged when `mcp` or `servers` is not an object. */
+function ensureServersObject(text: string): string {
+  const root = scanJsonObject(text, skipJsonTrivia(text, 0));
+  const mcpProp = findJsonProperty(root, "mcp");
+  if (!mcpProp) return insertJsonProperty(text, root, "mcp", { servers: {} });
+  const mcpOpen = skipJsonTrivia(text, mcpProp.valueStart);
+  if (text[mcpOpen] !== "{") return text;
+  return insertJsonProperty(text, scanJsonObject(text, mcpOpen), "servers", {});
+}
+
+const ENTRY = "makemyclip-editor";
+
+/** Sets one key of the entry's object property, keeping sibling spans. */
+function setEntryObjectKey(text: string, property: string, key: string, value: unknown): string {
+  const state = readEntryState(text, ENTRY);
+  if (!state) return text;
+  const prop = findJsonProperty(state.scan, property);
+  const open = prop ? skipJsonTrivia(text, prop.valueStart) : -1;
+  if (text[open] !== "{") {
+    const current = isRecord(state.parsed[property]) ? state.parsed[property] as Record<string, unknown> : {};
+    return setJsonPropertyValue(text, state.scan, property, { ...current, [key]: value });
+  }
+  const scan = scanJsonObject(text, open);
+  return setJsonPropertyValue(text, scan, key, value);
+}
+
+/** OpenCode V2 reads `environment`; earlier releases wrote these variables to `env`. */
+function migrateLegacyEnv(input: string): string {
+  let text = input;
+  const env = readEntryState(text, ENTRY)?.parsed.env;
+  if (!isRecord(env)) return text;
+  const managed = Object.keys(env).filter((key) => key.startsWith("MAKEMYCLIP_"));
+  for (const key of managed) {
+    const environment = readEntryState(text, ENTRY)?.parsed.environment;
+    if (!isRecord(environment) || environment[key] === undefined) {
+      text = setEntryObjectKey(text, "environment", key, env[key]);
+    }
+    const state = readEntryState(text, ENTRY)!;
+    const envScan = scanJsonObject(text, skipJsonTrivia(text, findJsonProperty(state.scan, "env")!.valueStart));
+    text = deleteJsonProperty(text, envScan, findJsonProperty(envScan, key)!);
+  }
+  const state = readEntryState(text, ENTRY)!;
+  const remaining = state.parsed.env as Record<string, unknown>;
+  if (managed.length > 0 && Object.keys(remaining).length === 0) {
+    text = deleteJsonProperty(text, state.scan, findJsonProperty(state.scan, "env")!);
+  }
+  return text;
+}
+
 /** Additively upserts mcp.servers["makemyclip-editor"], preserving user-customized fields. */
 export function patchMakeMyClipConfigText(
   input: string,
   options: MakeMyClipPatchOptions,
   warnings: string[],
 ): string {
-  let text = input;
+  let text = scanServersObject(input) ? input : ensureServersObject(input);
   const servers = scanServersObject(text);
-  if (!servers) return text;
+  if (!servers) return input;
   const desiredEnv = resolvedMakeMyClipEnv(options);
   if (!findJsonProperty(servers, "makemyclip-editor")) {
     return insertJsonProperty(text, servers, "makemyclip-editor", {
       type: "local",
       command: defaultCommand(options),
-      env: desiredEnv,
+      environment: desiredEnv,
     });
   }
   let state = readEntryState(text, "makemyclip-editor");
@@ -106,9 +156,11 @@ export function patchMakeMyClipConfigText(
     warnings.push("Skipping mcp.servers.makemyclip-editor: existing entry has a url property (remote server).");
     return text;
   }
-  if (state.parsed.env !== undefined && !isRecord(state.parsed.env)) {
-    warnings.push("Skipping mcp.servers.makemyclip-editor: existing env is not an object.");
-    return text;
+  for (const property of ["env", "environment"]) {
+    if (state.parsed[property] !== undefined && !isRecord(state.parsed[property])) {
+      warnings.push(`Skipping mcp.servers.makemyclip-editor: existing ${property} is not an object.`);
+      return text;
+    }
   }
   if (typeof state.parsed.type !== "string" || state.parsed.type.trim().length === 0) {
     text = setJsonPropertyValue(text, state.scan, "type", "local");
@@ -120,13 +172,12 @@ export function patchMakeMyClipConfigText(
     state = readEntryState(text, "makemyclip-editor");
     if (!state) return text;
   }
-  if (Object.keys(desiredEnv).length === 0) return text;
+  text = migrateLegacyEnv(text);
   const exists = options.existsSync ?? fsExistsSync;
   for (const [key, value] of Object.entries(desiredEnv)) {
     state = readEntryState(text, "makemyclip-editor");
     if (!state) return text;
-    const currentEnv = isRecord(state.parsed.env) ? state.parsed.env : {};
-    const current = nonEmpty(currentEnv[key]);
+    const current = nonEmpty(isRecord(state.parsed.environment) ? state.parsed.environment[key] : undefined);
     if (current !== undefined) {
       if (current === value) continue;
       let currentExists = false;
@@ -137,20 +188,7 @@ export function patchMakeMyClipConfigText(
       }
       if (currentExists) continue;
     }
-    const envProp = findJsonProperty(state.scan, "env");
-    if (!envProp) {
-      text = setJsonPropertyValue(text, state.scan, "env", { ...currentEnv, [key]: value });
-      continue;
-    }
-    const envOpen = skipJsonTrivia(text, envProp.valueStart);
-    if (text[envOpen] !== "{") {
-      text = setJsonPropertyValue(text, state.scan, "env", { ...currentEnv, [key]: value });
-      continue;
-    }
-    const envScan = scanJsonObject(text, envOpen);
-    text = findJsonProperty(envScan, key)
-      ? setJsonPropertyValue(text, envScan, key, value)
-      : insertJsonProperty(text, envScan, key, value);
+    text = setEntryObjectKey(text, "environment", key, value);
   }
   return text;
 }

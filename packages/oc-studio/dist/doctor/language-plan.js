@@ -9,8 +9,16 @@ function manifestMB(component) {
     return Math.round(assets.reduce((total, asset) => total + asset.bytes, 0) / 1_000_000);
 }
 const estimate = (target, label, approxMB = null) => ({ target, label, approxMB });
-function upfrontFor(target) {
+/** Report line shown while no production language is saved. */
+export function languageChoiceLines(report) {
+    return report.languagePlan?.configured === false
+        ? ["production language choice needed (Turkish, English, German, another language, or not sure yet): save the user's answer as productionLanguages with oc_doctor_apply."]
+        : [];
+}
+function upfrontFor(target, ocrLanguages) {
     switch (target) {
+        case "tesseract":
+            return estimate(target, `Tesseract OCR language packs (${ocrLanguages.join(", ")})`);
         case "whisper-model":
             return estimate(target, "Shared multilingual Whisper model (ggml-small.bin)", manifestMB(target));
         case "cmudict":
@@ -47,7 +55,12 @@ export function buildLanguageInstallPlan(languages, hardware, items) {
         else
             deferredTargets.push(target);
     }
-    const upfrontDownloads = recommendedTargets.map(upfrontFor);
+    // Only an installed Tesseract that lacks packs; a missing one stays opt-in.
+    if (items.some((item) => item.target === "tesseract" && item.path !== undefined && item.fixable)) {
+        recommendedTargets.push("tesseract");
+    }
+    const ocrLanguages = tesseractLangsFor(languages);
+    const upfrontDownloads = recommendedTargets.map((target) => upfrontFor(target, ocrLanguages));
     const firstUseDownloads = [];
     const notes = [];
     // Voice weights arrive on first use, so they are disclosed even once the packages are installed.
@@ -80,7 +93,7 @@ export function buildLanguageInstallPlan(languages, hardware, items) {
         recommendedTargets,
         deferredTargets,
         alreadyInstalled,
-        ocrLanguages: tesseractLangsFor(languages),
+        ocrLanguages,
         upfrontDownloads,
         firstUseDownloads,
         notes,

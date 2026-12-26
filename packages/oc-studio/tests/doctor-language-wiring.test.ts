@@ -310,8 +310,9 @@ describe("productionLanguages saved together with oc-studio-models", () => {
   });
 
   it("reports the effective value as it is after the apply", async () => {
-    const fx = studio({}, { presetGlobal: { productionLanguages: ["de"] } });
-    const result = await fx.apply("all");
+    const fx = studio();
+    put(join(fx.workspaceDir, ".opencode", "oc-studio.json"), { global: { productionLanguages: ["de"] } });
+    const result = await fx.apply("global");
     expect(result.productionLanguages).toMatchObject({ languages: ["tr"], effective: ["de"] });
   });
 

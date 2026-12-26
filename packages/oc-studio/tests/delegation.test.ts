@@ -543,7 +543,7 @@ describe("plugin setup and dispose lifecycle", () => {
     const cleanup = await plugin.setup(host.ctx);
     expect(plugin.id).toBe("oc-studio");
     expect([...host.agents.keys()].sort()).toEqual(["art-director", "brand-guardian", "brand-strategist", "copywriter", "creative-director", "creative-lab-seat", "motion-designer"]);
-    expect(host.skills.size).toBe(14);
+    expect(host.skills.size).toBe(30);
     expect([...host.commands.keys()]).toEqual([
       "oc-low",
       "oc-balanced",

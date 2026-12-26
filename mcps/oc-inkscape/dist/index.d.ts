@@ -4,7 +4,7 @@ import { McpServer } from "./mcp-stdio.js";
 import { type LaunchGuiOutcome, type OcInkscapeRuntime } from "./tools-doc.js";
 import type { InkscapeInfo, ToolDefinition } from "./types.js";
 export declare const SERVER_NAME = "oc-inkscape";
-export declare const SERVER_VERSION = "0.1.0";
+export declare const SERVER_VERSION = "0.1.1";
 export declare const SERVER_INSTRUCTIONS: string;
 export interface OcInkscapeServerOptions {
     workspaceRoot?: string;

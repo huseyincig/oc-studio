@@ -18,6 +18,7 @@ export interface SkillInfoLike {
 export interface SkillEditorLike {
     get(id: string): unknown;
     add(skill: SkillInfoLike): void;
+    update?(id: string, update: (skill: SkillInfoLike) => void): void;
 }
 /**
  * Parses the simple YAML frontmatter block at the start of a skill file
@@ -31,10 +32,14 @@ export declare function parseSkillFrontmatter(content: string): Record<string, s
  * empty list; the directory name is the fallback skill name.
  */
 export declare function loadBundledSkills(packageRoot: string): BundledSkill[];
+/** The agency skills followed by the skills shipped with each bundled MCP server. */
+export declare function loadAllBundledSkills(packageRoot: string): BundledSkill[];
+/** Scans `<root>/<dir>/SKILL.md`. */
+export declare function loadSkillsFrom(root: string): BundledSkill[];
 /**
  * Adds bundled skills through the skill editor, skipping any skill whose id
  * (or name) is already registered so user skills always shadow bundled ones.
- * Returns the ids that were added.
+ * A stale npm-installed copy is refreshed in place. Returns the ids that were added.
  */
 export declare function registerBundledSkills(editor: SkillEditorLike, skills: readonly BundledSkill[]): string[];
 //# sourceMappingURL=skills.d.ts.map

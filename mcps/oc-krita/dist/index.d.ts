@@ -5,7 +5,7 @@ import { McpServer } from "./mcp-stdio.js";
 import { type LaunchGuiOutcome, type OcKritaBridgeClient, type OcKritaRuntime } from "./tools-doc.js";
 import type { KritaBinary, ToolDefinition } from "./types.js";
 export declare const SERVER_NAME = "oc-krita";
-export declare const SERVER_VERSION = "0.1.0";
+export declare const SERVER_VERSION = "0.1.1";
 export declare const SERVER_INSTRUCTIONS: string;
 export interface OcKritaServerOptions {
     workspaceRoot?: string;

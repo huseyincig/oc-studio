@@ -1,11 +1,11 @@
-import { realpathSync, statSync } from "node:fs";
-import { posix, win32 } from "node:path";
+import { win32 } from "node:path";
 import { pathApiFor } from "./doctor-path.js";
 import { tmpdir } from "node:os";
 import { getEnvValue, scrubInstallerEnv } from "./doctor-proc.js";
 import { extraPathDirs, flatpakWrappers, isSupportedNodeVersion, missingItem, parseFfmpegVersion, parseGimpVersion, parseHyperframesVersion, parseInkscapeVersion, parseKritaVersion, parseNodeVersion, probeBinary, windowsLocations, windowsUninstallCandidates, } from "./doctor-probe-helper.js";
 import { probeRealesrgan, probeRembg, probeYtDlp } from "./doctor-local-tools.js";
 import { doctorTargetTitle } from "./doctor-types.js";
+import { probeHyperframesSkills } from "./doctor-hyperframes-skills.js";
 import { installSpec, isOlderVersion, newerThanTestedNote, shortVersion, upstream } from "./upstream-manifest.js";
 const INKSCAPE_MIN = shortVersion(upstream.inkscape.min);
 const GIMP_MIN_MAJOR = Number.parseInt(upstream.gimp.min, 10);
@@ -13,25 +13,8 @@ const KRITA_MIN_MAJOR = Number.parseInt(upstream.krita.min, 10);
 const NODE_MIN = shortVersion(upstream.node.min);
 export { isSupportedNodeVersion, parseFfmpegVersion, parseGimpVersion, parseHyperframesVersion, parseInkscapeVersion, parseKritaVersion, parseNodeVersion, parseVersionParts, } from "./doctor-probe-helper.js";
 export { probeEdgeTts, probeRealesrgan, probeRembg, probeYtDlp } from "./doctor-local-tools.js";
-/** Upstream HyperFrames core skill set (matches HyperFrames `FALLBACK_CORE_SKILLS`). */
-export const HYPERFRAMES_CORE_SKILLS = [
-    "hyperframes",
-    "hyperframes-cli",
-    "hyperframes-registry",
-    "media-use",
-    "reverse-any-video",
-    "style-sampling",
-];
-/** Core skills always refreshed by `hyperframes skills update`. */
-const HYPERFRAMES_REQUIRED_CORE_SKILLS = [
-    "hyperframes",
-    "hyperframes-cli",
-    "hyperframes-registry",
-    "media-use",
-];
-/** Core skills plus optional upstream skills that are expected, never required. */
-export const HYPERFRAMES_ALLOWED_SKILLS = [...HYPERFRAMES_CORE_SKILLS, "remotion-to-hyperframes"];
-const HYPERFRAMES_CORE_SET = new Set(HYPERFRAMES_CORE_SKILLS.map((name) => name.toLowerCase()));
+export { HYPERFRAMES_ALLOWED_SKILLS, HYPERFRAMES_CORE_SKILLS } from "../studio-allowlist.js";
+export { hyperframesSkillRoots, probeHyperframesSkills } from "./doctor-hyperframes-skills.js";
 /** Probes Inkscape against the manifest version floor. */
 export async function probeInkscape(deps) {
     const known = [];
@@ -360,103 +343,6 @@ export async function probeHyperframes(deps) {
         summary: version ? `HyperFrames ${version} is installed${note ? ` (${note})` : ""}.` : "HyperFrames CLI is installed.",
         path: found.path,
         ...(version ? { version } : {}),
-    };
-}
-function hyperframesSkillRootCandidates(deps) {
-    const xdg = getEnvValue(deps.env, "XDG_CONFIG_HOME")?.trim();
-    const api = pathApiFor(deps.platform, deps.workspaceDir, deps.homeDir, xdg);
-    const appData = deps.platform === "win32" ? getEnvValue(deps.env, "APPDATA")?.trim() : undefined;
-    const raw = [
-        api.join(deps.workspaceDir, ".opencode", "skills"),
-        api.join(deps.homeDir, ".config", "opencode", "skills"),
-        ...(xdg ? [api.join(xdg, "opencode", "skills")] : []),
-        ...(appData ? [api.join(appData, "opencode", "skills")] : []),
-        api.join(deps.homeDir, ".agents", "skills"),
-    ];
-    const seen = new Set();
-    const roots = [];
-    for (const root of raw) {
-        const key = deps.platform === "win32" || api === win32 ? root.toLowerCase() : root;
-        if (seen.has(key))
-            continue;
-        seen.add(key);
-        roots.push(root);
-    }
-    return { api, roots };
-}
-/** Returns deduplicated OpenCode/agents skill root directories inspected for HyperFrames skills. */
-export function hyperframesSkillRoots(deps) {
-    return hyperframesSkillRootCandidates(deps).roots;
-}
-/** Existing skill roots, following symlinks (dotfile managers) since the probe only reads. */
-function readableHyperframesSkillRoots(deps) {
-    const { api, roots } = hyperframesSkillRootCandidates(deps);
-    const seen = new Set();
-    return {
-        api,
-        roots: roots.filter((root) => {
-            try {
-                const real = realpathSync(root);
-                if (seen.has(real) || !statSync(real).isDirectory())
-                    return false;
-                seen.add(real);
-                return true;
-            }
-            catch {
-                return false;
-            }
-        }),
-    };
-}
-/** Scans OpenCode and agents skill roots for installed upstream HyperFrames core skills (never deletes upstream skills). */
-export async function probeHyperframesSkills(deps) {
-    const matches = [];
-    const foundCore = new Set();
-    const { api: rootApi, roots } = readableHyperframesSkillRoots(deps);
-    for (const root of roots) {
-        let entries;
-        try {
-            entries = deps.readDir(root);
-        }
-        catch {
-            continue;
-        }
-        for (const entry of entries) {
-            const lower = entry.toLowerCase();
-            if (!HYPERFRAMES_CORE_SET.has(lower))
-                continue;
-            matches.push(rootApi.join(root, entry));
-            const canonical = HYPERFRAMES_CORE_SKILLS.find((name) => name.toLowerCase() === lower);
-            if (canonical)
-                foundCore.add(canonical);
-        }
-    }
-    const missingCore = HYPERFRAMES_REQUIRED_CORE_SKILLS.filter((name) => !foundCore.has(name));
-    if (foundCore.size === 0) {
-        return missingItem("hyperframes-skills", "hyperframes-skills", doctorTargetTitle("hyperframes-skills"), `HyperFrames upstream skills were not found in OpenCode or agents skill directories. Missing core skills: ${missingCore.join(", ")}.`, `Run npx --yes ${installSpec("hyperframes")} skills update with oc_doctor_apply (targets: ["hyperframes-skills"]) to install: ${missingCore.join(", ")}.`);
-    }
-    if (missingCore.length > 0) {
-        return {
-            id: "hyperframes-skills",
-            target: "hyperframes-skills",
-            title: doctorTargetTitle("hyperframes-skills"),
-            status: "warning",
-            fixable: true,
-            summary: `HyperFrames core skills incomplete: found ${[...foundCore].join(", ")}; missing ${missingCore.join(", ")}.`,
-            detail: matches.join("; "),
-            path: matches[0],
-            hint: `Run npx --yes ${installSpec("hyperframes")} skills update with oc_doctor_apply (targets: ["hyperframes-skills"]) to restore missing core skills: ${missingCore.join(", ")}.`,
-        };
-    }
-    return {
-        id: "hyperframes-skills",
-        target: "hyperframes-skills",
-        title: doctorTargetTitle("hyperframes-skills"),
-        status: "ok",
-        fixable: false,
-        summary: `HyperFrames skills found (${matches.length} path${matches.length === 1 ? "" : "s"}).`,
-        path: matches[0],
-        detail: matches.join("; "),
     };
 }
 /** Runs every application/CLI probe. */

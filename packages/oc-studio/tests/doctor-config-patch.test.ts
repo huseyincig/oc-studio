@@ -103,7 +103,7 @@ describe("JSONC parsing and comment-preserving patching", () => {
   });
 
   it("merges plugins, mcp.servers, and skills while preserving comments and user entries", () => {
-    const { root, packageRoot } = makeRepoFixture();
+    const { packageRoot } = makeRepoFixture();
     const source = `{
   // top comment
   "$schema": "https://opencode.ai/config.json",
@@ -163,20 +163,8 @@ describe("JSONC parsing and comment-preserving patching", () => {
       command: ["custom/gimp"],
       disabled: true,
     });
-    expect(parsed.mcp.servers["oc-krita"]).toEqual({
-      type: "local",
-      command: ["node", join(root, "mcps", "oc-krita", "dist", "index.js").replace(/\\/g, "/")],
-      protocol: "legacy",
-    });
-    expect(parsed.mcp.servers["oc-pixabay"]).toEqual({
-      type: "local",
-      command: ["node", join(root, "mcps", "oc-pixabay", "dist", "index.js").replace(/\\/g, "/")],
-      protocol: "legacy",
-    });
-    expect(parsed.skills).toContain("C:\\custom\\skills");
-    for (const server of ["oc-inkscape", "oc-gimp", "oc-krita", "oc-pixabay"]) {
-      expect(parsed.skills).toContain(join(root, "mcps", server, "skills").replace(/\\/g, "/"));
-    }
+    expect(Object.keys(parsed.mcp.servers).sort()).toEqual(["my-server", "oc-gimp", "oc-inkscape"]);
+    expect(parsed.skills).toEqual(["C:\\custom\\skills"]);
     const again = patchOpenCodeConfigText(result.content, {
       packageRoot,
       platform: "linux",
@@ -265,8 +253,8 @@ describe("JSONC parsing and comment-preserving patching", () => {
     expect(findings.legacyEnabled).toEqual([
       { server: "oc-inkscape", file: join(workspaceDir, ".opencode", "opencode.json") },
     ]);
-    expect(findings.missingServers).toEqual(["oc-gimp", "oc-krita", "oc-pixabay"]);
-    expect(findings.missingSkills.length).toBe(4);
+    expect(findings.missingServers).toEqual([]);
+    expect(findings.missingSkills).toEqual([]);
     expect(findings.ok).toBe(false);
     expect(root).toContain("oc-doctor-patch-");
   });
@@ -300,8 +288,7 @@ describe("JSONC parsing and comment-preserving patching", () => {
       type: "local",
       command: ["legacy-pixabay"],
     });
-    expect(parsed.mcp.servers["oc-gimp"]?.type).toBe("local");
-    expect(parsed.mcp.servers["oc-krita"]?.type).toBe("local");
+    expect(Object.keys(parsed.mcp.servers).sort()).toEqual(["oc-inkscape", "oc-pixabay"]);
   });
 
   it("does not overwrite disabled:true or user-customized commands", () => {
@@ -357,21 +344,7 @@ describe("dual-layout MCP and plugin resolution", () => {
       platform: process.platform,
       existsSync,
     });
-    const parsed = parseJsonc(result.content) as {
-      plugins: string[];
-      mcp: { servers: Record<string, { command: string[] }> };
-      skills: string[];
-    };
-    expect(parsed.plugins).toEqual(["oc-studio"]);
-    for (const server of ["oc-inkscape", "oc-gimp", "oc-krita", "oc-pixabay"]) {
-      expect(parsed.mcp.servers[server]?.command).toEqual([
-        "node",
-        join(packageRoot, "mcps", server, "dist", "index.js").replace(/\\/g, "/"),
-      ]);
-      expect(parsed.skills).toContain(
-        join(packageRoot, "mcps", server, "skills").replace(/\\/g, "/"),
-      );
-    }
+    expect(parseJsonc(result.content)).toEqual({ plugins: ["oc-studio"] });
   });
 
   it("matches oc-studio package references while rejecting lookalikes", () => {
@@ -407,27 +380,15 @@ describe("dual-layout MCP and plugin resolution", () => {
       platform,
       existsSync,
     });
-    const parsed = parseJsonc(result.content) as {
-      plugins: string[];
-      mcp: { servers: Record<string, { command: string[] }> };
-      skills: string[];
-    };
     const packageUrl = pathToFileURL(packageRoot).href.replace(/\\/g, "/");
-    expect(parsed.plugins).toEqual([packageUrl]);
+    expect(parseJsonc(result.content)).toEqual({ plugins: [packageUrl] });
     expect(isOcStudioPluginReference(packageUrl, packageRoot, platform)).toBe(true);
-    for (const server of ["oc-inkscape", "oc-gimp", "oc-krita", "oc-pixabay"]) {
-      expect(parsed.mcp.servers[server]?.command).toEqual([
-        "node",
-        join(root, "mcps", server, "dist", "index.js").replace(/\\/g, "/"),
-      ]);
-      expect(parsed.skills).toContain(join(root, "mcps", server, "skills").replace(/\\/g, "/"));
-    }
   });
 });
 
 describe("atomic config writes", () => {
-  it("creates a missing config with V2 mcp.servers and leaves no backup or temp files", () => {
-    const { root, packageRoot } = makeRepoFixture();
+  it("creates a missing config with only the plugin and leaves no backup or temp files", () => {
+    const { packageRoot } = makeRepoFixture();
     const configPath = join(makeTempDir("oc-doctor-write-"), ".opencode", "opencode.json");
     const result = applyOpenCodeConfigPatch({ path: configPath, packageRoot, platform: "linux" });
     expect(result.changed).toBe(true);
@@ -435,22 +396,10 @@ describe("atomic config writes", () => {
     const entries = readdirSync(dirname(configPath));
     expect(entries).toEqual(["opencode.json"]);
     expect(entries.some((name) => name.startsWith(".bak") || name.endsWith(".tmp"))).toBe(false);
-    const parsed = parseJsonc(readFileSync(configPath, "utf8")) as {
-      plugins: string[];
-      mcp: { servers: Record<string, { type: string; command: string[] }> };
-      skills: string[];
-    };
+    const parsed = parseJsonc(readFileSync(configPath, "utf8")) as { plugins: string[] };
+    expect(Object.keys(parsed)).toEqual(["plugins"]);
     expect(parsed.plugins).toHaveLength(1);
     expect(parsed.plugins[0]).toContain("oc-studio");
-    for (const server of ["oc-inkscape", "oc-gimp", "oc-krita", "oc-pixabay"]) {
-      expect(parsed.mcp.servers[server]?.type).toBe("local");
-      const expectedCommand = join(root, "mcps", server, "dist", "index.js").replace(/\\/g, "/");
-      expect(parsed.mcp.servers[server]?.command).toEqual(["node", expectedCommand]);
-      expect(parsed.mcp.servers[server]?.command[1]).not.toContain("\\");
-      expect(parsed.skills).toContain(join(root, "mcps", server, "skills").replace(/\\/g, "/"));
-    }
-    expect(parsed.mcp).not.toHaveProperty("oc-inkscape");
-    expect(parsed.mcp).not.toHaveProperty("oc-pixabay");
   });
 
   it("preserves symlinked dotfiles by writing to their resolved target", () => {
@@ -479,19 +428,16 @@ describe("atomic config writes", () => {
     writeFileSync(validModel, "");
     writeFileSync(expectedModel, "");
     const configPath = join(workspaceDir, ".opencode", "opencode.json");
-    const base = parseJsonc(
-      patchOpenCodeConfigText(JSON.stringify({ plugins: ["oc-studio"] }), { packageRoot, platform: "linux" }).content,
-    ) as { mcp: { servers: Record<string, unknown> }; skills: string[] };
-    base.mcp.servers["makemyclip-editor"] = {
+    const base = { plugins: ["oc-studio"], mcp: { servers: { "makemyclip-editor": {
       type: "local",
       command: ["clip", "mcp"],
-      env: {
+      environment: {
         MAKEMYCLIP_FFMPEG_PATH: validFfmpeg,
         MAKEMYCLIP_WHISPER_PATH: staleWhisper,
         MAKEMYCLIP_WHISPER_MODEL: validModel,
         MAKEMYCLIP_WORKSPACE: workspaceDir,
       },
-    };
+    } } } };
     writeJsonc(configPath, JSON.stringify(base, null, 2));
     const deps = createDoctorDeps({
       platform: "linux",
@@ -514,8 +460,8 @@ describe("atomic config writes", () => {
       makeMyClip,
     });
     const env = (parseJsonc(patched.content) as {
-      mcp: { servers: { "makemyclip-editor": { env: Record<string, string> } } };
-    }).mcp.servers["makemyclip-editor"].env;
+      mcp: { servers: { "makemyclip-editor": { environment: Record<string, string> } } };
+    }).mcp.servers["makemyclip-editor"].environment;
     expect(env.MAKEMYCLIP_FFMPEG_PATH).toBe(validFfmpeg);
     expect(env.MAKEMYCLIP_WHISPER_PATH).toBe(join(homeDir, "expected-whisper"));
     expect(env.MAKEMYCLIP_WHISPER_MODEL).toBe(validModel);

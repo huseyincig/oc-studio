@@ -112,6 +112,23 @@ export function isTrackedChildOf(effortState, childSessionID, agent) {
     }
     return false;
 }
+/** The role a tracked child session was delegated to. */
+function trackedChildRoleOf(effortState, childSessionID) {
+    const state = effortState;
+    for (const [sessionID, list] of trackers.get(effortState)?.bySession ?? []) {
+        const role = list.find((entry) => entry.childSessionID === childSessionID)?.agent ??
+            // Foreground children are only bound on the detail, by the watchdog.
+            state.getWorkerDetails?.(sessionID)?.find((detail) => detail.childSessionID === childSessionID)?.roleId;
+        if (role)
+            return role;
+    }
+    return undefined;
+}
+/** The calling role: the event's agent, else the role its tracked child session was launched as. */
+export function callerRoleOf(event, effortState) {
+    const agent = typeof event.agent === "string" ? event.agent.trim() : "";
+    return agent || trackedChildRoleOf(effortState, event.sessionID ?? "");
+}
 /** The effort tier a running delegated child was launched with. */
 export function delegatedEffortOf(effortState, childSessionID) {
     const state = effortState;

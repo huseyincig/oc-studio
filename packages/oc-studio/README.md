@@ -3,13 +3,13 @@
 Pure OpenCode V2 AI creative agency orchestration plugin, Rune Desktop Studio, and bundled local
 media MCP servers.
 
-Current npm release: **`0.1.0`** (`oc-studio@0.1.0`, npm-only — no GitHub Release). Release history is
+Current npm release: **`0.1.1`** (`oc-studio@0.1.1`, npm-only — no GitHub Release). Release history is
 kept in the root [CHANGELOG.md](https://github.com/huseyincig/oc-studio/blob/main/CHANGELOG.md).
 
 ## Quick start (single npm package)
 
 Install from npm with `opencode plugin add oc-studio`, or add bare `"oc-studio"` (latest) or pinned
-`"oc-studio@0.1.0"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
+`"oc-studio@0.1.1"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
 **Node.js `>=20` on `PATH` is a runtime prerequisite** for npm installs (not only for building).
 
 Add the plugin to a project's `.opencode/opencode.json` or global
@@ -23,9 +23,15 @@ Add the plugin to a project's `.opencode/opencode.json` or global
 ```
 
 Reload OpenCode Desktop (approve `gui-experimental` in **Settings › Extensions › Plugins** if
-prompted), then run `/oc-doctor` in a session to wire the bundled MCP paths and skill directories
-into `opencode.json`, install Krita's bundled PyKrita bridge, and verify local tools (offering a
-single approved batch fix for missing applications). No separate MCP npm packages are needed.
+prompted), then run `/oc-doctor` in a session to install Krita's bundled PyKrita bridge and verify
+local tools (offering a single approved batch fix for missing applications). The four bundled MCP
+servers and all 30 bundled skills (14 agency + 16 MCP) need no `opencode.json` wiring: they are
+registered in memory from the loaded package via `ctx.mcp.transform` + `ctx.skill.transform`, so
+zero static npm-cache paths are written to `opencode.jsonc` and `opencode plugin update` is
+completely upgrade-proof. User `opencode.json` MCP overrides (for example `disabled: true` or a
+custom `PIXABAY_API_KEY`) and user `.opencode/skills/*` skills still win automatically; `/oc-doctor`
+detects and safely removes stale `0.1.0` static cache entries on upgrade, preserving custom user
+keys/env/overrides. No separate MCP npm packages are needed.
 
 The single `oc-studio` package bundles:
 
@@ -33,8 +39,8 @@ The single `oc-studio` package bundles:
 - Six agency roles (`prompts/`), one hidden Creative Lab seat prompt, and fourteen bundled
   methodology skills (`skills/`, including `oc-creative-lab`, `oc-creative-ideation`, and
   `oc-creative-critique`).
-- Four zero-dependency MCP servers with `bin` entries (`oc-inkscape`, `oc-gimp`, `oc-krita`,
-  `oc-pixabay`), their skills, and Krita's PyKrita bridge source under `mcps/oc-krita/pykrita`.
+- Four zero-dependency MCP servers (`oc-inkscape`, `oc-gimp`, `oc-krita`, `oc-pixabay`), their
+  skills, and Krita's PyKrita bridge source under `mcps/oc-krita/pykrita`.
 
 ## Requirements
 
@@ -220,9 +226,13 @@ The agency workflow uses the plugin's own tools (`oc_delegate`, `oc_studio_previ
 - `oc_qa_check`: automated technical QA on finished files (streams, black/frozen/silent ranges,
   expected dimensions/duration) with SHA-256 proofs in `qa-report.json`; it does not judge content
   quality (director and Brand Guardian only).
-- `oc_doctor` / `oc_doctor_apply`: read-only environment check and explicit approved batch fixes
-  (including explicit-only `repo-update` and `oc-studio-models`; `"seslen-tts"` is an optional
-  target, never in `"all"`).
+- `oc_doctor` / `oc_doctor_apply`: read-only environment check and explicit approved batch fixes.
+  `oc_doctor_apply` is available in primary sessions (including `build` and `creative-director`)
+  and blocked only for delegated non-director studio subagents (both context-hook hiding and
+  execution-time refusal). Explicit-only targets (`repo-update`, `oc-studio-models`,
+  `studio-isolation`, and the optional `tesseract`, `ema-lightning`, `seslen-tts`, `cmudict`,
+  `antv-infographic`) are never included in `"all"` except that `"all"` sent together with
+  `productionLanguages` also installs the language-recommended tools in the same approval.
 - `tools.browser.*`: the built-in side Browser for client and competitor websites, public social
   research, and live HTML, SVG, or HyperFrames previews.
 - `open_file`: open a produced file in the Desktop session.
@@ -259,15 +269,20 @@ The agency workflow uses the plugin's own tools (`oc_delegate`, `oc_studio_previ
 
 External applications are not bundled into the plugin; their four zero-dependency MCP servers
 (`oc-inkscape`, `oc-gimp`, `oc-krita`, `oc-pixabay`), skills, and Krita's PyKrita bridge source are
-bundled in `oc-studio` and wired by `/oc-doctor` (see `../../mcps/README.md` for the module contract
-in a git checkout). HyperFrames (`heygen-com/hyperframes`) is used directly via its
+bundled in `oc-studio` and registered in memory from the loaded package via `ctx.mcp.transform` +
+`ctx.skill.transform` (see `../../mcps/README.md` for the module contract and the
+contributor/development manual `opencode.json` option in a git checkout). User `opencode.json`
+entries still win over the bundled defaults, and `/oc-doctor` removes only stale `0.1.0` static
+cache entries, preserving custom user keys/env/overrides. HyperFrames (`heygen-com/hyperframes`) is used directly via its
 upstream CLI and skills (refresh with `npx hyperframes skills update`) and is never forked here;
 its rendered scenes pass through FFmpeg delivery and QA when needed. MakeMyClip Editor
 (`@makemyclip/editor`, Node >= 24) is used directly via its upstream `editor` skill and
 `makemyclip-editor` MCP (interactive `clip ui` timeline previewable in the OpenCode Desktop right
 Browser pane); it always reuses system FFmpeg via `MAKEMYCLIP_FFMPEG_PATH` and the single central
-`whisper.cpp` runtime via `MAKEMYCLIP_WHISPER_PATH` + `MAKEMYCLIP_WHISPER_MODEL` (set in the
-`makemyclip-editor` MCP server environment, not the agent shell). `oc_doctor`'s `whisper-model`
+`whisper.cpp` runtime via `MAKEMYCLIP_WHISPER_PATH` + `MAKEMYCLIP_WHISPER_MODEL`. The doctor writes
+these to the OpenCode V2 `environment` key of `mcp.servers.makemyclip-editor` (not the legacy
+`env` key; any legacy managed `env` values are migrated) and creates `mcp.servers` when it is
+absent — never in the agent shell. `oc_doctor`'s `whisper-model`
 item reports the single central model path: `~/.cache/oc-studio/whisper/ggml-small.bin` on
 Linux/macOS or `%LOCALAPPDATA%\oc-studio\cache\whisper\ggml-small.bin` on Windows (~466 MiB
 multilingual TR/DE/EN, CPU-friendly, no GPU or API cost); pass that literal path to direct
@@ -279,13 +294,20 @@ zero GPU/API/LLM requirement). Auto-Editor is intentionally excluded: licensing 
 
 ### Environment check and batch fixes
 
-`/oc-doctor` (or `oc_doctor`) runs a read-only check of local applications and MCPs. Missing or
-outdated items are presented in the user's language with one choice: install/fix all or selected
-targets. A single `oc_doctor_apply` (`confirm: true`) then performs the batch install/fix silently
-(including installing Krita's bundled PyKrita bridge source), wires the four bundled
-`oc-inkscape`, `oc-gimp`, `oc-krita`, and `oc-pixabay` MCP server paths and their skill directories
-into `opencode.json` (`mcp.servers` and `skills`) via the `opencode-config` target, and
-automatically re-verifies the environment. On Windows, allow any UAC elevation prompt, expect a
+`/oc-doctor` (or `oc_doctor`) runs a read-only check of local applications and MCPs. A direct
+`oc_doctor` report surfaces the first-run production language question when
+`global.productionLanguages` is unset. Missing or outdated items are presented in the user's
+language with one choice: install/fix all or selected targets. A single `oc_doctor_apply`
+(`confirm: true`) then performs the batch install/fix silently (including installing Krita's
+bundled PyKrita bridge source) and automatically re-verifies the environment. The four bundled
+`oc-inkscape`, `oc-gimp`, `oc-krita`, and `oc-pixabay` servers and all 30 bundled skills are
+registered in memory from the loaded package (`ctx.mcp.transform` + `ctx.skill.transform`) — the
+`opencode-config` target writes no static npm-cache paths; it instead detects and safely removes
+stale `0.1.0` static `mcp.servers` / `skills` entries, preserving custom user keys, environment
+values (for example a custom `PIXABAY_API_KEY`), and overrides such as `disabled: true`, and repairs
+only broken user-declared entries. `oc_doctor_apply` is available in primary sessions (including
+`build` and `creative-director`) and blocked only for delegated non-director studio subagents,
+enforced by both context-hook hiding and execution-time refusal. On Windows, allow any UAC elevation prompt, expect a
 PATH refresh or new session for newly installed CLIs. A live `oc-krita` bridge operation silently
 auto-launches Krita in the background once the PyKrita plugin is installed and enabled
 (`autoLaunchBridge` in `krita_status`, `OC_KRITA_AUTO_LAUNCH=0` to disable); only restart Krita if
@@ -294,11 +316,14 @@ it is already open while updating the bridge plugin or if auto-launch fails. Re-
 
 On first setup that one question also asks — as a multi-select — which languages you produce in
 and tunes recommendations to your hardware profile (see `global.hardware` below); the choice is
-saved as `global.productionLanguages` in `oc-studio.json`. It is an optimization, never a
-restriction: later work in another language reuses installed engines (including the single
-shared central `ggml-small.bin`) and prepares only what is missing. Install plans list upfront
-downloads separately from first-use weights (for example Seslen voice/recognizer models fetched
-on first run, unless already cached).
+saved as `global.productionLanguages` in `oc-studio.json`. The same single approval can install the
+language-dependent tools: `targets: ["recommended"]` (which requires languages) or
+`targets: ["all"]` together with `productionLanguages` installs tools such as `seslen-tts`,
+`cmudict`, and Tesseract language packs in one confirmation, without a second prompt. It is an
+optimization, never a restriction: later work in another language reuses installed engines
+(including the single shared central `ggml-small.bin`) and prepares only what is missing. Install
+plans list upfront downloads separately from first-use weights (for example Seslen
+voice/recognizer models fetched on first run, unless already cached).
 
 Doctor-managed local CLI targets also include `yt-dlp` (public metadata and authorized client pulls),
 `realesrgan` (`realesrgan-ncnn-vulkan` upscaling), `rembg` (isolated CPU/ONNX background removal via
@@ -308,7 +333,10 @@ Doctor-managed local CLI targets also include `yt-dlp` (public metadata and auth
 `edge-tts` is the doctor-managed online TTS CLI. The five optional explicit-only targets
 `tesseract`, `ema-lightning`, `seslen-tts` (primary Turkish TTS), `cmudict` (CMUdict English
 pronunciation dictionary for Turkish TTS), and `antv-infographic` are installed only when
-selected by name, never via `"all"`. If a local image CLI is missing, fall back to GIMP 3 masks and
+selected by name (or via `"recommended"` / `"all"` with `productionLanguages` for the
+language-recommended subset), never via plain `"all"`. The explicit-only `studio-isolation`
+target (project `skill.use` / `mcp.use` policies; see Studio isolation below) is likewise never
+included in `"all"`. If a local image CLI is missing, fall back to GIMP 3 masks and
 LoHalo/NoHalo scaling; if `scenedetect` is
 missing, `oc-scene-analysis` falls back to FFmpeg `select='gt(scene,0.3)'` keyframe extraction.
 
@@ -320,10 +348,12 @@ available (filtering `variantsByEffort` to advertised variants). A role `fallbac
 the same provider offers that model, and is never promoted to primary; `global.creativeLab` is written
 only when no config layer defines it (`{ "models": [] }` counts) and at least two of its models are in
 the catalog. Apply it explicitly with
-`oc_doctor_apply` (`targets: ["oc-studio-models"], confirm: true`) to project
-(`.opencode/oc-studio.json`) or global (`~/.config/opencode/oc-studio.json`) `oc-studio.json`; existing
-global settings, custom roles, already-configured role models, and any `fallback` (including `null`)
-are preserved. `"all"` never includes `oc-studio-models`.
+`oc_doctor_apply` (`targets: ["oc-studio-models"], confirm: true`): by default — under
+`scope: "all"` or `scope: "global"`, consistent with `productionLanguages` — it writes to the global
+`oc-studio.json` (`~/.config/opencode/oc-studio.json`), and only to the project
+`.opencode/oc-studio.json` when `scope: "project"` is passed; existing global settings, custom
+roles, already-configured role models, and any `fallback` (including `null`) are preserved.
+`"all"` never includes `oc-studio-models`.
 
 **Migrating from the earlier preset:** the doctor does not upgrade roles that already have a model; it
 reports `already_ok` when all of them do. To adopt the current distribution, copy `model`,
@@ -333,8 +363,25 @@ remove those keys and apply `oc-studio-models` again.
 `repo-update` is a second explicit-only doctor target
 (`oc_doctor_apply` with `targets: ["repo-update"], confirm: true`), never included in `"all"`. For
 local git checkouts with a clean working tree, it runs `git pull --ff-only`, `npm install`, and
-`npm run build` to update the checkout and rebuild `dist/`; it is not applicable to npm-installed
-packages.
+`npm run build` to update the checkout and rebuild `dist/`. On npm installs it reports a clean `ok`
+status showing the installed version and the `opencode plugin update` hint (instead of a confusing
+`skipped` warning).
+
+### Studio isolation (two layers)
+
+Cross-plugin / cross-skill isolation is always opt-in and has two independent layers:
+
+- **Layer 1 — `studio-isolation` doctor target** (explicit-only, never in `"all"`): writes OpenCode
+  V2 last-match-wins `policies` (`skill.use` and `mcp.use`: deny all, then allow the studio ids) into
+  the project `.opencode/opencode.json` only — never the global config and never a blanket
+  `plugin.use` deny. Reload OpenCode to apply them. To disable one specific foreign plugin, add a
+  manual `"-<plugin-id>"` exclusion yourself.
+- **Layer 2 — `global.skillScope`** (`{ mode: "all" | "studio", extraAllowed?: string[] }`, default
+  `"all"`): a studio-role-only runtime gate. In `"studio"` mode a studio role's `skill` calls and
+  `oc_delegate` skill lists may use `oc-*` skills, HyperFrames/MakeMyClip studio skills, the role's
+  `defaultSkills`, and `extraAllowed` ids; non-studio agents are never restricted. Creative Lab
+  seats are separately limited at execution time to their round skill (`oc-creative-ideation` /
+  `oc-creative-critique`).
 
 ## Configuration schema
 
@@ -347,8 +394,8 @@ options.
 
 The implemented shape has two top-level objects: `global` (`defaultEffort`, `directorId`,
 `assetDirs`, optional `sharedLibraryDir`, optional `watchdog`, optional `hardware`, optional
-`productionLanguages`, optional `creativeLab`, optional `toolSurfaces`, optional `qa`, optional
-`fallback`) and `roles`, an object keyed by role ID (not an array).
+`productionLanguages`, optional `creativeLab`, optional `skillScope`, optional `toolSurfaces`,
+optional `qa`, optional `fallback`) and `roles`, an object keyed by role ID (not an array).
 `assetDirs` defaults to `["assets", "outputs", "exports", "deliverables", "brand", "projects"]`.
 `global.sharedLibraryDir` is optional (`~` expansion is resolved in `getState`); it is exposed as
 read-only metadata for Studio and is never added to `assetDirs` or MCP write boundaries, while
@@ -361,8 +408,13 @@ entry accepts `mode`, `model`, `defaultEffort`, `variantsByEffort`, `fallback`,
 `promptFile`, `defaultSkills`, `disabled`, and `permissions` (plus optional `name`, `description`,
 and `instructions`). Default effort modes are `"auto"`, `"low"`, `"balanced"`, and `"deep"`;
 `variantsByEffort` maps each tier to a model variant such as `"low"`, `"medium"`, or `"high"`.
-Optional MCP modules are registered in `opencode.json` under `mcp`. All six bundled roles default to
-`"balanced"`.
+Optional `global.skillScope` is `{ mode: "all" | "studio", extraAllowed?: string[] }` (default
+`"all"`): in `"studio"` mode only studio roles are gated at runtime to `oc-*` skills,
+HyperFrames/MakeMyClip studio skills, their `defaultSkills`, and `extraAllowed` ids (see Studio
+isolation above). Bundled MCP servers and skills are registered in memory via
+`ctx.mcp.transform` + `ctx.skill.transform`, not in `opencode.json`; a user `opencode.json` `mcp`
+entry (for example `disabled: true` or a custom `PIXABAY_API_KEY` environment) still wins over the
+bundled default. All six bundled roles default to `"balanced"`.
 
 `roles.<id>.fallback` is `{ "model": "provider/model[#variant]", "variantsByEffort": { ... } }`, or
 `null` to disable it. It is a single hop, used when the role's `model` is missing from the catalog or

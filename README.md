@@ -3,42 +3,42 @@
 [![npm version](https://img.shields.io/npm/v/oc-studio?color=cb3837&logo=npm&logoColor=white)](https://www.npmjs.com/package/oc-studio)
 [![npm downloads](https://img.shields.io/npm/dm/oc-studio?color=blue&logo=npm&logoColor=white)](https://www.npmjs.com/package/oc-studio)
 [![OpenCode: V2 (>=2.6.0)](https://img.shields.io/badge/OpenCode-V2%20(%3E%3D2.6.0)-10b981?logo=terminal&logoColor=white)](https://opencode.ai)
-[![Host baseline: v2.6.7 verified](https://img.shields.io/badge/Host%20baseline-v2.6.7%20verified-10b981?logo=checkmarx&logoColor=white)](#-verification--live-acceptance)
+[![Host baseline: v2.6.7 verified](https://img.shields.io/badge/Host%20baseline-v2.6.7%20verified-10b981?logo=checkmarx&logoColor=white)](#verification--live-acceptance)
 [![Rune GUI: contract 1.23](https://img.shields.io/badge/Rune%20GUI-contract%201.23-8b5cf6)](packages/oc-studio/gui-experimental/plugin.toml)
-[![Tests: 2487 Passing](https://img.shields.io/badge/Tests-2487%20Passing-339933?logo=githubactions&logoColor=white)](#-verification--live-acceptance)
+[![Tests: 2558 Passing](https://img.shields.io/badge/Tests-2558%20Passing-339933?logo=githubactions&logoColor=white)](#verification--live-acceptance)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20-339933?logo=nodedotjs&logoColor=white)](packages/oc-studio/package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.x-3178c6?logo=typescript&logoColor=white)](packages/oc-studio/tsconfig.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-[Verification](#-verification--live-acceptance) · [Highlights](#-key-highlights) · [Installation](#-installation) · [Rune Desktop Studio](#-rune-desktop-studio) · [Roles & Skills](#-agency-roles-creative-lab--skills) · [MCP Servers & Tools](#-bundled-local-mcp-servers--production-tools) · [Architecture](#-architecture--production-lifecycle) · [Configuration & Security](#-configuration--security) · [Validation](#-validation-testing--packaging) · [License](#-license) · [Türkçe](README.tr.md) · [Changelog](CHANGELOG.md)
+[Verification](#verification--live-acceptance) · [Highlights](#key-highlights) · [Installation](#installation) · [Rune Desktop Studio](#rune-desktop-studio) · [Roles & Skills](#agency-roles-creative-lab--skills) · [MCP Servers & Tools](#bundled-local-mcp-servers--production-tools) · [Architecture](#architecture--production-lifecycle) · [Configuration & Security](#configuration--security) · [Validation](#validation-testing--packaging) · [License](#license) · [Türkçe](README.tr.md) · [Changelog](CHANGELOG.md)
 
 OC-Studio is a native OpenCode V2 multi-agent media production studio shipped as a single npm package (`oc-studio`): six agency roles coordinated by a Creative Director, an independent Creative Lab council for open-ended briefs, a native Rune Desktop Studio for previewing and comparing campaign work, 14 bundled methodology skills, and 4 bundled local MCP servers (`oc-inkscape`, `oc-gimp`, `oc-krita`, `oc-pixabay`) with 16 MCP skills. External creative applications remain optional local installs wired by `/oc-doctor`.
 
 It is built for 4 GB VRAM machines: free/local tools are first-class, no local LLM or paid external media API is ever required, and heavy or optional tools (`tesseract`, `ema-lightning`, `seslen-tts`, `antv-infographic`) stay explicit opt-ins. Hardware- and language-aware setup, declarative upstream pins, and a Turkish voiceover pipeline with local CMUdict pronunciation keep repeatable brief-to-deliverable work reproducible across Windows, Linux, and macOS.
 
-## 📊 Verification & Live Acceptance
+## Verification & Live Acceptance
 
-![OC-Studio v0.1.0 verification and cross-OS acceptance results](docs/assets/verification-overview.svg)
+![OC-Studio v0.1.1 verification and cross-OS acceptance results](docs/assets/verification-overview.svg)
 
-> **Verified 26 December 2026** on OpenCode `v2.6.7` with Rune Desktop GUI `contract = "1.23"`: **2,487 automated tests across 130 files / 5 workspaces**, cross-OS Doctor verification (Ubuntu, macOS, Windows), live Windows Desktop `v2.6.7` screenshots, and live macOS `seslen-tts` + CMUdict + `whisper-cli` verification. Honestly **NOT_RUN** for this release: exhaustive live Desktop layout regression on every OS/GUI combination, paid cloud TTS/media APIs (explicit opt-in only, never required), and commercial-use clearance of third-party stock assets (the user’s responsibility per provider terms). Full release history: [CHANGELOG.md](CHANGELOG.md).
+> **Verified 26 December 2026** on OpenCode `v2.6.7` with Rune Desktop GUI `contract = "1.23"`: **2,558 passed / 3 skipped / 0 failed automated tests across 135 files in 5 workspaces** (`oc-studio` 94 files / 2,088 passed; `oc-gimp` 10 files / 128 passed, 1 skipped; `oc-inkscape` 13 files / 166 passed, 1 skipped; `oc-krita` 15 files / 141 passed, 1 skipped; `oc-pixabay` 3 files / 35 passed), **23 / 23 package-verification targets** (`scripts/check-package.mjs`), and live OpenCode `v2.6.7` plugin/transform/policy checks. Honestly **NOT_RUN** for this release: a live Windows `0.1.0 -> 0.1.1` upgrade (not run; the upgrade path is verified by automated tests), exhaustive live Desktop layout regression on every OS/GUI combination, paid cloud TTS/media APIs (explicit opt-in only, never required), and commercial-use clearance of third-party stock assets (the user’s responsibility per provider terms). Full release history: [CHANGELOG.md](CHANGELOG.md).
 
-## ✨ Key Highlights
+## Key Highlights
 
-- **Single npm package** — `oc-studio@0.1.0` bundles the server plugin, RPC surface, Rune Desktop Studio, 6 roles, 14 skills, and 4 MCP servers (50 tools); no separate MCP npm packages.
+- **Single npm package** — `oc-studio@0.1.1` bundles the server plugin, RPC surface, Rune Desktop Studio, 6 roles, 14 skills, and 4 MCP servers (50 tools); no separate MCP npm packages. All 4 MCP servers and all 30 bundled skills (14 agency + 16 MCP) register in memory from the loaded package (`ctx.mcp.transform` + `ctx.skill.transform`) — zero static npm-cache paths in `opencode.jsonc`, so `opencode plugin update` is completely upgrade-proof, while user `opencode.json` overrides and user `.opencode/skills/*` still win.
 - **Creative Lab council** — blind multi-model ideation, anonymized critique, and a Pareto `concepts.md` frontier before production; concrete requests skip it.
 - **Native Rune Studio** — Preview, Compare with Before/After curtain, Assets, Team, Inspect, and live HyperFrames/MakeMyClip editors; EN/TR locale parity (470 keys).
 - **Local-first toolchain** — Inkscape, GIMP 3, Krita 5+, Pixabay, HyperFrames (pinned upstream), MakeMyClip, FFmpeg/ffprobe, PySceneDetect, and central `whisper.cpp`; 4 GB VRAM friendly, zero API keys required for the core path.
-- **Hardware- & language-aware `/oc-doctor`** — one approved batch fix, declarative `upstream-manifest.json` pins with SHA-256 verification, no silent background updates.
+- **Hardware- & language-aware `/oc-doctor`** — one approved batch fix (single-approval first-run setup installs language-dependent tools in one confirmation), declarative `upstream-manifest.json` pins with SHA-256 verification, no silent background updates. Two-layer isolation is opt-in: the explicit-only `studio-isolation` doctor target writes project `skill.use` / `mcp.use` policies, and `global.skillScope` (`"all"` by default) can gate studio roles to studio skills at runtime.
 - **Turkish voiceover** — `seslen-tts` / `edge-tts` chain with central `whisper.cpp` captions and a local CMUdict pronunciation dictionary.
 - **Safe delegation** — Worker Watchdog with real-progress/loop detection, single-hop model fallback, and effort locks (`/oc-low`, `/oc-balanced`, `/oc-deep`, `/oc-auto`).
 
-## 📦 Installation
+## Installation
 
 **Prerequisites:** OpenCode V2 (`>=2.6.0 <3`; verified `v2.6.7`, peer `@opencode/plugin >=2.6.0 <3`) and **Node.js `>=20` on `PATH`** — a runtime prerequisite for the 4 bundled MCP servers, which `/oc-doctor` invokes via `node`. External applications (Inkscape, GIMP, Krita, …) are local installs the doctor can offer to set up.
 
 ### 1. Install from npm (recommended)
 
-Add the plugin with `opencode plugin add oc-studio`, or declare it in `~/.config/opencode/opencode.json` (honoring `XDG_CONFIG_HOME`) or a project’s `.opencode/opencode.json` — bare `"oc-studio"` for the latest release, or pinned `"oc-studio@0.1.0"`:
+Add the plugin with `opencode plugin add oc-studio`, or declare it in `~/.config/opencode/opencode.json` (honoring `XDG_CONFIG_HOME`) or a project’s `.opencode/opencode.json` — bare `"oc-studio"` for the latest release, or pinned `"oc-studio@0.1.1"`:
 
 ```json
 {
@@ -47,7 +47,7 @@ Add the plugin with `opencode plugin add oc-studio`, or declare it in `~/.config
 }
 ```
 
-Reload OpenCode Desktop (approve `gui-experimental` in **Settings › Extensions › Plugins** if prompted), then run `/oc-doctor` in a session: it detects your hardware and production languages, wires the bundled `oc-inkscape` / `oc-gimp` / `oc-krita` / `oc-pixabay` servers (from `node_modules/oc-studio/mcps/oc-<name>/dist/index.js`) and their skill directories into `opencode.json`, installs Krita’s bundled PyKrita bridge, and offers a single approved batch fix (`oc_doctor_apply`) for missing local tools. Re-run `/oc-doctor` after any install before tool-dependent work.
+Reload OpenCode Desktop (approve `gui-experimental` in **Settings › Extensions › Plugins** if prompted), then run `/oc-doctor` in a session: it detects your hardware and — when `global.productionLanguages` is unset — surfaces the first-run production language question. The bundled `oc-inkscape` / `oc-gimp` / `oc-krita` / `oc-pixabay` servers and all 30 bundled skills are registered in memory from the loaded package (`ctx.mcp.transform` + `ctx.skill.transform`), so no static npm-cache paths are written to `opencode.jsonc` and `opencode plugin update` stays upgrade-proof; user `opencode.json` overrides (for example `disabled: true` or a custom `PIXABAY_API_KEY`) and user `.opencode/skills/*` still win automatically. `/oc-doctor` also installs Krita’s bundled PyKrita bridge, safely removes any stale `0.1.0` static cache entries while preserving custom user keys/env/overrides, and offers a single approved batch fix (`oc_doctor_apply`, available in primary sessions including `build` and `creative-director`) for missing local tools — `targets: ["recommended"]` (requires languages) or `targets: ["all"]` with `productionLanguages` installs language-dependent tools in that one confirmation. Re-run `/oc-doctor` after any install before tool-dependent work.
 
 Manage the installation with `opencode plugin list`, `opencode plugin check` (checks npm for updates; skips local paths and exact pins), and `opencode plugin update`.
 
@@ -61,7 +61,7 @@ npm ci && npm run verify
 
 Register the local package instead with a `file:///` URL (forward slashes on Windows), e.g. `"plugins": ["file:///C:/path/to/oc-studio/packages/oc-studio"]`, then build after editing `src/` (`npm run build --workspace=packages/oc-studio`) and reload the server. Prebuilt `packages/oc-studio/dist/` artifacts are tracked in git, so a fresh checkout loads directly.
 
-## 🎨 Rune Desktop Studio
+## Rune Desktop Studio
 
 The native Rune Desktop Studio (`gui-experimental/`, `plugin.toml` `contract = "1.23"`) is the review surface for campaign work inside OpenCode Desktop:
 
@@ -73,7 +73,7 @@ The native Rune Desktop Studio (`gui-experimental/`, `plugin.toml` `contract = "
 - **Live Editors** — HyperFrames compositions and MakeMyClip timelines previewed in place (Desktop side Browser) before export.
 - **EN/TR parity** — `locales/en.json` and `locales/tr.json` keep identical key sets (470 keys); every status and counter reflects real backend/file state.
 
-## 🎯 Agency Roles, Creative Lab & Skills
+## Agency Roles, Creative Lab & Skills
 
 | Role | Responsibility |
 | --- | --- |
@@ -92,9 +92,9 @@ All six roles default to `balanced` effort (`low` / `balanced` / `deep` per dele
 
 Work is organized in the 3-layer workspace: optional read-only `global.sharedLibraryDir` → the client/channel session workspace (durable `brand/` memory at the root; open this root, not a campaign subfolder) → `projects/YYYY-MM-DD-slug/` per campaign. Simple one-off tasks need no scaffolding; `/oc-init-client` creates the starter layout non-destructively.
 
-## 🔧 Bundled Local MCP Servers & Production Tools
+## Bundled Local MCP Servers & Production Tools
 
-The four MCP servers are **bundled inside the single `oc-studio` npm package** — they are not separate npm packages. `/oc-doctor` wires them automatically (`node_modules/oc-studio/mcps/oc-<name>/dist/index.js` for npm installs, `mcps/oc-<name>/dist/index.js` from a checkout); Node.js `>=20` on `PATH` runs them.
+The four MCP servers are **bundled inside the single `oc-studio` npm package** — they are not separate npm packages. They (and all 30 bundled skills: 14 agency + 16 MCP) are registered in memory from the loaded package via `ctx.mcp.transform` + `ctx.skill.transform`, resolving `node_modules/oc-studio/mcps/oc-<name>/dist/index.js` for npm installs or `mcps/oc-<name>/dist/index.js` from a checkout at runtime — no static paths in `opencode.jsonc`; Node.js `>=20` on `PATH` runs them. User `opencode.json` entries still win (for example `disabled: true` or a custom `PIXABAY_API_KEY`), and the manual `opencode.json` snippets in [mcps/README.md](mcps/README.md) remain the contributor/development option. `/oc-doctor` only detects and safely removes stale `0.1.0` static cache entries on upgrade, preserving custom user keys/env/overrides.
 
 | Server | Tools | MCP skills | Local tool |
 | --- | --- | --- | --- |
@@ -109,7 +109,7 @@ Plugin production tools: `oc_delegate` (role delegation with effort and skills),
 
 Upstream tools are used directly, never forked: HyperFrames (version pinned in `upstream-manifest.json`, refresh with `npx hyperframes skills update`), MakeMyClip Editor (`@makemyclip/editor`, Node >= 24, reusing system FFmpeg and the central `whisper.cpp`), and system FFmpeg/ffprobe guided by `oc-ffmpeg-production`. PySceneDetect (`scenedetect-headless`) and `rembg` run CPU-only in doctor-managed isolated environments, while `realesrgan-ncnn-vulkan` uses a Vulkan GPU (≤ 4 GB VRAM) with GIMP scaling fallback.
 
-## 🧱 Architecture & Production Lifecycle
+## Architecture & Production Lifecycle
 
 ```mermaid
 flowchart LR
@@ -127,31 +127,32 @@ The server plugin (`.` / `./server`), RPC surface (`./rpc`), and Rune GUI (`./gu
 
 Repository layout (contributors): root `package.json` (npm workspaces `packages/*` + `mcps/*`, excluding `mcps/_template`), `packages/oc-studio/` (`src/`, `prompts/`, `skills/`, `gui-experimental/`, `tests/`), `mcps/` (`README.md` contract, `_template/` starter, `oc-inkscape|oc-gimp|oc-krita|oc-pixabay` servers + skills), and [CHANGELOG.md](CHANGELOG.md).
 
-## 🧰 Configuration & Security
+## Configuration & Security
 
 `oc-studio.json` resolves in layers (later wins): bundled defaults (`src/config.ts`) → user level (`$XDG_CONFIG_HOME/opencode/oc-studio.json` or `~/.config/opencode/oc-studio.json`; Windows `%APPDATA%` fallback only if the primary file is absent) → project (`.opencode/oc-studio.json`, else `<workspace>/oc-studio.json`) → plugin options. Two top-level objects: `global` and `roles` (keyed by role ID, not an array).
 
 - `global` keys: `defaultEffort` (`auto` global; each role defaults to `balanced`), `directorId`, `assetDirs` (default `["assets","outputs","exports","deliverables","brand","projects"]`), `sharedLibraryDir` (optional, read-only metadata — never scanned, never an MCP write boundary), `productionLanguages`, `hardware` (`profile`, `preferredVideoEncoder`, `realesrganTileSize`, plus `maxHeavyConcurrentJobs` 1–8, `whisperThreads` 1–32, `hyperframesConcurrency` 1–8 overrides), `watchdog` (`enabled`, `checkIntervalMs`, `silentWarnMs`, `graceAfterNudgeMs`, `activeToolMultiplier`, `maxIdenticalToolCalls`, `maxRepeatedClauses`, `maxInterruptAttempts` 1–5, `maxAlternationRepeats` 2–10), `creativeLab` (`models`, `variantsByModel`), `toolSurfaces` (launch/list timeouts, `maxManagedClipProcesses`), `qa` (`totalTimeoutMs`), `fallback` (rate-limit/transient/deprecated cooldowns).
-- `roles.*` keys: `mode`, `model`, `defaultEffort`, `variantsByEffort`, `fallback` (single hop `{model, variantsByEffort}` or `null`; used when the primary is missing/cooling down, never after auth/quota/payment errors), `promptFile`, `defaultSkills`, `disabled`, `permissions`, plus optional `name`, `description`, `instructions`. MCP modules register in `opencode.json` under `mcp`, not here.
+- `roles.*` keys: `mode`, `model`, `defaultEffort`, `variantsByEffort`, `fallback` (single hop `{model, variantsByEffort}` or `null`; used when the primary is missing/cooling down, never after auth/quota/payment errors), `promptFile`, `defaultSkills`, `disabled`, `permissions`, plus optional `name`, `description`, `instructions`. Bundled MCP servers and skills register in memory (`ctx.mcp.transform` + `ctx.skill.transform`), not in `oc-studio.json`; any user `opencode.json` `mcp` entry still wins over the bundled default.
+- `global.skillScope` (optional; default `"all"`): `{ mode: "all" | "studio", extraAllowed?: string[] }`. In `"studio"` mode only studio roles are gated at runtime — `skill` calls and `oc_delegate` skill lists may use `oc-*` skills, HyperFrames/MakeMyClip studio skills, the role’s `defaultSkills`, and `extraAllowed` ids; other agents are never restricted. Creative Lab seats are separately limited to their round skill (`oc-creative-ideation` / `oc-creative-critique`). For project-wide hiding of foreign skills/MCPs, the explicit-only `studio-isolation` doctor target (never in `"all"`) writes last-match-wins `skill.use` / `mcp.use` policies into the project `.opencode/opencode.json` only — never the global config and never a blanket `plugin.use` deny; add a manual `"-<plugin-id>"` exclusion if you want to disable one specific foreign plugin.
 - **OpenCode Go preset:** [`examples/oc-studio.opencode-go.json`](packages/oc-studio/examples/oc-studio.opencode-go.json) is the directly copyable recommended preset (also offered by the explicit-only `oc-studio-models` doctor target). Migration note: roles that already have a model are never auto-upgraded — copy `model` / `variantsByEffort` / `fallback` / `global.creativeLab` from the preset manually, or remove those keys and apply `oc-studio-models` again. Full defaults: [`examples/oc-studio.example.json`](packages/oc-studio/examples/oc-studio.example.json).
 
 Trust boundaries: workspace containment with symlink-escape guards on every file path; subprocesses via `shell: false` and explicit `argv`; HTTPS-only downloads with host allowlists, byte caps, redirect limits and SHA-256 verification (`GITHUB_TOKEN` only to `api.github.com`); Creative Lab seats are read-only and blind to production files; secrets are scrubbed from tool output; auth/quota/permission failures fail closed (no fallback, no silent install). Details: [packages/oc-studio/README.md](packages/oc-studio/README.md), [mcps/README.md](mcps/README.md).
 
-## ✅ Validation, Testing & Packaging
+## Validation, Testing & Packaging
 
 `npm run verify` runs all 8 checks in sequence:
 
 1. `typecheck` — TypeScript across workspaces
 2. `typecheck:gui` — Rune Desktop Studio surface
 3. `build` — workspace builds plus the 4 MCP bundles
-4. `test` — all workspace test suites (2,487 tests / 130 files for `0.1.0`)
+4. `test` — all workspace test suites (2,558 passed / 3 skipped / 0 failed across 135 files for `0.1.1`: `oc-studio` 94 files / 2,088 passed; `oc-gimp` 10 files / 128 passed, 1 skipped; `oc-inkscape` 13 files / 166 passed, 1 skipped; `oc-krita` 15 files / 141 passed, 1 skipped; `oc-pixabay` 3 files / 35 passed)
 5. `check:prompts` — prompt budgets
-6. `check:package` — declared exports/files ship correctly
+6. `check:package` — declared exports/files ship correctly (23 / 23 targets for `0.1.1`)
 7. `check:secrets` — secret hygiene
 8. `check:repo` — repository hygiene, terminology, EN/TR locale parity
 
 Also run `npm run check:upstream` for manifest drift, and release-gate with `npm run release:check` / `npm pack --dry-run --workspace=packages/oc-studio` before publishing (see [CHANGELOG.md](CHANGELOG.md)). Source modules under `packages/oc-studio/src/`, `packages/oc-studio/gui-experimental/`, `mcps/*/src/`, and `scripts/` stay ≤ 500 lines; compiled `dist/` is tracked in git and kept in sync. Passing unit/mock tests never proves live Desktop layout — unrun live checks are reported as `NOT_RUN`.
 
-## 📄 License
+## License
 
 [MIT](LICENSE)

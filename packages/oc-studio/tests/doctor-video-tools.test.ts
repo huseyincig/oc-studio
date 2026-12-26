@@ -390,8 +390,9 @@ describe("MakeMyClip OpenCode config wiring", () => {
     const parsed = parseJsonc(result.content) as { mcp: { servers: Record<string, unknown> }; skills: string[] };
     expect(parsed.mcp.servers["makemyclip-editor"]).toEqual({
       type: "local", command: ["custom-clip", "mcp"],
-      env: {
-        MAKEMYCLIP_FFMPEG_PATH: "/custom/ffmpeg", KEEP: "1", MAKEMYCLIP_WHISPER_PATH: "/usr/local/bin/whisper-cli",
+      env: { KEEP: "1" },
+      environment: {
+        MAKEMYCLIP_FFMPEG_PATH: "/custom/ffmpeg", MAKEMYCLIP_WHISPER_PATH: "/usr/local/bin/whisper-cli",
         MAKEMYCLIP_WHISPER_MODEL: "/home/u/.cache/oc-studio/whisper/ggml-small.bin",
         MAKEMYCLIP_WORKSPACE: "/workspace/project",
       },
@@ -406,11 +407,10 @@ describe("MakeMyClip OpenCode config wiring", () => {
     expect((parseJsonc(fresh.content) as { mcp: { servers: Record<string, unknown> } }).mcp.servers["makemyclip-editor"])
       .toEqual({
         type: "local", command: ["clip", "mcp"],
-        env: { MAKEMYCLIP_WHISPER_PATH: "/w/whisper-cli", MAKEMYCLIP_WORKSPACE: "/ws" },
+        environment: { MAKEMYCLIP_WHISPER_PATH: "/w/whisper-cli", MAKEMYCLIP_WORKSPACE: "/ws" },
       });
-    expect((parseJsonc(patchOpenCodeConfigText("{}", { packageRoot: fx.packageRoot, platform: "linux" }).content) as {
-      mcp: { servers: Record<string, unknown> };
-    }).mcp.servers["makemyclip-editor"]).toBeUndefined();
+    expect(parseJsonc(patchOpenCodeConfigText("{}", { packageRoot: fx.packageRoot, platform: "linux" }).content))
+      .not.toHaveProperty("mcp");
     const remoteSource = '{"plugins":["oc-studio"],"mcp":{"servers":{"makemyclip-editor":{"type":"remote","url":"https://example.test/mcp"}}},"skills":[]}';
     const remote = patchOpenCodeConfigText(remoteSource, {
       packageRoot: fx.packageRoot, platform: "linux",
@@ -441,10 +441,10 @@ describe("MakeMyClip OpenCode config wiring", () => {
     expect(applied.ok).toBe(true);
     expect(applied.actions.find((action) => action.target === "opencode-config")?.status).toBe("fixed");
     const patched = JSON.parse(readFileSync(configPath, "utf8")) as {
-      mcp: { servers: { "makemyclip-editor": { command: string[]; env: Record<string, string> } } };
+      mcp: { servers: { "makemyclip-editor": { command: string[]; environment: Record<string, string> } } };
     };
     expect(patched.mcp.servers["makemyclip-editor"].command).toEqual([clip, "mcp"]);
-    expect(patched.mcp.servers["makemyclip-editor"].env.MAKEMYCLIP_WORKSPACE).toBe(fx.workspaceDir);
+    expect(patched.mcp.servers["makemyclip-editor"].environment.MAKEMYCLIP_WORKSPACE).toBe(fx.workspaceDir);
     const skillFile = join(fx.workspaceDir, ".opencode", "skills", "editor", "SKILL.md");
     mkdirSync(dirname(skillFile), { recursive: true });
     writeFileSync(skillFile, "# MakeMyClip\n");
@@ -461,10 +461,10 @@ describe("MakeMyClip OpenCode config wiring", () => {
       packageRoot: fx.packageRoot, platform: "linux", makeMyClip: globalOptions,
     });
     const globalEntry = (parseJsonc(globalPatch.content) as {
-      mcp: { servers: { "makemyclip-editor": { command: string[]; env: Record<string, string> } } };
+      mcp: { servers: { "makemyclip-editor": { command: string[]; environment: Record<string, string> } } };
     }).mcp.servers["makemyclip-editor"];
     expect(globalEntry.command).toEqual([clip, "mcp"]);
-    expect(globalEntry.env.MAKEMYCLIP_WORKSPACE).toBeUndefined();
+    expect(globalEntry.environment.MAKEMYCLIP_WORKSPACE).toBeUndefined();
 
     const batchFx = makeRepoFixture({ platform: "linux" });
     const node = join(batchFx.binDir, "node");

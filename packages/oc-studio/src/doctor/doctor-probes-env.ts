@@ -160,7 +160,7 @@ export async function probeOpenCodeMcp(deps: DoctorDeps): Promise<DoctorItem> {
     status: "warning",
     summary: `MCP servers not connected: ${notConnected.join(", ")}.`,
     detail: lines.join("; "),
-    hint: "Register missing MCP servers with opencode-config, then reload OpenCode.",
+    hint: "The plugin registers these servers itself: reload OpenCode and verify that node is on PATH.",
   };
 }
 

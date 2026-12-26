@@ -34,6 +34,8 @@ export declare function deleteJsonProperty(text: string, scan: JsonObjectScan, p
  * replaces it, and `null` removes it. Other items and comments are preserved.
  */
 export declare function mapJsonArrayStrings(text: string, prop: JsonPropertySpan, map: (value: string) => string | null | undefined): string;
+/** Inserts items right after an existing array's opening bracket, so prior entries stay last. */
+export declare function prependJsonArrayItems(text: string, prop: JsonPropertySpan, items: unknown[], warnings: string[]): string;
 /** Appends items before an existing array's closing bracket, preserving prior entries/comments. */
 export declare function appendJsonArrayItems(text: string, prop: JsonPropertySpan, items: unknown[], warnings: string[]): string;
 //# sourceMappingURL=doctor-jsonc.d.ts.map

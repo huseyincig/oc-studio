@@ -31,6 +31,7 @@ export const DOCTOR_TARGET_IDS = [
   "whisper-model",
   "opencode-config",
   "oc-studio-models",
+  "studio-isolation",
   "repo-update",
 ] as const;
 
@@ -41,7 +42,8 @@ export const DOCTOR_OPTIONAL_TARGETS: readonly DoctorTargetId[] = ["tesseract", 
 
 /** Targets expanded from `"all"`: every actionable target except the explicit-only ones. */
 export const DOCTOR_ALL_TARGETS: readonly DoctorTargetId[] = DOCTOR_TARGET_IDS.filter(
-  (id) => id !== "repo-update" && id !== "oc-studio-models" && !DOCTOR_OPTIONAL_TARGETS.includes(id),
+  (id) => id !== "repo-update" && id !== "oc-studio-models" && id !== "studio-isolation" &&
+    !DOCTOR_OPTIONAL_TARGETS.includes(id),
 );
 
 /** Which OpenCode config file(s) a doctor run inspects or patches. */
@@ -315,6 +317,7 @@ export function doctorTargetTitle(target: DoctorTargetId): string {
     "whisper-model": "Whisper.cpp multilingual model (ggml-small.bin)",
     "opencode-config": "OpenCode configuration",
     "oc-studio-models": "Role Model & Variant Preset",
+    "studio-isolation": "Studio skill/MCP isolation (project)",
     "repo-update": "Repository update",
   };
   return titles[target];

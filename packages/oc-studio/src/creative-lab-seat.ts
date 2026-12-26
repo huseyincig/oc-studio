@@ -13,12 +13,14 @@ import { loadCatalogSafe, resolveModelRefParts, resolveTargetBase } from "./dele
 import type { ModelRefParts } from "./delegation-models.js";
 import { isTrackedChildOf, runningSeatModels } from "./delegation-workers.js";
 import { registerRoles } from "./roles.js";
+import { readSkillIds } from "./skill-scope.js";
 import type { AgentEditorLike, ResolvedPrompts } from "./roles.js";
 import { formatModelRef } from "./variants.js";
 import type { ModelInfoLike } from "./variants.js";
 
 // No grep: searching a directory would return lines of the chair record inside it.
 const SEAT_TOOLS: ReadonlySet<string> = new Set(["read", "glob", "list", "skill"]);
+const SEAT_SKILLS: ReadonlySet<string> = new Set(["oc-creative-ideation", "oc-creative-critique"]);
 const SEAT_FIELDS = ["seatModel", "seatRound", "seatLens", "seatLabel"] as const;
 const SEARCH_TOOLS: ReadonlySet<string> = new Set(["read", "glob", "list"]);
 const PATH_ARGS = ["path", "filePath", "pattern", "file", "dir", "directory", "include"] as const;
@@ -114,6 +116,9 @@ export function assertSeatTool(event: BeforeExecuteEventLike, effortState: objec
   if (!isSeatCaller(event, effortState)) return;
   if (!SEAT_TOOLS.has(event.tool)) {
     throw new Error(`The council seat is read-only; "${event.tool}" is not available to it.`);
+  }
+  if (event.tool === "skill" && !readSkillIds(event.input)?.every((id) => SEAT_SKILLS.has(id))) {
+    throw new Error(`The council seat may load only its round skill: ${[...SEAT_SKILLS].join(" or ")}.`);
   }
   if (SEARCH_TOOLS.has(event.tool) && targetsChairRecord(event.input)) {
     throw new Error(

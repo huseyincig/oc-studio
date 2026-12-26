@@ -7,7 +7,7 @@ Engineering contract for **OC-Studio** (`/opt/hhc-workspace/oc-media`, `huseyinc
 | Area | Canonical authority |
 |---|---|
 | Product overview, setup, workflows | [README.md](README.md) and [packages/oc-studio/README.md](packages/oc-studio/README.md) |
-| Release history (`0.1.0`, npm-only) | [CHANGELOG.md](CHANGELOG.md) |
+| Release history (`0.1.1`, npm-only) | [CHANGELOG.md](CHANGELOG.md) |
 | Server plugin, delegation, watchdog, RPC | `packages/oc-studio/src/` (`index.ts`, `delegation*.ts`, `worker-watchdog*.ts`, `watchdog/`, `rpc*.ts`) |
 | Rune Desktop GUI (contract `1.23`) | `packages/oc-studio/gui-experimental/` (`plugin.toml`, `shell/`, `modules/`, `locales/`) |
 | Roles, prompts, skills | `packages/oc-studio/prompts/`, `packages/oc-studio/skills/` |
@@ -33,14 +33,14 @@ OC-Studio is a native OpenCode V2 multi-agent media production studio shipped as
 | `packages/oc-studio/gui-experimental/` | Zero-build CommonJS Rune Desktop Studio (`shell/`, `modules/`, `locales/en.json`, `locales/tr.json`) |
 | `packages/oc-studio/prompts/`, `skills/` | Agency role prompts and role-agnostic methodology/MCP skills |
 | `mcps/oc-{inkscape,gimp,krita,pixabay}/` | Local media MCP servers bundled into `packages/oc-studio/mcps/` |
-| `CHANGELOG.md` | Root release history (Keep a Changelog; `0.1.0` is npm-only, no GitHub Release) |
+| `CHANGELOG.md` | Root release history (Keep a Changelog; `0.1.1` is npm-only, no GitHub Release) |
 | `scripts/`, `.github/workflows/` | MCP bundling, upstream drift checker, CI checks |
 
 ## Engineering standards
 
 - **Strict 500-line module limit (MANDATORY):** Every source file under `packages/oc-studio/src/**/*.ts`, `packages/oc-studio/gui-experimental/**/*.js`, `mcps/*/src/**/*.ts`, and `scripts/*.mjs` must be **<= 500 physical lines**.
   - New source files must never exceed 500 lines.
-  - Existing >500-line debt files (e.g. `src/doctor/doctor-config-patch.ts`; note `src/config.ts` is now under the limit) must **never grow** when touched; split responsibilities into cohesive, single-purpose modules before adding behavior.
+  - Existing >500-line debt files must **never grow** when touched; split responsibilities into cohesive, single-purpose modules before adding behavior. Note: `src/config.ts` (443 lines) and `packages/oc-studio/src/doctor/doctor-config-patch.ts` (444 lines) are now <= 500 lines.
   - Zero runtime import cycles and zero TypeScript errors (`typecheck` and `typecheck:gui`).
 - **Declarative single source of truth:** All external tool/model versions, SHA-256 digests, download URLs and version policies live solely in `packages/oc-studio/upstream-manifest.json`. Never hardcode `@latest` or duplicate version/hash literals in `src/doctor/*.ts`. Never perform silent background updates; installs/upgrades require explicit `oc_doctor_apply` (`confirm: true`).
 - **Lean prompts and cache stability:** Keep model-facing prompts and tool descriptions concise and stable. A tool schema/description owns its usage contract; do not duplicate it across role prompts. Keep reusable skills role-agnostic.
@@ -68,6 +68,13 @@ OC-Studio is a native OpenCode V2 multi-agent media production studio shipped as
 - Track root session, child session, worker identity and completion status distinctly. Reuse child sessions only for intentional continuation/revision. Watchdog nudges (`steer`) and interrupts (`interrupt` + recovery guidance) must distinguish active reasoning/long renders from true stalls or repetition loops.
 - Preserve the 3-layer workspace model (`sharedLibraryDir` -> client/channel workspace -> `projects/YYYY-MM-DD-slug/`) without forcing heavy project scaffolding on simple one-off tasks.
 
+### Bundled registration, doctor and isolation
+
+- Register all 4 bundled MCP servers (`oc-inkscape`, `oc-gimp`, `oc-krita`, `oc-pixabay`) and all 30 bundled skills (14 agency + 16 MCP) in memory from the loaded package via `ctx.mcp.transform` + `ctx.skill.transform` (`src/bundled-media.ts`, `src/bundled-mcps.ts`, `src/skills.ts`). Never write static npm-cache paths to `opencode.jsonc`; user `opencode.json` MCP overrides (e.g. `disabled: true`, custom `PIXABAY_API_KEY`) and user `.opencode/skills/*` must win. Doctor legacy cleanup (`doctor-config-legacy.ts`) may remove only untouched `0.1.0` defaults and must preserve custom user keys/env/overrides.
+- `oc_doctor_apply` is available in primary sessions (including `build` and the configured director) and blocked only for delegated non-director studio subagents — both context-hook hiding and execution-time refusal (`src/delegation.ts`). Direct `oc_doctor` reports surface the first-run production language question while `global.productionLanguages` is unset. First-run setup is single-approval: `targets: ["recommended"]` (requires languages) or `targets: ["all"]` + `productionLanguages` installs language-dependent tools in one confirmation. `oc-studio-models` writes to global `oc-studio.json` under `scope: "all"` / `"global"` and only to project `.opencode/oc-studio.json` under `scope: "project"`. `repo-update` reports a clean `ok` with the installed version and `opencode plugin update` hint on npm installs.
+- MakeMyClip wiring uses the OpenCode V2 `environment` key (never legacy `env`) and creates `mcp.servers` when absent (`src/doctor/doctor-makemyclip-config.ts`).
+- Two-layer isolation is opt-in only. Layer 1: explicit-only doctor target `studio-isolation` (never in `"all"`) writes last-match-wins `skill.use` / `mcp.use` policies into project `.opencode/opencode.json` only — never global config, never a blanket `plugin.use` deny; a manual `"-<plugin-id>"` exclusion is the documented way to disable one foreign plugin. Layer 2: `global.skillScope` (`{ mode: "all" | "studio", extraAllowed?: string[] }`, default `"all"`) gates studio roles only at runtime (`oc-*`, HyperFrames/MakeMyClip studio skills, plus `extraAllowed`); Creative Lab seats remain limited by the execution-time round-skill allowlist (`oc-creative-ideation` / `oc-creative-critique`).
+
 ### Rune Desktop GUI invariants (`gui-experimental/`)
 
 - `render()` must be pure and synchronous: no RPC calls, store/disk writes, task launches or fresh media handle allocations during render.
@@ -93,4 +100,4 @@ OC-Studio is a native OpenCode V2 multi-agent media production studio shipped as
   - Doctor / manifest changes: verify `npm run check:upstream` and `npm pack --dry-run --workspace=packages/oc-studio`.
 - **Compiled `dist/` tracking:** Because `packages/oc-studio/dist/` is tracked in Git, keep compiled outputs in sync whenever `packages/oc-studio/src/` changes.
 - **Honest live-host distinction:** Passing unit/mock tests never prove real OpenCode Desktop layout or live V2 runtime behavior; report unrun live checks honestly as `NOT_RUN`.
-- **Release & VM discipline:** The `0.1.0` release is npm-only (package `oc-studio@0.1.0`; no GitHub Release and no GitHub release-tag links in docs — the root [CHANGELOG.md](CHANGELOG.md) links `0.1.0` to npmjs.com). Before publishing, run `npm run release:check` and keep the root `CHANGELOG.md` entry in sync. Agents **never** run `npm publish` — only the human maintainer publishes. Do not repeatedly reinstall onto the Ubuntu/Windows/macOS test VMs for minor edits; reserve live VM runs for meaningful end-to-end verification.
+- **Release & VM discipline:** The `0.1.1` release is npm-only (package `oc-studio@0.1.1`; no GitHub Release and no GitHub release-tag links in docs — the root [CHANGELOG.md](CHANGELOG.md) links `0.1.1` to npmjs.com). Before publishing, run `npm run release:check` and keep the root `CHANGELOG.md` entry in sync. Agents **never** run `npm publish` — only the human maintainer publishes. Do not repeatedly reinstall onto the Ubuntu/Windows/macOS test VMs for minor edits; reserve live VM runs for meaningful end-to-end verification.

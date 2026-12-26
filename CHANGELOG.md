@@ -6,6 +6,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-26
+
+Second npm release of OC-Studio as a single package (`oc-studio@0.1.1`, npm-only; no GitHub Release): a native OpenCode V2 multi-agent media production studio verified on OpenCode `v2.6.7` with Rune Desktop GUI contract `1.23`, with **2,558 passed / 3 skipped / 0 failed automated tests across 135 files in 5 workspaces** (`oc-studio` 94 files / 2,088 passed; `oc-gimp` 10 files / 128 passed, 1 skipped; `oc-inkscape` 13 files / 166 passed, 1 skipped; `oc-krita` 15 files / 141 passed, 1 skipped; `oc-pixabay` 3 files / 35 passed) and **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`). This release is verified by automated tests plus live OpenCode `v2.6.7` plugin/transform/policy checks; a live Windows `0.1.0 -> 0.1.1` upgrade was **not** run for this release and is reported as `NOT_RUN` (the upgrade path below is covered by automated tests).
+
+### Added
+
+- Dynamic in-memory registration of all bundled media: the four bundled MCP servers (`oc-inkscape`, `oc-gimp`, `oc-krita`, `oc-pixabay`) and all 30 bundled skills (14 agency + 16 MCP) are registered directly from the loaded plugin package at runtime via `ctx.mcp.transform` and `ctx.skill.transform`. Zero static npm-cache paths are written to `opencode.jsonc`, so `opencode plugin update` is completely upgrade-proof. User `opencode.json` MCP overrides (for example `disabled: true` or a custom `PIXABAY_API_KEY`) and user `.opencode/skills/*` skills still win automatically.
+- Two-layer cross-plugin / cross-skill isolation:
+  - Layer 1 (explicit opt-in doctor target `studio-isolation`, never included in `"all"`): writes OpenCode V2 last-match-wins `policies` (`skill.use` and `mcp.use`) into the project `.opencode/opencode.json` only — never the global config and never a blanket `plugin.use` deny. To disable one specific foreign plugin, a user can manually add a `"-<plugin-id>"` exclusion.
+  - Layer 2 (`global.skillScope`: `{ mode: "all" | "studio", extraAllowed?: string[] }`, default `"all"`): a studio-role-only runtime `skill.use` gate covering `oc-*` skills, HyperFrames/MakeMyClip studio skills, and any `extraAllowed` ids, applied alongside the Creative Lab seat execution-time round-skill allowlist (`oc-creative-ideation` / `oc-creative-critique`).
+
+### Changed
+
+- Clean npm packaging: the stale `bin` field was removed from `packages/oc-studio/package.json`, `repository.url` was normalized to `git+https://github.com/huseyincig/oc-studio.git` so `npm publish` emits zero warnings, and all four bundled MCP `SERVER_VERSION`s were bumped to `0.1.1` (23 / 23 `scripts/check-package.mjs` targets pass).
+- `oc-studio-models` now writes to the global `oc-studio.json` under `scope: "all"` / `"global"` (consistent with `productionLanguages`) and writes only to the project `.opencode/oc-studio.json` when `scope: "project"` is passed.
+- `repo-update` on npm installs now reports a clean `ok` status showing the installed version and the `opencode plugin update` hint, instead of a confusing `skipped` warning.
+
+### Fixed
+
+- MakeMyClip OpenCode V2 wiring: `doctor-makemyclip-config.ts` now writes the OpenCode V2 `environment` key (instead of the legacy `env`) and creates `mcp.servers` when it is absent.
+- Live Windows `0.1.0` doctor/setup fixes:
+  - `oc_doctor_apply` is now available in primary sessions (including `build` and `creative-director`) and blocked only for delegated non-director studio subagents, enforced both by context-hook hiding and by execution-time refusal.
+  - Direct `oc_doctor` reports now surface the first-run production language question when `global.productionLanguages` is unset.
+  - Single-approval first-run setup: `targets: ["recommended"]` (which requires languages) or `targets: ["all"]` together with `productionLanguages` installs language-dependent tools (for example `seslen-tts`, `cmudict`, and Tesseract language packs) in one confirmation, without a second prompt.
+- `/oc-doctor` upgrade cleanup: the `opencode-config` target detects and safely removes stale `0.1.0` static npm-cache entries (MCP server and `skills` paths) written by the previous release, preserving any custom user keys, environment values, or overrides on those entries.
+
 ## [0.1.0] - 2026-12-26
 
 First npm release of OC-Studio as a single package (`oc-studio@0.1.0`, npm-only; no GitHub Release): a native OpenCode V2 multi-agent media production studio verified on OpenCode `v2.6.7` with Rune Desktop GUI contract `1.23`, covering 2,487 automated tests across 130 files in 5 workspaces.
@@ -67,4 +93,5 @@ First npm release of OC-Studio as a single package (`oc-studio@0.1.0`, npm-only;
 - Fail-closed classification: authentication, quota, payment and permission errors never trigger model fallback, silent downgrade or unapproved installs; doctor installs require explicit `confirm: true`.
 
 [Unreleased]: https://github.com/huseyincig/oc-studio/commits/main
+[0.1.1]: https://www.npmjs.com/package/oc-studio/v/0.1.1
 [0.1.0]: https://www.npmjs.com/package/oc-studio/v/0.1.0

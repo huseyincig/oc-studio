@@ -1,5 +1,6 @@
 import type { CreativeLabConfig } from "./creative-lab-config.js";
 import type { RoleFallback } from "./model-config.js";
+import type { SkillScopeConfig } from "./skill-scope.js";
 import type { RuntimeConfig } from "./runtime-config.js";
 import type { HardwareConfig } from "./hardware-config.js";
 import type { WatchdogConfig } from "./watchdog-config.js";
@@ -7,6 +8,7 @@ export { getGlobalConfigPath, getProjectConfigPath } from "./config-paths.js";
 export type { CreativeLabConfig } from "./creative-lab-config.js";
 export { BUILT_IN_ROLES, DEFAULT_ROLES } from "./default-roles.js";
 export type { RoleFallback } from "./model-config.js";
+export type { SkillScopeConfig } from "./skill-scope.js";
 export { DEFAULT_WATCHDOG_CONFIG, resolveWatchdogConfig } from "./watchdog-config.js";
 export type { WatchdogConfig } from "./watchdog-config.js";
 export type { HardwareConfig, HardwareTier } from "./hardware-config.js";
@@ -63,6 +65,8 @@ export interface GlobalConfig extends RuntimeConfig {
     /** Optional Creative Lab council settings. */
     creativeLab?: CreativeLabConfig;
     productionLanguages?: string[];
+    /** Optional runtime skill restriction for studio roles; unset means unrestricted. */
+    skillScope?: SkillScopeConfig;
 }
 /** The full layered `oc-studio.json` configuration shape. */
 export interface OcStudioConfig {

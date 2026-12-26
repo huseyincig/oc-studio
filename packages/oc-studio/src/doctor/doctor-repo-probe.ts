@@ -156,6 +156,25 @@ export function distNeedsRebuild(deps: DoctorDeps, packageRoot: string = deps.pa
   return staleWorkspacePackages(deps, packageRoot).length > 0;
 }
 
+/** An install that repo-update cannot pull: npm, or a source tree without `.git`. */
+function describeInstall(deps: DoctorDeps): Pick<DoctorItem, "summary" | "version"> {
+  if (isMonorepoCheckout(deps.packageRoot, deps.existsSync, deps.platform)) {
+    return { summary: "Source checkout without .git; replace the files manually to update, then rebuild." };
+  }
+  let version: string | undefined;
+  try {
+    const text = deps.readText(pathApiFor(deps.platform, deps.packageRoot).join(deps.packageRoot, "package.json"));
+    const raw: unknown = text === undefined ? undefined : (JSON.parse(text) as { version?: unknown }).version;
+    if (typeof raw === "string") version = raw;
+  } catch {
+    version = undefined;
+  }
+  return {
+    summary: `Installed via npm (oc-studio${version ? `@${version}` : ""}); update with: opencode plugin update.`,
+    ...(version ? { version } : {}),
+  };
+}
+
 /** Probes git checkout state and dist freshness for the explicit-only repo-update target. */
 export async function probeRepoUpdate(deps: DoctorDeps): Promise<DoctorItem> {
   const repoRoot = repoRootOf(deps.packageRoot, deps.platform);
@@ -163,12 +182,12 @@ export async function probeRepoUpdate(deps: DoctorDeps): Promise<DoctorItem> {
     id: "repo-update",
     target: "repo-update",
     title: doctorTargetTitle("repo-update"),
-    status: "skipped",
-    summary: "Not a git checkout; repository update is unavailable.",
+    status: "ok",
+    summary: "",
     fixable: false,
     path: repoRoot,
   };
-  if (!isGitMonorepoCheckout(deps)) return base;
+  if (!isGitMonorepoCheckout(deps)) return { ...base, path: deps.packageRoot, ...describeInstall(deps) };
   let dirty = false;
   let statusKnown = true;
   try {

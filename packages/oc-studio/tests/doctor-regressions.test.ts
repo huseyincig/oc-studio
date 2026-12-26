@@ -24,7 +24,10 @@ afterEach(cleanupTempDirs);
 describe("doctor MCP config hardening", () => {
   it("registers local MCP servers with protocol legacy", () => {
     const fx = makeRepoFixture({ platform: "linux" });
-    const result = patchOpenCodeConfigText("{}", {
+    const declared = Object.fromEntries(
+      ["oc-inkscape", "oc-gimp", "oc-krita", "oc-pixabay"].map((server) => [server, { protocol: "legacy" }]),
+    );
+    const result = patchOpenCodeConfigText(JSON.stringify({ mcp: { servers: declared } }), {
       packageRoot: fx.packageRoot,
       platform: "linux",
       existsSync: () => true,
@@ -122,8 +125,7 @@ describe("doctor MCP config hardening", () => {
       "utf8",
     );
     const findings = inspectOpenCodeConfig(fx.deps, "all");
-    expect(findings.missingServers).toContain("oc-inkscape");
-    expect(findings.missingServers).toContain("oc-pixabay");
+    expect(findings.missingServers).toEqual(["oc-inkscape"]);
   });
 });
 
@@ -176,6 +178,7 @@ describe("doctor command and JSONC editing regressions", () => {
       packageRoot: fx.packageRoot,
       platform: "linux",
       pluginEntry: "oc-studio",
+      makeMyClip: { skillDir: "/skills/makemyclip" },
     });
     expect(result.content).toContain("// keep this user comment");
     const parsed = parseJsonc(result.content) as { skills: string[] };

@@ -32,7 +32,7 @@ const NO_OVERRIDES_SUMMARY =
 const NO_OVERRIDES_HINT =
   "Roles inherit the active session model. For optional explicit role models, see examples/oc-studio.example.json and examples/oc-studio.opencode-go.json.";
 const PRESET_HINT =
-  'This recommendation is explicit-only and never included by "all". Apply it to project (.opencode/oc-studio.json) or global (~/.config/opencode/oc-studio.json) oc-studio.json with oc_doctor_apply (targets: ["oc-studio-models"], confirm: true).';
+  'This recommendation is explicit-only and never included by "all". oc_doctor_apply (targets: ["oc-studio-models"], confirm: true) writes the global oc-studio.json (~/.config/opencode/oc-studio.json) by default; pass scope: "project" for .opencode/oc-studio.json.';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -84,7 +84,7 @@ function acceptsPresetFallback(targetRole: unknown, effectiveFallback: unknown):
 }
 
 function targetConfigPathFor(deps: DoctorDeps, scope: DoctorScope): string {
-  return studioConfigPath(deps, scope === "global" ? "global" : "project");
+  return studioConfigPath(deps, scope === "project" ? "project" : "global");
 }
 
 function baseItem(deps: DoctorDeps, scope: DoctorScope): DoctorItem {
@@ -164,7 +164,7 @@ export function unsafeProjectTarget(
   scope: DoctorScope,
   targetPath: string,
 ): DoctorApplyAction | undefined {
-  if (scope === "global") return undefined;
+  if (scope !== "project") return undefined;
   const directory = pathApiFor(deps.platform, deps.workspaceDir).dirname(targetPath);
   if (
     !isSymlink(directory) &&

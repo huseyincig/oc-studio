@@ -13,8 +13,14 @@ or `projects/YYYY-MM-DD-slug/assets/stock/` with a project-scoped
 
 This server is **bundled inside the single `oc-studio` npm package** — it is not published as a
 separate npm package. For npm users the primary setup is installing `oc-studio` and running
-`/oc-doctor`, which wires `node_modules/oc-studio/mcps/oc-pixabay/dist/index.js` and its skill
-directory automatically. The manual registration snippet below uses a checkout path
+`/oc-doctor`: the server and its skill are registered in memory from the loaded package via
+`ctx.mcp.transform` + `ctx.skill.transform`, resolving
+`node_modules/oc-studio/mcps/oc-pixabay/dist/index.js` at runtime with zero static npm-cache paths
+in `opencode.jsonc` (completely upgrade-proof under `opencode plugin update`). A user
+`opencode.json` entry (for example `disabled: true` or a custom `PIXABAY_API_KEY`) and user
+`.opencode/skills/*` skills still win automatically, and `/oc-doctor` safely removes stale `0.1.0`
+static cache entries while preserving custom user keys/env/overrides — including a custom
+`PIXABAY_API_KEY`. The manual registration snippet below uses a checkout path
 (`mcps/oc-pixabay/dist/index.js`) for contributor/development setups.
 
 ## Prerequisites

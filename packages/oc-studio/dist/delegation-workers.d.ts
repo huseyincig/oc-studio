@@ -14,6 +14,11 @@ export declare function runningSeatModels(effortState: object, sessionID: string
 export declare function isChildTracked(effortState: object, childSessionID: string): boolean;
 /** True when a pending call or a supervised worker detail binds this child session to `agent`. */
 export declare function isTrackedChildOf(effortState: object, childSessionID: string, agent: string): boolean;
+/** The calling role: the event's agent, else the role its tracked child session was launched as. */
+export declare function callerRoleOf(event: {
+    agent?: string;
+    sessionID?: string;
+}, effortState: object): string | undefined;
 /** The effort tier a running delegated child was launched with. */
 export declare function delegatedEffortOf(effortState: object, childSessionID: string): string | undefined;
 /** The session that launched a running delegated child. */
