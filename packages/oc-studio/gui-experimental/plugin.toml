@@ -1,7 +1,7 @@
 # OC-Studio — zero-build Rune Desktop GUI plugin (contract 1.23).
 id = "oc-studio"
 name = "OC-Studio"
-version = "0.1.1"
+version = "0.2.0"
 contract = "1.23"
 description = "Creative agency media studio: preview, compare, assets and team effort controls."
 entry = "init.js"

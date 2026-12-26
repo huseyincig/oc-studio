@@ -3,13 +3,13 @@
 Pure OpenCode V2 AI creative agency orchestration plugin, Rune Desktop Studio, and bundled local
 media MCP servers.
 
-Current npm release: **`0.1.1`** (`oc-studio@0.1.1`, npm-only — no GitHub Release). Release history is
+Current npm release: **`0.2.0`** (`oc-studio@0.2.0`, npm-only — no GitHub Release). Release history is
 kept in the root [CHANGELOG.md](https://github.com/huseyincig/oc-studio/blob/main/CHANGELOG.md).
 
 ## Quick start (single npm package)
 
 Install from npm with `opencode plugin add oc-studio`, or add bare `"oc-studio"` (latest) or pinned
-`"oc-studio@0.1.1"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
+`"oc-studio@0.2.0"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
 **Node.js `>=20` on `PATH` is a runtime prerequisite** for npm installs (not only for building).
 
 Add the plugin to a project's `.opencode/opencode.json` or global
@@ -95,7 +95,12 @@ Creative Lab ideation and critique use one hidden internal participant, `creativ
 final production, and hand chosen concepts back through `concepts.md` / `storyboard.md`. The chair
 may draw `seatModel` values from the optional `global.creativeLab.models` pool described under
 Configuration schema; with fewer than 2 distinct bare models it runs a labelled single-model
-divergent pass instead of claiming a multi-model council.
+divergent pass instead of claiming a multi-model council. Skill isolation is bidirectional and
+fail-closed: `oc-creative-lab` is chair-only, `oc-creative-ideation` is ideation-seat-only, and
+`oc-creative-critique` is critique-seat-only, enforced across `skill` and `oc_delegate`
+(case/namespace-canonicalized, non-bypassable by `extraAllowed`); a seat whose round is
+unidentified or ambiguous fails closed, and direct native `subagent` launches of
+`creative-lab-seat` are blocked.
 
 Every role prompt includes the requirement:
 
@@ -415,8 +420,11 @@ Cross-plugin / cross-skill isolation is always opt-in and has two independent la
   `"all"`): a studio-role-only runtime gate. In `"studio"` mode a studio role's `skill` calls and
   `oc_delegate` skill lists may use `oc-*` skills, HyperFrames/MakeMyClip studio skills, the role's
   `defaultSkills`, and `extraAllowed` ids; non-studio agents are never restricted. Creative Lab
-  seats are separately limited at execution time to their round skill (`oc-creative-ideation` /
-  `oc-creative-critique`).
+  skill isolation is bidirectional and fail-closed beyond Layer 2: `oc-creative-lab` is
+  chair-only, `oc-creative-ideation` is ideation-seat-only, and `oc-creative-critique` is
+  critique-seat-only, enforced across `skill` and `oc_delegate` (case/namespace-canonicalized,
+  non-bypassable by `extraAllowed`); unidentified or ambiguous seat rounds are refused, and
+  direct native `subagent` launches of `creative-lab-seat` are blocked.
 
 ## Configuration schema
 
@@ -455,7 +463,11 @@ bundled default. All six bundled roles default to `"balanced"`.
 `null` to disable it. It is a single hop, used when the role's `model` is missing from the catalog or
 cooling down after a rate limit, a repeated transient error, or a deprecated model (never after quota,
 payment, account, or authentication errors). The fallback uses only its own variant map. Switching a
-running session requires the same provider as `model`; a cross-provider fallback applies to delegations.
+running session requires the same provider as `model`; a cross-provider fallback applies to delegations,
+and the Director additionally fails over cross-provider under the same single-hop
+primary+fallback discipline with cooldown recovery. Orchestration resilience also covers restart
+reconciliation with child re-adoption, compaction continuity, cooperative `file-write-lease`
+write-conflict protection, and live token/TTFT/TPS telemetry.
 
 `global.hardware` is optional and tunes heavy local work to the machine: `profile` (`"auto"` by
 default, or `"compact"`, `"standard"`, or `"workstation"`), `preferredVideoEncoder` (a verified
@@ -555,20 +567,32 @@ provider preset is available in
 
 The `gui-experimental` surface provides the Studio experience for reviewing creative output:
 
-- **Studio Preview**: inspect a single deliverable at its intended aspect ratio.
+- **Studio Preview**: inspect a single deliverable at its intended aspect ratio, with a
+  carousel/revision filmstrip and zero-disk FFmpeg video poster frames (`<= 48 KB` JPEG).
+  Distinct corner badges separate QA approval (`QA Pass` / `QA Fail` / `QA Incomplete`) from
+  hash integrity (`Integrity ✓`), delivery receipt (`Delivered`), and stale state.
 - **Split Compare**: compare two versions, or a deliverable against a brief or reference.
 - **Browser**: open live HTML/SVG or motion previews in the Desktop side Browser.
-- **Session media**: surface media produced during a session for quick review and handoff.
-- **Assets**: list captures under Research and badge icons for quick review.
-- **Team**: show the configured agency team view, including read-only shared-library metadata,
-  an active `N×` concurrency badge on the Graph (including dense mode), and distinguishable
-  `Role · Task` labels on Overview and Timeline for parallel same-role workers. The Overview tab
-  also shows a compact 2×2 Resource Gate grid (Heavy jobs, Krita bridge, Static jobs, Queue) in
-  narrow and wide sidebars.
+- **Session media**: surface media produced during a session for quick review and handoff,
+  including worker produced-artifact previews.
+- **Assets**: list captures under Research and badge icons for quick review, with 2×2
+  carousel/series collage grouping.
+- **Team**: the first/default tab (`Ekip`) — show the configured agency team view, including
+  read-only shared-library metadata, an active `N×` concurrency badge on the Graph (including
+  dense and narrow band-wrapped mode), distinguishable `Role · Task` labels on Overview and
+  Timeline for parallel same-role workers, `fallback` / `retry` / `compaction` / `interrupted`
+  Timeline markers, a Creative Lab visual mockup grid, an expandable Campaign Continuity &
+  Recovery drawer, Provider Wait & Cooldown progress bars with idle expiry redraw,
+  multi-session fallbacks, and a per-model+variant telemetry table with Pareto speed scatter
+  (including Creative Lab seats; `—` for unmeasured metrics, never quality rankings). The
+  Overview tab also shows a compact 2×2 Resource Gate grid (Heavy jobs, Krita bridge, Static
+  jobs, Queue) with an active file-write lease indicator in narrow and wide sidebars, and a
+  conditional composer attention pill (`studio-attention`) surfaces work needing attention.
 
 Studio capabilities are declared in `gui-experimental/plugin.toml` (which publishes the
-`oc-studio.studio.v1` cross-plugin contract, with fallback `oc-studio.studio`), and the Studio's
-types are checked with `npm run typecheck:gui` from the repository root.
+`oc-studio.studio.v1` cross-plugin contract, with fallback `oc-studio.studio`; EN/TR locale
+parity is **605 keys**), and the Studio's types are checked with `npm run typecheck:gui` from
+the repository root.
 
 ## Development scripts
 

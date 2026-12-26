@@ -18,7 +18,7 @@ import { createAnimExportTools } from "./tools-anim-export.js";
 import { bridgeStatus, createDocTools } from "./tools-doc.js";
 import { createEditTools } from "./tools-edit.js";
 export const SERVER_NAME = "oc-krita";
-export const SERVER_VERSION = "0.1.1";
+export const SERVER_VERSION = "0.2.0";
 export const SERVER_INSTRUCTIONS = [
     "Local Krita 5/6 raster illustration, editable vector text, frame-by-frame animation and export server.",
     "Work the closed loop:",

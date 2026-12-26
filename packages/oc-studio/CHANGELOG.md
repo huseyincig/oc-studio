@@ -4,7 +4,9 @@ All notable changes to **OC-Studio** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-27
+
+Third npm release of OC-Studio as a single package (`oc-studio@0.2.0`, npm-only; no GitHub Release): a native OpenCode V2 multi-agent media production studio verified on OpenCode `v2.6.7` with Rune Desktop GUI contract `1.23`, with **3,404 passed / 3 skipped / 0 failed automated tests across 164 files in 5 workspaces** (`oc-studio` 121 files / 2,910 passed; `oc-gimp` 10 files / 128 passed, 1 skipped; `oc-inkscape` 14 files / 182 passed, 1 skipped; `oc-krita` 15 files / 142 passed, 1 skipped; `oc-pixabay` 4 files / 42 passed) and **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`). This release is verified by automated tests plus cross-OS verification on Linux/Ubuntu, macOS, and Windows, and live 5-plugin OpenCode `v2.6.7 serve` coexistence and restart checks (`oc-studio`, `opencode-guardian`, `opencode-trim`, `opencode-lazy-skill-engine`, `opencode-smart-questions`). Interactive pixel-level live Desktop window screenshot inspection across remote OS VMs remains `NOT_RUN` due to OS screen-capture/session boundaries, while all Rune `1.23` widget trees, responsive thresholds, and live RPC endpoints are verified.
 
 ### Added
 
@@ -23,11 +25,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `prepare-tts-text.mjs` now reports unmapped foreign and CamelCase candidate words in `unresolvedTerms` even when CMUdict or the upstream Python dictionary is missing (alongside its warning), so terms still needing research or `--map` entries are always visible.
 - Studio preview launches set `HYPERFRAMES_NO_TELEMETRY=1`.
 - GitHub Actions `verify.yml` CI runs on push and pull requests.
+- Animated image full-frame QA decode in `oc_qa_check`: GIF, animated WebP (via the `webp_anim` allowlist), and APNG are decoded across frames instead of a single still, and Creative Lab council matching now uses full-file SHA-256 with cross-session council isolation.
+- Orchestration resilience and campaign continuity: cross-provider Director failover with single-hop primary+fallback discipline and cooldown recovery, restart reconciliation and child re-adoption, compaction continuity, cooperative `file-write-lease` write-conflict protection, and live token/TTFT/TPS telemetry (`O1`).
+- Native Rune Desktop Studio upgrades: Team (`Ekip`) as the first/default tab, carousel/revision filmstrip, Creative Lab visual mockup grid, worker produced-artifact previews, expandable Campaign Continuity & Recovery drawer, Provider Wait & Cooldown progress bars with idle expiry redraw, multi-session fallbacks, per-model+variant telemetry table and Pareto speed scatter (including Creative Lab seats; `—` for unmeasured metrics, never quality rankings), zero-disk FFmpeg video poster frames (`<= 48 KB` JPEG), distinct corner badges for QA approval (`QA Pass` / `QA Fail` / `QA Incomplete`) versus hash integrity (`Integrity ✓`) versus delivery receipt (`Delivered`) versus stale, 2×2 carousel/series collage grouping, enhanced Timeline markers (`fallback`, `retry`, `compaction`, `interrupted`) plus narrow band-wrapped Graph mode, an active file-write lease indicator under Resource Gate, a conditional composer attention pill (`studio-attention`), and EN/TR locale parity expanded to **605 keys**.
 
 ### Changed
 
 - Streamlined command surface (5 slash commands): `/oc-studio` opens the right-side OC-Studio panel in Desktop GUI, `/oc-doctor` remains the read-only environment, hardware, and wiring audit, `/oc-init` initializes `brand/`, `assets/`, and `projects/` directly in the currently open workspace root (for example `/oc-init Yuvana`), `/oc-client` creates a new ASCII-safe client subfolder with `brand/`, `assets/`, and `projects/` inside the current workspace (for example `/oc-client Yuvana` or `/oc-client Mis Süt`), and `/oc-effort` sets or inspects session effort as `low`, `balanced`, `deep`, or `auto` (for example `/oc-effort low`). The legacy `/oc-init-client`, `/oc-low`, `/oc-balanced`, `/oc-deep`, and `/oc-auto` commands were removed, and the Desktop Command Palette now registers only `Open OC-Studio` (`/oc-studio`) and `OC-Studio: Paste clipboard image` (the 4 redundant palette effort commands were removed).
 - Node runtime tiers clarified in the READMEs, matching `upstream-manifest.json`: Node `>=20` for the OC-Studio plugin core and bundled MCP servers, Node `>=22.19` for HyperFrames (the manifest `node` floor), and Node `>=24` for MakeMyClip Editor (the manifest `node-makemyclip` floor); install the highest tier for the features used.
+- Bidirectional Creative Lab skill isolation strengthened: `oc-creative-lab` is chair-only, `oc-creative-ideation` is ideation-seat-only, and `oc-creative-critique` is critique-seat-only, enforced across both `skill` and `oc_delegate`, case/namespace-canonicalized, and non-bypassable by `extraAllowed`; a fail-closed seat round guard refuses requests whose seat round is unidentified or ambiguous, and direct native `subagent` launches of `creative-lab-seat` are blocked.
 
 ### Fixed
 
@@ -126,5 +132,6 @@ First npm release of OC-Studio as a single package (`oc-studio@0.1.0`, npm-only;
 - Fail-closed classification: authentication, quota, payment and permission errors never trigger model fallback, silent downgrade or unapproved installs; doctor installs require explicit `confirm: true`.
 
 [Unreleased]: https://github.com/huseyincig/oc-studio/commits/main
+[0.2.0]: https://www.npmjs.com/package/oc-studio/v/0.2.0
 [0.1.1]: https://www.npmjs.com/package/oc-studio/v/0.1.1
 [0.1.0]: https://www.npmjs.com/package/oc-studio/v/0.1.0
