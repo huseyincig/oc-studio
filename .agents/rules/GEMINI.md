@@ -16,3 +16,7 @@ description: Mandatory Antigravity orchestration, AOM, OpenCode V2/AE skills, an
      - AE engineering: `ae-concurrent-state-correctness`, `ae-failure-resilience`, `ae-contract-evolution`, `ae-llm-context-cache`, `ae-algorithm-design`, `ae-runtime-profiling`, `ae-advanced-test-design`.
 4. **Always Follow Superpowers Discipline:**
    - Apply `systematic-debugging` before fixing defects (trace vertical end-to-end call chains against real runtime contracts), `test-driven-development` (failing regression test first), `brainstorming` / `writing-plans` for multi-step features, `requesting-code-review` via `architect`/`sentinel`, and `verification-before-completion` (`npm run verify`, `npm run check:upstream`, and real cross-OS/runtime evidence before claiming completion).
+5. **Skill-First & Post-Compaction Re-Read Discipline:**
+    - Before running any command in a skill-governed workflow (especially 3-VM SSH validation, live Desktop GUI checks, or OpenCode V2/AE audits), and ALWAYS after context compaction, re-read the owning `SKILL.md` and relevant `references/` file directly; never rely on memory or compacted summaries.
+    - When a skill provides deterministic helper scripts (e.g. `bash scripts/gui-{ubuntu,windows,macos}.sh`, `python3 scripts/png_probe.py`), always invoke them through their interpreter; never write ad-hoc `/tmp` scripts from memory or guess UI coordinates.
+    - Verify every captured frame before reporting; never claim visual `PASS` from duplicate, blank, or uninspected screenshots.
