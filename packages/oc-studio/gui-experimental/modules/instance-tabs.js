@@ -86,11 +86,13 @@ function findAsset(state, path) {
 }
 /** @param {any} state @param {string} id @returns {any} */
 function findWorker(state, id) {
-  var details = state && Array.isArray(state.workerDetails) ? state.workerDetails : [];
-  var list = details.length ? details : (state && Array.isArray(state.activeWorkers) ? state.activeWorkers : []);
-  for (var i = 0; i < list.length; i += 1) {
-    var worker = list[i];
-    if (typeof worker === "string" ? worker === id : Boolean(worker && typeof worker === "object" && String(worker.id || worker.workerId || worker.label || "") === id)) return typeof worker === "string" ? { id: worker, label: worker, status: "active" } : worker;
+  var sources = ["workerDetails", "activeWorkers", "workerHistory", "councilSeats"];
+  for (var s = 0; s < sources.length; s += 1) {
+    var list = state && Array.isArray(state[sources[s]]) ? state[sources[s]] : [];
+    for (var i = 0; i < list.length; i += 1) {
+      var worker = list[i];
+      if (typeof worker === "string" ? worker === id : Boolean(worker && typeof worker === "object" && String(worker.id || worker.workerId || worker.label || "") === id)) return typeof worker === "string" ? { id: worker, label: worker, status: "active" } : worker;
+    }
   }
   return null;
 }
@@ -207,7 +209,7 @@ function buildInspectPanelSpec(host, registry, callbacks) {
   /** @param {any} worker @param {string} id @returns {any} */
   function workerCard(worker, id) {
     var item = worker && typeof worker === "object" ? worker : {}, state = host && host.state ? host.state : {};
-    var label = String(item.label || id), role = String(item.roleId || item.role || ""), status = String(item.status || "active");
+    var label = String(item.label || id), role = String(item.roleId || item.role || ""), status = String(item.status || "");
     var started = String(item.startedAt || item.updatedAt || ""), task = String(item.taskSummary || item.task || "");
     var child = String(item.childSessionID || item.childSessionId || "");
     var isSeat = teamSeat.isSeat(role);
@@ -216,7 +218,7 @@ function buildInspectPanelSpec(host, registry, callbacks) {
       ui.icon("brain", { key: "inspect-worker-icon", size: 16 }),
       clippedText("inspect-worker-title", label, { size: 13, weight: "semibold", help: label }),
       role && !isSeat ? ui.badge({ key: "inspect-worker-role", text: capText(role, 24), label: role, variant: "accent" }) : null,
-      ui.badge({ key: "inspect-worker-status", text: capText(status, 16), label: status, variant: "subtle" })
+      status ? ui.badge({ key: "inspect-worker-status", text: capText(status, 16), label: status, variant: "subtle" }) : null
     ])];
     children.push.apply(children, teamSeat.seatNodes(ui, clippedText, host && host.t, item, "inspect-worker", { role: true, model: true }));
     if (task) children.push(clippedText("inspect-worker-task", task, { size: 12, help: task }, STACKED));
@@ -297,6 +299,15 @@ function buildInspectPanelSpec(host, registry, callbacks) {
       if (typeof cb.onFocus === "function") cb.onFocus(props);
     } catch (ignored) { /* lifecycle hooks never break the host */ }
   }
+  /** @param {any} state @param {any} parsed @returns {void} */
+  function closeInspected(state, parsed) {
+    var current = parsed && state.inspectTarget ? normalizeTarget(state.inspectTarget) : null;
+    if (!current) return;
+    if (current.kind === "asset") current.key = "asset:" + helpers.relativizeWorkspacePath(current.path, [state.workspaceRoot, state.sessionDirectory]);
+    if (current.key !== parsed.key) return;
+    if (typeof host.closeInspect === "function") host.closeInspect();
+    state.inspectOpen = false; state.inspectTarget = null; state.selectedAssetPath = ""; state.selectedWorkerId = "";
+  }
   /** @param {any} props @returns {void} */
   function onClose(props) {
     try {
@@ -313,6 +324,7 @@ function buildInspectPanelSpec(host, registry, callbacks) {
         delete state.inspectTabs[key];
         if (parsed && parsed.key !== key) delete state.inspectTabs[parsed.key];
       }
+      closeInspected(state, parsed);
       if (typeof host.fire === "function") host.fire();
       if (typeof cb.onClose === "function") cb.onClose(props);
     } catch (ignored) { /* lifecycle hooks never break the host */ }

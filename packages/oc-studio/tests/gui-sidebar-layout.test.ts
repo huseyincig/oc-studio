@@ -190,7 +190,7 @@ describe("OC-Studio narrow sidebar layout", () => {
     expect(brand.help).toBe("A Very Long Brand Name Incorporated");
     const scope = env.load("shell/project-scope.js").renderProjectBar(env.host, env.host.state, "s1", "/ws", layout);
     expect(scope.props).toMatchObject({ w: "full", minW: 0, clip: true });
-    expect(byKey(scope, "studio-project-tabs").props.w).toBe("full");
+    expect(byKey(scope, "studio-project-strip").props).toMatchObject({ w: "full", minW: 0, clip: true, scrollX: true });
     expect(byKey(scope, "studio-project-active-badge").props.text.length).toBe(24);
     expect(byKey(scope, "studio-project-active-badge").props.help).toBe(longProject);
   });

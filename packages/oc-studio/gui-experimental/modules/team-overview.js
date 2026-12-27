@@ -218,7 +218,7 @@ function resultCard(host) {
   var excerpt = oneLine(decision.excerpt);
   return teamCards.card("team-result-card", [
     ui.row({ key: "team-result-head", gap: 6, align: "center", w: "full", minW: 0 }, [
-      ui.icon("sparkles", { key: "team-result-icon", size: 14 }),
+      ui.icon("flask", { key: "team-result-icon", size: 14 }),
       clippedText("team-result-title", title, { size: 13, weight: "semibold", color: "text-strong" }),
       decision.hasRecommendation ? ui.badge({ key: "team-result-recommendation", text: tr(host, "team.lab.recommendation", "Recommendation"), variant: "accent" }) : null
     ]),
@@ -227,7 +227,10 @@ function resultCard(host) {
   ], {
     gap: 4, role: "button", focusable: true, cursor: "pointer", hover: "surface-hover", label: title + ": " + source,
     onPress: function () {
+      var from = state.teamView || "overview";
+      state.labReturnId = "synthesis";
       teamUiState.setTeamView(state, "lab");
+      state.labReturnView = from;
       state.labDetailId = "synthesis";
       teamCards.safeFire(host);
     }

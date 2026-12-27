@@ -209,16 +209,16 @@ describe("320px overflow protection", () => {
     expectClipped(tree, "tool-embed-title-hyperframes");
   });
 
-  it("middle-truncates project tab labels while keeping ids", () => {
+  it("middle-truncates project pill labels while keeping ids", () => {
     const load = env();
     const id = "2026-12-26-" + LONG + "tail";
     const state = { activeProject: "all", projects: [{ id }] };
     const tree = load("shell/project-scope.js").renderProjectBar({ state, t: (key: string) => key }, state, "s1", "/ws", { width: 320 });
-    const item = byKey(tree, "studio-project-tabs").props.items[2];
-    expect(item.id).toBe(id);
-    expect(item.label).toHaveLength(28);
-    expect(item.label).toContain("…");
-    expect(item.label.endsWith("tail")).toBe(true);
+    expect(byKey(tree, "studio-project-item-" + id).props).toMatchObject({ label: id, help: id });
+    const label = byKey(tree, "studio-project-item-label-" + id).props.text;
+    expect(label).toHaveLength(28);
+    expect(label).toContain("…");
+    expect(label.endsWith("tail")).toBe(true);
   });
 });
 

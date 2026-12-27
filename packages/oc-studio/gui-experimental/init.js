@@ -217,21 +217,21 @@ module.exports = plugin.defineWindow(function (ctx) {
     function (saved) {
       if (!saved || typeof saved !== "object") return;
       if (Array.isArray(saved.dismissedSessions)) saved.dismissedSessions.forEach(autoOpen.dismiss);
-      if (saved.tab) state.tab = String(saved.tab);
-      if (saved.previewPath) {
-        var restoredPreview = String(saved.previewPath);
-        if (typeof host.setPreviewPath === "function") host.setPreviewPath(restoredPreview);
+      // Tab and paths belong to one session: the team snapshot restores them on an identity match.
+      if (typeof host.holdTeamSnapshot !== "function") {
+        if (saved.tab) state.tab = String(saved.tab);
+        if (saved.previewPath && typeof host.setPreviewPath === "function") host.setPreviewPath(String(saved.previewPath));
+        if (saved.compareA) state.compareA = String(saved.compareA);
+        if (saved.compareB) state.compareB = String(saved.compareB);
+        if (saved.assetKind) state.assetKind = String(saved.assetKind);
+        if (saved.assetFolder) state.assetFolder = String(saved.assetFolder);
       }
-      if (saved.compareA) state.compareA = String(saved.compareA);
-      if (saved.compareB) state.compareB = String(saved.compareB);
-      if (saved.assetKind) state.assetKind = String(saved.assetKind);
       if (typeof saved.compareSplit === "number" && Number.isFinite(saved.compareSplit)) state.compareSplit = saved.compareSplit;
       if (typeof saved.compareRatio === "number" && Number.isFinite(saved.compareRatio)) state.compareRatio = saved.compareRatio;
       if (saved.compareMode) state.compareMode = String(saved.compareMode);
       if (typeof saved.compareCurtainRatio === "number" && Number.isFinite(saved.compareCurtainRatio)) state.compareCurtainRatio = state.compareCurtain = saved.compareCurtainRatio;
       if (saved.compareZoom) state.compareZoom = String(saved.compareZoom);
       if (saved.compareSafeZone) state.compareSafeZone = String(saved.compareSafeZone);
-      if (saved.assetFolder) state.assetFolder = String(saved.assetFolder);
       if (saved.quickPickLimit) state.quickPickLimit = Number(saved.quickPickLimit);
       host.editors.path.SetText(state.previewPath);
       host.editors.compareA.SetText(state.compareA);

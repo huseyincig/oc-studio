@@ -122,10 +122,10 @@ function cursorIn(state, field, ids) {
   return ids.indexOf(value) >= 0 ? value : "";
 }
 /**
- * Arrow-key cursor over `ids`. Never claims Enter at the frame level so nested
- * buttons (Compare A/B, Pin, Browser, tile press) always handle Enter cleanly.
+ * Arrow-key cursor over `ids`. mod+Enter opens it, claimed only while a cursor is
+ * shown; plain Enter stays with the focused nested button.
  * @param {any} host
- * @param {{ key: string, field: string, ids: string[], start?: string, vertical?: boolean, focusGroup?: boolean, onOpen?: (id: string) => any }} options
+ * @param {{ key: string, field: string, ids: string[], start?: string, vertical?: boolean, onOpen?: (id: string) => any }} options
  * @param {any} node
  * @returns {any}
  */
@@ -133,12 +133,20 @@ function rovingFrame(host, options, node) {
   if (typeof ui.frame !== "function" || !options.ids.length) return node;
   var state = host.state || {}, ids = options.ids;
   var keys = options.vertical ? ["ArrowUp", "ArrowDown"] : ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+  if (options.onOpen && cursorIn(state, options.field, ids)) keys.push("mod+Enter");
   return ui.frame({
-    key: options.key, w: "full", minW: 0, gap: 0, focusGroup: Boolean(options.focusGroup), keys: keys,
-    onKey: function (/** @type {any} */ event) {
+    key: options.key, w: "full", minW: 0, gap: 0, keys: keys,
+    onKey: async function (/** @type {any} */ event) {
       var name = event ? String(event.keyName || "") : "";
       if (keys.indexOf(name) < 0) return;
       var current = cursorIn(state, options.field, ids);
+      if (name === "mod+Enter") {
+        if (!current || !options.onOpen) return;
+        state[options.field] = "";
+        if (typeof host.fire === "function") host.fire();
+        try { await options.onOpen(current); } catch (err) { report(host, "keyboard open", err); }
+        return;
+      }
       var step = name === "ArrowUp" || name === "ArrowLeft" ? -1 : 1;
       var from = ids.indexOf(current || options.start || "");
       var next = from < 0 ? 0 : Math.max(0, Math.min(ids.length - 1, from + step));

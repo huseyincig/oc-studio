@@ -8,6 +8,7 @@ var teamData = require("./team-data.js");
 var teamCards = require("./team-cards.js");
 var teamSeat = require("./team-seat.js");
 var labMedia = require("./team-lab-media.js");
+var teamUiState = require("../shell/team-ui-state.js");
 
 /** @param {any} host @param {any} worker @returns {{ label: string, icon: string, color: any, badge: any, finished: boolean, live: string }} */
 function seatStatus(host, worker) {
@@ -62,7 +63,11 @@ function header(host, title, badges) {
       ui.button({
         key: "team-lab-back", text: teamCards.tr(host, "team.lab.back", "Back"), icon: "arrow-left", size: "small", variant: "ghost",
         onPress: function () {
-          host.state.labDetailId = "";
+          var state = host.state;
+          state.labDetailId = "";
+          var from = state.labReturnView;
+          if (from && from !== "lab") teamUiState.setTeamView(state, from);
+          state.labReturnView = "";
           teamCards.safeFire(host);
         }
       }),

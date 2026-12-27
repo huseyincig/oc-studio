@@ -241,7 +241,7 @@ function roleRow(host, role, index) {
     key: "role-row-" + index, gap: 8, align: "center", wrap: true, w: "full", minW: 0, clip: true,
     fill: "surface-2", border: "border-weak", radius: 8, pad: 8
   }, [
-    ui.icon(custom ? "sparkles" : "brain", { key: "role-icon-" + index, size: 16 }),
+    ui.icon(custom ? "flask" : "brain", { key: "role-icon-" + index, size: 16 }),
     clippedText("role-label-" + index, label, { size: 13, weight: "medium", color: "text-strong", help: label }),
     id && id !== label ? clippedText("role-id-" + index, id, { size: 11, mono: true, color: "text-weak", help: id }) : null,
     trailing.length ? ui.row({ key: "role-badges-" + index, gap: 4, wrap: true, minW: 0 }, trailing) : null

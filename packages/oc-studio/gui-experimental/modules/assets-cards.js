@@ -166,7 +166,7 @@ function cursorBorder(state, path) { return state.assetCursor === path ? "border
 function assetRoving(host, sessionId, shown, ops, vertical, node) {
   return media.rovingFrame(host, {
     key: "assets-roving", field: "assetCursor", ids: shown.map(function (/** @type {any} */ asset) { return ops.assetPath(asset); }),
-    vertical: vertical, focusGroup: vertical,
+    vertical: vertical,
     onOpen: function (/** @type {string} */ path) { return ops.requestOpen(host, sessionId, path, "studio"); }
   }, node);
 }

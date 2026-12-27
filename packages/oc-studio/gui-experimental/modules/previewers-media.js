@@ -159,6 +159,7 @@ async function imageContextMenu(host, path, sessionId, event) {
   else if (picked === "compare") {
     state.compareB = path;
     try { if (host && host.editors && host.editors.compareB) host.editors.compareB.SetText(path); } catch (ignored) { /* editor gone */ }
+    state.returnTo = { tab: state.tab || "preview", teamView: state.teamView || "overview", labDetailId: state.labDetailId || "" };
     state.tab = "compare"; fire(host);
   } else if (picked === "pin") { try { if (host && typeof host.openInspect === "function") host.openInspect({ kind: "asset", path: path }); } catch (ignored) { /* unavailable */ } }
 }
@@ -237,17 +238,17 @@ function renderVideoPreview(asset, hostArg, view, sessionId) {
       try { if (videoSvc && typeof videoSvc.SetMuted === "function") videoSvc.SetMuted(id, state.videoMuted); } catch (ignored) { /* released */ }
       fire(host);
     }),
-    ui.text(formatTime(time) + " / " + formatTime(duration), { key: "video-clock", size: 12, mono: true, selectable: true }),
+    id ? ui.text(formatTime(time) + " / " + formatTime(duration), { key: "video-clock", size: 12, mono: true, selectable: true }) : null,
     seekSlider(host, "video-seek", time, duration, function (/** @type {number} */ seconds) {
       if (!id) return;
       try { if (videoSvc && typeof videoSvc.Seek === "function") videoSvc.Seek(id, seconds); } catch (ignored) { /* released */ }
       fire(host);
     }),
-    speedControl(host, "video-rate", rate, function (/** @type {number} */ next) {
+    id ? speedControl(host, "video-rate", rate, function (/** @type {number} */ next) {
       state.videoRate = next;
-      if (id) { try { if (videoSvc && typeof videoSvc.SetRate === "function") videoSvc.SetRate(id, next); } catch (ignored) { /* released */ } }
+      try { if (videoSvc && typeof videoSvc.SetRate === "function") videoSvc.SetRate(id, next); } catch (ignored) { /* released */ }
       fire(host);
-    })
+    }) : null
   ];
   return ui.col({ key: "preview-video-col", gap: 8 }, [player, ui.row({ key: "video-controls", gap: 6, wrap: true, align: "center" }, controls.filter(function (node) { return Boolean(node); }))]);
 }

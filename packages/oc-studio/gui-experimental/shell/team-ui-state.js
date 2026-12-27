@@ -20,6 +20,7 @@ function defaults() {
     teamQueueLane: "running",
     labDetailId: "",
     labReturnId: "",
+    labReturnView: "",
     labExpandedMedia: "",
     labMediaShowAll: false,
     filmCursor: "",
@@ -34,18 +35,46 @@ function resetTeamUiState(state) {
   Object.assign(state, defaults(), { creativeLabDecision: null, creativeLabMeetings: [] });
 }
 
-/** @param {any} state */
+/** Production workers are session-wide, so selection and camera survive. @param {any} state */
 function resetProjectTeamUiState(state) {
   Object.assign(state, {
-    labDetailId: "", labReturnId: "", labExpandedMedia: "", labMediaShowAll: false,
-    filmCursor: "", assetCursor: "", creativeLabDecision: null, creativeLabMeetings: [],
-    teamSelection: null, teamGraphCamera: null, teamGraphDrag: null,
-    teamGraphCentered: "", teamTimelineDrag: null, teamChartHover: null, selectedTelemetryModel: ""
+    labDetailId: "", labReturnId: "", labReturnView: "", labExpandedMedia: "", labMediaShowAll: false,
+    filmCursor: "", assetCursor: "", creativeLabDecision: null, creativeLabMeetings: [], selectedTelemetryModel: "",
+    teamTimelineDrag: null, teamChartHover: null
   });
+  for (var origin = state.returnTo; origin; origin = origin.prev) origin.labDetailId = "";
+}
+
+var RETURN_DEPTH = 4;
+
+/** Remember where a programmatic tab jump came from; call before switching. @param {any} state @param {string} nextTab */
+function rememberReturn(state, nextTab) {
+  var prevTab = String(state.tab || "team");
+  if (prevTab === nextTab) return;
+  state.returnTo = { tab: prevTab, teamView: state.teamView || "overview", labDetailId: state.labDetailId || "", prev: state.returnTo || null };
+  var last = state.returnTo;
+  for (var depth = 1; depth < RETURN_DEPTH && last; depth += 1) last = last.prev;
+  if (last) last.prev = null;
+}
+
+/** Go back one remembered jump. @param {any} state @returns {any} the origin restored, or null */
+function popReturn(state) {
+  var origin = state.returnTo;
+  if (!origin || !origin.tab) return null;
+  state.returnTo = origin.prev || null;
+  state.tab = origin.tab;
+  if (origin.tab === "team") {
+    state.teamView = origin.teamView || "overview";
+    state.labDetailId = origin.labDetailId || "";
+  }
+  return origin;
 }
 
 /** In-progress pointer/cursor state never survives a reload. */
 var TRANSIENT = ["teamGraphDrag", "teamTimelineDrag", "teamChartHover", "labExpandedMedia", "labMediaShowAll", "filmCursor", "assetCursor"];
+
+/** Tab and paths travel with the snapshot; the values are their reset defaults. @type {Record<string, string>} */
+var NAV_DEFAULTS = { tab: "team", previewPath: "", compareA: "", compareB: "", assetFolder: "all", assetKind: "all" };
 
 /** @param {any} state @returns {any} plain snapshot without in-progress drag or hover state */
 function snapshotTeamUiState(state) {
@@ -58,6 +87,9 @@ function snapshotTeamUiState(state) {
   };
   Object.keys(defaults()).forEach(function (key) {
     if (TRANSIENT.indexOf(key) < 0 && state[key] !== undefined) out[key] = JSON.parse(JSON.stringify(state[key]));
+  });
+  Object.keys(NAV_DEFAULTS).forEach(function (key) {
+    if (state[key]) out[key] = String(state[key]);
   });
   return out;
 }
@@ -72,14 +104,19 @@ function restoreTeamUiState(state, snap) {
   Object.keys(defaults()).forEach(function (key) {
     if (TRANSIENT.indexOf(key) < 0 && snap[key] !== undefined) state[key] = snap[key];
   });
+  // A choice made while the identity was still incomplete wins over the saved one.
+  Object.keys(NAV_DEFAULTS).forEach(function (key) {
+    if (snap[key] && (!state[key] || state[key] === NAV_DEFAULTS[key])) state[key] = String(snap[key]);
+  });
   return true;
 }
 
 /**
  * Holds a hot-reload snapshot until its session is loaded again.
  * @param {any} state
+ * @param {() => void} [onRestored]
  */
-function createHotTeamState(state) {
+function createHotTeamState(state, onRestored) {
   /** @type {any} */
   var pending = null;
   function apply() {
@@ -93,8 +130,9 @@ function createHotTeamState(state) {
     // Directory or server not reported yet.
     if (directory !== pending.directory || server !== pending.server) return;
     state.activeProject = pending.activeProject || "all";
-    restoreTeamUiState(state, pending);
+    var restored = restoreTeamUiState(state, pending);
     pending = null;
+    if (restored && onRestored) onRestored();
   }
   return {
     apply: apply,
@@ -135,13 +173,18 @@ function pruneTeamUiState(state, workers) {
   if (state.creativeLabDecision) workerIds["synthesis"] = true;
   ["labDetailId", "labReturnId"].forEach(function (key) {
     var id = state[key];
-    if (id && !workerIds[id]) state[key] = "";
+    if (!id || workerIds[id]) return;
+    state[key] = "";
+    if (key === "labDetailId") state.labReturnView = "";
   });
 }
 
 /** Switch Team views; the Inspector selection never follows into another view. @param {any} state @param {string} next */
 function setTeamView(state, next) {
-  if ((state.teamView || "overview") !== next) state.teamSelection = null;
+  if ((state.teamView || "overview") !== next) {
+    state.teamSelection = null;
+    state.labReturnView = "";
+  }
   state.teamView = next;
 }
 
@@ -152,5 +195,7 @@ module.exports = {
   restoreTeamUiState: restoreTeamUiState,
   createHotTeamState: createHotTeamState,
   pruneTeamUiState: pruneTeamUiState,
-  setTeamView: setTeamView
+  setTeamView: setTeamView,
+  rememberReturn: rememberReturn,
+  popReturn: popReturn
 };

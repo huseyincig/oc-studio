@@ -119,7 +119,9 @@ function redactSnapshot(state) {
   var roots = [out.workspaceRoot, out.sessionDirectory];
   delete out.textPreviews; delete out.missingText; delete out.missingEpoch; delete out.configPaths; delete out.workspaceRoot; delete out.sessionDirectory; delete out.sharedLibraryDir;
   delete out.toolEmbedMeta; delete out.embedUrl;
-  ["workerDetails", "workerHistory"].forEach(function (key) {
+  // Internal navigation state holds raw paths and URLs.
+  delete out.projectMediaStash; delete out.returnTo;
+  ["workerDetails", "workerHistory", "councilSeats"].forEach(function (key) {
     if (!Array.isArray(out[key])) return;
     out[key].forEach(function (/** @type {any} */ worker) {
       if (worker && typeof worker === "object") { delete worker.taskSummary; delete worker.task; delete worker.resultExcerpt; delete worker.stallReason; }

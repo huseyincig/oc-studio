@@ -102,6 +102,7 @@ function registerChrome(ctx, host, callbacks) {
     run: function (/** @type {any} */ props) {
       var sessionId = routedMatchId(props);
       if (!sessionId) return;
+      teamUiState.rememberReturn(state, "team");
       state.tab = "team";
       teamUiState.setTeamView(state, "overview");
       openStudio(sessionId);

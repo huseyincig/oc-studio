@@ -409,7 +409,10 @@ function renderAssets(view, host, sessionId, layout) {
   });
   rows.push(ui.segmented(kindProps));
   var localFilter = Boolean(String(query || "").trim()) || (String(state.assetFolder || "all") !== "all");
-  var declaredTotal = typeof state.assetsTotalCount === "number" && Number.isFinite(state.assetsTotalCount) ? Math.max(0, Math.floor(state.assetsTotalCount)) : 0;
+  // Until the reload lands, the declared total still belongs to the previous project or kind.
+  var totalScope = state.assetsTotalScope || {};
+  var totalFits = String(totalScope.kind || "all") === String(state.assetKind || "all") && String(totalScope.project || "all") === String(state.activeProject || "all");
+  var declaredTotal = totalFits && typeof state.assetsTotalCount === "number" && Number.isFinite(state.assetsTotalCount) ? Math.max(0, Math.floor(state.assetsTotalCount)) : 0;
   var count = localFilter ? visible.length : Math.max(visible.length, declaredTotal);
   var countKey = count === 1 ? "assets.count.one" : "assets.count.other";
   /** @type {any[]} */

@@ -15,6 +15,7 @@ function createInitialState() {
     toolSurfaceBusy: {},
     toolEmbedMeta: {},
     workerHistory: [],
+    councilSeats: [],
     stale: false
   });
 }

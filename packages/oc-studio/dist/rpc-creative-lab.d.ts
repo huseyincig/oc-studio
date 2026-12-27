@@ -48,7 +48,7 @@ export declare const creativeLabDecisionSchema: {
     readonly required: readonly ["path", "updatedAt", "excerpt", "hasRecommendation"];
     readonly additionalProperties: false;
 };
-/** One council meeting; `seatIds` refer to rows in `workerHistory`. */
+/** One council meeting; `seatIds` refer to rows in `councilSeats` or live `workerHistory`. */
 export interface CreativeLabMeeting {
     id: string;
     projectId?: string;

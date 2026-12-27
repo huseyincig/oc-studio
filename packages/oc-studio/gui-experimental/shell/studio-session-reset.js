@@ -34,14 +34,62 @@ function dropOutOfScopeSelections(state, editors, inScope, setPreviewPath) {
   if (selected && !inScope(selected)) state.selectedAssetPath = "";
 }
 
+var STASH_LIMIT = 32;
+var STASH_SLOTS = ["previewPath", "compareA", "compareB"];
+
+/**
+ * Swap Preview/Compare selections with the project scope: remember the outgoing
+ * ones, drop what is out of scope, then refill empty slots for the incoming one.
+ * @param {any} state
+ * @param {any} editors
+ * @param {{ prev: string, next: string }} scope
+ * @param {(path: string) => boolean} inScope
+ * @param {(path: string) => void} setPreviewPath
+ */
+function switchScopeSelections(state, editors, scope, inScope, setPreviewPath) {
+  var changed = scope.prev !== scope.next;
+  var stash = state.projectMediaStash || (state.projectMediaStash = {});
+  if (changed) {
+    delete stash[scope.prev];
+    stash[scope.prev] = { previewPath: state.previewPath || "", compareA: state.compareA || "", compareB: state.compareB || "" };
+    Object.keys(stash).slice(0, -STASH_LIMIT).forEach(function (/** @type {string} */ key) { delete stash[key]; });
+  }
+  if (scope.next !== "all") dropOutOfScopeSelections(state, editors, inScope, setPreviewPath);
+  var saved = changed ? stash[scope.next] : null;
+  if (!saved) return;
+  STASH_SLOTS.forEach(function (/** @type {string} */ slot) {
+    var path = String(saved[slot] || "");
+    if (!path || state[slot] || (scope.next !== "all" && !inScope(path))) return;
+    if (slot === "previewPath") setPreviewPath(path);
+    else state[slot] = path;
+    var editor = editors[slot === "previewPath" ? "path" : slot];
+    if (editor && typeof editor.SetText === "function") {
+      try { editor.SetText(path); } catch (ignored) { /* editor gone */ }
+    }
+  });
+}
+
 /**
  * Reset every per-session field so stale data never leaks between sessions.
  * @param {any} state
  * @param {any} editors
  */
 function resetSessionFields(state, editors) {
-  // A first load keeps the tab restored from hot state.
-  if (state.sessionId) state.tab = "team";
+  // Hot reload restores tab and paths afterwards, only on an exact identity match.
+  state.previewPath = "";
+  state.compareA = "";
+  state.compareB = "";
+  state.assetFolder = "all";
+  state.assetKind = "all";
+  if (state.sessionId) {
+    state.tab = "team";
+    state.returnTo = null;
+    state.projectMediaStash = {};
+    state.assetView = undefined;
+    state.assetSeriesView = undefined;
+    state.toolsBarOpen = undefined;
+    state.teamGraphBand = undefined;
+  }
   state.sessionId = "";
   state.sessionDirectory = "";
   state.sessionServer = "";
@@ -55,6 +103,8 @@ function resetSessionFields(state, editors) {
   state.activeWorkers = [];
   state.workerDetails = [];
   state.workerHistory = [];
+  state.councilSeats = [];
+  state.projectScopeExpanded = undefined;
   state.activity = [];
   state.toolSurfaces = [];
   state.activeToolSurface = "";
@@ -78,11 +128,8 @@ function resetSessionFields(state, editors) {
   state.assetsProjectTotals = {};
   state.assetsTruncated = false;
   state.workspaceRoot = "";
-  state.previewPath = "";
   state.selectedAssetPath = "";
   state.selectedWorkerId = "";
-  state.compareA = "";
-  state.compareB = "";
   state.compareSplit = 0;
   state.compareRatio = 0.5;
   state.compareMode = "split";
@@ -94,8 +141,6 @@ function resetSessionFields(state, editors) {
   state.inspectTabs = {};
   state.inspectTarget = null;
   state.inspectOpen = false;
-  state.assetFolder = "all";
-  state.assetKind = "all";
   state.assetPage = 0;
   state.assetPageKey = "";
   state.audioPlaying = false;
@@ -113,4 +158,4 @@ function resetSessionFields(state, editors) {
   if (editors && editors.compareB && typeof editors.compareB.SetText === "function") editors.compareB.SetText("");
 }
 
-module.exports = { resetSessionFields: resetSessionFields, dropOutOfScopeSelections: dropOutOfScopeSelections };
+module.exports = { resetSessionFields: resetSessionFields, dropOutOfScopeSelections: dropOutOfScopeSelections, switchScopeSelections: switchScopeSelections };

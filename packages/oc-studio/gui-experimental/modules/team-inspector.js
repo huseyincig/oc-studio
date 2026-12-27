@@ -22,9 +22,11 @@ function selectedWorker(host, sessionId) {
   if (!selected || !selected.id) return null;
   var id = String(selected.id);
   if (selected.kind === "event") id = id.indexOf("worker-") === 0 ? id.slice(7) : "";
-  return teamData.mergeWorkers(state, host, sessionId).filter(function (/** @type {any} */ worker) {
-    return worker.id === id;
-  })[0] || null;
+  /** @param {any} worker @returns {boolean} */
+  function matches(worker) { return worker.id === id; }
+  // A finished seat may only remain in the restored council rows.
+  return teamData.mergeWorkers(state, host, sessionId).filter(matches)[0] ||
+    teamData.mergeCouncilSeats(state, host, sessionId).filter(matches)[0] || null;
 }
 
 var KV_LONG = 36;

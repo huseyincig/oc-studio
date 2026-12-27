@@ -8,6 +8,7 @@ var compareCurtain = require("./compare-curtain.js");
 var comparePairs = require("./compare-pairs.js");
 var media = require("./media-quick-actions.js");
 var specSheet = require("./preview-spec-sheet.js");
+var teamUi = require("../shell/team-ui-state.js");
 var MIN_PANE_SIZE = 140, MIN_RATIO = 0.15, MAX_RATIO = 0.85;
 
 /** @param {any} host @param {string} key @param {any} [args] @param {string} [fallback] @returns {string} */
@@ -56,24 +57,24 @@ function companionFor(state, path, asset) {
   }
   return candidate && candidate !== target && !helpers.isMasterFile(candidate) ? candidate : "";
 }
-/** @param {string} slot @returns {any} */
-function loadingPane(slot) {
-  return ui.col({ key: "compare-loading-" + slot, h: 320, w: "full", minW: 0, align: "center", justify: "center" }, [
+/** @param {string} slot @param {number} h @returns {any} */
+function loadingPane(slot, h) {
+  return ui.col({ key: "compare-loading-" + slot, h: h, w: "full", minW: 0, align: "center", justify: "center" }, [
     ui.icon("photo", { key: "compare-loading-icon-" + slot, size: 20, color: "text-weak" })
   ]);
 }
-/** @param {any} host @param {string} slot @param {string} path @returns {any} */
-function paneMedia(host, slot, path) {
+/** @param {any} host @param {string} slot @param {string} path @param {number} h @returns {any} */
+function paneMedia(host, slot, path, h) {
   if (!path) return ui.text(safeT(host, "compare.empty"), { key: "compare-pane-empty-" + slot, size: 13, color: "text-weak" });
   var state = host.state || {}, asset = findAsset(state, path);
   if (helpers.isMasterFile(path)) {
     var companion = companionFor(state, path, asset);
     if (companion && pathKind(host, companion) === "image") {
       var master = mediaCache.viewImage(host, companion, "progressive"), masterImage = master.handle;
-      if (master.loading) return loadingPane(slot);
+      if (master.loading) return loadingPane(slot, h);
       if (masterImage !== null) {
         return ui.col({ key: "compare-master-" + slot, gap: 4 }, [
-          ui.image({ key: "compare-image-" + slot, image: masterImage, label: companion, fit: "contain", preview: true, w: "full", h: 320, radius: 8 }),
+          ui.image({ key: "compare-image-" + slot, image: masterImage, label: companion, fit: "contain", preview: true, w: "full", h: h, radius: 8 }),
           ui.text(companion, { key: "compare-master-hint-" + slot, size: 11, mono: true, truncate: true, color: "text-weak" })
         ]);
       }
@@ -83,13 +84,13 @@ function paneMedia(host, slot, path) {
   var kind = pathKind(host, path);
   if (kind === "image") {
     var shown = mediaCache.viewImage(host, path, "progressive"), handle = shown.handle;
-    if (shown.loading) return loadingPane(slot);
+    if (shown.loading) return loadingPane(slot, h);
     if (handle !== null) {
-      return ui.image({ key: "compare-image-" + slot, image: handle, label: path, fit: "contain", preview: true, w: "full", h: 320, radius: 8 });
+      return ui.image({ key: "compare-image-" + slot, image: handle, label: path, fit: "contain", preview: true, w: "full", h: h, radius: 8 });
     }
   }
   if (helpers.isPlayableVideoPath(path)) {
-    return ui.video({ key: "compare-video-" + slot, src: path, w: "full", h: 320, radius: 8, controls: true, playing: false, muted: true });
+    return ui.video({ key: "compare-video-" + slot, src: path, w: "full", h: h, radius: 8, controls: true, playing: false, muted: true });
   }
   if (kind === "audio") return ui.col({ key: "compare-audio-" + slot, gap: 8 }, [
     ui.icon("outline-audio", { size: 20 }),
@@ -127,8 +128,8 @@ function metadataStrip(host, state, slot, path) {
     key: "compare-meta-companion-" + slot, size: 11, mono: true, selectable: true, truncate: true, help: companion })));
   return rows.length ? ui.col({ key: "compare-meta-" + slot, gap: 4, w: "full", minW: 0, clip: true }, rows) : null;
 }
-/** @param {any} host @param {string} slot @param {string} rawPath @returns {any} */
-function pane(host, slot, rawPath) {
+/** @param {any} host @param {string} slot @param {string} rawPath @param {boolean} stacked @returns {any} */
+function pane(host, slot, rawPath, stacked) {
   var state = host.state || {};
   var path = rawPath ? projectScope.relativizePath(state, rawPath) : "";
   var titleKey = slot === "A" ? "compare.a" : "compare.b";
@@ -154,9 +155,11 @@ function pane(host, slot, rawPath) {
     children.push(ui.badge({ key: "compare-out-of-scope-badge-" + slot, text: safeT(host, "preview.outOfScope", undefined, "Preview is from another project"), variant: "warning", icon: "warning" }));
   }
   var meta = path ? metadataStrip(host, state, slot, path) : null;
-  if (meta) children.push(meta);
-  children.push(paneMedia(host, slot, path));
+  // Stacked panes are short, so the media goes above the metadata.
+  children.push(paneMedia(host, slot, path, stacked ? 220 : 320));
+  if (meta) children.splice(children.length - (stacked ? 0 : 1), 0, meta);
   return ui.col({
+    scrollY: stacked,
     key: "compare-pane-" + slot,
     gap: 8,
     pad: 10,
@@ -323,21 +326,24 @@ function renderSplitBody(host, state, layout) {
   // Without drop targets the empty panes would be dead space.
   if (empty && typeof ui.dropZone !== "function") return empty;
   // compare-root pads 12 on each side.
-  var width = Math.max(0, (layout && typeof layout.contentWidth === "number" ? layout.contentWidth : layoutWidth(layout)) - 24), minSize = MIN_PANE_SIZE, maxSize = Math.max(160, width - MIN_PANE_SIZE);
+  var stacked = Boolean(layout && (layout.isCompact || layout.width < 460)); // `extent`: height when stacked, else width.
+  var extent = stacked ? 640 : Math.max(0, (layout && typeof layout.contentWidth === "number" ? layout.contentWidth : layoutWidth(layout)) - 24);
+  var minSize = stacked ? 160 : MIN_PANE_SIZE, maxSize = Math.max(160, extent - minSize);
   var ratio = typeof state.compareRatio === "number" && Number.isFinite(state.compareRatio) ? clamp(state.compareRatio, MIN_RATIO, MAX_RATIO) : 0.5;
-  var legacySize = typeof state.compareSplit === "number" && Number.isFinite(state.compareSplit) && state.compareSplit > 0 ? state.compareSplit : 0;
-  var size = clamp(legacySize > 0 ? legacySize : Math.round(ratio * width), minSize, maxSize);
+  var legacySize = !stacked && typeof state.compareSplit === "number" && Number.isFinite(state.compareSplit) && state.compareSplit > 0 ? state.compareSplit : 0;
+  var size = clamp(legacySize > 0 ? legacySize : Math.round(ratio * extent), minSize, maxSize);
   /** @type {any} */
   var splitProps = {
-    key: "compare-split", dir: "horizontal", minSize: minSize, maxSize: maxSize, size: size,
+    key: "compare-split", dir: stacked ? "vertical" : "horizontal", minSize: minSize, maxSize: maxSize, size: size,
     onResize: function (/** @type {any} */ event) {
-      if (!width || !event || typeof event.size !== "number" || !Number.isFinite(event.size)) return;
-      state.compareRatio = clamp(event.size / width, MIN_RATIO, MAX_RATIO);
+      if (!extent || !event || typeof event.size !== "number" || !Number.isFinite(event.size)) return;
+      state.compareRatio = clamp(event.size / extent, MIN_RATIO, MAX_RATIO);
       state.compareSplit = 0;
     }
   };
+  if (stacked) splitProps.h = extent;
   var split = ui.splitPane(splitProps, ["A", "B"].map(function (slot) {
-    return media.compareDropZone(host, slot, pane(host, slot, state["compare" + slot] || ""));
+    return media.compareDropZone(host, slot, pane(host, slot, state["compare" + slot] || "", stacked));
   }));
   return empty ? ui.col({ key: "compare-empty-col", gap: 6, w: "full", minW: 0, clip: true }, [empty, split]) : split;
 }
@@ -447,8 +453,16 @@ function renderCompare(view, host, sessionId, layout) {
       })
     ])
   ]);
+  var origin = state.returnTo;
+  var back = origin && origin.tab && origin.tab !== "compare" ? ui.button({
+    key: "compare-back", text: safeT(host, "team.lab.back", undefined, "Back"), icon: "arrow-left", size: "small", variant: "ghost",
+    onPress: function () {
+      teamUi.popReturn(state);
+      if (typeof host.fire === "function") host.fire();
+    } }) : null;
   var children = [
     ui.row({ key: "compare-header", gap: 6, align: "center", wrap: true }, [
+      back,
       ui.text(safeT(host, "compare.title"), { key: "compare-heading", size: 15, weight: "semibold", color: "text-strong" }),
       projectScope.scopeBadge(host, state, "compare-project-badge")
     ]),

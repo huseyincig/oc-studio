@@ -357,11 +357,11 @@ function viewSwitcher(host, state, layout) {
       safeFire(host);
     }
   };
-  props.items.splice(3, 0, { id: "lab", label: tr(host, "team.view.lab", "Creative Lab"), icon: "sparkles" });
+  props.items.splice(3, 0, { id: "lab", label: tr(host, "team.view.lab", "Creative Lab"), icon: "flask" });
   if (layout) {
     if (layout.isCompact || layout.width < 640) props.w = "full";
     // Five labels need a wide pane: narrow panes show icons, medium ones show text.
-    if (layout.isCompact || layout.width < 520) props.showLabels = false;
+    if (layout.isCompact || layout.width < 460) props.showLabels = false;
     else if (layout.width < 640) props.items.forEach(function (/** @type {any} */ item) { delete item.icon; });
   }
   return ui.segmented(props);

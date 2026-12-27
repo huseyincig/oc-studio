@@ -379,7 +379,7 @@ function renderCurtainCompare(view, host, sessionId, layout) {
     safeZoneOverlay(h, state, overlayRect),
     ui.box({ key: "compare-curtain-divider", w: 1, h: stageH, fill: "accent", pin: { left: beforeW, top: 0 } }),
     ui.box({ key: "compare-curtain-handle", w: 16, h: 36, pin: { left: Math.max(0, beforeW - 8), top: Math.round(stageH / 2) - 18 },
-      fill: "surface-1", border: "accent", radius: 8, cursor: "ew-resize", role: "button", label: tr(h, "compare.curtain.handle", undefined, "Drag to compare"), align: "center", justify: "center"
+      fill: "surface-1", border: "accent", radius: 8, cursor: "ew-resize", align: "center", justify: "center"
     }, [ui.icon("split", { key: "compare-curtain-handle-icon", size: 12 })]),
     ui.badge({ key: "compare-curtain-badge-before", text: tr(h, "compare.curtain.beforeBadge", undefined, "Before") + " · A", variant: "accent", pin: { left: 8, bottom: 8 } }),
     ui.badge({ key: "compare-curtain-badge-after", text: tr(h, "compare.curtain.afterBadge", undefined, "After") + " · B", variant: "success", pin: { right: 8, bottom: 8 } })

@@ -202,7 +202,7 @@ function renderQuickPickGallery(host, sessionId, state, layout) {
   var cols = layout && (layout.isCompact || layout.width < 380) ? 1 : 2;
   return ui.col({ key: "preview-quick-picks-section", gap: 6, w: "full", minW: 0 }, [
     ui.row({ key: "preview-quick-picks-head", gap: 6, align: "center", w: "full", minW: 0 }, [
-      ui.icon("sparkles", { key: "preview-quick-picks-icon", size: 14 }),
+      ui.icon("photo", { key: "preview-quick-picks-icon", size: 14 }),
       ui.box({ key: "preview-quick-picks-title-box", grow: 1, shrink: true, minW: 0, clip: true }, [
         ui.text(tr(host, "preview.latestDeliverables", "Latest deliverables"), {
           key: "preview-quick-picks-title", size: 12, weight: "semibold", color: "text-strong", truncate: true

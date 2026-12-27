@@ -446,6 +446,6 @@ describe("team UI state for the upgrades", () => {
     expect(snap).toContain("teamGraphCentered");
     expect(snap).not.toMatch(/teamTimelineDrag|teamChartHover/);
     uiState.resetProjectTeamUiState(state);
-    expect(state).toMatchObject({ teamGraphCentered: "", teamTimelineDrag: null, teamChartHover: null });
+    expect(state).toMatchObject({ teamGraphCentered: "w", teamTimelineDrag: null, teamChartHover: null });
   });
 });

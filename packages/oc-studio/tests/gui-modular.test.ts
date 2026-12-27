@@ -471,15 +471,15 @@ describe("OC-Studio active project scope and 3-layer workspace UX", () => {
     const view = { Memo: (_key: string, version: string, build: () => any) => { memo.push(version); return build(); } };
     const props = { sessionId: "s1", directory: "/ws", width: 620, height: 400, locale: "en" };
     const tree = panel.renderStudioPanel(view, host, props, host.registry);
-    const bar = findNode(tree, (n: any) => n.props.key === "studio-project-tabs");
-    expect(bar.props.value).toBe("2026-12-25-alpha");
-    expect(bar.props.items.map((i: any) => [i.id, i.label, i.badge])).toEqual([
-      ["all", "All", undefined], ["__brand__", "Brand & Shared", undefined],
-      ["2026-12-25-alpha", "2026-12-25-alpha", "7"], ["2026-12-25-beta", "2026-12-25-beta", "2"],
-    ]);
+    const grid = findNode(tree, (n: any) => n.props.key === "studio-project-grid");
+    const ids = ["all", "__brand__", "2026-12-25-alpha", "2026-12-25-beta"];
+    expect(grid.children.map((tile: any) => [tile.props.key, tile.props.label])).toEqual(
+      ids.map((id, i) => ["studio-project-tile-" + id, ["All", "Brand & Shared", ids[2], ids[3]][i]]));
+    expect(ids.map((id) => findNode(tree, (n: any) => n.props.key === "studio-project-tile-count-" + id)?.props.text)).toEqual([undefined, undefined, "7", "2"]);
+    expect(grid.children.map((tile: any) => tile.props.fill)).toEqual(["surface-2", "surface-2", "accent-subtle", "surface-2"]);
     expect(findNode(tree, (n: any) => n.props.key === "studio-project-active-badge").props.text).toBe("2026-12-25-alpha");
     expect(memo).toHaveLength(0);
-    bar.props.onChange({ value: "__brand__" });
+    grid.children[1].props.onPress();
     expect(calls).toEqual([["__brand__", "s1", "/ws"]]);
     host.state.projects = []; host.state.activeProject = "all";
     expect(findNode(panel.renderStudioPanel({}, host, props, host.registry), (n: any) => n.props.key === "studio-project-scope")).toBeUndefined();

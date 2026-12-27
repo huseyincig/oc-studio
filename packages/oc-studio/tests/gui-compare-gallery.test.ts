@@ -279,7 +279,7 @@ describe("Pro Creative Review — compare-module.js modes", () => {
   it("splits A and B into exactly equal widths inside the padded root and clips long lines", () => {
     const long = "projects/2026-12-27-a-very-long-campaign-slug/exports/" + "x".repeat(80) + ".png";
     const env = makeHost({ state: { compareA: long, compareB: long, assets: [{ path: long, kind: "image", companionPreview: "masters/" + long }] } });
-    const tree = env.load("modules/compare-module.js").renderCompare({}, env.host, "s1", { width: 440, contentWidth: 424 });
+    const tree = env.load("modules/compare-module.js").renderCompare({}, env.host, "s1", { width: 460, contentWidth: 424 });
     expect(findNode(tree, (n) => n.kind === "splitPane").props.size).toBe((424 - 24) / 2);
     for (const slot of ["A", "B"]) {
       expect(findNode(tree, (n) => n.props.key === "compare-pane-" + slot).props).toMatchObject({ grow: 1, shrink: true, w: "full", minW: 0, clip: true });
@@ -287,6 +287,44 @@ describe("Pro Creative Review — compare-module.js modes", () => {
         expect(findNode(tree, (n) => n.props.key === key).props).toMatchObject({ grow: 1, shrink: true, minW: 0, clip: true });
       }
     }
+  });
+
+  it("stacks the split below 460px and keeps it side by side from 460px", () => {
+    const env = makeHost({ state: { compareA: "assets/a.mp4", compareB: "assets/b.mp4", compareSplit: 150 } });
+    const mod = env.load("modules/compare-module.js");
+    const render = (layout: any) => mod.renderCompare({}, env.host, "s1", layout);
+    const split = (layout: any) => findNode(render(layout), (n) => n.kind === "splitPane");
+    for (const layout of [{ width: 320 }, { width: 459 }, { width: 500, isCompact: true }]) {
+      expect(split(layout).props).toMatchObject({ dir: "vertical", h: 640, size: 320, minSize: 160, maxSize: 480 });
+    }
+    expect(split({ width: 460 }).props).toMatchObject({ dir: "horizontal", size: 150 });
+    const narrow = render({ width: 320 });
+    expect(findNode(narrow, (n) => n.props.key === "compare-pane-A").props.scrollY).toBe(true);
+    expect(findNode(narrow, (n) => n.props.key === "compare-video-A").props.h).toBe(220);
+    split({ width: 320 }).props.onResize({ size: 400 });
+    expect(env.state.compareRatio).toBe(0.625);
+  });
+
+  it("returns to the origin view from Compare only when one was recorded", () => {
+    const env = makeHost();
+    const mod = env.load("modules/compare-module.js");
+    const back = () => findNode(mod.renderCompare({}, env.host, "s1", { width: 600 }), (n) => n.props.key === "compare-back");
+    expect(back()).toBeUndefined();
+    env.state.tab = "compare";
+    env.state.returnTo = { tab: "team", teamView: "lab", labDetailId: "seat-1" };
+    expect(back().props).toMatchObject({ icon: "arrow-left", variant: "ghost" });
+    back().props.onPress();
+    expect(env.state).toMatchObject({ tab: "team", teamView: "lab", labDetailId: "seat-1", returnTo: null });
+    expect(back()).toBeUndefined();
+  });
+
+  it("keeps the curtain handle decorative, leaving keyboard access to the slider", () => {
+    const env = makeHost({ state: { compareA: "assets/a.png", compareB: "assets/b.png" } });
+    const tree = env.load("modules/compare-curtain.js").renderCurtainCompare({}, env.host, "s1", { width: 400 });
+    const handle = findNode(tree, (n) => n.props.key === "compare-curtain-handle").props;
+    expect(handle.role).toBeUndefined();
+    expect(handle.label).toBeUndefined();
+    expect(findNode(tree, (n) => n.props.key === "compare-curtain-slider")).toBeTruthy();
   });
 
   it("ports custom compare modes with ctx/props and isolates failures", () => {

@@ -412,6 +412,76 @@ describe("Creative Lab meetings", () => {
     expect(state).toMatchObject({ labDetailId: "", labReturnId: "" });
   });
 
+  it("normalizes council seats apart from worker history and redacts them in snapshots", () => {
+    const load = makeLoader();
+    const state: any = { activeProject: "all", projects: [] };
+    const row = seat("a", { councilId: "m1", taskSummary: "secret task", stallReason: "secret stall" });
+    load("shell/studio-state.js").applyServerState(state, { workerHistory: [], councilSeats: [row] }, 1, (key: string) => key);
+    expect(plain(state.workerHistory)).toEqual([]);
+    expect(state.councilSeats).toHaveLength(1);
+    expect(state.councilSeats[0]).toMatchObject({ id: "a", councilId: "m1", resultExcerpt: "Idea a" });
+    const [redacted] = load("shell/studio-snapshot.js").redactSnapshot(state).councilSeats;
+    for (const key of ["taskSummary", "task", "resultExcerpt", "stallReason"]) expect(redacted).not.toHaveProperty(key);
+    expect(state.councilSeats[0].resultExcerpt).toBe("Idea a");
+    expect(load("shell/rpc-helpers.js").createInitialState().councilSeats).toHaveLength(0);
+    load("shell/studio-session-reset.js").resetSessionFields(Object.assign(state, { projectScopeExpanded: true }), {});
+    expect(plain(state.councilSeats)).toEqual([]);
+    expect(state.projectScopeExpanded).toBeUndefined();
+  });
+
+  it("merges live and restored seats once each", () => {
+    const data = makeLoader()("modules/team-data.js");
+    const rows = data.mergeCouncilSeats({
+      workerDetails: [seat("live", { status: "running" })], workerHistory: [{ id: "w1", roleId: "copywriter" }],
+      councilSeats: [seat("live"), seat("restored")]
+    });
+    expect(plain(rows.map((row: any) => [row.id, row.status]))).toEqual([["live", "running"], ["restored", "completed"]]);
+  });
+
+  it("does not add an open restored seat session as an anonymous worker", () => {
+    const env = makeEnv({ councilSeats: [seat("restored", { childSessionId: "child-seat" })] });
+    const open = [{ id: "child-seat", parentId: "s1", agent: "", busy: false }];
+    env.host.svc = (name: string) => name === "Sessions" ? { Get: () => null, Open: () => open } : null;
+    const data = env.load("modules/team-data.js");
+    expect(plain(data.mergeWorkers(env.host.state, env.host, "s1"))).toEqual([]);
+    expect(plain(data.mergeCouncilSeats(env.host.state, env.host, "s1").map((row: any) => row.id))).toEqual(["restored"]);
+  });
+
+  it("inspects a finished restored seat with its stored status, model and label", () => {
+    const env = makeEnv({
+      activeWorkers: ["other"],
+      councilSeats: [seat("restored", { seatLabel: "Seat B", model: "openai/gpt-5" })]
+    });
+    const spec = env.load("modules/instance-tabs.js").buildInspectPanelSpec(env.host, null, {});
+    const tree = spec.render({}, { instance: "worker:restored", sessionId: "s1" });
+    expect(byKey(tree, "inspect-worker-title").props.text).toBe("Seat B");
+    expect(byKey(tree, "inspect-worker-status").props.text).toBe("completed");
+    expect(byKey(tree, "inspect-worker-seat-model").props.text).toBe("openai/gpt-5");
+    expect(spec.list("s1", ["worker:restored"])[0].title).toBe("restored");
+
+    for (const state of [{}, { workerHistory: [{ id: "restored", status: "" }] }]) {
+      Object.assign(env.host.state, { councilSeats: [], workerHistory: [] }, state);
+      expect(byKey(spec.render({}, { instance: "worker:restored", sessionId: "s1" }), "inspect-worker-status")).toBeUndefined();
+    }
+  });
+
+  it("opens restart-restored seats and keeps the detail through a refresh prune", () => {
+    const env = makeEnv({
+      creativeLabMeetings: [meeting("old", 1)], workerHistory: [], councilSeats: [seat("old-seat", { councilId: "old" })]
+    });
+    const render = () => env.load("modules/team-lab.js").renderLab(env.host, "s1", { width: 360, contentWidth: 360 });
+    const tree = render();
+    expect(byKey(tree, "team-lab-meeting-count-old").props.text).toBe("Participants: 1");
+    byKey(tree, "team-lab-seat-old-seat").props.onPress();
+    expect(env.host.state.labDetailId).toBe("old-seat");
+
+    const data = env.load("modules/team-data.js");
+    env.load("shell/team-ui-state.js").pruneTeamUiState(env.host.state,
+      data.mergeWorkers(env.host.state, env.host).concat(data.mergeCouncilSeats(env.host.state, env.host)));
+    expect(env.host.state.labDetailId).toBe("old-seat");
+    expect(byKey(render(), "team-lab-meeting-old")).toBeUndefined();
+  });
+
   it("carries councilId onto merged seat rows", () => {
     const load = makeLoader();
     const rows = load("shell/worker-state.js").normalizeWorkerDetails([seat("a", { councilId: "m1" })]);

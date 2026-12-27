@@ -62,6 +62,7 @@ export interface GetStateOutput {
     recentPreviews: Record<string, unknown>[];
     workerDetails?: WorkerDetail[];
     workerHistory?: WorkerDetail[];
+    councilSeats?: WorkerDetail[];
     activity?: ActivityEntry[];
     brandSummary?: BrandSummary;
     toolHealth?: ToolHealthSummary;
@@ -599,6 +600,133 @@ export declare const OcStudioRpc: {
                         };
                     };
                     readonly workerHistory: {
+                        readonly type: "array";
+                        readonly items: {
+                            readonly type: "object";
+                            readonly properties: {
+                                readonly id: {
+                                    readonly type: "string";
+                                };
+                                readonly roleId: {
+                                    readonly type: "string";
+                                };
+                                readonly label: {
+                                    readonly type: "string";
+                                };
+                                readonly status: {
+                                    readonly type: "string";
+                                };
+                                readonly childSessionID: {
+                                    readonly type: "string";
+                                };
+                                readonly startedAt: {
+                                    readonly type: "string";
+                                };
+                                readonly taskSummary: {
+                                    readonly type: "string";
+                                };
+                                readonly endedAt: {
+                                    readonly type: "string";
+                                };
+                                readonly durationMs: {
+                                    readonly type: "number";
+                                };
+                                readonly model: {
+                                    readonly type: "string";
+                                };
+                                readonly variant: {
+                                    readonly type: "string";
+                                };
+                                readonly effort: {
+                                    readonly type: "string";
+                                };
+                                readonly parentId: {
+                                    readonly type: "string";
+                                };
+                                readonly phase: {
+                                    readonly type: "string";
+                                };
+                                readonly health: {
+                                    readonly type: "string";
+                                };
+                                readonly stallReason: {
+                                    readonly type: "string";
+                                };
+                                readonly reasoningChars: {
+                                    readonly type: "number";
+                                };
+                                readonly outputChars: {
+                                    readonly type: "number";
+                                };
+                                readonly toolCount: {
+                                    readonly type: "number";
+                                };
+                                readonly lastTool: {
+                                    readonly type: "string";
+                                };
+                                readonly loadedSkills: {
+                                    readonly type: "array";
+                                    readonly maxItems: 24;
+                                    readonly items: {
+                                        readonly type: "string";
+                                        readonly maxLength: 80;
+                                    };
+                                };
+                                readonly lastEventAt: {
+                                    readonly type: "string";
+                                };
+                                readonly failureClass: {
+                                    readonly type: "string";
+                                };
+                                readonly seatLabel: {
+                                    readonly type: "string";
+                                };
+                                readonly seatRound: {
+                                    readonly type: "string";
+                                };
+                                readonly seatLens: {
+                                    readonly type: "string";
+                                };
+                                readonly councilId: {
+                                    readonly type: "string";
+                                };
+                                readonly resultExcerpt: {
+                                    readonly type: "string";
+                                    readonly maxLength: 2000;
+                                };
+                                readonly inputTokens: {
+                                    readonly type: "number";
+                                };
+                                readonly outputTokens: {
+                                    readonly type: "number";
+                                };
+                                readonly reasoningTokens: {
+                                    readonly type: "number";
+                                };
+                                readonly cacheReadTokens: {
+                                    readonly type: "number";
+                                };
+                                readonly cacheWriteTokens: {
+                                    readonly type: "number";
+                                };
+                                readonly costUsd: {
+                                    readonly type: "number";
+                                };
+                                readonly ttftMs: {
+                                    readonly type: "number";
+                                };
+                                readonly tps: {
+                                    readonly type: "number";
+                                };
+                                readonly retryUntil: {
+                                    readonly type: "number";
+                                };
+                            };
+                            readonly required: readonly ["id", "roleId", "label", "status"];
+                            readonly additionalProperties: false;
+                        };
+                    };
+                    readonly councilSeats: {
                         readonly type: "array";
                         readonly items: {
                             readonly type: "object";

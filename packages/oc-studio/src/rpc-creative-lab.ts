@@ -27,7 +27,7 @@ export const creativeLabDecisionSchema = {
   additionalProperties: false,
 } as const;
 
-/** One council meeting; `seatIds` refer to rows in `workerHistory`. */
+/** One council meeting; `seatIds` refer to rows in `councilSeats` or live `workerHistory`. */
 export interface CreativeLabMeeting {
   id: string;
   projectId?: string;

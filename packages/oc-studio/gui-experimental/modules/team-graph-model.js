@@ -188,10 +188,10 @@ function buildRunGraph(host, state, sessionId) {
   customOrder.forEach(function (bucket, index) {
     var runs = byRole[bucket], worker = latestRun(runs);
     var roleId = String(worker.roleId || "");
-    addRole("custom-" + index, roleId, String(worker.label || roleId || teamCards.tr(host, "team.graph.custom", "Custom")), "sparkles", runs, "custom");
+    addRole("custom-" + index, roleId, String(worker.label || roleId || teamCards.tr(host, "team.graph.custom", "Custom")), "flask", runs, "custom");
   });
   seats.forEach(function (/** @type {any} */ seat) {
-    addRole("seat-" + seat.id, teamSeat.CREATIVE_LAB_SEAT_ID, teamSeat.seatMeta(host.t, seat).label, "sparkles", [seat], "seat");
+    addRole("seat-" + seat.id, teamSeat.CREATIVE_LAB_SEAT_ID, teamSeat.seatMeta(host.t, seat).label, "flask", [seat], "seat");
   });
 
   (Array.isArray(state.roles) ? state.roles : []).forEach(function (/** @type {any} */ role) {

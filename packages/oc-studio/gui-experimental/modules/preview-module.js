@@ -13,6 +13,7 @@ var analysisModule = require("./preview-analysis.js");
 var filmstrip = require("./preview-filmstrip.js");
 var media = require("./media-quick-actions.js");
 var specSheet = require("./preview-spec-sheet.js");
+var teamUi = require("../shell/team-ui-state.js");
 /** @type {any} */
 var builtinRegistry = null;
 /** @param {any} host @param {string} key @param {string} fallback @param {any} [args] @returns {string} */
@@ -143,6 +144,8 @@ function actionRow(host, sessionId) {
   buttons.push(btn("preview-compare-b", tr(host, "preview.compareWith", "Set as Compare B"), { icon: "split" }, function () {
     state.compareB = path;
     try { if (host.editors && host.editors.compareB) host.editors.compareB.SetText(path); } catch (ignored) { /* editor gone */ }
+    pausePreviewMedia(host);
+    teamUi.rememberReturn(state, "compare");
     state.tab = "compare";
     try { if (host && typeof host.fire === "function") host.fire(); } catch (ignored) { /* disposed */ }
   }));
@@ -226,6 +229,21 @@ function clearPreview(host) {
   try { if (h.editors && h.editors.path && typeof h.editors.path.SetText === "function") h.editors.path.SetText(""); } catch (ignored) { /* editor */ }
   try { if (typeof h.fire === "function") h.fire(); } catch (ignored) { /* disposed */ }
 }
+/** @param {any} host @returns {void} */
+function pausePreviewMedia(host) {
+  var state = (host && host.state) || {};
+  try { if (host && typeof host.pauseAudio === "function") host.pauseAudio(); } catch (ignored) { /* audio */ }
+  try { if (state.videoId) host.svc("Video").Pause(state.videoId); } catch (ignored) { /* released */ }
+}
+/** Return to the tab that opened Preview; a directly opened Preview clears back to its list. @param {any} host @returns {void} */
+function goBack(host) {
+  var state = (host && host.state) || {};
+  var origin = state.returnTo;
+  if (!origin || !origin.tab || origin.tab === "preview") { state.returnTo = null; clearPreview(host); return; }
+  pausePreviewMedia(host);
+  teamUi.popReturn(state);
+  try { if (typeof host.fire === "function") host.fire(); } catch (ignored) { /* disposed */ }
+}
 /** @param {any} state @returns {string[]} */
 function siblingPreviewPaths(state) {
   var list = Array.isArray(state && state.assets) ? state.assets : [];
@@ -264,9 +282,11 @@ function renderPreview(view, host, sessionId, layout) {
   /** @type {any[]} */
   var headerItems = [
     hasActivePreview
-      ? btn("preview-back", tr(h, "preview.back", "Back to list"), { icon: "arrow-left", variant: "ghost" }, function () { clearPreview(h); })
+      ? btn("preview-back", tr(h, "preview.back", "Back to list"), { icon: "arrow-left", variant: "ghost" }, function () { goBack(h); })
       : null,
-    ui.text(tr(h, "preview.title", "Deliverable preview"), { key: "preview-heading", size: 13, weight: "semibold", grow: 1, shrink: true, minW: 0, truncate: true }),
+    ui.box({ key: "preview-heading-box", grow: 1, shrink: true, minW: 0, clip: true }, [
+      ui.text(tr(h, "preview.title", "Deliverable preview"), { key: "preview-heading", size: 13, weight: "semibold", truncate: true })
+    ]),
     siblingIdx >= 0 && siblings.length > 1
       ? ui.row({ key: "preview-nav-group", gap: 4, align: "center" }, [
           btn("preview-prev", tr(h, "preview.prev", "Previous"), { icon: "chevron-left", disabled: siblingIdx <= 0 }, async function () {

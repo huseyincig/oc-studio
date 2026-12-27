@@ -7,6 +7,7 @@
 var ui = require("@opencode/ui");
 var teamCards = require("./team-cards.js");
 var teamSeat = require("./team-seat.js");
+var teamData = require("./team-data.js");
 var detail = require("./team-lab-detail.js");
 var labMeetings = require("./team-lab-meetings.js");
 var labMedia = require("./team-lab-media.js");
@@ -23,6 +24,7 @@ function labColumns(contentWidth) {
 function open(host, id) {
   host.state.labReturnId = id;
   host.state.labDetailId = id;
+  host.state.labReturnView = "";
   teamCards.safeFire(host);
 }
 
@@ -54,7 +56,7 @@ function decisionCard(host, decision, meetingId) {
   }
   var children = [
     ui.row({ key: "team-lab-decision-head", gap: 6, align: "center", w: "full", minW: 0 }, [
-      ui.icon("sparkles", { key: "team-lab-decision-icon", size: 16 }),
+      ui.icon("flask", { key: "team-lab-decision-icon", size: 16 }),
       teamCards.clippedText("team-lab-decision-title", title, { size: 13, weight: "semibold", color: "text-strong" })
     ])
   ];
@@ -130,7 +132,7 @@ function seatGrid(host, seats, cols, groupId) {
 function renderLab(host, sessionId, layout) {
   var state = host && host.state ? host.state : {};
   var decision = state.creativeLabDecision || null;
-  var seats = teamSeat.orderSeats(teamCards.mergeWorkers(state, host, sessionId));
+  var seats = teamSeat.orderSeats(teamData.mergeCouncilSeats(state, host, sessionId));
   var detailId = String(state.labDetailId || "");
   var meetings = Array.isArray(state.creativeLabMeetings) ? state.creativeLabMeetings : [];
   var width = layout && typeof layout.contentWidth === "number" ? layout.contentWidth : 0;

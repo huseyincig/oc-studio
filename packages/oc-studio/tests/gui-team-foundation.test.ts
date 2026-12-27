@@ -161,7 +161,7 @@ describe("team UI state", () => {
     const ui = loader()("shell/team-ui-state.js");
     const state: any = touched();
     ui.resetProjectTeamUiState(state);
-    expect(state).toMatchObject({ teamView: "graph", labDetailId: "", labReturnId: "", creativeLabDecision: null, teamSelection: null, teamGraphCamera: null, teamGraphDrag: null, teamQueueLane: "done" });
+    expect(state).toMatchObject({ teamView: "graph", labDetailId: "", labReturnId: "", labReturnView: "", creativeLabDecision: null, teamSelection: { kind: "worker", id: "w1" }, teamGraphCamera: { scale: 2, x: 3, y: 4 }, teamGraphDrag: { x: 1 }, teamQueueLane: "done" });
     ui.resetTeamUiState(state);
     expect(plain(state)).toMatchObject({
       teamView: "overview", teamSelection: null, teamGraphCamera: null, teamGraphDrag: null, teamGraphFoldDone: false,

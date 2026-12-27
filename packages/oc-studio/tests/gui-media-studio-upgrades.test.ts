@@ -138,18 +138,46 @@ describe("Filmstrip rendering and navigation", () => {
     expect(textOf(tree, "preview-film-counter")).toBe("20 / 30");
   });
 
-  it("moves a cursor with arrows without hijacking Enter from nested controls", async () => {
+  it("claims Enter only with a cursor and opens the cursor item", async () => {
     const env = makeEnv({ assets: carousel, previewPath: dir + "carousel-01-tr-02.png" });
     const first = byKey(preview(env), "preview-film-focus");
-    expect(first.props.focusGroup).toBe(true);
-    expect(first.props.keys).not.toContain("Enter");
+    expect(first.props.focusGroup).toBeFalsy();
+    expect(first.props.keys).not.toContain("mod+Enter");
     await first.props.onKey({ keyName: "ArrowRight" });
     expect(env.calls.opens).toEqual([]);
     const next = preview(env);
     expect(byKey(next, "preview-film-tile-2").props.border).toBe("border-focus");
+    expect(byKey(next, "preview-film-focus").props.keys).toContain("mod+Enter");
     expect(byKey(next, "preview-film-focus").props.keys).not.toContain("Enter");
     await byKey(next, "preview-film-focus").props.onKey({ keyName: "Enter" });
     expect(env.calls.opens).toEqual([]);
+    await byKey(next, "preview-film-focus").props.onKey({ keyName: "mod+Enter" });
+    expect(env.calls.opens).toHaveLength(1);
+    expect(JSON.stringify(env.calls.opens[0])).toContain(dir + "carousel-01-tr-10.png");
+    expect(byKey(preview(env), "preview-film-focus").props.keys).not.toContain("mod+Enter");
+  });
+
+  it("omits speed and clock until a native video handle exists", () => {
+    const env = makeEnv({});
+    const render = () => env.load("previewers-media").renderVideoPreview({ path: "clips/a.mp4" }, env.host, null, "s1");
+    expect(byKey(render(), "video-play").props.disabled).toBe(true);
+    for (const key of ["video-clock", "video-rate", "video-rate-1.5"]) expect(byKey(render(), key)).toBeUndefined();
+    env.host.state.videoId = "v1";
+    expect(byKey(render(), "video-clock")).toBeTruthy();
+    byKey(render(), "video-rate-1.5").props.onPress();
+    expect(env.host.state.videoRate).toBe(1.5);
+  });
+
+  it("records the origin view when the image menu jumps to Compare", async () => {
+    const env = makeEnv({ tab: "team", teamView: "lab", labDetailId: "seat-1" }, { services: { Menu: { OpenAsync: async () => "compare" } } });
+    const previewers = env.load("previewers-media");
+    const render = () => previewers.renderImagePreview({ path: dir + "a.png" }, env.host, null, "s1");
+    render();
+    await flush();
+    const image = byKey(render(), "preview-image-box");
+    await image.props.onContextMenu({ x: 1, y: 2 });
+    expect(env.host.state.tab).toBe("compare");
+    expect({ ...env.host.state.returnTo }).toEqual({ tab: "team", teamView: "lab", labDetailId: "seat-1" });
   });
 
   it("frames quick picks without cropping", () => {
@@ -249,21 +277,23 @@ describe("Assets context actions", () => {
     expect((await menu({}, "purge")).ran).toEqual(["purge"]);
   });
 
-  it("roves the list vertically and grids in all directions without claiming Enter", async () => {
+  it("roves the list vertically and grids in all directions, then opens the cursor on Enter", async () => {
     const assets = [asset(dir + "a.png"), asset(dir + "b.png")];
     for (const view of ["list", "grid", "cards"]) {
       const env = makeEnv({ assets, assetView: view });
       const render = () => env.load("assets-module").renderAssets({}, env.host, "s1", { width: 400 });
       const frame = byKey(render(), "assets-roving");
-      expect(frame.props.focusGroup).toBe(view === "list");
+      expect(frame.props.focusGroup).toBeFalsy();
       expect(frame.props.keys.includes("ArrowRight")).toBe(view !== "list");
-      expect(frame.props.keys).not.toContain("Enter");
+      expect(frame.props.keys).not.toContain("mod+Enter");
       await frame.props.onKey({ keyName: "ArrowDown" });
       await byKey(render(), "assets-roving").props.onKey({ keyName: "ArrowDown" });
       expect(env.host.state.assetCursor).toBe(dir + "b.png");
+      expect(byKey(render(), "assets-roving").props.keys).toContain("mod+Enter");
       expect(byKey(render(), "assets-roving").props.keys).not.toContain("Enter");
-      await byKey(render(), "assets-roving").props.onKey({ keyName: "Enter" });
-      expect(env.calls.opens).toEqual([]);
+      await byKey(render(), "assets-roving").props.onKey({ keyName: "mod+Enter" });
+      expect(env.calls.opens).toHaveLength(1);
+      expect(JSON.stringify(env.calls.opens[0])).toContain(dir + "b.png");
     }
   });
 });

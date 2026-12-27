@@ -40,6 +40,7 @@ function launch(state: EffortStateManager, model: string, options: LaunchOptions
   const id = `seat-${(seatCount += 1)}`;
   state.upsertWorkerDetail(session, {
     id,
+    roleId: "creative-lab-seat",
     councilId,
     seatRound: round,
     model: model.split("#")[0]!,
@@ -375,7 +376,8 @@ describe("councils across a plugin restart", () => {
     await flushCouncils(before, "s1");
 
     const state = await handlersFor(workspace().root, new EffortStateManager(storage)).getState({ sessionID: "s1" });
-    expect(state.workerHistory![0]).toMatchObject({ id: seat.id, ...figures });
+    expect(state.councilSeats![0]).toMatchObject({ id: seat.id, ...figures });
+    expect(state.workerHistory).toEqual([]);
   });
 
   it("restores councils, seat rows and the decision", async () => {
@@ -393,7 +395,8 @@ describe("councils across a plugin restart", () => {
     const meeting = restored.creativeLabMeetings?.find((entry) => entry.id === seat.councilId);
     expect(meeting).toEqual({ ...live.creativeLabMeetings![0], documentReplaced: true });
     expect(meeting).toMatchObject({ seatIds: [seat.id], decision: { title: "Result" } });
-    expect(restored.workerHistory).toEqual([
+    expect(restored.workerHistory).toEqual([]);
+    expect(restored.councilSeats).toEqual([
       expect.objectContaining({
         id: seat.id,
         councilId: seat.councilId,
@@ -401,6 +404,33 @@ describe("councils across a plugin restart", () => {
         seatRound: "ideation",
         resultExcerpt: "Cards",
       }),
+    ]);
+  });
+
+  it.each([false, true])("keeps seats out of the history restored by both stores (production worker: %s)", async (mixed) => {
+    const storage = memoryStorage();
+    const before = new EffortStateManager(storage);
+    const seat = launch(before, "a/x", inAlpha);
+    seat.end(1);
+    if (mixed) {
+      before.upsertWorkerDetail("s1", { id: "writer", roleId: "copywriter", status: "running", startedAt: iso(0) });
+      before.removeWorkerDetail("s1", "writer", { status: "completed", endedAt: iso(1) });
+    }
+    const { root } = workspace({ [DOC]: ["# Result", 2] }, ["alpha"]);
+    const production = mixed ? ["writer"] : [];
+    const live = await handlersFor(root, before).getState({ sessionID: "s1" });
+    expect(live.workerHistory.map((row) => row.id)).toEqual(production);
+    expect(live.councilSeats?.map((row) => row.id)).toEqual([seat.id]);
+    await before.flushActivity();
+    await flushCouncils(before, "s1");
+
+    const after = new EffortStateManager(storage);
+    const restored = await handlersFor(root, after).getState({ sessionID: "s1" });
+    expect(after.getWorkerHistory("s1").map((row) => row.id)).toContain(seat.id);
+    expect(restored.workerHistory.map((row) => row.id)).toEqual(production);
+    expect(restored.councilSeats?.map((row) => row.id)).toEqual([seat.id]);
+    expect(restored.creativeLabMeetings).toEqual([
+      expect.objectContaining({ id: seat.councilId, seatIds: [seat.id], decision: expect.objectContaining({ title: "Result" }) }),
     ]);
   });
 
@@ -446,7 +476,8 @@ describe("councils across a plugin restart", () => {
 
     const after = new EffortStateManager(storage);
     const state = await handlersFor(workspace().root, after).getState({ sessionID: "s1" });
-    expect(state.workerHistory).toEqual([
+    expect(state.workerHistory).toEqual([]);
+    expect(state.councilSeats).toEqual([
       expect.objectContaining({ id: seat.id, status: "interrupted", endedAt: iso(0) }),
     ]);
   });
@@ -477,7 +508,8 @@ describe("councils across a plugin restart", () => {
     const council = { id: "c", startedAt: iso(0), assignedAt: at(0), seatSnapshots };
     storage.data.set(councilStorageKey("s1"), [council]);
     const state = await handlersFor(workspace().root, new EffortStateManager(storage)).getState({ sessionID: "s1" });
-    const restored = state.workerHistory![0]!;
+    expect(state.workerHistory).toEqual([]);
+    const restored = state.councilSeats![0]!;
     expect(restored.resultExcerpt).toHaveLength(2_000);
     expect([restored.roleId, restored.label, restored.taskSummary].map((text) => text?.length)).toEqual([500, 500, 500]);
     expect(restored).not.toHaveProperty("description");

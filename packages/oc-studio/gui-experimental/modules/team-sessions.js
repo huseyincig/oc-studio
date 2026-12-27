@@ -169,6 +169,13 @@ function reconcileWorkers(workers, host, state, sessionId) {
     if (live && live.busy === true) { if (revivable[childId] === worker) markRunning(worker, live); }
     else if (live && live.busy === false) markCompleted(worker, live);
   });
+  // Restored seats live outside `workers`; their open sessions are not anonymous workers.
+  /** @type {Record<string, boolean>} */
+  var seatChildren = {};
+  (Array.isArray(state && state.councilSeats) ? state.councilSeats : []).forEach(function (/** @type {any} */ seat) {
+    var childId = String((seat && (seat.childSessionId || seat.childSessionID)) || "");
+    if (childId) seatChildren[childId] = true;
+  });
   open.forEach(function (/** @type {any} */ session) {
     var sid = String(session.id || "").trim();
     if (!sid) return;
@@ -181,6 +188,7 @@ function reconcileWorkers(workers, host, state, sessionId) {
       else if (live && live.busy === false) markCompleted(existing, live);
       return;
     }
+    if (seatChildren[sid]) return;
     var busy = session.busy === true;
     var durationMs = typeof session.durationMs === "number" && Number.isFinite(session.durationMs) && session.durationMs > 0
       ? Math.round(session.durationMs) : 0;

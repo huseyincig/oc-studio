@@ -32,10 +32,12 @@ function mean(values) {
 }
 
 /**
- * One entry per model + variant, with runs matching the Worker status donut; empty until something is measured.
+ * One entry per model + variant over the merged worker rows, including measured live Creative Lab
+ * seats in `workerDetails`, plus the root session; empty until something is measured.
+ * The Worker status donut counts only production workers plus the root session, excluding `creative-lab-seat`.
  * @param {any} state
  * @param {{ id: string, busy: boolean, used: boolean }} [rootState]
- * @param {any[]} [workers] merged rows, the donut's input
+ * @param {any[]} [workers] merged rows, the same input the donut filters
  * @returns {any[]}
  */
 function aggregate(state, rootState, workers) {

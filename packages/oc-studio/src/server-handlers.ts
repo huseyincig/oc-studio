@@ -8,6 +8,7 @@ import { readCreativeLabDecision } from "./creative-lab-record.js";
 import { applyEffortMode } from "./commands.js";
 import type { CommandContextLike } from "./commands.js";
 import { listWorkspaceProjects, resolveSharedLibraryDir } from "./client-workspace.js";
+import { CREATIVE_LAB_SEAT_ID } from "./creative-lab-config.js";
 import { isEffortMode } from "./config.js";
 import type { LoadedConfig, OcStudioConfig } from "./config.js";
 import { normalizeMcpEntries } from "./doctor/doctor-probes-env.js";
@@ -202,8 +203,11 @@ export function createServerHandlers(options: ServerHandlerOptions) {
       ? effortState.getWorkerDetails(sessionID) : [];
     const storedActivity = typeof effortState.getActivity === "function"
       ? effortState.getActivity(sessionID) : [];
-    const workerHistory = typeof effortState.getWorkerHistory === "function"
+    const rawWorkerHistory = typeof effortState.getWorkerHistory === "function"
       ? effortState.getWorkerHistory(sessionID) : [];
+    // Seats never read as production history, including those the activity store restores.
+    const productionHistory = rawWorkerHistory.filter((row) => row.roleId !== CREATIVE_LAB_SEAT_ID);
+    const seatHistory = rawWorkerHistory.filter((row) => row.roleId === CREATIVE_LAB_SEAT_ID);
     const workerDetails = storedDetails.length > 0
       ? storedDetails
       : activeWorkers.map((id) => ({
@@ -234,14 +238,14 @@ export function createServerHandlers(options: ServerHandlerOptions) {
     const projectSlug = isRecord(input) ? textOf(input.projectSlug) : "";
     const creativeLabDecision = readCreativeLabDecision(sessionWorkspace, projects, projectSlug || undefined);
     await hydrateCouncils(effortState, sessionID);
-    const liveIds = new Set(workerHistory.map((row) => row.id));
-    const storedSeats = getCouncilSeatRows(effortState, sessionID).filter((row) => !liveIds.has(row.id));
+    const historyIds = new Set(rawWorkerHistory.map((row) => row.id));
+    const storedSeats = getCouncilSeatRows(effortState, sessionID).filter((row) => !historyIds.has(row.id));
     const creativeLabMeetings = buildCreativeLabMeetings({
       root: sessionWorkspace, projects, projectSlug, effortState, sessionID,
-      workers: [...workerHistory, ...storedSeats],
+      workers: [...productionHistory, ...seatHistory, ...storedSeats],
     });
-    // Meetings refer to history rows by id, so the stored rows they use are returned too.
     const meetingSeatIds = new Set(creativeLabMeetings.flatMap((meeting) => meeting.seatIds));
+    const councilSeats = [...seatHistory, ...storedSeats.filter((row) => meetingSeatIds.has(row.id))].map(withoutExpiredWait);
     const usage = options.getSessionUsage?.(sessionID);
     const fallback = options.getFallbackStatus?.(sessionID);
     const continuity = await options.getContinuitySnapshot?.(sessionID, sessionWorkspace).catch(() => undefined);
@@ -263,8 +267,8 @@ export function createServerHandlers(options: ServerHandlerOptions) {
         requestedAt: preview.requestedAt,
       })),
       workerDetails: workerDetails.map(withoutExpiredWait),
-      workerHistory: [...workerHistory, ...storedSeats.filter((row) => meetingSeatIds.has(row.id))]
-        .map(withoutExpiredWait),
+      workerHistory: productionHistory.map(withoutExpiredWait),
+      ...(councilSeats.length > 0 ? { councilSeats } : {}),
       activity,
       brandSummary,
       toolHealth,

@@ -236,10 +236,12 @@ function renderSurfaceRow(host, state, surface, activeId, layout) {
   var urlAllowed = embedSurface.isAllowedToolUrl(url);
   var children = /** @type {any[]} */ ([
     ui.box({ key: "tool-dot-" + id, w: 7, h: 7, radius: 4, fill: look.dot }),
-    ui.text(title, {
-      key: "tool-title-" + id, size: 12, weight: "semibold",
-      color: look.text, grow: 1, shrink: true, minW: 0
-    }),
+    ui.box({ key: "tool-title-box-" + id, grow: 1, shrink: true, minW: 0, clip: true }, [
+      ui.text(title, {
+        key: "tool-title-" + id, size: 12, weight: "semibold",
+        color: look.text, truncate: true, help: title
+      })
+    ]),
     ui.badge({ key: "tool-status-" + id, text: statusLabel(host, status, noComposition), variant: look.badge })
   ]);
   if (urlAllowed) {

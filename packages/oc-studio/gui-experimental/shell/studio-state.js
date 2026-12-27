@@ -411,6 +411,7 @@ function applyServerState(state, data, now, translate, options) {
   state.activeWorkers = helpers.normalizeWorkers(data.activeWorkers);
   state.workerDetails = normalizeWorkerDetails(data.workerDetails);
   state.workerHistory = normalizeWorkerHistory(data.workerHistory);
+  state.councilSeats = normalizeWorkerHistory(data.councilSeats);
   state.activity = normalizeActivity(data.activity);
   state.brandSummary = normalizeBrandSummary(data.brandSummary);
   state.projects = normalizeProjects(data.projects);

@@ -177,7 +177,7 @@ function renderFilmstrip(host, sessionId, path, layout) {
       ]),
       ui.text((index + 1) + " / " + items.length, { key: "preview-film-counter", size: 11, mono: true, color: "text-weak" })
     ]),
-    media.rovingFrame(host, { key: "preview-film-focus", field: "filmCursor", ids: ids, start: path, focusGroup: true,
+    media.rovingFrame(host, { key: "preview-film-focus", field: "filmCursor", ids: ids, start: path,
       onOpen: function (id) { return open(host, sessionId, id); } }, grid),
     ui.row({ key: "preview-film-controls", gap: 4, wrap: true, align: "center", w: "full", minW: 0 }, [
       step("preview-film-prev", tr(host, "preview.filmstrip.prev", "‹ Prev"), index - 1),

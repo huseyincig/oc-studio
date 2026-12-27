@@ -237,6 +237,8 @@
   "projects.brandShared": "Brand & Shared",
   "projects.scope": "Project scope",
   "projects.scopeAll": "All projects",
+  "projects.expand": "Expand",
+  "projects.collapse": "Collapse",
   "role.artDirector": "Art Director",
   "role.brandGuardian": "Brand Guardian",
   "role.brandStrategist": "Brand Strategist",

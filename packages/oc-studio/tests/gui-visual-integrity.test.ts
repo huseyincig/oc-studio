@@ -54,7 +54,7 @@ describe("Studio visual integrity and media lifecycle", () => {
   it("clears the asset search and kind filter on session reset", () => {
     const { resetSessionFields } = loadGui("shell/studio-session-reset.js");
     let search = "hero";
-    const state: any = { assetKind: "video" };
+    const state: any = { sessionId: "s0", assetKind: "video" };
     resetSessionFields(state, { search: { SetText: (value: string) => { search = value; } } });
     expect(state.assetKind).toBe("all");
     expect(search).toBe("");

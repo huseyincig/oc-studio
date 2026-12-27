@@ -29,7 +29,7 @@ function createHost(ctx) {
   var changed = ctx.CreateSignal();
   var state = helpers.createInitialState();
   teamUi.resetTeamUiState(state);
-  var teamHot = teamUi.createHotTeamState(state);
+  var teamHot = teamUi.createHotTeamState(state, showRestoredPaths);
   /** @type {any} */
   var refresher = null;
   var editors = {
@@ -187,14 +187,25 @@ function createHost(ctx) {
     var sameSession = next === state.sessionId;
     var nextDirectory = directory ? String(directory) : (sameSession ? state.sessionDirectory : "");
     var nextServer = serverId ? String(serverId) : (sameSession ? state.sessionServer : "");
-    if (next !== state.sessionId || nextDirectory !== state.sessionDirectory || nextServer !== state.sessionServer) {
+    // A directory or server reported late completes the identity; only a changed one is a switch.
+    if (!sameSession || (state.sessionDirectory && nextDirectory !== state.sessionDirectory) ||
+        (state.sessionServer && nextServer !== state.sessionServer)) {
       if (refresher) refresher.reset();
       resetSessionState();
       state.sessionId = next;
-      state.sessionDirectory = nextDirectory;
-      state.sessionServer = nextServer;
     }
+    state.sessionDirectory = nextDirectory;
+    state.sessionServer = nextServer;
     teamHot.apply();
+  }
+
+  /** Bring the editors and video handle in line with hot-restored paths. */
+  function showRestoredPaths() {
+    if (state.previewPath) editors.path.SetText(state.previewPath);
+    if (state.compareA) editors.compareA.SetText(state.compareA);
+    if (state.compareB) editors.compareB.SetText(state.compareB);
+    ensureVideo(state.previewPath);
+    fire();
   }
 
   /** Clear the routed session and every per-session field (draft/home route). */
@@ -258,7 +269,7 @@ function createHost(ctx) {
     // Only a successful getState assigns new worker rows, so a vanished item is really gone.
     if (state.refreshedAt > 0 && !state.stale && state.workerDetails !== prunedRows) {
       prunedRows = state.workerDetails;
-      teamUi.pruneTeamUiState(state, teamData.mergeWorkers(state, host));
+      teamUi.pruneTeamUiState(state, teamData.mergeWorkers(state, host).concat(teamData.mergeCouncilSeats(state, host)));
     }
     fire();
   }
@@ -307,18 +318,17 @@ function createHost(ctx) {
   function setActiveProject(projectId, sessionId, directory) {
     var next = String(projectId || "all").trim() || "all";
     if (sessionId) ensureSession(sessionId, directory);
-    var projectChanged = next !== String(state.activeProject || "all");
+    var prev = String(state.activeProject || "all");
+    var projectChanged = next !== prev;
     state.activeProject = next;
     if (projectChanged) {
       state.assetsTruncated = false;
       teamUi.resetProjectTeamUiState(state);
       try { embedSurfaceModule.closeAllToolEmbeds(host); } catch (ignored) { /* no embeds */ }
     }
-    if (next !== "all") {
-      sessionReset.dropOutOfScopeSelections(state, editors, function (path) {
-        return helpers.pathInProjectScope(next, relativeStatePath(path));
-      }, setPreviewPath);
-    }
+    sessionReset.switchScopeSelections(state, editors, { prev: prev, next: next }, function (path) {
+      return helpers.pathInProjectScope(next, relativeStatePath(path));
+    }, setPreviewPath);
     var sid = String(sessionId || state.sessionId || "");
     fire();
     // The Creative Lab decision is per project; assets are reloaded below.

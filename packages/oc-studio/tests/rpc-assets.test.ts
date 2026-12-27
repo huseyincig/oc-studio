@@ -479,18 +479,20 @@ describe("state enrichment and worker activity", () => {
     }
   });
 
-  it("carries seat fields through getState details, history, and the RPC schema", async () => {
+  it("carries seat fields through getState details, councilSeats, and the RPC schema", async () => {
     const manager = new EffortStateManager();
     const seat = { roleId: "creative-lab-seat", label: "Seat B", seatLabel: "Seat B", seatRound: "critique", seatLens: "risk" };
     manager.upsertWorkerDetail("s1", { id: "w1", ...seat });
     const handlers = makeHandlers(makeTempDir("oc-studio-seat-"), { effortState: manager });
     expect((await handlers.getState({ sessionID: "s1" })).workerDetails?.[0]).toMatchObject(seat);
     manager.removeWorkerDetail("s1", "w1");
-    expect((await handlers.getState({ sessionID: "s1" })).workerHistory?.[0]).toMatchObject(seat);
+    const after = await handlers.getState({ sessionID: "s1" });
+    expect(after.workerHistory).toEqual([]);
+    expect(after.councilSeats?.[0]).toMatchObject(seat);
     const output = OcStudioRpc.methods.getState.output as unknown as {
       properties: Record<string, { items: { properties: Record<string, unknown> } }>;
     };
-    for (const key of ["workerDetails", "workerHistory"]) {
+    for (const key of ["workerDetails", "workerHistory", "councilSeats"]) {
       for (const field of ["seatLabel", "seatRound", "seatLens"]) {
         expect(output.properties[key]!.items.properties).toHaveProperty(field);
       }

@@ -185,6 +185,37 @@ describe("Overview status summary", () => {
     expect(byKey(idle, "team-donut-total").props.text).toBe("0");
   });
 
+  it("never counts Creative Lab seats as workers", () => {
+    const seatRow = (id: string, status: string) => worker(id, status, { roleId: "creative-lab-seat" });
+    const rows = [worker("a", "completed"), seatRow("s-live", "running"), seatRow("s-done", "completed")];
+    const data = makeEnv().load("modules/team-data.js");
+    expect({ ...data.summarizeWorkers(rows) }).toEqual(summary(0, 0, 0, 1));
+    const tree = makeEnv({ workerDetails: rows }).render();
+    expect(byKey(tree, "team-donut-total").props.text).toBe("1");
+  });
+
+  it("keeps a live seat listed and measured but out of the donut beside a production worker", () => {
+    const env = makeEnv({ workerDetails: [
+      worker("writer", "running", { model: "a/writer", inputTokens: 100 }),
+      worker("seat", "running", { roleId: "creative-lab-seat", model: "b/seat", inputTokens: 200 })
+    ] });
+    const tree = env.render();
+    expect(byKey(tree, "team-donut-total").props.text).toBe("1");
+    expect(byKey(tree, "team-donut-count-running").props.text).toBe("1");
+    expect(findAll(tree, (node) => /^team-active-run-\d+$/.test(String(node.props?.key))).map((node) => node.props.label)).toEqual(["writer", "seat"]);
+    expect(byKey(tree, "team-workers-count").props.text).toBe("2 active");
+    const rows = env.load("modules/team-model-telemetry.js").aggregate(env.host.state);
+    expect(rows.map((row: any) => [row.model, row.runs, row.running, row.input])).toEqual([["a/writer", 1, 1, 100], ["b/seat", 1, 1, 200]]);
+  });
+
+  it("shows no workers or model usage for restart-restored council seats", () => {
+    const councilSeats = Array.from({ length: 8 }, (_, i) =>
+      worker("seat-" + i, "completed", { roleId: "creative-lab-seat", model: "openai/gpt-5" }));
+    const tree = makeEnv({ workerHistory: [], councilSeats, refreshedAt: Date.parse("2026-12-26T10:05:00Z") }).render();
+    expect(byKey(tree, "team-donut-total").props.text).toBe("0");
+    expect(byKey(tree, "team-usage-card")).toBeUndefined();
+  });
+
   it("shows an honest empty donut without a legend or percentages", () => {
     const tree = makeEnv().render();
     expect(byKey(tree, "team-donut-total").props.text).toBe("0");

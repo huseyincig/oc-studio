@@ -5,6 +5,7 @@ var tasks = require("./studio-task.js");
 var textPreviewStore = require("./text-preview-store.js");
 var workspacePath = require("./workspace-path.js");
 var embedSurface = require("./embed-surface.js");
+var teamUi = require("./team-ui-state.js");
 var MAX_TEXT_PREVIEW_BYTES = 64 * 1024;
 var MAX_TEXT_PREVIEW_READ_BYTES = 256 * 1024;
 var TEXT_PREVIEW_CACHE_LIMIT = textPreviewStore.TEXT_PREVIEW_CACHE_LIMIT, storeTextPreview = textPreviewStore.storeTextPreview;
@@ -87,6 +88,7 @@ function createMediaActions(deps) {
           }
           state.embedId = id;
           state.embedUrl = target;
+          teamUi.rememberReturn(state, "preview");
           state.tab = "preview";
           setPreviewPath(target);
           fire();
@@ -178,6 +180,7 @@ function createMediaActions(deps) {
       return { ok: opened, normalizedPath: target };
     }
     if (state.sessionId !== sid) return { ok: false, normalizedPath: normalized };
+    teamUi.rememberReturn(state, mode === "compare" ? "compare" : "preview");
     if (mode === "compare") {
       if (state.audioPlaying || state.audioTimer) pauseAudio();
       if (state.videoId) { try { svc("Video").Pause(state.videoId); } catch (ignored) { /* released */ } }
@@ -447,6 +450,7 @@ function createMediaActions(deps) {
       releaseClipboardImage();
       state.clipboardImage = result;
       if (typeof setPreviewPath === "function") setPreviewPath("");
+      teamUi.rememberReturn(state, "preview");
       state.tab = "preview";
       fire();
       toastInfo(t("preview.clipboardDone"));

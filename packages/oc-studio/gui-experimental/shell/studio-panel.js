@@ -329,6 +329,7 @@ function buildStudioPanel(view, host, props, registry, layout, state) {
       if (String(state.tab || "team") !== nextTab && nextTab !== "preview") suspendAudioForTab(host, state);
       if (activeId === "preview" && nextTab !== "preview") pauseVideoForTab(host, state);
       state.tab = nextTab;
+      state.returnTo = null;
       if (typeof host.fire === "function") host.fire();
       var chosen = null;
       for (var i = 0; i < regTabs.length; i += 1) {

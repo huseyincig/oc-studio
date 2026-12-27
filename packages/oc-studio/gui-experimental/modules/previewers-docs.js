@@ -191,7 +191,7 @@ function brandKitHeader(host, state) {
   var colors = Array.isArray(summary.colors) ? summary.colors : [];
   /** @type {any[]} */
   var children = [ui.row({ key: "brand-head", gap: 8, align: "center", wrap: true }, [
-    ui.icon("sparkles", { key: "brand-icon", size: 18 }),
+    ui.icon("brain", { key: "brand-icon", size: 18 }),
     ui.text(tr(host, "preview.brandKitTitle", "Brand Kit"), { key: "brand-title", size: 15, weight: "semibold" }),
     name ? ui.text(name, { key: "brand-name", size: 12, weight: "medium" }) : null
   ])];

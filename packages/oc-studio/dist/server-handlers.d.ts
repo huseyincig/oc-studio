@@ -58,6 +58,7 @@ export declare function createServerHandlers(options: ServerHandlerOptions): {
             status: string;
         }[];
         workerHistory: import("./worker-activity.js").WorkerDetail[];
+        councilSeats?: import("./worker-activity.js").WorkerDetail[] | undefined;
         activity: import("./worker-activity.js").ActivityEntry[] | {
             id: string;
             kind: "preview";

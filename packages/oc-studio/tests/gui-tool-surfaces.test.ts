@@ -629,8 +629,8 @@ describe("host tool-surface actions and Live Editors tools bar", () => {
     const hfHead = byKey(tree, "tool-row-head-hyperframes");
     expect(hfHead.kind).toBe("row");
     const hfTitle = byKey(tree, "tool-title-hyperframes");
-    expect(hfTitle.props).toMatchObject({ grow: 1, shrink: true, minW: 0 });
-    expect(hfTitle.props.truncate).toBeUndefined();
+    expect(hfTitle.props).toMatchObject({ truncate: true, help: "HyperFrames Studio" });
+    expect(byKey(tree, "tool-title-box-hyperframes").props).toMatchObject({ grow: 1, shrink: true, minW: 0, clip: true });
     const hfActions = byKey(tree, "tool-row-actions-hyperframes");
     expect(hfActions.kind).toBe("row");
     expect(hfActions.props).toMatchObject({ wrap: true, gap: 6 });

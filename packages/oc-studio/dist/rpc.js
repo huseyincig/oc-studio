@@ -179,6 +179,7 @@ export const OcStudioRpc = Rpc.define({
                     recentPreviews: { type: "array", items: recentPreviewSchema },
                     workerDetails: { type: "array", items: workerDetailSchema },
                     workerHistory: { type: "array", items: workerDetailSchema },
+                    councilSeats: { type: "array", items: workerDetailSchema },
                     activity: { type: "array", items: activitySchema },
                     brandSummary: brandSummarySchema,
                     toolHealth: toolHealthSchema,

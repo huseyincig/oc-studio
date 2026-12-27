@@ -4,6 +4,7 @@
 // status buckets. No UI imports, so the shell can use it too.
 
 var teamSessions = require("./team-sessions.js");
+var teamSeat = require("./team-seat.js");
 var skillNames = require("../shell/skill-names.js");
 
 /**
@@ -190,6 +191,21 @@ function mergeWorkers(state, host, sessionId) {
   return out;
 }
 
+/**
+ * Live Creative Lab seats plus the restart-restored `councilSeats`, one row per id.
+ * Restored rows merge as history, so live rows win and Sessions reconcile them alike.
+ * @param {any} state
+ * @param {any} [host]
+ * @param {string} [sessionId]
+ * @returns {any[]}
+ */
+function mergeCouncilSeats(state, host, sessionId) {
+  var history = Array.isArray(state && state.workerHistory) ? state.workerHistory : [];
+  var restored = Array.isArray(state && state.councilSeats) ? state.councilSeats : [];
+  var combined = Object.assign({}, state, { workerHistory: history.concat(restored) });
+  return mergeWorkers(combined, host, sessionId).filter(teamSeat.isSeat);
+}
+
 /** @param {any} worker @returns {number} */
 function durationFor(worker) {
   if (!worker) return 0;
@@ -241,6 +257,7 @@ function summarizeWorkers(workers, rootState) {
   var out = { total: 0, attention: 0, waiting: 0, running: 0, completed: 0 };
   var listed = false;
   (Array.isArray(workers) ? workers : []).forEach(function (/** @type {any} */ worker) {
+    if (teamSeat.isSeat(worker)) return;
     out.total += 1;
     out[bucketOf(worker)] += 1;
     if (rootState && rootState.id && (worker.id === rootState.id || worker.childSessionId === rootState.id)) listed = true;
@@ -260,6 +277,7 @@ module.exports = {
   formatCharCount: formatCharCount,
   telemetryOf: telemetryOf,
   mergeWorkers: mergeWorkers,
+  mergeCouncilSeats: mergeCouncilSeats,
   durationFor: durationFor,
   bucketOf: bucketOf,
   summarizeWorkers: summarizeWorkers,

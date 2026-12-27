@@ -171,6 +171,26 @@ describe("Inspector", () => {
   });
 });
 
+describe("view switcher breakpoints", () => {
+  it("shows icons below 460px, text below 640px and both from 640px", () => {
+    const env = makeEnv();
+    const props = (width: number) => env.load("modules/team-cards.js").viewSwitcher(env.host, env.host.state, { width }).props;
+    expect(props(459)).toMatchObject({ w: "full", showLabels: false });
+    for (const width of [460, 639]) {
+      expect(props(width)).toMatchObject({ w: "full", showLabels: true });
+      expect(props(width).items.every((item: any) => !item.icon)).toBe(true);
+    }
+    expect(props(640).w).toBeUndefined();
+    expect(props(640).items.every((item: any) => item.icon)).toBe(true);
+    expect(props(640).items.find((item: any) => item.id === "lab").icon).toBe("flask");
+  });
+
+  it("translates the Motion Designer role", () => {
+    expect(locale("tr")["role.motionDesigner"]).toBe("Hareket Tasarımcısı");
+    expect(Object.keys(locale("tr")).sort()).toEqual(Object.keys(locale("en")).sort());
+  });
+});
+
 describe("view transitions", () => {
   it("clears the Inspector selection when +N more opens the queue", () => {
     const env = makeEnv({ teamSelection: { kind: "worker", id: "w0" } });
