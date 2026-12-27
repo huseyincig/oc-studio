@@ -1,6 +1,7 @@
 /** Groups council seats into meetings per delegating session, persisted best-effort in host storage. */
 import { randomUUID } from "node:crypto";
 import { bareModelKey } from "./creative-lab-models.js";
+import { normalizeSkillNames } from "./skill-names.js";
 const MAX_PROJECT_COUNCILS = 3;
 const MAX_COUNCILS = 12;
 const MAX_SEATS = 24;
@@ -87,6 +88,9 @@ function seatRow(value) {
     }
     if (typeof durationMs === "number")
         row.durationMs = durationMs;
+    const skills = normalizeSkillNames(value.loadedSkills);
+    if (skills.length > 0)
+        row.loadedSkills = skills;
     // Streaming counts change constantly; only the final one matters.
     if (typeof endedAt === "string") {
         if (typeof outputChars === "number")

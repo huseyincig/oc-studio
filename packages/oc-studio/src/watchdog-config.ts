@@ -17,6 +17,8 @@ export interface WatchdogConfig {
   maxIdenticalToolInputCalls: number;
   /** Reasoning without any output before a soft reminder; high so deep reasoning is left alone. */
   deadStreamMinReasoningChars: number;
+  /** How often the root session gets a running-worker note; 0 disables it. */
+  progressReportIntervalMs: number;
 }
 
 /** Validated Worker Watchdog defaults. */
@@ -33,6 +35,7 @@ export const DEFAULT_WATCHDOG_CONFIG: Readonly<WatchdogConfig> = Object.freeze({
   maxSteersPerTurn: 4,
   maxIdenticalToolInputCalls: 4,
   deadStreamMinReasoningChars: 60_000,
+  progressReportIntervalMs: 180_000,
 });
 
 interface WatchdogNumericLimit {
@@ -56,6 +59,7 @@ const WATCHDOG_NUMERIC_LIMITS: Record<
   maxSteersPerTurn: { min: 1, max: 20, integer: true },
   maxIdenticalToolInputCalls: { min: 2, max: 20, integer: true },
   deadStreamMinReasoningChars: { min: 10_000, max: 1_000_000, integer: true },
+  progressReportIntervalMs: { min: 0, max: 3_600_000, integer: true },
 };
 
 /** Merges one raw watchdog layer onto `base`, warning about invalid values. */

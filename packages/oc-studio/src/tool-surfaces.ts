@@ -3,17 +3,17 @@ import { homedir } from "node:os";
 import { dirname, resolve as resolveNativePath } from "node:path";
 import { commandMatches, scrubSecretEnv } from "./doctor/doctor-proc.js";
 import {
-  createCompositionLocator, HYPERFRAMES_NO_COMPOSITION_DETAIL, isDirWithin, isSessionDirInScope,
-  pickHyperframesSession, targetKeyMatch,
+  createCompositionLocator, HYPERFRAMES_NO_COMPOSITION_DETAIL, isDirWithin, pickHyperframesSession, targetKeyMatch,
 } from "./hyperframes-locator.js";
+import {
+  buildContextSummary, createHyperframesLifecycle, hyperframesSurface, isForeignPreview,
+} from "./tool-surfaces-hyperframes.js";
 import { canonicalizeWithExistingParents, isCanonicalPathInside, resolveWorkspacePath } from "./path-containment.js";
 import {
   binaryExtraDirs, clipChildAlive as isAlive, defaultExec, defaultFind, defaultSpawn,
   terminateChild, waitForClipUrl, withClipNoOpenEnv,
 } from "./tool-surfaces-clip.js";
 import {
-  HYPERFRAMES_CAPABILITIES,
-  HYPERFRAMES_TITLE,
   MAKEMYCLIP_CAPABILITIES,
   MAKEMYCLIP_TITLE,
   MAX_MANAGED_CLIP_PROCESSES,
@@ -53,9 +53,6 @@ function errorMessage(error: unknown): string {
   return raw.split(/\r?\n/)[0]?.slice(0, 240) || "Tool surface operation failed.";
 }
 
-function hyperframesSurface(status: ToolSurfaceInfo["status"], fields: Partial<ToolSurfaceInfo> = {}): ToolSurfaceInfo {
-  return { id: "hyperframes", title: HYPERFRAMES_TITLE, status, capabilities: [...HYPERFRAMES_CAPABILITIES], ...fields };
-}
 function makemyclipSurface(status: ToolSurfaceInfo["status"], fields: Partial<ToolSurfaceInfo> = {}): ToolSurfaceInfo {
   return { id: "makemyclip", title: MAKEMYCLIP_TITLE, status, capabilities: [...MAKEMYCLIP_CAPABILITIES], ...fields };
 }
@@ -68,6 +65,7 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
   const spawn = options.spawn ?? defaultSpawn;
   const exists = options.existsSync ?? fsExistsSync;
   const compositions = createCompositionLocator(exists);
+  const lifecycle = createHyperframesLifecycle(compositions);
   const find = options.findOnPath ?? defaultFind;
   const env = options.env ?? process.env;
   const platform = options.platform ?? process.platform;
@@ -207,17 +205,15 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
   };
   const unavailableHyperframes = (): ToolSurfaceInfo =>
     hyperframesSurface("unavailable", { detail: "HyperFrames CLI is not installed." });
-  /** Installed CLI with no running preview; a local fs check only, so it is safe on every read. */
-  const idleHyperframesSurface = (targetDir: string | undefined, fresh = false): ToolSurfaceInfo => {
-    const locate = fresh ? compositions.find : compositions.findCached;
-    const compDir = targetDir ? locate(targetDir) : undefined;
-    return compDir
-      ? hyperframesSurface("available", { projectDir: compDir, launchable: true })
-      : hyperframesSurface("stopped", {
-          ...(targetDir ? { projectDir: targetDir } : {}),
-          launchable: false,
-          detail: HYPERFRAMES_NO_COMPOSITION_DETAIL,
-        });
+  /** A probe found no preview in scope: keep a known running one until it is confirmed gone. */
+  const unlisted = (
+    workspace: string, known: ToolSurfaceInfo | undefined, targetDir: string | undefined,
+    answered: boolean, probe: number, sessionID = "",
+  ): ToolSurfaceInfo | undefined => {
+    if (known?.status !== "running" || isForeignPreview(known, targetDir)) return undefined;
+    if (lifecycle.survives(workspaceKey(workspace), known.projectDir ?? "", answered, probe)) return known;
+    notify({ sessionID, toolId: "hyperframes", status: "stopped" });
+    return undefined;
   };
   /** A configured `clipBinary`, else a PATH `clip` verified as MakeMyClip. */
   const detectClip = async (workspace: string): Promise<{ file: string; prefix: string[] } | undefined> => {
@@ -353,16 +349,24 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
     if (!hyperframes) {
       hyperframesInfo = unavailableHyperframes();
     } else {
+      const probeGen = toolGen.hyperframes ?? 0;
+      const probe = lifecycle.beginProbe();
       const run = await runExec(hyperframes, ["preview", "--list", "--json"], workspace, commandTimeoutMs);
       const items = resultOk(run) ? parsePreviewItems(run.stdout ?? "") : [];
       const chosen = pickHyperframesSession(items, targetDir);
-      hyperframesProbeAt.set(workspaceKey(workspace), Date.now());
-      hyperframesInfo = chosen?.url
-        ? hyperframesSurface("running", {
-            url: chosen.url,
-            ...(chosen.dir ? { projectDir: chosen.dir } : targetDir ? { projectDir: targetDir } : {}),
-          })
-        : idleHyperframesSurface(targetDir, true);
+      const wsKey = workspaceKey(workspace);
+      hyperframesProbeAt.set(wsKey, Date.now());
+      // A launch or stop during the probe outranks what the probe saw.
+      const current = (toolGen.hyperframes ?? 0) === probeGen;
+      if (chosen?.url) {
+        const projectDir = chosen.dir ?? targetDir;
+        if (current) lifecycle.running(wsKey, projectDir);
+        hyperframesInfo = hyperframesSurface("running", { url: chosen.url, ...(projectDir ? { projectDir } : {}) });
+      } else {
+        const known = (snapshots.get(wsKey) ?? []).find((entry) => entry.id === "hyperframes");
+        const kept = current ? unlisted(workspace, known, targetDir, resultOk(run), probe, call.sessionID) : undefined;
+        hyperframesInfo = kept ? cloneSurface(kept) : lifecycle.idle(wsKey, targetDir, true);
+      }
     }
     const clipEntry = liveClipFor(targetDir);
     let clipInfo: ToolSurfaceInfo;
@@ -393,6 +397,7 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
   const publishPreview = (workspace: string, url: string, projectDir: string, sessionID = ""): LaunchToolSurfaceOutput => {
     const surface = hyperframesSurface("running", { url, projectDir });
     hyperframesProbeAt.set(workspaceKey(workspace), Date.now());
+    lifecycle.running(workspaceKey(workspace), projectDir);
     mergeSnapshot(workspace, surface);
     notify({ sessionID, toolId: "hyperframes", status: "running", url });
     return { ok: true, surface };
@@ -502,6 +507,7 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
       const run = await runExec(detected, ["preview", "--stop", stopDir], workspace, commandTimeoutMs);
       if (!resultOk(run) && !bestEffort) return { ok: false, stopped: false, error: resultError(run) };
       managedHyperframes.delete(targetKey(stopDir));
+      lifecycle.stopped(workspaceKey(workspace), stopDir);
     }
     // Another project's running preview stays recorded.
     if (cachedInScope || cachedHf?.status !== "running" || !cachedDir) {
@@ -509,35 +515,6 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
     }
     notify({ sessionID: call.sessionID ?? "", toolId: "hyperframes", status: "stopped" });
     return { ok: true, stopped: true };
-  };
-
-  const summarizeValue = (value: unknown, limit = 120): string => {
-    if (value === null) return "null";
-    if (typeof value === "string") return value.trim().slice(0, limit);
-    if (typeof value === "number" || typeof value === "boolean") return String(value);
-    if (Array.isArray(value)) {
-      if (value.length === 0) return "empty";
-      const first = value[0];
-      const label = isRecord(first) && typeof first.label === "string"
-        ? first.label
-        : isRecord(first) && typeof first.name === "string" ? first.name : undefined;
-      return label ? `${value.length} item(s), first: ${label}` : `${value.length} item(s)`;
-    }
-    if (!isRecord(value)) return String(value);
-    const keys = ["label", "name", "title", "text", "selector", "id", "project", "composition", "file", "path", "width", "height", "fps", "duration"];
-    const parts = keys
-      .filter((key) => ["string", "number", "boolean"].includes(typeof value[key]))
-      .slice(0, 4)
-      .map((key) => `${key}=${String(value[key]).slice(0, 40)}`);
-    if (parts.length > 0) return parts.join(", ");
-    const keysList = Object.keys(value);
-    return keysList.length > 0 ? `keys: ${keysList.slice(0, 6).join(", ")}` : "object";
-  };
-  const buildSummary = (selection: unknown, context: unknown): string => {
-    const parts: string[] = [];
-    if (selection !== undefined) parts.push(`Selection: ${summarizeValue(selection)}`);
-    if (context !== undefined) parts.push(`Context: ${summarizeValue(context)}`);
-    return parts.join(" | ").slice(0, 280) || "No HyperFrames selection or context available.";
   };
 
   const readContext = async (first?: unknown, second?: unknown, third?: unknown): Promise<ReadToolContextOutput> => {
@@ -572,7 +549,7 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
       ok: true,
       ...(selection !== undefined ? { selection } : {}),
       ...(context !== undefined ? { context } : {}),
-      summary: buildSummary(selection, context),
+      summary: buildContextSummary(selection, context),
     };
   };
 
@@ -584,21 +561,19 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
     const cached = new Map((snapshots.get(wsKey) ?? []).map((surface) => [surface.id, cloneSurface(surface)]));
     const project = targetDir ? { projectDir: targetDir } : {};
     const probeExpired = Date.now() - (hyperframesProbeAt.get(wsKey) ?? 0) >= HYPERFRAMES_PROBE_TTL_MS;
-    // The snapshot is per workspace, so its running preview may belong to a sibling project.
-    const isForeign = (surface: ToolSurfaceInfo): boolean => Boolean(
-      surface.status === "running" && surface.projectDir && targetDir &&
-      !isSessionDirInScope(surface.projectDir, targetDir));
+    const isForeign = (surface: ToolSurfaceInfo): boolean => isForeignPreview(surface, targetDir);
     // Idle snapshots are re-derived so composition changes show without waiting for the probe TTL.
     const refreshIdle = (surface: ToolSurfaceInfo): ToolSurfaceInfo =>
       surface.status === "unavailable" || (surface.status === "running" && !isForeign(surface))
         ? surface
-        : idleHyperframesSurface(targetDir);
+        : lifecycle.idle(wsKey, targetDir);
     const resolveHyperframes = async (): Promise<ToolSurfaceInfo> => {
       const existing = cached.get("hyperframes");
       if (existing && !probeExpired) return refreshIdle(existing);
       const present = await detectHyperframes(workspace);
       if (!present) return existing?.status === "running" && !isForeign(existing) ? existing : unavailableHyperframes();
       const probeGen = toolGen.hyperframes ?? 0;
+      const probe = lifecycle.beginProbe();
       const run = await runExec(present, ["preview", "--list", "--json"], workspace, Math.min(commandTimeoutMs, 4_000));
       hyperframesProbeAt.set(wsKey, Date.now());
       if ((toolGen.hyperframes ?? 0) !== probeGen) {
@@ -608,18 +583,15 @@ export function createToolSurfaceManager(options: ToolSurfaceManagerOptions = {}
       const chosen = resultOk(run) ? pickHyperframesSession(parsePreviewItems(run.stdout ?? ""), targetDir) : undefined;
       if (chosen?.url) {
         const running = hyperframesSurface("running", { url: chosen.url, projectDir: chosen.dir ?? targetDir });
+        lifecycle.running(wsKey, running.projectDir);
         mergeSnapshot(workspace, running);
         return running;
       }
       // A sibling project's running preview stays recorded.
-      if (existing && isForeign(existing)) return idleHyperframesSurface(targetDir);
-      if (existing?.status === "running") {
-        if (!resultOk(run)) return existing;
-        const idle = idleHyperframesSurface(targetDir);
-        mergeSnapshot(workspace, idle);
-        return idle;
-      }
-      const surface = idleHyperframesSurface(targetDir);
+      if (existing && isForeign(existing)) return lifecycle.idle(wsKey, targetDir);
+      const kept = unlisted(workspace, existing, targetDir, resultOk(run), probe, call.sessionID);
+      if (kept) return kept;
+      const surface = lifecycle.idle(wsKey, targetDir);
       if ((toolGen.hyperframes ?? 0) === probeGen) mergeSnapshot(workspace, surface);
       return surface;
     };

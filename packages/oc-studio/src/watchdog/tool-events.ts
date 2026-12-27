@@ -1,5 +1,6 @@
 /** Layer 4: tool call bookkeeping and tool-loop escalation. */
 import { createHash } from "node:crypto";
+import { appendSkillName, sanitizeSkillName } from "../skill-names.js";
 import { recordToolCall, updateToolCallOutcome } from "../worker-watchdog-detectors.js";
 import type { ToolCallEntry, ToolCallLoopResult } from "../worker-watchdog-detectors.js";
 import { detectAlternatingCycle } from "./alternation.js";
@@ -226,7 +227,12 @@ export function handleToolCalled(
   if (state.pendingTools.size >= MAX_PENDING_TOOLS && !state.pendingTools.has(callId)) {
     evictOldestPendingTool(state);
   }
+  const skill =
+    tool?.toLowerCase() === "skill" && isRecord(data.input)
+      ? sanitizeSkillName(data.input.id ?? data.input.name)
+      : undefined;
   state.pendingTools.set(callId, {
+    ...(skill ? { skill } : {}),
     ...(recorded ? { entry: recorded } : {}),
     ...(tool ? { tool } : {}),
     inputHash,
@@ -320,6 +326,7 @@ export function handleToolSuccess(
     state.activeToolIds.delete(callId);
   }
   const tool = taken?.pending.tool ?? preferredTool;
+  const addedSkill = appendSkillName(state.loadedSkills, taken?.pending.skill);
   addProducedFiles(state, [
     ...(taken?.pending.files ?? []),
     ...[data.metadata, data.structured, data.result].flatMap((part) => producedPathsOf(tool, part)),
@@ -347,7 +354,7 @@ export function handleToolSuccess(
       clearWarning(rt, state, now);
     }
   }
-  maybePublishDetail(rt, state, now);
+  maybePublishDetail(rt, state, now, !!addedSkill);
 }
 
 export function handleToolFailed(

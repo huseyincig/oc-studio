@@ -1,4 +1,5 @@
 /** Layer 5: applies one in-turn event to a supervised child. */
+import { appendSkillName } from "../skill-names.js";
 import { formatModelRef } from "../variants.js";
 import { appendBoundedTail } from "../worker-watchdog-detectors.js";
 import {
@@ -153,6 +154,13 @@ export function dispatchChildEvent(
         !!served && (served.model !== state.served?.model || served.variant !== state.served?.variant);
       if (served) state.served = served;
       maybePublishDetail(rt, state, now, changed);
+      return;
+    }
+    case "session.skill.activated": {
+      // The id comes first because the `skill` tool reports ids too.
+      const added = appendSkillName(state.loadedSkills, data.id ?? data.name);
+      touch(state, now, true);
+      maybePublishDetail(rt, state, now, !!added);
       return;
     }
     case "session.tool.input.delta": {

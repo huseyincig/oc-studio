@@ -5,6 +5,7 @@
 
 var ui = require("@opencode/ui");
 var teamCards = require("./team-cards.js");
+var teamData = require("./team-data.js");
 
 var tr = teamCards.tr;
 var clippedText = teamCards.clippedText;
@@ -30,46 +31,56 @@ function mean(values) {
   return values.length ? values.reduce(function (sum, value) { return sum + value; }, 0) / values.length : null;
 }
 
-/** @param {any} state @returns {any[]} one entry per model + variant; empty until something is measured */
-function aggregate(state) {
+/**
+ * One entry per model + variant, with runs matching the Worker status donut; empty until something is measured.
+ * @param {any} state
+ * @param {{ id: string, busy: boolean, used: boolean }} [rootState]
+ * @param {any[]} [workers] merged rows, the donut's input
+ * @returns {any[]}
+ */
+function aggregate(state, rootState, workers) {
+  var root = rootState || teamData.rootStateOf({ state: state });
+  var listed = false;
   /** @type {Record<string, any>} */
   var groups = Object.create(null);
   /** @type {any[]} */
   var out = [];
   /** @type {Record<string, boolean>} */
-  var workers = Object.create(null);
-  /** @type {Record<string, boolean>} */
   var sessions = Object.create(null);
   /** @param {string} id @param {string} model @param {string} variant @param {boolean} session @returns {any} */
   function group(id, model, variant, session) {
     if (!groups[id]) {
-      groups[id] = { id: id, model: model, variant: variant, session: session, runs: 0, running: 0, failed: 0, input: null, output: null, ttfts: [], speeds: [] };
+      groups[id] = { id: id, model: model, variant: variant, session: session, runs: 0, running: 0, failed: 0, input: null, output: null, cacheRead: null, ttfts: [], speeds: [] };
       out.push(groups[id]);
     }
     return groups[id];
   }
-  [].concat(state.workerDetails || [], state.workerHistory || []).forEach(function (/** @type {any} */ worker) {
-    if (!worker || !worker.model || workers[worker.id] || String(worker.status).toLowerCase() === "superseded") return;
-    workers[worker.id] = true;
-    var row = group(worker.model + "|" + (worker.variant || ""), worker.model, worker.variant || "", false);
+  (workers || teamData.mergeWorkers(state)).forEach(function (/** @type {any} */ worker) {
+    var figures = worker.raw || worker;
+    if (root.id && (worker.id === root.id || worker.childSessionId === root.id)) listed = true;
+    var row = group((worker.model || "unknown") + "|" + (worker.variant || ""), worker.model || "", worker.variant || "", false);
     row.runs += 1;
     if (/fail|error|interrupt/i.test(worker.status)) row.failed += 1;
     else if (!worker.endedAt && /running|active|working/i.test(worker.status)) row.running += 1;
-    if (measured(worker.ttftMs) !== null) row.ttfts.push(worker.ttftMs);
-    if (measured(worker.tps) !== null) row.speeds.push(worker.tps);
+    if (measured(figures.ttftMs) !== null) row.ttfts.push(figures.ttftMs);
+    if (measured(figures.tps) !== null) row.speeds.push(figures.tps);
     // A reused child session reports cumulative tokens, so it counts once.
-    var child = worker.childSessionID || worker.id;
+    var child = worker.childSessionId || worker.id;
     if (sessions[child]) return;
     sessions[child] = true;
-    add(row, "input", measured(worker.inputTokens));
-    add(row, "output", measured(worker.outputTokens));
+    add(row, "input", measured(figures.inputTokens));
+    add(row, "output", measured(figures.outputTokens));
+    add(row, "cacheRead", measured(figures.cacheReadTokens));
   });
-  var usage = state.usage;
-  if (usage && usage.lastModel) {
+  var usage = state.usage || {};
+  if (root.used || usage.lastModel) {
     // Session totals can span model switches, so they are never merged into a worker row.
-    var own = group("session|" + usage.lastModel, usage.lastModel, "", true);
+    var own = group("session|" + (usage.lastModel || ""), usage.lastModel || "", "", true);
+    own.runs = root.used && !listed ? 1 : 0;
+    if (own.runs && root.busy) own.running = 1;
     add(own, "input", measured(usage.inputTokens));
     add(own, "output", measured(usage.outputTokens));
+    add(own, "cacheRead", measured(usage.cacheReadTokens));
     var ttft = measured(usage.avgTtftMs) || measured(usage.lastTtftMs);
     var tps = measured(usage.avgTps) || measured(usage.lastTps);
     if (ttft !== null) own.ttfts.push(ttft);
@@ -80,14 +91,15 @@ function aggregate(state) {
     row.tps = mean(row.speeds);
   });
   var anything = out.some(function (row) {
-    return !row.session && (row.input !== null || row.output !== null || row.ttft !== null || row.tps !== null);
+    return !row.session && (row.input !== null || row.output !== null || row.cacheRead !== null || row.ttft !== null || row.tps !== null);
   });
   return anything ? out : [];
 }
 
 /** @param {any} host @param {any} row @returns {string} */
 function nameOf(host, row) {
-  var name = row.variant ? row.model + " · " + row.variant : row.model;
+  var model = row.model || tr(host, "team.telemetry.unknownModel", "Unknown model");
+  var name = row.variant ? model + " · " + row.variant : model;
   return row.session ? name + " · " + tr(host, "team.overview.thisSession", "This session") : name;
 }
 
@@ -100,12 +112,12 @@ function cells(host, row) {
   return {
     id: row.id,
     model: nameOf(host, row),
-    runs: row.session ? DASH : String(row.runs),
+    runs: String(row.runs),
     input: teamCards.formatCharCount(row.input) || DASH,
     output: teamCards.formatCharCount(row.output) || DASH,
     ttft: teamCards.formatLatency(host, row.ttft) || DASH,
     tps: teamCards.formatTps(host, row.tps) || DASH,
-    status: status || (row.session ? DASH : tr(host, "team.models.settled", "Finished"))
+    status: status || tr(host, "team.models.settled", "Finished")
   };
 }
 
@@ -130,8 +142,15 @@ function highlights(host, rows) {
   return out;
 }
 
+/** Pressing the selected model again returns the totals to all models. @param {any} host @param {string} id */
+function toggle(host, id) {
+  host.state.selectedTelemetryModel = host.state.selectedTelemetryModel === id ? "" : id;
+  teamCards.safeFire(host);
+}
+
 /** @param {any} host @param {any} row @param {string} key @returns {any} */
 function modelCard(host, row, key) {
+  var selected = host.state.selectedTelemetryModel === row.id;
   var shown = cells(host, row);
   var lines = [
     tr(host, "team.models.runs", "Runs") + " " + shown.runs + " · " + tr(host, "team.telemetry.input", "Input") + " " + shown.input +
@@ -143,7 +162,11 @@ function modelCard(host, row, key) {
     clippedText(key + "-name", shown.model, { size: 12, weight: "semibold", color: "text-strong", help: shown.model }, STACKED)
   ].concat(lines.map(function (text, index) {
     return clippedText(key + "-line-" + index, text, { size: 11, mono: true, color: "text-weak", help: text }, STACKED);
-  })), { gap: 2 });
+  })), {
+    gap: 2, fill: selected ? "surface-selected" : "surface-2", border: selected ? "border-strong" : "border-weak",
+    role: "button", focusable: true, cursor: "pointer", label: shown.model,
+    onPress: function () { toggle(host, row.id); }
+  });
 }
 
 /** @param {any} host @param {any[]} rows @param {number} width @returns {any} */
@@ -166,7 +189,12 @@ function table(host, rows, width) {
       number("tps", tr(host, "team.telemetry.tps", "TPS"), 64),
       { key: "status", title: tr(host, "team.models.status", "Status"), minW: 72 }
     ],
-    rows: rows.map(function (row) { return cells(host, row); })
+    rows: rows.map(function (row) { return cells(host, row); }),
+    selectedKey: host.state.selectedTelemetryModel || "",
+    onRowPress: function (/** @type {any} */ event) {
+      var id = event && (event.key || (event.row && event.row.id));
+      if (id) toggle(host, String(id));
+    }
   });
 }
 
@@ -250,4 +278,4 @@ function section(host, rows, width) {
   });
 }
 
-module.exports = { aggregate: aggregate, section: section };
+module.exports = { aggregate: aggregate, section: section, nameOf: nameOf, mean: mean, toggle: toggle };

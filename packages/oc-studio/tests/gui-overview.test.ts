@@ -156,6 +156,35 @@ describe("Overview status summary", () => {
     expect(byKey(tree, "team-donut-center").props).toMatchObject({ pin: { left: 0, top: 0 }, w: 120, h: 120 });
   });
 
+  it("counts a used root session as running while busy and completed once idle", () => {
+    const usage = { stepCount: 2, inputTokens: 10, outputTokens: 5 };
+    const count = (tree: any, id: string) => byKey(tree, "team-donut-count-" + id)?.props.text;
+    const workerDetails = [worker("a", "completed"), worker("b", "completed")];
+
+    const idle = makeEnv({ workerDetails, usage }).render();
+    expect(byKey(idle, "team-donut-total").props.text).toBe("3");
+    expect([count(idle, "running"), count(idle, "completed")]).toEqual(["0", "3"]);
+
+    const busy = makeEnv({ workerDetails, usage, rootBusy: true }).render();
+    expect([count(busy, "running"), count(busy, "completed")]).toEqual(["1", "2"]);
+
+    const env = makeEnv({ workerDetails });
+    env.host.svc = (name: string) => name === "Sessions" ? { Get: (id: string) => ({ id, busy: true }), Open: () => [] } : null;
+    const live = env.render();
+    expect(byKey(live, "team-donut-total").props.text).toBe("3");
+    expect(count(live, "running")).toBe("1");
+  });
+
+  it("does not count an unused or already listed root session", () => {
+    const data = makeEnv().load("modules/team-data.js");
+    const rows = [worker("s1", "running")];
+    expect(data.summarizeWorkers(rows).total).toBe(1);
+    expect(data.summarizeWorkers(rows, { id: "s1", busy: true, used: true }).total).toBe(1);
+    expect(data.summarizeWorkers(rows, { id: "root", busy: false, used: false }).total).toBe(1);
+    const idle = makeEnv({ usage: { stepCount: 0, inputTokens: 0, outputTokens: 0 } }).render();
+    expect(byKey(idle, "team-donut-total").props.text).toBe("0");
+  });
+
   it("shows an honest empty donut without a legend or percentages", () => {
     const tree = makeEnv().render();
     expect(byKey(tree, "team-donut-total").props.text).toBe("0");

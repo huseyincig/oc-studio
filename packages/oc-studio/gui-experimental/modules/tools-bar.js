@@ -101,6 +101,10 @@ function collapsedPill(host, state, surface, showStatus) {
   var look = LOOKS[lookName];
   var noComposition = notLaunchable && lookName === "stopped";
   var dim = lookName === "stopped" || lookName === "unavailable";
+  // A stopped server that can be launched again stays one press from starting.
+  var restartable = status === "stopped" && !notLaunchable && (state.toolSurfaces || []).some(function (/** @type {any} */ row) {
+    return Boolean(row && row.id === surface.id && row.launchable === true);
+  });
   var title = shortTitle(surface);
   var label = title + " · " + statusLabel(host, status, noComposition);
   var content = /** @type {any[]} */ ([
@@ -123,7 +127,7 @@ function collapsedPill(host, state, surface, showStatus) {
       state.toolsBarOpen = true;
       if (typeof host.fire === "function") host.fire();
       // A dim, non-launchable or busy tool only expands the bar; launching it would just fail or double up.
-      if (dim || notLaunchable || (state.toolSurfaceBusy && state.toolSurfaceBusy[id])) return;
+      if ((dim && !restartable) || notLaunchable || (state.toolSurfaceBusy && state.toolSurfaceBusy[id])) return;
       try {
         var result = await openEmbedded(host, surface);
         if (result && result.ok === false && !result.fallback) {

@@ -1,1 +1,1 @@
-{"version":3,"file":"tick.d.ts","sources":["../../src/watchdog/tick.ts"],"names":[],"mappings":"AAUA,OAAO,KAAK,EAAE,eAAe,EAAiB,MAAM,YAAY,CAAC;AAoBjE,wBAAgB,gBAAgB,CAAC,EAAE,EAAE,eAAe,EAAE,OAAO,EAAE,MAAM,GAAG,IAAI,CA0E3E"}
+{"version":3,"file":"tick.d.ts","sources":["../../src/watchdog/tick.ts"],"names":[],"mappings":"AAWA,OAAO,KAAK,EAAE,eAAe,EAAiB,MAAM,YAAY,CAAC;AAoBjE,wBAAgB,gBAAgB,CAAC,EAAE,EAAE,eAAe,EAAE,OAAO,EAAE,MAAM,GAAG,IAAI,CA4E3E"}

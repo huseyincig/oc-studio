@@ -25,6 +25,7 @@ export const SESSION_LIFECYCLE_EVENT_TYPES = [
     "session.tool.progress",
     "session.tool.success",
     "session.tool.failed",
+    "session.skill.activated",
     "session.shell.started",
     "session.shell.ended",
     "session.compaction.started",

@@ -1,6 +1,7 @@
 /** RPC schemas of worker details, session usage, model fallback and campaign continuity. */
 import type { CampaignDetailLists } from "./campaign-continuity-entry.js";
 import type { DirectorFailure, FallbackState } from "./campaign-continuity.js";
+import { MAX_LOADED_SKILLS, MAX_SKILL_NAME_CHARS } from "./skill-names.js";
 import type { SessionUsage } from "./worker-watchdog.js";
 
 export type SessionUsageSnapshot = SessionUsage;
@@ -175,6 +176,7 @@ export const workerDetailSchema = {
     outputChars: count,
     toolCount: count,
     lastTool: text,
+    loadedSkills: { type: "array", maxItems: MAX_LOADED_SKILLS, items: { type: "string", maxLength: MAX_SKILL_NAME_CHARS } },
     lastEventAt: text,
     failureClass: text,
     seatLabel: text,

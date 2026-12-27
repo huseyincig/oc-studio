@@ -4,7 +4,19 @@
 // disappeared. Live embed handles are released through the optional callback.
 
 /**
- * Drop tool embeds whose surface disappeared or changed URL.
+ * The one rule for closing an open embed. An empty next URL on a live surface is a
+ * transient refresh result, not a change.
+ * @param {{ url: string, status: string } | undefined} next undefined when the surface is gone
+ * @param {string} currentUrl URL the embed was opened with
+ * @returns {boolean}
+ */
+function shouldCloseToolEmbed(next, currentUrl) {
+  if (!next || next.status === "stopped" || next.status === "unavailable") return true;
+  return Boolean(next.url && currentUrl && next.url !== currentUrl);
+}
+
+/**
+ * Drop tool embeds whose surface disappeared, stopped or changed URL.
  * @param {any} state
  * @param {any} previousSurfaces
  * @param {any} nextSurfaces
@@ -15,27 +27,23 @@ function reconcileStaleToolEmbeds(state, previousSurfaces, nextSurfaces, options
   var store = state.toolEmbeds && typeof state.toolEmbeds === "object" ? state.toolEmbeds : {};
   var ids = Object.keys(store);
   if (!ids.length) return [];
-  /** @param {any} list @returns {Record<string, string>} */
-  function urlMap(list) {
-    /** @type {Record<string, string>} */
+  /** @param {any} list @returns {Record<string, { url: string, status: string }>} */
+  function surfaceMap(list) {
+    /** @type {Record<string, { url: string, status: string }>} */
     var map = {};
     (Array.isArray(list) ? list : []).forEach(function (/** @type {any} */ surface) {
       if (!surface || typeof surface !== "object" || !surface.id) return;
-      map[String(surface.id)] = String(surface.url || surface.embedUrl || "").trim();
+      map[String(surface.id)] = { url: String(surface.url || surface.embedUrl || "").trim(), status: String(surface.status || "") };
     });
     return map;
   }
-  var prev = urlMap(previousSurfaces), next = urlMap(nextSurfaces);
+  var prev = surfaceMap(previousSurfaces), next = surfaceMap(nextSurfaces);
   var meta = state.toolEmbedMeta && typeof state.toolEmbedMeta === "object" ? state.toolEmbedMeta : (state.toolEmbedMeta = {});
   /** @type {any[]} */
   var stale = [];
   ids.forEach(function (/** @type {string} */ id) {
-    var hasNext = Object.prototype.hasOwnProperty.call(next, id);
-    var nextUrl = hasNext ? next[id] : "";
-    var hasPrev = Object.prototype.hasOwnProperty.call(prev, id);
-    var recorded = meta[id] && meta[id].url ? String(meta[id].url) : (hasPrev ? prev[id] : "");
-    var changed = !hasNext || !nextUrl || (recorded ? nextUrl !== recorded : (hasPrev && nextUrl !== prev[id]));
-    if (!changed) return;
+    var recorded = meta[id] && meta[id].url ? String(meta[id].url) : (Object.prototype.hasOwnProperty.call(prev, id) ? prev[id].url : "");
+    if (!shouldCloseToolEmbed(Object.prototype.hasOwnProperty.call(next, id) ? next[id] : undefined, recorded)) return;
     var embedId = store[id];
     delete store[id];
     delete meta[id];
@@ -73,4 +81,4 @@ function retainRegistrySurfaces(previousSurfaces, serverSurfaces, definitions) {
   return { rows: rows, desired: rows.concat(urlOnly) };
 }
 
-module.exports = { reconcileStaleToolEmbeds: reconcileStaleToolEmbeds, retainRegistrySurfaces: retainRegistrySurfaces };
+module.exports = { shouldCloseToolEmbed: shouldCloseToolEmbed, reconcileStaleToolEmbeds: reconcileStaleToolEmbeds, retainRegistrySurfaces: retainRegistrySurfaces };

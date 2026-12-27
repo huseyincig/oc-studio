@@ -12,6 +12,7 @@ export const DEFAULT_WATCHDOG_CONFIG = Object.freeze({
     maxSteersPerTurn: 4,
     maxIdenticalToolInputCalls: 4,
     deadStreamMinReasoningChars: 60_000,
+    progressReportIntervalMs: 180_000,
 });
 const WATCHDOG_NUMERIC_LIMITS = {
     checkIntervalMs: { min: 1_000, max: 120_000, integer: true },
@@ -25,6 +26,7 @@ const WATCHDOG_NUMERIC_LIMITS = {
     maxSteersPerTurn: { min: 1, max: 20, integer: true },
     maxIdenticalToolInputCalls: { min: 2, max: 20, integer: true },
     deadStreamMinReasoningChars: { min: 10_000, max: 1_000_000, integer: true },
+    progressReportIntervalMs: { min: 0, max: 3_600_000, integer: true },
 };
 /** Merges one raw watchdog layer onto `base`, warning about invalid values. */
 export function normalizeWatchdogConfig(raw, base, warnings, label = "global.watchdog") {

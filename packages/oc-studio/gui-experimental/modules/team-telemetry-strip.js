@@ -49,9 +49,41 @@ function tokens(value) {
   return teamCards.formatCharCount(value) || "0";
 }
 
-/** @param {any} host @param {any} usage @param {number} width @returns {any[]} */
-function sessionMetrics(host, usage, width) {
-  var values = [usage.inputTokens, usage.outputTokens, usage.cacheReadTokens].map(tokens);
+/** @param {any[]} rows @param {string} name @returns {number | null} */
+function total(rows, name) {
+  var known = rows.filter(function (row) { return row[name] !== null; });
+  return known.length ? known.reduce(function (sum, row) { return sum + row[name]; }, 0) : null;
+}
+
+/** @param {any[]} rows @param {string} name @returns {number | null} */
+function average(rows, name) {
+  return models.mean(rows.map(function (row) { return row[name]; }).filter(function (value) { return value !== null; }));
+}
+
+/**
+ * The figures behind the five boxes: the picked model, all models, or the session totals without model rows.
+ * @param {any} usage @param {any[]} rows @param {any} picked @returns {any}
+ */
+function figures(usage, rows, picked) {
+  if (picked) return { input: picked.input, output: picked.output, cache: picked.cacheRead, ttft: picked.ttft, tps: picked.tps };
+  if (!rows.length) {
+    return {
+      input: usage.inputTokens, output: usage.outputTokens, cache: usage.cacheReadTokens,
+      ttft: usage.lastTtftMs || usage.avgTtftMs, tps: usage.lastTps || usage.avgTps, avgTtft: usage.avgTtftMs, avgTps: usage.avgTps
+    };
+  }
+  var cache = total(rows, "cacheRead"), ttft = average(rows, "ttft"), tps = average(rows, "tps");
+  return {
+    input: total(rows, "input"), output: total(rows, "output"), cache: cache === null ? usage.cacheReadTokens : cache,
+    ttft: ttft, tps: tps, avgTtft: ttft, avgTps: tps
+  };
+}
+
+/** @param {any} host @param {any} usage @param {any[]} rows @param {number} width @returns {any[]} */
+function sessionMetrics(host, usage, rows, width) {
+  var picked = rows.filter(function (row) { return row.id === host.state.selectedTelemetryModel; })[0] || null;
+  var shown = figures(usage, rows, picked);
+  var values = [shown.input, shown.output, shown.cache].map(tokens);
   var cols = width < 340 || values.some(function (value) { return value.length > 7; }) ? 2 : 3;
   var out = [ui.box({ key: "team-usage-tokens", cols: cols, gap: 6, w: "full", minW: 0, clip: true }, [
     metric("input", tr(host, "team.telemetry.input", "Input"), values[0]),
@@ -59,30 +91,46 @@ function sessionMetrics(host, usage, width) {
     metric("cache", tr(host, "team.telemetry.cache", "Cache read"), values[2])
   ])];
   var speed = [
-    { id: "ttft", label: tr(host, "team.telemetry.ttft", "TTFT"), format: teamCards.formatLatency, last: usage.lastTtftMs, avg: usage.avgTtftMs },
-    { id: "tps", label: tr(host, "team.telemetry.tps", "TPS"), format: teamCards.formatTps, last: usage.lastTps, avg: usage.avgTps }
+    { id: "ttft", label: tr(host, "team.telemetry.ttft", "TTFT"), format: teamCards.formatLatency, value: shown.ttft, avg: shown.avgTtft },
+    { id: "tps", label: tr(host, "team.telemetry.tps", "TPS"), format: teamCards.formatTps, value: shown.tps, avg: shown.avgTps }
   ].reduce(function (/** @type {any[]} */ list, item) {
-    var value = item.format(host, item.last) || item.format(host, item.avg);
-    var average = item.format(host, item.avg);
-    if (value) list.push(metric(item.id, item.label, value, average ? value + " · " + tr(host, "team.telemetry.average", "average {{value}}", { value: average }) : value));
+    var value = item.format(host, item.value) || (picked ? "—" : "");
+    var mean = item.format(host, item.avg);
+    var note = mean ? tr(host, "team.telemetry.average", "average {{value}}", { value: mean }) : "";
+    if (value) list.push(metric(item.id, item.label, value, !note ? value : mean === value ? note : value + " · " + note));
     return list;
   }, []);
   if (speed.length) out.push(ui.box({ key: "team-usage-speed", cols: speed.length, gap: 6, w: "full", minW: 0, clip: true }, speed));
-  if (usage.lastModel) out.push(line("team-usage-model", usage.lastModel, { mono: true }));
+  if (picked) out.push(pickedLine(host, picked));
+  else if (rows.length) out.push(line("team-usage-model", tr(host, "team.telemetry.allModels", "All models ({{count}})", { count: rows.length })));
+  else if (usage.lastModel) out.push(line("team-usage-model", usage.lastModel, { mono: true }));
   return out;
 }
 
-/** @param {any} host @param {any} [layout] @returns {any} */
-function usageCard(host, layout) {
+/** @param {any} host @param {any} picked model row @returns {any} its name with the control that clears the pick */
+function pickedLine(host, picked) {
+  var name = models.nameOf(host, picked);
+  var clear = tr(host, "team.telemetry.clearModel", "Show all models");
+  return ui.row({ key: "team-usage-picked", gap: 4, align: "center", w: "full", minW: 0, clip: true }, [
+    clippedText("team-usage-model", name, { size: 11, mono: true, color: "text-strong", help: name }),
+    ui.button({
+      key: "team-usage-model-clear", icon: "close", label: clear, help: clear, size: "small", variant: "ghost", shrink: false,
+      onPress: function () { models.toggle(host, picked.id); }
+    })
+  ]);
+}
+
+/** @param {any} host @param {any} [layout] @param {any} [root] @param {any[]} [workers] @returns {any} */
+function usageCard(host, layout, root, workers) {
   var state = host && host.state;
   if (!state || !(state.refreshedAt > 0)) return null;
   var usage = state.usage;
   var spent = Boolean(usage && (usage.stepCount > 0 || (usage.inputTokens || 0) + (usage.outputTokens || 0) > 0));
-  var rows = models.aggregate(state);
+  var rows = models.aggregate(state, root, workers);
   if (!spent && !rows.length) return null;
   var width = (layout && (layout.contentWidth || layout.width)) || 360;
   var children = [heading("team-usage", "brain", tr(host, "team.telemetry.title", "Model usage"))];
-  if (spent) children.push.apply(children, sessionMetrics(host, usage, width));
+  children.push.apply(children, sessionMetrics(host, usage || {}, rows, width));
   children.push(models.section(host, rows, width));
   return teamCards.card("team-usage-card", children, { gap: 6 });
 }

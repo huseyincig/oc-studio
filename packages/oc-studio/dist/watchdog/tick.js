@@ -1,6 +1,7 @@
 /** Layer 4: the periodic liveness check. */
 import { detectAlternatingCycle } from "./alternation.js";
 import { clearWarning, hasSubstantialOutputProgressSinceNudge, softSteer, triggerInterrupt, triggerNudge, } from "./escalation.js";
+import { reportProgress } from "./progress-report.js";
 import { scanStream } from "./stream-loops.js";
 import { secondsSince } from "./util.js";
 /** Long reasoning that has produced nothing concrete yet gets one reminder. */
@@ -20,6 +21,8 @@ export function runLivenessCheck(rt, current) {
     for (const state of [...rt.workers.values()]) {
         if (!state.active || state.interrupted || state.interruptInFlight)
             continue;
+        // Before the skips below: a busy or queued worker is still worth reporting.
+        reportProgress(rt, state, current);
         if (rt.resourceWaiting.has(state.childID))
             continue;
         scanStream(rt, state, "reasoning", "", current);

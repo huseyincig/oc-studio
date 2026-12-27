@@ -257,7 +257,7 @@ describe("Pro Creative Review — compare-module.js modes", () => {
     const mod = env.load("modules/compare-module.js");
     const { host, state } = env;
     const split = mod.renderCompare({}, host, "s1", { width: 600 });
-    expect(findNode(split, (n) => n.kind === "splitPane").props.size).toBe(360);
+    expect(findNode(split, (n) => n.kind === "splitPane").props.size).toBe(346);
     expect(findNode(split, (n) => n.props.key === "compare-curtain-root")).toBeUndefined();
     const mode = findNode(split, (n) => n.kind === "segmented" && n.props.key === "compare-mode");
     expect(mode.props.items.map((item: any) => item.id)).toEqual(["split", "curtain"]);
@@ -270,6 +270,19 @@ describe("Pro Creative Review — compare-module.js modes", () => {
     findNode(curtain, (n) => n.props.key === "compare-mode").props.onChange({ value: "split" });
     expect(state.compareMode).toBe("split");
     expect(findNode(mod.renderCompare({}, host, "s1", { width: 600 }), (n) => n.kind === "splitPane")).toBeTruthy();
+  });
+
+  it("splits A and B into exactly equal widths inside the padded root and clips long lines", () => {
+    const long = "projects/2026-12-27-a-very-long-campaign-slug/exports/" + "x".repeat(80) + ".png";
+    const env = makeHost({ state: { compareA: long, compareB: long, assets: [{ path: long, kind: "image", companionPreview: "masters/" + long }] } });
+    const tree = env.load("modules/compare-module.js").renderCompare({}, env.host, "s1", { width: 440, contentWidth: 424 });
+    expect(findNode(tree, (n) => n.kind === "splitPane").props.size).toBe((424 - 24) / 2);
+    for (const slot of ["A", "B"]) {
+      expect(findNode(tree, (n) => n.props.key === "compare-pane-" + slot).props).toMatchObject({ grow: 1, shrink: true, w: "full", minW: 0, clip: true });
+      for (const key of [`compare-title-${slot}-box`, `compare-path-${slot}-box`, `compare-meta-companion-${slot}-box`]) {
+        expect(findNode(tree, (n) => n.props.key === key).props).toMatchObject({ grow: 1, shrink: true, minW: 0, clip: true });
+      }
+    }
   });
 
   it("ports custom compare modes with ctx/props and isolates failures", () => {
@@ -388,6 +401,9 @@ describe("Pro Creative Review — Nyx-grade Assets gallery", () => {
     const env = makeHost({ state, shimmer: true });
     const mod = env.load("modules/assets-module.js");
     const liveState = env.state;
+    const withAssets = mod.renderAssets({}, env.host, "s1", { width: 960, isWide: true });
+    expect(findNode(withAssets, (n) => n.props.key === "assets-producing-strip")).toBeUndefined();
+    liveState.assets = [];
     const tree = mod.renderAssets({ reducedMotion: false }, env.host, "s1", { width: 960, isWide: true });
     expect(findNode(tree, (n) => n.props.key === "assets-producing-strip")).toBeTruthy();
     const shimmer = findNode(tree, (n) => n.kind === "shimmer" && n.props.key === "assets-producing-task-0");
@@ -399,7 +415,7 @@ describe("Pro Creative Review — Nyx-grade Assets gallery", () => {
     expect(findAll(still, (n) => n.kind === "shimmer")).toHaveLength(0);
     expect(findNode(still, (n) => n.kind === "text" && n.props.key === "assets-producing-task-0").props.text).toBe("Write hero copy");
 
-    const noShimmerEnv = makeHost({ state });
+    const noShimmerEnv = makeHost({ state: { ...state, assets: [] } });
     const noShimmer = noShimmerEnv.load("modules/assets-module.js").renderAssets({}, noShimmerEnv.host, "s1", { width: 960, isWide: true });
     expect(findNode(noShimmer, (n) => n.kind === "shimmer")).toBeUndefined();
     expect(findNode(noShimmer, (n) => n.kind === "text" && n.props.key === "assets-producing-task-0")).toBeTruthy();

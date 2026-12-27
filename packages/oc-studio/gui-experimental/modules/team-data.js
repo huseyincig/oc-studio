@@ -4,6 +4,7 @@
 // status buckets. No UI imports, so the shell can use it too.
 
 var teamSessions = require("./team-sessions.js");
+var skillNames = require("../shell/skill-names.js");
 
 /**
  * Parse a real ISO/epoch timestamp into epoch ms. Returns NaN when missing.
@@ -177,6 +178,7 @@ function mergeWorkers(state, host, sessionId) {
       resultExcerpt: String(item.resultExcerpt || ""),
       parentId: String(item.parentId || item.parentID || ""),
       path: String(item.path || item.assetPath || ""),
+      loadedSkills: skillNames.normalizeSkillNames(item.loadedSkills),
       source: source,
       raw: item
     });
@@ -216,13 +218,37 @@ function bucketOf(worker) {
   return phase === "completed" ? "completed" : "running";
 }
 
-/** @param {any[]} workers @returns {{ total: number, attention: number, waiting: number, running: number, completed: number }} */
-function summarizeWorkers(workers) {
+/**
+ * The root (Director) session, which worker rows do not cover. It counts once it is busy or has spent tokens.
+ * @param {any} host @param {string} [sessionId]
+ * @returns {{ id: string, busy: boolean, used: boolean }}
+ */
+function rootStateOf(host, sessionId) {
+  var state = (host && host.state) || {};
+  var context = teamSessions.sessionContext(host, sessionId, state);
+  var busy = context.rootBusy === true || state.rootBusy === true;
+  var usage = state.usage;
+  var spent = Boolean(usage && (usage.stepCount > 0 || (usage.inputTokens || 0) + (usage.outputTokens || 0) > 0));
+  return { id: context.rootId, busy: busy, used: busy || spent };
+}
+
+/**
+ * @param {any[]} workers
+ * @param {{ id: string, busy: boolean, used: boolean }} [rootState]
+ * @returns {{ total: number, attention: number, waiting: number, running: number, completed: number }}
+ */
+function summarizeWorkers(workers, rootState) {
   var out = { total: 0, attention: 0, waiting: 0, running: 0, completed: 0 };
+  var listed = false;
   (Array.isArray(workers) ? workers : []).forEach(function (/** @type {any} */ worker) {
     out.total += 1;
     out[bucketOf(worker)] += 1;
+    if (rootState && rootState.id && (worker.id === rootState.id || worker.childSessionId === rootState.id)) listed = true;
   });
+  if (rootState && rootState.used && !listed) {
+    out.total += 1;
+    out[rootState.busy ? "running" : "completed"] += 1;
+  }
   return out;
 }
 
@@ -237,5 +263,6 @@ module.exports = {
   durationFor: durationFor,
   bucketOf: bucketOf,
   summarizeWorkers: summarizeWorkers,
+  rootStateOf: rootStateOf,
   sessionContext: teamSessions.sessionContext
 };

@@ -1,6 +1,7 @@
 import { resolveWatchdogConfig } from "./config.js";
 import { clearWarning } from "./watchdog/escalation.js";
 import { ingestEvent } from "./watchdog/ingest.js";
+import { ProgressBoard } from "./watchdog/progress-report.js";
 import { RecoveryLedger } from "./watchdog/recovery.js";
 import { retireFallbackDetail } from "./watchdog/telemetry.js";
 import { runLivenessCheck } from "./watchdog/tick.js";
@@ -21,6 +22,7 @@ export class WorkerWatchdog {
     workers = new Map();
     sessionMeta = new Map();
     recovery;
+    progress;
     interruptedChildren = new Set();
     usage = new UsageTelemetry();
     childCallBindings = new Map();
@@ -43,6 +45,7 @@ export class WorkerWatchdog {
         this.signal = options.signal;
         this.preserveRecoveryEntries = options.preserveRecoveryEntries === true;
         this.recovery = new RecoveryLedger(() => options.ctx.session?.instructions?.entry);
+        this.progress = new ProgressBoard(() => options.ctx.session?.instructions?.entry);
         this.runtime = this.createRuntime(options);
         this.startTimer();
         if (this.signal) {
@@ -77,6 +80,7 @@ export class WorkerWatchdog {
             workers: this.workers,
             sessionMeta: this.sessionMeta,
             recovery: this.recovery,
+            progress: this.progress,
             usage: this.usage,
             childCallBindings: this.childCallBindings,
             onChildBoundByCall: options.onChildBoundByCall,
@@ -126,6 +130,7 @@ export class WorkerWatchdog {
             for (const state of this.workers.values())
                 retireFallbackDetail(this.runtime, state);
             this.workers.clear();
+            this.progress.clear();
         }
         if (previous.enabled !== this.currentConfig.enabled ||
             previous.checkIntervalMs !== this.currentConfig.checkIntervalMs) {
@@ -175,6 +180,8 @@ export class WorkerWatchdog {
         this.recovery.dispose({
             preserveEntries: options?.preserveEntries ?? this.preserveRecoveryEntries,
         });
+        // Live status is never preserved: it would read as still running after a reload.
+        this.progress.clear();
         this.usage.clear();
         this.childCallBindings.clear();
         if (this.timer) {

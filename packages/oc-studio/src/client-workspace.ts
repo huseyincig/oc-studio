@@ -1,12 +1,12 @@
 import { lstatSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import type { Dirent, Stats } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import type { CommandEditorLike } from "./commands.js";
 import { canonicalizeWithExistingParents, isCanonicalPathInside, isLexicallyInside, realpathOrUndefined } from "./path-containment.js";
 import { resolveSessionWorkspaceRoot } from "./session-workspace.js";
 import type { SessionWorkspaceContextLike } from "./session-workspace.js";
-import { SKIP_DIRS, classifyAssetPath } from "./workspace-assets.js";
+import { SKIP_DIRS, classifyAssetPath, isSkippedAssetDir } from "./workspace-assets.js";
 
 /** Summary of one campaign project folder under `projects/<id>/`. */
 export interface WorkspaceProjectSummary {
@@ -59,7 +59,7 @@ function scanProjectAssets(projectDir: string, projectReal: string): { assetCoun
       if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
       const absolute = join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (SKIP_DIRS.has(entry.name.toLowerCase())) continue;
+        if (isSkippedAssetDir(join("projects", basename(projectReal), relative(projectReal, absolute)))) continue;
         const real = realpathOrUndefined(absolute);
         if (real && real !== projectReal && isCanonicalPathInside(projectReal, real)) visit(real, depth + 1);
         continue;

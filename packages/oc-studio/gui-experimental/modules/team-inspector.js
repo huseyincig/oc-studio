@@ -123,18 +123,22 @@ function renderInspector(host, worker, options) {
       : row("attempts", "Attempts", opts.attempts, { mono: true }));
   }
 
+  var skills = worker.loadedSkills;
+  if (skills && skills.length) {
+    children.push(ui.col({ key: "team-inspector-skills", gap: 3, w: "full", minW: 0, clip: true }, [
+      ui.text(say("loadedSkills", "Loaded skills"), { key: "team-inspector-skills-label", size: 10, color: "text-weak" }),
+      ui.row({ key: "team-inspector-skills-list", gap: 4, wrap: true, w: "full", minW: 0 }, skills.map(function (/** @type {string} */ name, /** @type {number} */ index) {
+        return ui.badge({ key: "team-inspector-skill-" + index, text: teamCards.capText(name, 32), help: name, variant: "subtle" });
+      }))
+    ]));
+  }
+
   /** @type {any[]} */
   var actions = [];
   if (worker.childSessionId) {
     actions.push(ui.button({
       key: "team-inspector-open-session", text: say("openSession", "Open Session"), icon: "branch", size: "small", variant: "ghost",
       onPress: function () { teamCards.openSubagent(host, worker.childSessionId); }
-    }));
-  }
-  if (typeof host.openInspect === "function") {
-    actions.push(ui.button({
-      key: "team-inspector-inspect", text: say("inspect", "Inspect"), icon: "eye", size: "small", variant: "ghost",
-      onPress: function () { teamCards.openInspect(host, worker.id, title); }
     }));
   }
   if (actions.length) children.push(ui.row({ key: "team-inspector-actions", gap: 4, wrap: true, w: "full", minW: 0 }, actions));

@@ -24,6 +24,7 @@ function defaults() {
     labMediaShowAll: false,
     filmCursor: "",
     assetCursor: "",
+    selectedTelemetryModel: "",
     teamSections: {}
   };
 }
@@ -39,7 +40,7 @@ function resetProjectTeamUiState(state) {
     labDetailId: "", labReturnId: "", labExpandedMedia: "", labMediaShowAll: false,
     filmCursor: "", assetCursor: "", creativeLabDecision: null, creativeLabMeetings: [],
     teamSelection: null, teamGraphCamera: null, teamGraphDrag: null,
-    teamGraphCentered: "", teamTimelineDrag: null, teamChartHover: null
+    teamGraphCentered: "", teamTimelineDrag: null, teamChartHover: null, selectedTelemetryModel: ""
   });
 }
 
@@ -138,11 +139,18 @@ function pruneTeamUiState(state, workers) {
   });
 }
 
+/** Switch Team views; the Inspector selection never follows into another view. @param {any} state @param {string} next */
+function setTeamView(state, next) {
+  if ((state.teamView || "overview") !== next) state.teamSelection = null;
+  state.teamView = next;
+}
+
 module.exports = {
   resetTeamUiState: resetTeamUiState,
   resetProjectTeamUiState: resetProjectTeamUiState,
   snapshotTeamUiState: snapshotTeamUiState,
   restoreTeamUiState: restoreTeamUiState,
   createHotTeamState: createHotTeamState,
-  pruneTeamUiState: pruneTeamUiState
+  pruneTeamUiState: pruneTeamUiState,
+  setTeamView: setTeamView
 };

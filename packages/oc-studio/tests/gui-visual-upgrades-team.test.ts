@@ -198,6 +198,19 @@ describe("1.3 and 2.1 per-model telemetry", () => {
     expect(textOf(tree, "team-models-quickest")).toMatch(/^Speed measurement/);
   });
 
+  it("gives the root session one run and matches the donut total", () => {
+    const usage = { stepCount: 1, inputTokens: 50, outputTokens: 5, lastModel: "m/root" };
+    for (const [rootBusy, status] of [[false, "Finished"], [true, "1 running"]] as const) {
+      const env = makeEnv({ teamSections: { models: true }, rootBusy });
+      env.apply({ usage, workerDetails: rows.slice(0, 2) });
+      const tree = env.render(800);
+      const table = byKey(tree, "team-models-table").props.rows;
+      expect(table.find((row: any) => row.id.startsWith("session|"))).toMatchObject({ runs: "1", status });
+      const runs = table.reduce((sum: number, row: any) => sum + Number(row.runs), 0);
+      expect(textOf(tree, "team-donut-total")).toBe(String(runs));
+    }
+  });
+
   it("stacks cards in a narrow pane", () => {
     const { tree } = open(320);
     expect(byKey(tree, "team-models-table")).toBeUndefined();

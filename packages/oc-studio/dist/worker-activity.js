@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { normalizeSkillNames } from "./skill-names.js";
 const USAGE_FIELDS = [
     "inputTokens", "outputTokens", "reasoningTokens", "cacheReadTokens", "cacheWriteTokens",
     "costUsd", "ttftMs", "tps",
@@ -76,6 +77,7 @@ function normalizeWorkerDetail(input) {
     const toolCount = normalizeCount(input.toolCount);
     const lastTool = nonEmpty(input.lastTool);
     const lastEventAt = nonEmpty(input.lastEventAt);
+    const loadedSkills = normalizeSkillNames(input.loadedSkills);
     const failureClass = nonEmpty(input.failureClass);
     const seatLabel = nonEmpty(input.seatLabel);
     const seatRound = nonEmpty(input.seatRound);
@@ -106,6 +108,7 @@ function normalizeWorkerDetail(input) {
         ...(outputChars !== undefined ? { outputChars } : {}),
         ...(toolCount !== undefined ? { toolCount } : {}),
         ...(lastTool ? { lastTool } : {}),
+        ...(loadedSkills.length > 0 ? { loadedSkills } : {}),
         ...(lastEventAt ? { lastEventAt } : {}),
         ...(failureClass ? { failureClass } : {}),
         ...(seatLabel ? { seatLabel } : {}),

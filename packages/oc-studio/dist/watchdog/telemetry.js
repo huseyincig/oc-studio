@@ -208,6 +208,10 @@ function buildWorkerDetail(rt, state, workerKey) {
         next.lastTool = state.lastTool;
     else
         delete next.lastTool;
+    if (state.loadedSkills.length > 0)
+        next.loadedSkills = [...state.loadedSkills];
+    else
+        delete next.loadedSkills;
     if (state.stallReason)
         next.stallReason = state.stallReason;
     else

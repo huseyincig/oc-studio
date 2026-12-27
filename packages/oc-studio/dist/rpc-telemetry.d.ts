@@ -364,6 +364,14 @@ export declare const workerDetailSchema: {
         readonly lastTool: {
             readonly type: "string";
         };
+        readonly loadedSkills: {
+            readonly type: "array";
+            readonly maxItems: 24;
+            readonly items: {
+                readonly type: "string";
+                readonly maxLength: 80;
+            };
+        };
         readonly lastEventAt: {
             readonly type: "string";
         };

@@ -4,6 +4,7 @@
 
 var ui = require("@opencode/ui");
 var projectScope = require("../shell/project-scope.js");
+var teamUiState = require("../shell/team-ui-state.js");
 var teamCards = require("./team-cards.js");
 var teamData = require("./team-data.js");
 var teamDonut = require("./team-donut.js");
@@ -71,20 +72,21 @@ function activityChart(host, state) {
   ]);
 }
 
-/** @param {any} host @param {any[]} workers @param {any} [layout] @returns {any} */
-function statusCard(host, workers, layout) {
+/** @param {any} host @param {any[]} workers @param {any} [layout] @param {string} [sessionId] @returns {any} */
+function statusCard(host, workers, layout, sessionId) {
+  var root = teamData.rootStateOf(host, sessionId);
   var head = [
     ui.text(tr(host, "team.overview.statusTitle", "Worker status"), { key: "team-status-title", size: 13, weight: "semibold", color: "text-strong" }),
     ui.badge({ key: "team-status-scope", text: tr(host, "team.overview.thisSession", "This session"), variant: "subtle" })
   ];
   var status = teamCards.card("team-status-card", [
     ui.row({ key: "team-status-head", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, head),
-    teamDonut.renderDonut(host, teamData.summarizeWorkers(workers), layout),
+    teamDonut.renderDonut(host, teamData.summarizeWorkers(workers, root), layout),
     activityChart(host, host.state)
   ]);
   // Notices lead; usage follows the status. Without any of them the card stands alone.
   var notices = [telemetry.fallbackNotice(host), telemetry.continuityBar(host)].filter(Boolean);
-  var usage = telemetry.usageCard(host, layout);
+  var usage = telemetry.usageCard(host, layout, root, workers);
   if (!notices.length && !usage) return status;
   return ui.col({ key: "team-status-stack", gap: layout && layout.isCompact ? 8 : 10, w: "full", minW: 0, clip: true },
     notices.concat([status, usage]));
@@ -163,7 +165,7 @@ function activeCard(host, sessionId, workers) {
     children.push(ui.button({
       key: "team-active-more", text: tr(host, "preview.analysis.more", "+{{count}} more", { count: active.length - MAX_ACTIVE }), icon: "task", size: "small", variant: "ghost",
       onPress: function () {
-        state.teamView = "queue";
+        teamUiState.setTeamView(state, "queue");
         state.teamQueueLane = "running";
         teamCards.safeFire(host);
       }
@@ -225,7 +227,7 @@ function resultCard(host) {
   ], {
     gap: 4, role: "button", focusable: true, cursor: "pointer", hover: "surface-hover", label: title + ": " + source,
     onPress: function () {
-      state.teamView = "lab";
+      teamUiState.setTeamView(state, "lab");
       state.labDetailId = "synthesis";
       teamCards.safeFire(host);
     }

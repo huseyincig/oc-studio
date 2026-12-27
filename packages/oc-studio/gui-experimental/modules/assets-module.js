@@ -367,7 +367,7 @@ function renderAssets(view, host, sessionId, layout) {
       projectScope.scopeBadge(host, state, "assets-project-scope-badge")
     ]));
   }
-  var producing = producingStrip(host, state, view); if (producing) rows.push(producing);
+  var producing = visible.length ? null : producingStrip(host, state, view); if (producing) rows.push(producing);
   var brand = brandCard(host, sid, state); if (brand) rows.push(brand);
   /** @type {any[]} */
   var controls = [];

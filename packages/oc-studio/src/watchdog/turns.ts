@@ -36,6 +36,8 @@ export function createState(
     startedAt: now,
     lastEventAt: now,
     lastProgressAt: now,
+    lastProgressReportAt: now,
+    loadedSkills: [],
     executionStarted: false,
     reasoningChars: 0,
     outputChars: 0,
@@ -84,6 +86,7 @@ export function resetTurn(
   state.startedAt = now;
   state.lastEventAt = now;
   state.lastProgressAt = now;
+  state.lastProgressReportAt = now;
   // A first start keeps the stamp from creation; a later turn is a new attempt.
   if (state.executionStarted) state.birth = rt.recovery.stamp();
   state.executionStarted = true;
@@ -153,6 +156,7 @@ export function finishWorker(
   }
   state.pendingInterrupt = undefined;
   state.interruptInFlight = false;
+  rt.progress.drop(state.childID);
   if (outcome === "completed" && !state.interrupted) {
     rt.recovery.resetAgent(state.rootSessionID, state.agent);
     rt.interruptedChildren.delete(state.childID);

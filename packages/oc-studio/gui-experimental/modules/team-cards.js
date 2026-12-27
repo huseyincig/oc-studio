@@ -6,6 +6,7 @@
 
 var ui = require("@opencode/ui");
 var teamData = require("./team-data.js");
+var teamUiState = require("../shell/team-ui-state.js");
 var formatCharCount = teamData.formatCharCount;
 var telemetryOf = teamData.telemetryOf;
 
@@ -352,7 +353,7 @@ function viewSwitcher(host, state, layout) {
       { id: "queue", label: tr(host, "team.view.queue", "Queue"), icon: "task" }
     ],
     onChange: function (/** @type {any} */ event) {
-      state.teamView = teamViewOf({ teamView: event && event.value });
+      teamUiState.setTeamView(state, teamViewOf({ teamView: event && event.value }));
       safeFire(host);
     }
   };

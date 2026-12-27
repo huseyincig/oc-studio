@@ -3,6 +3,7 @@ import type { WatchdogConfig } from "./config.js";
 import type { ChildReuseState } from "./session-reuse-fitness.js";
 import { clearWarning } from "./watchdog/escalation.js";
 import { ingestEvent } from "./watchdog/ingest.js";
+import { ProgressBoard } from "./watchdog/progress-report.js";
 import { RecoveryLedger } from "./watchdog/recovery.js";
 import type { RecoveryStamps } from "./watchdog/recovery.js";
 import { retireFallbackDetail } from "./watchdog/telemetry.js";
@@ -55,6 +56,7 @@ export class WorkerWatchdog {
   private readonly workers = new Map<string, WatchdogState>();
   private readonly sessionMeta = new Map<string, SessionMeta>();
   private readonly recovery: RecoveryLedger;
+  private readonly progress: ProgressBoard;
   private readonly interruptedChildren = new Set<string>();
   private readonly usage = new UsageTelemetry();
   private readonly childCallBindings = new Map<string, ChildCallBinding>();
@@ -78,6 +80,7 @@ export class WorkerWatchdog {
     this.signal = options.signal;
     this.preserveRecoveryEntries = options.preserveRecoveryEntries === true;
     this.recovery = new RecoveryLedger(() => options.ctx.session?.instructions?.entry);
+    this.progress = new ProgressBoard(() => options.ctx.session?.instructions?.entry);
     this.runtime = this.createRuntime(options);
 
     this.startTimer();
@@ -113,6 +116,7 @@ export class WorkerWatchdog {
       workers: this.workers,
       sessionMeta: this.sessionMeta,
       recovery: this.recovery,
+      progress: this.progress,
       usage: this.usage,
       childCallBindings: this.childCallBindings,
       onChildBoundByCall: options.onChildBoundByCall,
@@ -159,6 +163,7 @@ export class WorkerWatchdog {
       // Events are ignored while disabled, so tracked turns would be stale on re-enable.
       for (const state of this.workers.values()) retireFallbackDetail(this.runtime, state);
       this.workers.clear();
+      this.progress.clear();
     }
     if (
       previous.enabled !== this.currentConfig.enabled ||
@@ -206,6 +211,8 @@ export class WorkerWatchdog {
     this.recovery.dispose({
       preserveEntries: options?.preserveEntries ?? this.preserveRecoveryEntries,
     });
+    // Live status is never preserved: it would read as still running after a reload.
+    this.progress.clear();
     this.usage.clear();
     this.childCallBindings.clear();
     if (this.timer) {

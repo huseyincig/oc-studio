@@ -227,6 +227,7 @@ function announceInterrupt(rt: WatchdogRuntime, state: WatchdogState, now: numbe
     now,
   );
   rt.recovery.recordInterrupt(state, now);
+  rt.progress.drop(state.childID);
   state.guard.noteInterrupt(now);
   const tombstones = rt.interruptedChildren;
   tombstones.delete(state.childID);

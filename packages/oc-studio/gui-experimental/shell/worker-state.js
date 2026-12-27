@@ -4,6 +4,7 @@
 // Absent timestamps stay empty: nothing here derives one from another.
 
 var teamSeat = require("../modules/team-seat.js");
+var skillNames = require("./skill-names.js");
 
 var RESULT_EXCERPT_MAX = 2000;
 var DECISION_EXCERPT_MAX = 4000;
@@ -153,7 +154,8 @@ function normalizeWorkerDetails(rows) {
     var id = String(row.id || row.workerId || row.sessionId || row.role || row.name || "");
     var label = String(row.label || row.name || row.title || row.role || id);
     if (!id && !label) return;
-    result.push(Object.assign(teamSeat.normalizeSeatFields(row), copyMetrics({}, row, WORKER_TELEMETRY), {
+    var skills = skillNames.normalizeSkillNames(row.loadedSkills);
+    result.push(Object.assign(teamSeat.normalizeSeatFields(row), copyMetrics({}, row, WORKER_TELEMETRY), skills.length ? { loadedSkills: skills } : {}, {
       id: id || label,
       label: label || id,
       role: String(row.role || row.roleId || row.agent || ""),

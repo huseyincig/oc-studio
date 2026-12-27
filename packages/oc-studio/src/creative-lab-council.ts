@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { bareModelKey } from "./creative-lab-models.js";
 import type { CreativeLabDecision } from "./rpc-creative-lab.js";
+import { normalizeSkillNames } from "./skill-names.js";
 import type { WorkerDetail } from "./worker-activity.js";
 
 export interface Council {
@@ -128,6 +129,8 @@ function seatRow(value: unknown): WorkerDetail | undefined {
     if (typeof text === "string") row[key] = capText(text, key === "resultExcerpt" ? MAX_RESULT_CHARS : undefined);
   }
   if (typeof durationMs === "number") row.durationMs = durationMs;
+  const skills = normalizeSkillNames(value.loadedSkills);
+  if (skills.length > 0) row.loadedSkills = skills;
   // Streaming counts change constantly; only the final one matters.
   if (typeof endedAt === "string") {
     if (typeof outputChars === "number") row.outputChars = outputChars;

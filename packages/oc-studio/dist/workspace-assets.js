@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import { selectByPriority } from "./asset-priority.js";
+import { isWorkDirSegment, selectByPriority } from "./asset-priority.js";
 import { createScanQueue } from "./asset-scan-queue.js";
 import { canonicalizeWithExistingParents, escapesRelativePath, isCanonicalPathInside, isRealPathContained, realpathOrUndefined, resolveWorkspacePath, } from "./path-containment.js";
 import { enrichAssets, isLineageMasterPath, projectOf } from "./workspace-asset-lineage.js";
@@ -84,6 +84,33 @@ export const SKIP_DIRS = new Set([
     ".venv",
     "target",
 ]);
+const TOOL_SCRATCH_DIR = /^(?:\.oc-work|crop_test.*)$/i;
+const CAPTURE_DIR = /^(?:qc|snap)-/i;
+const WORK_ROOTS = new Set(["exports", "outputs", "deliverables", "sources", "research"]);
+const CAPTURE_ROOTS = new Set(["exports", "sources", "research"]);
+/**
+ * Whether a scan should not descend into this workspace-relative directory.
+ * `*-work`, `qc-*` and `snap-*` are ordinary names outside the working folders
+ * (`assets/client-work`), and a campaign id is never treated as temporary.
+ */
+export function isSkippedAssetDir(relativeDir) {
+    const segments = relativeDir.split(/[\\/]/).filter((part) => part !== "" && part !== ".");
+    const name = segments.at(-1);
+    if (name === undefined)
+        return false;
+    if (SKIP_DIRS.has(name.toLowerCase()))
+        return true;
+    const inProjects = segments[0].toLowerCase() === "projects";
+    if (inProjects && segments.length === 2)
+        return false;
+    if (TOOL_SCRATCH_DIR.test(name))
+        return true;
+    const scoped = inProjects ? segments.slice(2) : segments;
+    if (scoped.length < 2)
+        return false;
+    const root = scoped[0].toLowerCase();
+    return (WORK_ROOTS.has(root) && isWorkDirSegment(name)) || (CAPTURE_ROOTS.has(root) && CAPTURE_DIR.test(name));
+}
 /** Default and maximum number of assets returned by a workspace listing. */
 export const MAX_ASSET_LIST_LIMIT = 100;
 const MAX_SCANNED_FILES = 5000;
@@ -199,7 +226,7 @@ export function listWorkspaceAssetsListing(workspaceDir, assetDirs, kind, limit,
                 continue;
             const absolute = join(dirAbsolute, entry.name);
             if (entry.isDirectory()) {
-                if (SKIP_DIRS.has(entry.name.toLowerCase()))
+                if (isSkippedAssetDir(relative(root, absolute)))
                     continue;
                 enqueue(absolute, depth + 1);
                 continue;
@@ -261,12 +288,9 @@ export function listWorkspaceAssetsListing(workspaceDir, assetDirs, kind, limit,
         const relativeDir = relative(root, resolved).split(sep).join("/");
         if (escapesRelativePath(relativeDir))
             continue;
-        if (relativeDir.length > 0 &&
-            relativeDir
-                .split("/")
-                .some((segment) => segment.length > 0 && SKIP_DIRS.has(segment.toLowerCase()))) {
+        // A configured directory is the user's choice, so only dependency and build folders are refused.
+        if (relativeDir.split("/").some((segment) => SKIP_DIRS.has(segment.toLowerCase())))
             continue;
-        }
         if (!existsSync(resolved))
             continue;
         try {

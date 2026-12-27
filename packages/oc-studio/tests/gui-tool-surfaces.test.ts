@@ -303,6 +303,53 @@ describe("embed-surface URL policy and Rune theme bridge", () => {
   });
 });
 
+describe("open embeds survive a refresh that reports no URL", () => {
+  const before = [{ ...HF_SURFACE }];
+  const CASES: Array<[string, any[], boolean]> = [
+    ["empty URL while running", [{ ...HF_SURFACE, url: "" }], true],
+    ["empty URL while available", [{ ...HF_SURFACE, url: "", status: "available" }], true],
+    ["empty URL without a status", [{ id: "hyperframes" }], true],
+    ["surface gone", [], false],
+    ["stopped", [{ ...HF_SURFACE, url: "", status: "stopped" }], false],
+    ["unavailable", [{ ...HF_SURFACE, status: "unavailable" }], false],
+    ["new port", [{ ...HF_SURFACE, url: "http://127.0.0.1:4999" }], false]
+  ];
+  const opened = () => ({
+    sessionId: "s1", toolEmbeds: { hyperframes: "emb-1" }, toolEmbedMeta: { hyperframes: { url: HF_SURFACE.url } }, activeToolSurface: "hyperframes"
+  });
+
+  it.each(CASES)("state reconciliation: %s", (_name, next, kept) => {
+    const state: any = opened();
+    const released: any[] = [];
+    loadGui("shell/studio-embed-reconcile.js").reconcileStaleToolEmbeds(state, before, next, { releaseToolEmbeds: (stale: any[]) => released.push(...stale) });
+    expect(state.toolEmbeds.hyperframes).toBe(kept ? "emb-1" : undefined);
+    expect(state.activeToolSurface).toBe(kept ? "hyperframes" : "");
+    expect(released).toHaveLength(kept ? 0 : 1);
+  });
+
+  it.each(CASES)("live handle reconciliation: %s", (_name, next, kept) => {
+    const closed: string[] = [];
+    const mod = loadGui("shell/embed-surface.js", { "@opencode/ui": makeUi() });
+    const state: any = opened();
+    const host = { state, svc: (name: string) => name === "Embeds" ? { Close: (id: string) => closed.push(id) } : {} };
+    mod.reconcileToolEmbeds(host, next);
+    expect(state.toolEmbeds.hyperframes).toBe(kept ? "emb-1" : undefined);
+    expect(state.activeToolSurface).toBe(kept ? "hyperframes" : "");
+    expect(closed).toEqual(kept ? [] : ["emb-1"]);
+  });
+
+  it("keeps rendering the recorded URL while the server URL is transiently empty", () => {
+    const env = makeToolHost(), { host } = env;
+    const embed = env.load("shell/embed-surface.js");
+    Object.assign(host.state, opened());
+    const tree = embed.renderActiveToolEmbed(host, { ...HF_SURFACE, url: "" }, {});
+    expect(findNode(tree, (n: any) => n.kind === "embed").props.embed).toBe("emb-1");
+    expect(byKey(tree, "tool-embed-url-hyperframes").props.text).toBe(HF_SURFACE.url);
+    const stopped = embed.renderActiveToolEmbed(host, { ...HF_SURFACE, url: "", status: "stopped" }, {});
+    expect(findNode(stopped, (n: any) => n.kind === "embed")).toBeUndefined();
+  });
+});
+
 describe("embed toolbar, fallback and memoization invariant", () => {
   it("renders framed toolbar above un-memoized ui.embed with selection capability gating", async () => {
     const env = makeToolHost(), { host } = env;
@@ -330,7 +377,7 @@ describe("embed toolbar, fallback and memoization invariant", () => {
     expect(env.calls.rpc.some((c: any[]) => c[1] === "readToolContext" && c[2].toolId === "hyperframes")).toBe(true);
     expect(env.calls.pills).toEqual([["tool-context-hyperframes", "Selected layer: Headline"]]);
     await byKey(tree, "tool-embed-browser-hyperframes").props.onPress();
-    expect(env.calls.browserOpen).toEqual([{ url: HF_SURFACE.url, sessionId: "s1" }]);
+    expect(env.calls.browserOpen).toEqual([{ url: HF_SURFACE.url, pane: "split" }]);
     await byKey(tree, "tool-embed-stop-hyperframes").props.onPress();
     expect(env.calls.rpc.some((c: any[]) => c[1] === "stopToolSurface" && c[2].toolId === "hyperframes")).toBe(true);
     byKey(tree, "tool-embed-close-hyperframes").props.onPress();
@@ -351,7 +398,7 @@ describe("embed toolbar, fallback and memoization invariant", () => {
     expect(button.props.text).toBe("Open in Browser Tab");
     button.props.onPress();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(env.calls.browserOpen[0]).toMatchObject({ url: HF_SURFACE.url, sessionId: "s1" });
+    expect(env.calls.browserOpen[0]).toEqual({ url: HF_SURFACE.url, pane: "split" });
   });
 
   it("never wraps ui.embed in view.Memo and shows tools bar only when surfaces exist", () => {
@@ -498,7 +545,7 @@ describe("host tool-surface actions and Live Editors tools bar", () => {
 
     host.state.toolSurfaces = [{ ...HF_SURFACE }];
     expect(await host.popToolSurfaceToBrowser("hyperframes")).toBe(true);
-    expect(calls.browserOpen).toEqual([{ url: HF_SURFACE.url, sessionId: "s1" }]);
+    expect(calls.browserOpen).toEqual([{ url: HF_SURFACE.url, pane: "split" }]);
   });
 
   it("guards empty sessions and never sends all or __brand__ as project", async () => {
@@ -600,7 +647,7 @@ describe("host tool-surface actions and Live Editors tools bar", () => {
     expect(findNode(rendered, (n: any) => n.kind === "embed").props.embed).toBe(host.state.toolEmbeds.hyperframes);
 
     await byKey(tree, "tool-browser-hyperframes").props.onPress();
-    expect(calls.browserOpen[0]).toMatchObject({ url: HF_SURFACE.url, sessionId: "s1" });
+    expect(calls.browserOpen[0]).toEqual({ url: HF_SURFACE.url, pane: "split" });
 
     await byKey(tree, "tool-selection-hyperframes").props.onPress();
     expect(calls.pills).toEqual([["tool-context-hyperframes", "Selected layer: Headline"]]);
@@ -1070,6 +1117,36 @@ describe("EN/TR locale parity for tool surfaces", () => {
       expect(en[key]).not.toBe("");
       expect(tr[key]).not.toBe("");
     }
+  });
+
+  it("closes the embed when a launched server stops and keeps it one press from restarting", async () => {
+    const { host, load, calls } = makeToolHost();
+    host.state.toolSurfaces = [{ ...HF_SURFACE, status: "available", url: undefined, launchable: true }];
+    host.state.toolsBarOpen = true;
+    await host.openToolSurface("hyperframes");
+    expect(host.state.activeToolSurface).toBe("hyperframes");
+    const apply = (surface: Record<string, unknown>) =>
+      load("shell/studio-state.js").applyServerState(host.state, { toolSurfaces: [surface] }, 1000, host.t, {
+        releaseToolEmbeds: (rows: any[]) => rows.forEach((row) => load("shell/embed-surface.js").releaseToolEmbed(host, row.id, row.embedId))
+      });
+
+    apply({ ...HF_SURFACE, url: "" });
+    expect(host.state.activeToolSurface).toBe("hyperframes");
+    expect(calls.embedsClose).toHaveLength(0);
+
+    apply({ id: "hyperframes", title: "HyperFrames Studio", status: "stopped", launchable: true });
+    expect(host.state.activeToolSurface).toBe("");
+    expect(calls.embedsClose).toHaveLength(1);
+    expect({ ...host.state.toolEmbeds }).toEqual({});
+    const bar = () => load("modules/tools-bar.js").renderToolsBar({}, host, "s1", { width: 520 });
+    expect(byKey(bar(), "tool-open-hyperframes").props.disabled).toBeFalsy();
+
+    const launches = () => calls.rpc.filter((c: any[]) => c[1] === "launchToolSurface").length;
+    const before = launches();
+    host.state.toolsBarOpen = false;
+    await byKey(bar(), "studio-tools-pill-hyperframes").props.onPress();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(launches()).toBe(before + 1);
   });
 
   it("preserves launchable: false through normalizeToolSurface/applyServerState into Live Editors UI", () => {

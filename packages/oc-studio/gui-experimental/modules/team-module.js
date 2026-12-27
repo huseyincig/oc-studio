@@ -29,6 +29,30 @@ function workerCount(state) {
   if (state && Array.isArray(state.workerDetails) && state.workerDetails.length) return state.workerDetails.length;
   return state && Array.isArray(state.activeWorkers) ? state.activeWorkers.length : 0;
 }
+/** @param {any} worker @returns {number} epoch ms, NaN when unreported */
+function startedMs(worker) {
+  return Date.parse(String(worker.startedAt || worker.updatedAt || ""));
+}
+/** A newer running or successful run of the same session or task. @param {any} old @param {number} index @param {any[]} workers @returns {boolean} */
+function isSuperseded(old, index, workers) {
+  var task = old.task || (old.raw && old.raw.target);
+  return workers.some(function (/** @type {any} */ next, /** @type {number} */ at) {
+    var sameWork = Boolean(old.childSessionId && next.childSessionId === old.childSessionId) ||
+      Boolean(old.roleId && task && next.roleId === old.roleId && (next.task || (next.raw && next.raw.target)) === task);
+    if (at === index || !sameWork || teamCards.telemetryOf(next).signal === "interrupted") return false;
+    if (next.phase !== "running" && next.phase !== "completed") return false;
+    var before = startedMs(old), after = startedMs(next);
+    return Number.isFinite(before) && Number.isFinite(after) ? after > before : at > index;
+  });
+}
+/** Stalled or looping runs, plus interrupted ones nothing has replaced. @param {any} host @param {any} state @returns {number} */
+function attentionCount(host, state) {
+  return teamCards.mergeWorkers(state, host, String(state.sessionId || "")).filter(function (/** @type {any} */ worker, /** @type {number} */ index, /** @type {any[]} */ workers) {
+    var signal = teamCards.telemetryOf(worker).signal;
+    if (signal === "interrupted") return !isSuperseded(worker, index, workers);
+    return Boolean(signal && worker.phase === "running");
+  }).length;
+}
 /**
  * Render the Team tab for a session.
  * @param {any} view render View (Handler/Memo)
@@ -62,7 +86,7 @@ function renderTeam(view, host, sessionId, layout) {
   var workers = teamCards.mergeWorkers(state, host, sessionId);
   var rolesUnavailable = !(Array.isArray(state.roles) && state.roles.length) && Boolean(state.error);
   var summary = [
-    teamOverview.statusCard(host, workers, paneLayout),
+    teamOverview.statusCard(host, workers, paneLayout, sessionId),
     teamOverview.activeCard(host, sessionId, workers),
     teamResourceGrid.render(host),
     teamOverview.resultCard(host),
@@ -78,7 +102,8 @@ function renderTeam(view, host, sessionId, layout) {
         ui.col({ key: "team-overview", w: "full", minW: 0, gap: compact ? 8 : 10 }, summary.concat([setup])),
         inspector
       )
-    : ui.col({ key: "team-overview", w: "full", minW: 0, gap: compact ? 8 : 10 }, summary.concat([inspector, setup]));
+    : ui.col({ key: "team-overview", w: "full", minW: 0, gap: compact ? 8 : 10 },
+      summary.slice(0, 2).concat([inspector], summary.slice(2), [setup]));
   return ui.col({ key: "team-root", w: "full", minW: 0, gap: compact ? 8 : 10, pad: pad }, [
     headerRow,
     viewRow,
@@ -112,10 +137,13 @@ function registerTeamModule(registry, host) {
         var state = target && target.state ? target.state : {};
         /** @type {any[]} */
         var items = [];
-        var count = workerCount(state);
-        if (count > 0) items.push({ id: "team-workers", text: safeT(target, "worker.active", { count: count }), variant: "success" });
+        // Healthy operation emits nothing, so the strip takes no space.
         var health = teamEnvironment.toolHealthSnapshot(state);
-        if (health.stale) items.push({ id: "team-stale", text: safeT(target, "team.toolHealth.stale", undefined, "Stale"), variant: "warning" });
+        if (health.stale || state.stale === true) items.push({ id: "team-stale", text: safeT(target, "team.toolHealth.stale", undefined, "Stale"), variant: "warning" });
+        var attention = attentionCount(target, state);
+        if (attention) items.push({ id: "team-attention", text: teamCards.tr(target, "team.status.attention", "Workers needing attention: {{count}}", { count: attention }), variant: "warning" });
+        var failing = health.servers.filter(function (server) { return /error|fail|missing/i.test(server.status); }).length;
+        if (failing) items.push({ id: "team-mcp-warning", text: teamCards.tr(target, "team.status.mcpWarning", "MCP servers with problems: {{count}}", { count: failing }), variant: "warning" });
         return items;
       }
     });

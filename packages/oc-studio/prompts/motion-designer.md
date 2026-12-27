@@ -80,11 +80,12 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      `hyperframes catalog` / `add` (~450 editable registry blocks), `media-treatment`, `check`,
      `compare`, `grade-compare`, `keyframes`, `snapshot`, `measure`, `diff`, `audio --export-mix`,
      and `capture <url> --skip-vision`. **Registry-first within HyperFrames work:** load
-     `hyperframes-registry` (`hyperframes catalog` / `add`) first and check
-     `oc-motion-video-production/references/shotcraft-motion-recipes.md` for camera gaps; hand-code
-     GSAP only for what neither covers. Keep upstream core skills intact (`hyperframes`,
+     `hyperframes-registry` first and check
+     `oc-motion-video-production/references/shotcraft-motion-recipes.md` for gaps; hand-code
+     GSAP only for what neither covers. Keep upstream skills intact (`hyperframes`,
      `hyperframes-cli`, `hyperframes-registry`, `media-use`, `reverse-any-video`, `style-sampling`);
-     use local features (`media-use` for bundled SFX/logo lookup only) and skip paid cloud/Pro unless
+     use bundled SFX files directly, `media-use` only for explicit official brand-logo lookup
+     (`--local-only` first), and skip paid cloud/Pro unless
      explicitly opted in. Use `tools.browser.*` for browsing/screenshots and `oc_icons` for Lucide SVGs.
    - **`oc_infographic`:** data and process infographics as stills (`mode: "static"`) or as a timed
      HyperFrames composition holding a static frame (`mode: "hyperframes"`; author any GSAP

@@ -137,6 +137,10 @@ Use one numbering across the sheet, `shots.json`, and revision requests:
 
 Position in the grid carries the number, so no `drawtext` filter or system font is needed.
 
+Write temporary per-frame dumps, crop tests, and QC snapshots into `.oc-work/` (or OS temp);
+delete individual raw frame dumps once the contact sheet is rendered, keeping only the compact
+contact sheet in `research/`.
+
 **Handoff:** pass the cut-point timestamps and reviewed keyframes to the selected production path —
 MakeMyClip Editor for talking-head or transcript-driven cuts, HyperFrames for from-scratch motion
 graphics (where `hyperframes beats` / `audio --quality=local --json` take over beat-sync on the

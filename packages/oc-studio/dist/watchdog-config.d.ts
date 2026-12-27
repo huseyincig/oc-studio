@@ -17,6 +17,8 @@ export interface WatchdogConfig {
     maxIdenticalToolInputCalls: number;
     /** Reasoning without any output before a soft reminder; high so deep reasoning is left alone. */
     deadStreamMinReasoningChars: number;
+    /** How often the root session gets a running-worker note; 0 disables it. */
+    progressReportIntervalMs: number;
 }
 /** Validated Worker Watchdog defaults. */
 export declare const DEFAULT_WATCHDOG_CONFIG: Readonly<WatchdogConfig>;

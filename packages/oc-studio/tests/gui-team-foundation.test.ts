@@ -286,9 +286,9 @@ describe("team inspector and locales", () => {
     expect(findKey(tree, "team-inspector-model-value")).toBeUndefined();
     expect(findKey(tree, "team-inspector-range-value")).toBeUndefined();
     expect(findKey(tree, "team-inspector-open-session")).toBeUndefined();
-    findKey(tree, "team-inspector-inspect").props.onPress();
+    expect(findKey(tree, "team-inspector-inspect")).toBeUndefined();
     findKey(tree, "team-inspector-close").props.onPress();
-    expect(calls).toEqual(["inspect"]);
+    expect(calls).toEqual([]);
     expect(host.state.teamSelection).toBeNull();
 
     const main = { kind: "col", props: { key: "main" }, children: [] };

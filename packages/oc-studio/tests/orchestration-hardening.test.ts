@@ -52,6 +52,7 @@ function createHarness(options: { interrupt?: "ok" | "fail" | "missing"; gatePut
       instructions: {
         entry: {
           put: (input) => {
+            if (input.key === "oc-studio-worker-progress") return;
             puts.push(input.value as PutValue);
             if (!options.gatePut) return Promise.resolve();
             return new Promise<void>((resolve) => putGates.push(resolve));
@@ -481,7 +482,7 @@ describe("Fix G: schema and prompt contract", () => {
   it("caps QA revisions in the director and guardian prompts", () => {
     for (const name of ["creative-director", "brand-guardian"]) {
       const prompt = readFileSync(new URL(`../prompts/${name}.md`, import.meta.url), "utf8");
-      expect(prompt, name).toMatch(/at most 2 (QA )?revision rounds/i);
+      expect(prompt, name).toMatch(/at\s+most\s+2\s+(QA\s+)?revision\s+rounds/i);
     }
   });
 });

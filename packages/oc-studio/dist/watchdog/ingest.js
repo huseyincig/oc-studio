@@ -1,6 +1,7 @@
 /** Layer 6: synchronous event routing (lifecycle first, then per-turn dispatch). */
 import { bareModelKey } from "../creative-lab-models.js";
 import { classifyFailure } from "../failure-classifier.js";
+import { appendSkillName } from "../skill-names.js";
 import { dispatchChildEvent } from "./dispatch.js";
 import { recoveryKey } from "./recovery.js";
 import { kickRootResolution, queuePendingLookupEvent, rememberMeta, resolveRootChainSync, scheduleMissingLookup, } from "./sessions.js";
@@ -23,6 +24,7 @@ function handleDeleted(rt, sessionID) {
         retireFallbackDetail(rt, state, "interrupted");
         rt.workers.delete(sessionID);
     }
+    rt.progress.drop(sessionID);
     rt.rootResolutionInFlight.delete(sessionID);
     rt.lookupInFlight.delete(sessionID);
     rt.lookupFailedAt.delete(sessionID);
@@ -140,6 +142,8 @@ export function ingestEvent(rt, event) {
         const meta = rt.sessionMeta.get(sessionID);
         if (meta?.child) {
             meta.ended = true;
+            if (state)
+                meta.loadedSkills = [...state.loadedSkills];
             rememberMeta(rt, sessionID, meta);
         }
         return;
@@ -149,8 +153,12 @@ export function ingestEvent(rt, event) {
         const meta = rt.sessionMeta.get(sessionID);
         if (meta && !meta.child)
             return;
-        if (meta?.child && meta.ended && type !== "session.execution.started")
+        if (meta?.child && meta.ended && type !== "session.execution.started") {
+            // A resumed child can be handed a skill before its next turn starts.
+            if (type === "session.skill.activated")
+                appendSkillName((meta.loadedSkills ??= []), data.id ?? data.name);
             return;
+        }
         if (!meta?.child) {
             queuePendingLookupEvent(rt, sessionID, event);
             scheduleMissingLookup(rt, sessionID, now);
@@ -161,6 +169,7 @@ export function ingestEvent(rt, event) {
         const chain = resolveRootChainSync(rt, meta.parentID);
         state = createState(sessionID, meta.parentID, chain.root, meta.agent ?? "subagent", now);
         state.birth = rt.recovery.stamp();
+        state.loadedSkills = [...(meta.loadedSkills ?? [])];
         rt.workers.set(sessionID, state);
         // A resumed child is not a replacement for another one.
         if (!meta.ended)

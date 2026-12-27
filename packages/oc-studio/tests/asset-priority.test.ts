@@ -129,11 +129,11 @@ describe("listing under pressure", () => {
       ...many("projects/p/exports/reel-work", 120),
     ]);
     const listing = listWorkspaceAssetsListing(root, ["projects", "brand"]);
-    expect(listing.assets).toHaveLength(100);
-    expect(listing.totalCount).toBe(122);
-    const paths = listing.assets.map((asset) => asset.path);
-    expect(paths).toContain("brand/logo.svg");
-    expect(paths).toContain("projects/p/deliverables/final.png");
+    expect(listing.totalCount).toBe(2);
+    expect(listing.assets.map((asset) => asset.path).sort()).toEqual([
+      "brand/logo.svg",
+      "projects/p/deliverables/final.png",
+    ]);
   });
 
   it("spends the scan cap on deliverables and new projects before work and old files", () => {
@@ -195,12 +195,11 @@ describe("work file lineage", () => {
       "projects/p/exports/reel.mp4",
     ]);
     const assets = byPath(root);
-    expect(assets.get("projects/p/sources/reel-work/reel.mp4")?.assetRole).toBeUndefined();
-    expect(assets.get("projects/p/sources/reel-work/reel.mp4")?.sourceMaster).toBeUndefined();
+    expect(assets.has("projects/p/sources/reel-work/reel.mp4")).toBe(false);
     expect(assets.get("projects/p/exports/reel.mp4")?.companionPreview).toBe("projects/p/sources/reel.fcpxml");
   });
 
-  it("gives only native work formats the master role and serves final masters first", () => {
+  it("leaves work files out and pairs exports with final masters", () => {
     const root = workspace([
       "projects/p/sources/a-work/hero.svg",
       "projects/p/sources/a-work/notes.md",
@@ -209,9 +208,7 @@ describe("work file lineage", () => {
       "projects/p/exports/hero.png",
     ]);
     const assets = byPath(root);
-    expect(assets.get("projects/p/sources/a-work/hero.svg")?.assetRole).toBe("master");
-    expect(assets.get("projects/p/sources/a-work/notes.md")?.assetRole).toBeUndefined();
-    expect(assets.get("projects/p/exports/a-work/frame.png")?.assetRole).toBeUndefined();
+    expect([...assets.keys()].filter((path) => path.includes("-work/"))).toEqual([]);
     expect(assets.get("projects/p/exports/hero.png")).toMatchObject({
       companionPreview: "projects/p/sources/hero.svg",
       sourceMaster: "projects/p/sources/hero.svg",

@@ -29,6 +29,12 @@ export interface WorkspaceAsset {
 export declare const ASSET_EXTENSIONS: Readonly<Record<string, AssetKind>>;
 /** Directory names skipped at every recursion depth during asset scans. */
 export declare const SKIP_DIRS: ReadonlySet<string>;
+/**
+ * Whether a scan should not descend into this workspace-relative directory.
+ * `*-work`, `qc-*` and `snap-*` are ordinary names outside the working folders
+ * (`assets/client-work`), and a campaign id is never treated as temporary.
+ */
+export declare function isSkippedAssetDir(relativeDir: string): boolean;
 /** Default and maximum number of assets returned by a workspace listing. */
 export declare const MAX_ASSET_LIST_LIMIT = 100;
 /** Classifies a file path by extension, or returns `undefined` when unknown. */

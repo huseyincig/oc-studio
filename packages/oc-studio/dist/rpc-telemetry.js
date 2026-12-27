@@ -1,3 +1,4 @@
+import { MAX_LOADED_SKILLS, MAX_SKILL_NAME_CHARS } from "./skill-names.js";
 const text = { type: "string" };
 const count = { type: "number" };
 export const SessionUsageSchema = {
@@ -138,6 +139,7 @@ export const workerDetailSchema = {
         outputChars: count,
         toolCount: count,
         lastTool: text,
+        loadedSkills: { type: "array", maxItems: MAX_LOADED_SKILLS, items: { type: "string", maxLength: MAX_SKILL_NAME_CHARS } },
         lastEventAt: text,
         failureClass: text,
         seatLabel: text,

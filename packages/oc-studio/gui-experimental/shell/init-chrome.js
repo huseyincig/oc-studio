@@ -9,6 +9,7 @@ var helpers = require("../rpc-helpers.js");
 var tasks = require("./studio-task.js");
 var chromeHelpers = require("./studio-chrome-helpers.js");
 var sessionResolve = require("./session-resolve.js");
+var teamUiState = require("./team-ui-state.js");
 var tr = chromeHelpers.safeT;
 
 /**
@@ -102,7 +103,7 @@ function registerChrome(ctx, host, callbacks) {
       var sessionId = routedMatchId(props);
       if (!sessionId) return;
       state.tab = "team";
-      state.teamView = "overview";
+      teamUiState.setTeamView(state, "overview");
       openStudio(sessionId);
       host.fire();
     }

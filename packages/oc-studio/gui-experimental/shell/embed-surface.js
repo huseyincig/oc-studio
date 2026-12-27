@@ -3,6 +3,7 @@
 // Tool-surface embed lifecycle, loopback/HTTPS URL guard, Rune theme sync
 // payload and active embed frame. Never memoizes `ui.embed`.
 function uiLib() { return require("@opencode/ui"); }
+var embedReconcile = require("./studio-embed-reconcile.js");
 var THEME_TOKENS = [
   "bg-base", "surface-1", "surface-2", "border-weak", "border-base", "text-strong",
   "text-base", "text-weak", "accent", "status-success", "status-warning", "status-danger"
@@ -337,13 +338,15 @@ function renderActiveToolEmbed(host, surface, layout) {
   if (!surfaceId) return null;
   var url = String(surface.url || surface.embedUrl || "").trim();
   var title = String(surface.title || surface.label || surfaceId);
+  var embedId = state.toolEmbeds && state.toolEmbeds[surfaceId] ? String(state.toolEmbeds[surfaceId]) : "";
+  var recorded = state.toolEmbedMeta && state.toolEmbedMeta[surfaceId] ? state.toolEmbedMeta[surfaceId] : null;
+  var live = surface.status !== "stopped" && surface.status !== "unavailable";
+  if (!url && live && embedId && recorded && recorded.url) url = String(recorded.url);
   if (!isAllowedToolUrl(url)) {
     return renderFallback(host, surfaceId, safeT(host, "tools.invalidUrl", "This tool URL is not allowed. Only HTTPS or loopback http://localhost / http://127.0.0.1 URLs can open."), surface);
   }
   var embeds = svcOf(host, "Embeds");
   var available = Boolean(embeds && typeof embeds.Available === "function" && embeds.Available());
-  var embedId = state.toolEmbeds && state.toolEmbeds[surfaceId] ? String(state.toolEmbeds[surfaceId]) : "";
-  var recorded = state.toolEmbedMeta && state.toolEmbedMeta[surfaceId] ? state.toolEmbedMeta[surfaceId] : null;
   var staleUrl = Boolean(recorded && recorded.url && String(recorded.url) !== url);
   if (!available || !embedId || staleUrl) {
     return renderFallback(host, surfaceId, safeT(host, "tools.embedsUnavailable", "Embedded preview is unavailable on this build. Open the editor in a Browser tab instead."), surface);
@@ -405,22 +408,21 @@ function renderActiveToolEmbed(host, surface, layout) {
 function reconcileToolEmbeds(host, surfaces) {
   var state = stateOf(host);
   var store = state.toolEmbeds && typeof state.toolEmbeds === "object" ? state.toolEmbeds : {};
-  /** @type {Record<string, string>} */
+  /** @type {Record<string, { url: string, status: string }>} */
   var nextById = {};
   (Array.isArray(surfaces) ? surfaces : []).forEach(function (/** @type {any} */ surface) {
     if (!surface || typeof surface !== "object") return;
     var id = String(surface.id || "").trim();
-    if (id) nextById[id] = String(surface.url || surface.embedUrl || "").trim();
+    if (id) nextById[id] = { url: String(surface.url || surface.embedUrl || "").trim(), status: String(surface.status || "") };
   });
   var meta = metaStore(host);
   var released = /** @type {string[]} */ ([]);
   Object.keys(store).forEach(function (/** @type {string} */ id) {
-    var desired = Object.prototype.hasOwnProperty.call(nextById, id) ? nextById[id] : "";
     var stateMeta = state.toolEmbedMeta && state.toolEmbedMeta[id] ? state.toolEmbedMeta[id] : null;
     var hostMeta = meta[id] || null;
     var recorded = stateMeta && stateMeta.url ? String(stateMeta.url) : (hostMeta && hostMeta.url ? String(hostMeta.url) : "");
-    var stale = !desired || (Boolean(recorded) && recorded !== desired);
-    if (!stale) return;
+    var next = Object.prototype.hasOwnProperty.call(nextById, id) ? nextById[id] : undefined;
+    if (!embedReconcile.shouldCloseToolEmbed(next, recorded)) return;
     var embedId = store[id];
     if (releaseToolEmbed(host, id, embedId)) released.push(id);
   });

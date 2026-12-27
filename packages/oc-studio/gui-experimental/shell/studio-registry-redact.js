@@ -204,11 +204,9 @@ async function openToolInBrowserTab(host, surface) {
   /** @type {Promise<any> | null} */ var opening = null;
   if (!engineFailed && browser && typeof browser.OpenAsync === "function" && (typeof browser.Available !== "function" || browser.Available())) {
     if (typeof browser.Prepare === "function") { try { browser.Prepare(); } catch (ignored) { /* prewarm best-effort */ } }
-    var sid = "";
-    try { var s = svcOf(host, "Sessions"), r = s && typeof s.Routed === "function" ? s.Routed() : null; sid = r && r.id ? String(r.id) : ""; } catch (ignored) { sid = ""; }
-    sid = sid || String(stateOf(host).sessionId || "");
     try {
-      opening = Promise.resolve(browser.OpenAsync(sid ? { url: url, sessionId: sid } : { url: url }));
+      // Omitting sessionId targets the routed session; the split pane keeps the page beside Studio's side tab.
+      opening = Promise.resolve(browser.OpenAsync({ url: url, pane: "split" }));
       if (await raceTimeout(opening, BROWSER_OPEN_TIMEOUT_MS)) return true;
     } catch (ignored) { /* fallback */ }
   }

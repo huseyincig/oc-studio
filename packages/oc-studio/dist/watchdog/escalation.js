@@ -163,6 +163,7 @@ function markInterrupted(state, { kind, detail }) {
 function announceInterrupt(rt, state, now) {
     recordWatchdogActivity(rt, state, `Watchdog interrupted ${state.agent}: ${state.stallReason}`, now);
     rt.recovery.recordInterrupt(state, now);
+    rt.progress.drop(state.childID);
     state.guard.noteInterrupt(now);
     const tombstones = rt.interruptedChildren;
     tombstones.delete(state.childID);

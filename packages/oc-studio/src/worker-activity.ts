@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { normalizeSkillNames } from "./skill-names.js";
 
 /** Metadata tracked for one delegated worker. */
 export interface WorkerDetail {
@@ -29,6 +30,8 @@ export interface WorkerDetail {
   toolCount?: number;
   /** Most recently invoked tool name. */
   lastTool?: string;
+  /** Skills the worker's child session actually loaded. */
+  loadedSkills?: string[];
   /** ISO timestamp of the worker's latest observed session event. */
   lastEventAt?: string;
   /** Why a failed run failed. */
@@ -76,6 +79,7 @@ export interface WorkerDetailInput {
   outputChars?: number;
   toolCount?: number;
   lastTool?: string;
+  loadedSkills?: string[];
   lastEventAt?: string;
   failureClass?: string;
   seatLabel?: string;
@@ -201,6 +205,7 @@ function normalizeWorkerDetail(input: WorkerDetailInput): WorkerDetail | undefin
   const toolCount = normalizeCount(input.toolCount);
   const lastTool = nonEmpty(input.lastTool);
   const lastEventAt = nonEmpty(input.lastEventAt);
+  const loadedSkills = normalizeSkillNames(input.loadedSkills);
   const failureClass = nonEmpty(input.failureClass);
   const seatLabel = nonEmpty(input.seatLabel);
   const seatRound = nonEmpty(input.seatRound);
@@ -231,6 +236,7 @@ function normalizeWorkerDetail(input: WorkerDetailInput): WorkerDetail | undefin
     ...(outputChars !== undefined ? { outputChars } : {}),
     ...(toolCount !== undefined ? { toolCount } : {}),
     ...(lastTool ? { lastTool } : {}),
+    ...(loadedSkills.length > 0 ? { loadedSkills } : {}),
     ...(lastEventAt ? { lastEventAt } : {}),
     ...(failureClass ? { failureClass } : {}),
     ...(seatLabel ? { seatLabel } : {}),

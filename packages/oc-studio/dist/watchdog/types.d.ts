@@ -5,6 +5,7 @@ import type { WorkerUpdatedEvent } from "../rpc-tool-surfaces.js";
 import type { ActivityEntryInput, WorkerDetail, WorkerDetailInput } from "../worker-activity.js";
 import type { RepetitionLoopResult, ToolCallEntry, ToolCallHistory } from "../worker-watchdog-detectors.js";
 import type { EmissionGuard } from "./emission-guard.js";
+import type { ProgressBoard } from "./progress-report.js";
 import type { RecoveryLedger } from "./recovery.js";
 import type { UsageTelemetry } from "./usage-telemetry.js";
 /** Instruction-entry key carrying watchdog recovery guidance to a parent. */
@@ -166,6 +167,8 @@ export interface SessionMeta {
     agent?: string;
     ended?: boolean;
     deleted?: boolean;
+    /** Kept here because the worker state is dropped between turns. */
+    loadedSkills?: string[];
 }
 export interface SessionLookupResult {
     definitive: boolean;
@@ -190,6 +193,8 @@ export interface PendingTool {
     inputHash: string;
     activeId: string;
     distinctFromPrevious: boolean;
+    /** Skill this call asked for; counted as loaded only once it succeeds. */
+    skill?: string;
     /** Set by `tool.called`; an early `tool.progress` only leaves a placeholder. */
     called?: boolean;
     /** Output paths named by the call input; counted only if the call succeeds. */
@@ -217,6 +222,9 @@ export interface WatchdogState {
     startedAt: number;
     lastEventAt: number;
     lastProgressAt: number;
+    lastProgressReportAt: number;
+    /** Skills the host activated in this child, across its turns. */
+    loadedSkills: string[];
     executionStarted: boolean;
     reasoningChars: number;
     outputChars: number;
@@ -291,6 +299,7 @@ export interface WatchdogRuntime {
     readonly workers: Map<string, WatchdogState>;
     readonly sessionMeta: Map<string, SessionMeta>;
     readonly recovery: RecoveryLedger;
+    readonly progress: ProgressBoard;
     readonly usage: UsageTelemetry;
     /** Exact child session to parent tool call, as reported by the host. */
     readonly childCallBindings: Map<string, ChildCallBinding>;

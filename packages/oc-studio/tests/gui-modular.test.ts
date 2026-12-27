@@ -306,8 +306,8 @@ describe("OC-Studio modular Assets, Previewers, Compare and Team", () => {
       { path: "out/cover-raw.png", kind: "image" }, { path: "out/cover-clean.png", kind: "image" },
     ] });
     const compare = env.load("modules/compare-module.js"), tree = compare.renderCompare({}, host, "s1", { width: 600 }), split = findNode(tree, (node: any) => node.kind === "splitPane");
-    expect(split.props).toMatchObject({ dir: "horizontal", minSize: 140, maxSize: 460, size: 360 });
-    split.props.onResize({ size: 420 }); expect(host.state.compareRatio).toBeCloseTo(0.7, 5);
+    expect(split.props).toMatchObject({ dir: "horizontal", minSize: 140, maxSize: 436, size: 346 });
+    split.props.onResize({ size: 420 }); expect(host.state.compareRatio).toBeCloseTo(420 / 576, 5);
     expect(findNode(tree, (node: any) => node.props.key === "compare-meta-kind-A").props.text).toBe("image");
     expect(findNode(tree, (node: any) => node.props.key === "compare-meta-role-A").props.text).toBe("export");
     expect(findNode(tree, (node: any) => node.props.key === "compare-meta-size-A").props.text).toBe("2 MB");
@@ -343,8 +343,7 @@ describe("OC-Studio modular Assets, Previewers, Compare and Team", () => {
     expect(findNode(tree, (node: any) => node.props.key === "team-tool-health-stale").props.text).toBe("Stale");
     team.registerTeamModule(host.registry, host);
     const stripIds = host.registry.statusStrip(host).map((item: any) => item.id);
-    expect(stripIds).toEqual(expect.arrayContaining(["team-workers", "team-stale"]));
-    expect(stripIds).not.toContain("team-mcp");
+    expect(stripIds).toEqual(["team-stale", "team-mcp-warning"]);
   });
 });
 describe("OC-Studio hot reload and subagent identity", () => {

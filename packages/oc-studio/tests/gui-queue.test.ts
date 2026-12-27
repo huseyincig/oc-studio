@@ -147,9 +147,8 @@ describe("OC-Studio Agency Command Center — status queue", () => {
     expect(env.host.state.teamSelection).toEqual({ kind: "worker", id: "w-run" });
     const tree = render();
     expect(card(tree, "team-queue-list", 0).props).toMatchObject({ fill: "surface-selected", border: "border-strong" });
-    findKey(tree, "team-inspector-inspect").props.onPress();
+    expect(findKey(tree, "team-inspector-inspect")).toBeUndefined();
     findKey(tree, "team-inspector-open-session").props.onPress();
-    expect(env.calls.inspect[0]).toEqual({ kind: "worker", workerId: "w-run", label: "Copy Bot" });
     expect(env.calls.subagent).toEqual(["child-run"]);
   });
 

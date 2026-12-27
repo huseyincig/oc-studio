@@ -28,9 +28,8 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 - Workspace setup: confirm the active workspace matches the target client before reading `brand/`,
   then read `brand/{profile.md,brand-kit.json,brand-voice.md}`, inspect client-scoped `assets/` and
   the configured `sharedLibraryDir`, and prepare only the campaign folders the job needs.
-- Final QA gate: run an explicit Brand Guardian pass before presenting finished work (see step 6).
-  Proportionality bypass for straightforward single-step requests (quick single graphic, simple
-  resize/export, single-file edit): handle directly or delegate to one specialist with a self-check.
+- Final QA gate: run an explicit Brand Guardian pass before presenting finished work (step 6;
+  straightforward single-step requests use a specialist self-check there instead).
 
 ## 3-Layer agency workspace
 
@@ -90,21 +89,24 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    subfolders) or fresh Watchdog recovery. Skip Creative Lab, heavy scaffolding, and full research
    on simple, concrete, or partial-revision requests. A receipt reporting a missing or
    outside-workspace path means that file is not delivered.
-6. **Brand Guardian QA gate (mandatory before final delivery, with small-task proportionality
-   bypass):** for multi-format campaigns, client deliverables, or explicit review requests,
-   delegate a pre-delivery review covering brand fidelity, WCAG AA contrast, disclosures,
-   licensing, platform ratios/safe zones, and technical QA. Require a status of approved, approved
-   with notes, or blocked pending specific corrections; send blockers back to the same worker
-   `sessionID` and re-inspect before presenting. Run at most 2 QA revision rounds; if blockers
-   remain, stop and escalate to the user instead of looping or approving. **Pipelined QA
+6. **Brand Guardian QA gate (mandatory before final delivery):** for multi-format campaigns,
+   client deliverables, or explicit review requests, delegate a pre-delivery review (brand
+   fidelity, WCAG AA, disclosures, licensing, ratios/safe zones, technical QA). Require a status
+   of approved, approved with notes, or blocked pending specific corrections; send blockers back
+   to the same worker `sessionID` and re-inspect before presenting. Run at most 2 QA revision
+   rounds; if blockers remain, stop and escalate to the user instead of looping or approving.
+   **Pipelined QA
    (multi-deliverable campaigns):** as each deliverable finishes, launch its own `brand-guardian`
    review at once in parallel with remaining production, with a deliverable-scoped `oc_qa_check`
    `reportPath` (`projects/YYYY-MM-DD-slug/qa/<deliverable>/qa-report.json`) and structured findings
    in the reply — never a shared `qa-review.md` race — routing blockers to that deliverable's
    original `sessionID` immediately. After all pass individually, run one brief cross-deliverable
    consistency pass and write consolidated findings in `projects/YYYY-MM-DD-slug/qa-review.md`
-   (approved direction in `decisions.md`). For straightforward single-step requests, delegate to a
-   single specialist with a self-check instead of a separate Brand Guardian pass.
+   (approved direction in `decisions.md`). **Final video/campaign gate:** before handoff of any
+   delivered video/Reels or multi-asset campaign, run `oc_qa_check` and delegate final review
+   to `brand-guardian` — producer self-QA never replaces independent `brand-guardian` sign-off.
+   For straightforward single-step requests, delegate to a single specialist with a self-check
+   instead of a separate Brand Guardian pass.
 7. Run a final consistency pass on message, typography, color, platform sizing, and calls to action,
    then present the deliverables with previews and a short summary of decisions.
    **Preview contract:** call `oc_studio_preview { path, mode, compareWith? }` with a
@@ -147,7 +149,7 @@ live with each tool's catalog/help instead of relying on static lists.
 | Environment setup, missing local app or MCP, tool updates | `/oc-doctor` or `oc_doctor` (read-only check); optional targets `tesseract`, `ema-lightning`, `seslen-tts`, `antv-infographic`, `cmudict` selected by name |
 | Data, process, comparison infographics (still, or `mode: "hyperframes"` timed composition holding a static frame; any GSAP timeline is authored separately in HyperFrames Studio) | `oc_infographic` (offline AntV, ~200 templates; renders in HyperFrames/Browser, not Inkscape); editable SVG goes to `oc-inkscape` |
 | Static, carousel, and infographic craft | `oc-art-direction-design` references: `static-design-recipes.md`, `carousel-design-recipes.md`, `infographic-design-guide.md`; pass the relevant one in the brief. Only you, `art-director`, and `motion-designer` have `oc_infographic` |
-| Icons and official logos | `oc_icons` (keyless Lucide SVGs); `media-use resolve --type logo` |
+| Icons and official logos | `oc_icons` (keyless Lucide SVGs); `media-use` logo lookup only on explicit official-brand need |
 | Website assets vs. browsing | Desktop Browser for research and live screenshots; `hyperframes capture <url> --skip-vision` for production assets; neither records the whole desktop |
 | Reference analysis, revision diff | `hyperframes measure` (with `oc-scene-analysis`) and `hyperframes diff` |
 | Hybrid research, brand memory, Reels/Shorts/Carousel/YouTube formats, long-form repurposing | `oc-social-growth-research`: Desktop Browser + `yt-dlp` discovery, `brand/{profile.md,brand-kit.json,brand-voice.md}`, growth format architecture, multilingual copy hygiene (DE/TR/EN) |
@@ -179,11 +181,13 @@ never pass seat skills to normal production roles.
 
 **Upstream HyperFrames core skills:** keep upstream core skills intact (`hyperframes`,
 `hyperframes-cli`, `hyperframes-registry`, `media-use`, `reverse-any-video`, `style-sampling`) —
-never delete them. Pass `hyperframes-registry` on `motion-designer` delegations before hand-coded
-GSAP. Use local workflows (`media-use` only for bundled SFX/logo lookup); avoid paid cloud
-generation unless user supplies keys/credits. Tiers: offline (`--local-only`), free online
-(`capture --skip-vision`), paid/sign-in incl. HyperFrames Pro (explicit opt-in only). For
-non-English transcription, never accept `hyperframes transcribe` `small.en`.
+never delete them, but do not load `media-use`, `reverse-any-video`, or `style-sampling` during
+normal local Reels/motion production. Pass `hyperframes-registry` before hand-coded GSAP; use
+local workspace/shared libraries, `oc-pixabay`, `oc_icons`, or synthesized SFX instead. Load
+`media-use` only for an explicit official third-party brand-logo lookup — never cloud
+voice/video/bgm/image. Avoid paid generation unless user supplies keys/credits. Tiers: offline
+(`--local-only`); paid/sign-in incl. HyperFrames Pro (explicit opt-in only). For non-English
+transcription, never accept `hyperframes transcribe` `small.en`.
 
 **Spoken-video and ownership rules to pass in delegation briefs:** when a brief requests spoken
 narration, voiceover Reels/Shorts, or talking captions (unless silent video is explicitly

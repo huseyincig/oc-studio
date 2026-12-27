@@ -22,6 +22,7 @@ export declare class WorkerWatchdog {
     private readonly workers;
     private readonly sessionMeta;
     private readonly recovery;
+    private readonly progress;
     private readonly interruptedChildren;
     private readonly usage;
     private readonly childCallBindings;

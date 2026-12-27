@@ -112,6 +112,12 @@ function paneMedia(host, slot, path) {
   ]);
   return ui.text(safeT(host, "preview.unsupported") + " " + shortName(helpers.baseName(path)), { key: "compare-other-" + slot, size: 12, color: "text-weak", help: path });
 }
+/** A full-width line whose content clips instead of pushing past the pane. @param {string} key @param {any} node @returns {any} */
+function clippedLine(key, node) {
+  return ui.row({ key: key + "-clip", w: "full", minW: 0, clip: true }, [
+    ui.box({ key: key + "-box", grow: 1, shrink: true, minW: 0, clip: true }, [node])
+  ]);
+}
 /** @param {any} host @param {any} state @param {string} slot @param {string} path @returns {any} */
 function metadataStrip(host, state, slot, path) {
   var asset = findAsset(state, path);
@@ -124,8 +130,8 @@ function metadataStrip(host, state, slot, path) {
   if (kind) rows.push(ui.row({ key: "compare-meta-row-" + slot, gap: 4, wrap: true, align: "center" }, [ui.badge({ key: "compare-meta-kind-" + slot, text: kind, variant: "subtle" })]));
   var sheet = specSheet.renderSpecSheet(host, asset, "compare-meta", slot);
   if (sheet) rows.push(sheet);
-  if (companion) rows.push(ui.text(safeT(host, "compare.companion", undefined, "Companion") + ": " + companion, {
-    key: "compare-meta-companion-" + slot, size: 11, mono: true, selectable: true, truncate: true }));
+  if (companion) rows.push(clippedLine("compare-meta-companion-" + slot, ui.text(safeT(host, "compare.companion", undefined, "Companion") + ": " + companion, {
+    key: "compare-meta-companion-" + slot, size: 11, mono: true, selectable: true, truncate: true, help: companion })));
   return rows.length ? ui.col({ key: "compare-meta-" + slot, gap: 4, w: "full", minW: 0, clip: true }, rows) : null;
 }
 /** @param {any} host @param {string} slot @param {string} rawPath @returns {any} */
@@ -135,16 +141,22 @@ function pane(host, slot, rawPath) {
   var titleKey = slot === "A" ? "compare.a" : "compare.b";
   /** @type {any[]} */
   var children = [
-    ui.row({ key: "compare-pane-head-" + slot, gap: 6, align: "center", wrap: true }, [
+    ui.row({ key: "compare-pane-head-" + slot, gap: 6, align: "center", w: "full", minW: 0, clip: true }, [
       ui.badge({
         key: "compare-badge-" + slot,
         text: safeT(host, slot === "A" ? "assets.compareA" : "assets.compareB", undefined, slot === "A" ? "Compare A" : "Compare B"),
         variant: slot === "A" ? "accent" : "success"
       }),
-      ui.text(safeT(host, titleKey), { key: "compare-title-" + slot, size: 13, weight: "semibold", color: "text-strong" })
+      ui.box({ key: "compare-title-" + slot + "-box", grow: 1, shrink: true, minW: 0, clip: true }, [
+        ui.text(safeT(host, titleKey), { key: "compare-title-" + slot, size: 13, weight: "semibold", color: "text-strong", truncate: true })
+      ])
     ])
   ];
-  if (path) children.push(media.pathLine(host, "compare-path-" + slot, ui.text(path, { key: "compare-path-" + slot, size: 12, mono: true, selectable: true, truncate: true, color: "text-weak" }), path));
+  if (path) {
+    var pathText = ui.text(path, { key: "compare-path-" + slot, size: 12, mono: true, selectable: true, truncate: true, color: "text-weak", help: path });
+    var line = media.pathLine(host, "compare-path-" + slot, pathText, path);
+    children.push(line === pathText ? clippedLine("compare-path-" + slot, pathText) : line);
+  }
   var meta = path ? metadataStrip(host, state, slot, path) : null;
   if (meta) children.push(meta);
   children.push(paneMedia(host, slot, path));
@@ -153,6 +165,7 @@ function pane(host, slot, rawPath) {
     gap: 8,
     pad: 10,
     grow: 1,
+    shrink: true,
     fill: "surface-1",
     border: "border-weak",
     radius: 10,
@@ -313,7 +326,8 @@ function renderSplitBody(host, state, layout) {
     ? ui.text(safeT(host, "compare.empty"), { key: "compare-empty", size: 13, color: "text-weak" }) : null;
   // Without drop targets the empty panes would be dead space.
   if (empty && typeof ui.dropZone !== "function") return empty;
-  var width = layoutWidth(layout), minSize = MIN_PANE_SIZE, maxSize = Math.max(160, width - MIN_PANE_SIZE);
+  // compare-root pads 12 on each side.
+  var width = Math.max(0, (layout && typeof layout.contentWidth === "number" ? layout.contentWidth : layoutWidth(layout)) - 24), minSize = MIN_PANE_SIZE, maxSize = Math.max(160, width - MIN_PANE_SIZE);
   var ratio = typeof state.compareRatio === "number" && Number.isFinite(state.compareRatio) ? clamp(state.compareRatio, MIN_RATIO, MAX_RATIO) : 0.5;
   var legacySize = typeof state.compareSplit === "number" && Number.isFinite(state.compareSplit) && state.compareSplit > 0 ? state.compareSplit : 0;
   var size = clamp(legacySize > 0 ? legacySize : Math.round(ratio * width), minSize, maxSize);
@@ -321,7 +335,7 @@ function renderSplitBody(host, state, layout) {
   var splitProps = {
     key: "compare-split", dir: "horizontal", minSize: minSize, maxSize: maxSize, size: size,
     onResize: function (/** @type {any} */ event) {
-      if (!event || typeof event.size !== "number" || !Number.isFinite(event.size)) return;
+      if (!width || !event || typeof event.size !== "number" || !Number.isFinite(event.size)) return;
       state.compareRatio = clamp(event.size / width, MIN_RATIO, MAX_RATIO);
       state.compareSplit = 0;
     }

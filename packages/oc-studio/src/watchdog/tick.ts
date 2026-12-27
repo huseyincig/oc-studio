@@ -7,6 +7,7 @@ import {
   triggerInterrupt,
   triggerNudge,
 } from "./escalation.js";
+import { reportProgress } from "./progress-report.js";
 import { scanStream } from "./stream-loops.js";
 import type { WatchdogRuntime, WatchdogState } from "./types.js";
 import { secondsSince } from "./util.js";
@@ -31,6 +32,8 @@ function remindDeadStream(rt: WatchdogRuntime, state: WatchdogState, current: nu
 export function runLivenessCheck(rt: WatchdogRuntime, current: number): void {
   for (const state of [...rt.workers.values()]) {
     if (!state.active || state.interrupted || state.interruptInFlight) continue;
+    // Before the skips below: a busy or queued worker is still worth reporting.
+    reportProgress(rt, state, current);
     if (rt.resourceWaiting.has(state.childID)) continue;
     scanStream(rt, state, "reasoning", "", current);
     scanStream(rt, state, "text", "", current);

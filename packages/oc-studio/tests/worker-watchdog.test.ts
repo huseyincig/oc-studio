@@ -355,6 +355,7 @@ describe("watchdog config", () => {
       maxSteersPerTurn: 4,
       maxIdenticalToolInputCalls: 4,
       deadStreamMinReasoningChars: 60_000,
+      progressReportIntervalMs: 180_000,
     });
     expect(createDefaultConfig().global.watchdog).toBeUndefined();
     expect(resolveWatchdogConfig(undefined)).toEqual(DEFAULT_WATCHDOG_CONFIG);
@@ -413,6 +414,7 @@ describe("watchdog config", () => {
       maxSteersPerTurn: 4,
       maxIdenticalToolInputCalls: 4,
       deadStreamMinReasoningChars: 60_000,
+      progressReportIntervalMs: 180_000,
     });
     expect(loaded.warnings.join(" ")).toContain("watchdog");
     expect(loaded.warnings.join(" ")).toContain("invalid");
@@ -500,7 +502,8 @@ describe("WorkerWatchdog liveness supervision", () => {
     harness.watchdog.check();
     await settle();
     expect(harness.interrupts).toHaveLength(0);
-    expect(harness.puts).toHaveLength(0);
+    expect(harness.puts.filter((entry) => entry.key !== "oc-studio-worker-progress")).toHaveLength(0);
+    expect(harness.puts.some((entry) => entry.key === "oc-studio-worker-progress")).toBe(true);
 
     const toolChild = await startChild(harness, {
       child: "tool-child",

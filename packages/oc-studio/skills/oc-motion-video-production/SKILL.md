@@ -131,9 +131,10 @@ copying static block/effect lists into briefs.
    `normalize-audio --target --write`, the 19 bundled SFX, local grades/LUTs, and local `catalog`
    search.
 2. **Free online (no sign-in, no credits):**
-   - `media-use resolve --type sfx`: Openverse CC0/CC-BY. Record the creator attribution for CC-BY;
-     save reusable effects into `shared-assets/sfx/`.
-   - `media-use resolve --type logo`: `theSVG`, then GitHub org avatar, then favicon.
+   - Bundled local SFX files used directly as `<audio>` elements (or workspace/shared or
+     synthesized SFX) — no `media-use` SFX resolve.
+   - `media-use resolve --type logo` (explicit official brand-logo need only; `--local-only`
+     cache check first, then free online if uncached): `theSVG`, GitHub org avatar, favicon.
    - `hyperframes capture <url> --skip-vision` (`--local-file` for local HTML; URL mode rejects
      `localhost` and private IPs). **Always pass `--skip-vision` in free flows**, otherwise Gemini
      or OpenRouter keys found in `.env` can be billed.
@@ -170,11 +171,12 @@ user.
 cloud generation; counter them locally without forking upstream or removing upstream skills. Say no
 to usage-note and telemetry prompts, and never run `hyperframes events`, `hyperframes feedback`,
 `hyperframes auth login`, or any `generate` command without an explicit recorded user opt-in.
-Default `media-use resolve` to `--local-only` and cache reuse with `--candidates` (the free-online
-SFX/logo tier above is unchanged); never run fresh network `voice`, `video`, `bgm`, or `image`
-cloud resolve, and never rely on `HEYGEN_API_BASE` host billing or silent cloud fallback cascades
-(HeyGen to ElevenLabs, Lyria, mflux, codex, LTX), unless the user explicitly opts in and supplies
-keys or credits. Realtime `media-treatments` and grading are whole-media SDR only: never claim
+Load `media-use` only for an explicit official third-party brand-logo lookup: check the local
+cache first with `--local-only` (plus `--candidates` reuse), then allow the free online
+`media-use resolve --type logo` lookup only if uncached. Never run fresh network `voice`,
+`video`, `bgm`, or `image` cloud resolve (or rely on `HEYGEN_API_BASE` host billing or silent
+cloud fallback cascades — HeyGen to ElevenLabs, Lyria, mflux, codex, LTX) unless the user
+explicitly opts in and supplies keys or credits. Realtime `media-treatments` and grading are whole-media SDR only: never claim
 silent HDR or LOG grading, region grading, or face isolation, and prove any grade with
 before/after contact sheets.
 
@@ -195,12 +197,16 @@ client workspace `node_modules` copies are ignored.
 
 **Upstream HyperFrames core skills:** keep HyperFrames' upstream core skills intact (`hyperframes`,
 `hyperframes-cli`, `hyperframes-registry`, `media-use`, `reverse-any-video`, `style-sampling`) so
-`hyperframes skills` never reports a missing core skill. Treat `hyperframes-registry` as the
-first-choice motion route (see §3); `media-use` is only an optional bundled SFX/logo utility, and
-`reverse-any-video` is opt-in HyperFrames Pro only — never a default. Use local HyperFrames
-features (built-in SFX and LUTs), and skip paid cloud generation calls unless the user explicitly
-supplies API keys or credits. `remotion-to-hyperframes` is an optional on-demand upstream skill,
-loaded **only** to port existing Remotion, Lottie, Three.js, or Motion Canvas code, never for new
+`hyperframes skills` never reports a missing core skill — but do not load `media-use`,
+`reverse-any-video`, or `style-sampling` during normal local Reels/motion production. Treat
+`hyperframes-registry` as the first-choice motion route (see §3); use local workspace/shared
+libraries, `oc-pixabay`, `oc_icons`, synthesized SFX, or bundled local SFX/LUT files instead.
+Load `media-use` only when the user explicitly needs an official third-party brand-logo lookup
+(check the local cache with `--local-only` first, then the free online `--type logo` lookup if
+uncached) — never for cloud voice/video/bgm/image generation — and skip paid cloud generation
+unless the user explicitly supplies API keys or credits. `reverse-any-video` remains opt-in HyperFrames Pro only,
+never a default; `remotion-to-hyperframes` is an optional on-demand upstream skill, loaded
+**only** to port existing Remotion, Lottie, Three.js, or Motion Canvas code, never for new
 compositions.
 
 **Browsing vs capture:** the Desktop Browser (`tools.browser.*`) is for interactive research,
@@ -346,6 +352,9 @@ Check every rendered or live preview before delivery:
 - For HyperFrames outputs, `hyperframes check` (plus `compare` / `grade-compare` when there are
   variants or grades to choose between) backs up the visual and `ffprobe` review.
 - No frame ends mid-word, mid-motion, or on an unintended blank.
+- Temporary per-frame dumps, crop tests, and QC snapshots go to `.oc-work/` (or OS temp) and are
+  deleted individually once the contact sheet is rendered; only the compact contact sheet is kept
+  in `research/`.
 
 ## 8. Present for review
 

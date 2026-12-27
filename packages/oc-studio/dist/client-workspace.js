@@ -1,9 +1,9 @@
 import { lstatSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { canonicalizeWithExistingParents, isCanonicalPathInside, isLexicallyInside, realpathOrUndefined } from "./path-containment.js";
 import { resolveSessionWorkspaceRoot } from "./session-workspace.js";
-import { SKIP_DIRS, classifyAssetPath } from "./workspace-assets.js";
+import { SKIP_DIRS, classifyAssetPath, isSkippedAssetDir } from "./workspace-assets.js";
 const DATED_PROJECT_ID = /^\d{4}-\d{2}-\d{2}/;
 function statOrUndefined(path) {
     try {
@@ -57,7 +57,7 @@ function scanProjectAssets(projectDir, projectReal) {
                 continue;
             const absolute = join(dir, entry.name);
             if (entry.isDirectory()) {
-                if (SKIP_DIRS.has(entry.name.toLowerCase()))
+                if (isSkippedAssetDir(join("projects", basename(projectReal), relative(projectReal, absolute))))
                     continue;
                 const real = realpathOrUndefined(absolute);
                 if (real && real !== projectReal && isCanonicalPathInside(projectReal, real))
