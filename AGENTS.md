@@ -77,6 +77,7 @@ OC-Studio is a native OpenCode V2 multi-agent media production studio shipped as
 
 ### Rune Desktop GUI invariants (`gui-experimental/`)
 
+- Follow the living [Sidebar Design System](packages/oc-studio/gui-experimental/DESIGN-SYSTEM.md) for layout, breakpoints, tokens, primitives and extensions; evolve it together with the shared code when a real workflow justifies it.
 - `render()` must be pure and synchronous: no RPC calls, store/disk writes, task launches or fresh media handle allocations during render.
 - Never wrap live `ui.embed` trees in `view.Memo`.
 - **Narrow sidebar overflow protection (320–440px):**

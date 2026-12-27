@@ -136,6 +136,11 @@ describe("inspector produced files, stat rows, cadence and attempts", () => {
 
     env.host.state.teamSelection = { kind: "worker", id: "c10" };
     const render = () => env.load("modules/team-taskgraph.js").renderTaskGraph(env.host, "s1", { contentWidth: 640 });
+    expect(byKey(render(), "team-inspector-attempts")).toBeUndefined();
+    byKey(render(), "team-graph-selected-inspect").props.onPress();
+    // More than one run opens the history by default; the user can still close it.
+    expect(startingWith(render(), /^team-inspector-attempt-\d+$/)).toHaveLength(8);
+    byKey(render(), "team-inspector-attempts-toggle").props.onPress();
     expect(startingWith(render(), /^team-inspector-attempt-\d+$/)).toHaveLength(0);
     byKey(render(), "team-inspector-attempts-toggle").props.onPress();
     const rows = startingWith(render(), /^team-inspector-attempt-\d+$/);

@@ -11,6 +11,11 @@ var teamInspector = require("./team-inspector.js");
 var teamOverview = require("./team-overview.js");
 var teamLab = require("./team-lab.js");
 var teamResourceGrid = require("./team-resource-grid.js");
+var teamTelemetry = require("./team-telemetry-strip.js");
+var teamData = require("./team-data.js");
+var studioUi = require("../shell/studio-ui.js");
+var SPLIT_WIDTH = 900;
+var COLUMN_GAP = 10;
 /** @type {Record<string, (host: any, sessionId: string, layout: any) => any>} */
 var VIEWS = {
   graph: teamTaskgraph.renderTaskGraph,
@@ -85,25 +90,36 @@ function renderTeam(view, host, sessionId, layout) {
   }
   var workers = teamCards.mergeWorkers(state, host, sessionId);
   var rolesUnavailable = !(Array.isArray(state.roles) && state.roles.length) && Boolean(state.error);
-  var summary = [
-    teamOverview.statusCard(host, workers, paneLayout, sessionId),
+  var inspector = teamInspector.renderInspector(host, teamInspector.selectedWorker(host, sessionId), { sessionId: sessionId });
+  var width = studioUi.usableWidth(paneLayout);
+  // The Inspector owns the right side while open, so two right surfaces never collide.
+  var split = width >= SPLIT_WIDTH && !inspector;
+  var half = Math.floor((width - COLUMN_GAP) / 2);
+  var columnLayout = split ? Object.assign({}, paneLayout, { width: half, contentWidth: half }) : paneLayout;
+  var beside = width >= SPLIT_WIDTH;
+  var main = [
+    teamOverview.statusCard(host, workers, columnLayout, sessionId),
     teamOverview.activeCard(host, sessionId, workers),
-    teamResourceGrid.render(host),
+    // Stacked panes show the Inspector next to the rows that opened it.
+    beside ? null : inspector,
     teamOverview.resultCard(host),
     teamOverview.resultsCard(host, workers)
   ];
-  var setup = teamEnvironment.setupSection(host, sessionId, layout);
-  var inspector = teamInspector.renderInspector(host, teamInspector.selectedWorker(host, sessionId), { sessionId: sessionId });
-  // Stacked panes show the Inspector next to the rows that opened it, not below the setup section.
-  // Rune UI nodes are single-placement: build each branch's container lazily so children are never placed twice.
-  var body = paneLayout && paneLayout.contentWidth >= 900
-    ? teamInspector.withInspector(
-        paneLayout,
-        ui.col({ key: "team-overview", w: "full", minW: 0, gap: compact ? 8 : 10 }, summary.concat([setup])),
-        inspector
-      )
-    : ui.col({ key: "team-overview", w: "full", minW: 0, gap: compact ? 8 : 10 },
-      summary.slice(0, 2).concat([inspector], summary.slice(2), [setup]));
+  var side = [
+    teamTelemetry.usageCard(host, columnLayout, teamData.rootStateOf(host, sessionId), workers, split),
+    teamResourceGrid.render(host),
+    teamEnvironment.setupSection(host, sessionId, split ? columnLayout : layout)
+  ];
+  var gap = compact ? 8 : 10;
+  /** @param {string} key @param {any[]} children */
+  function column(key, children) {
+    return ui.col({ key: key, grow: 1, shrink: true, minW: 0, clip: true, gap: gap }, children);
+  }
+  // Rune UI nodes are single-placement: only the chosen container is built.
+  var body = split
+    ? ui.row({ key: "team-overview", w: "full", minW: 0, gap: COLUMN_GAP, align: "start" }, [column("team-overview-main", main), column("team-overview-side", side)])
+    : ui.col({ key: "team-overview", w: "full", minW: 0, gap: gap }, main.concat(side));
+  if (beside) body = teamInspector.withInspector(paneLayout, body, inspector);
   return ui.col({ key: "team-root", w: "full", minW: 0, gap: compact ? 8 : 10, pad: pad }, [
     headerRow,
     viewRow,

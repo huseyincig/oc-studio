@@ -180,8 +180,11 @@ describe("Filmstrip rendering and navigation", () => {
     expect({ ...env.host.state.returnTo }).toEqual({ tab: "team", teamView: "lab", labDetailId: "seat-1" });
   });
 
-  it("frames quick picks without cropping", () => {
-    const tree = preview(makeEnv({ assets: [asset(dir + "poster.png")] }));
+  it("frames quick picks without cropping", async () => {
+    const env = makeEnv({ assets: [asset(dir + "poster.png")] });
+    preview(env);
+    await flush();
+    const tree = preview(env);
     expect(byKey(tree, "preview-quick-pick-image-0").props.fit).toBe("contain");
     expect(byKey(tree, "preview-quick-pick-matte-0").props.fill).toBe("surface-1");
   });

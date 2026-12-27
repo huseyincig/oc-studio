@@ -8,6 +8,7 @@ var teamCards = require("./team-cards.js");
 var teamSeat = require("./team-seat.js");
 var teamInspector = require("./team-inspector.js");
 var model = require("./team-queue-model.js");
+var studioUi = require("../shell/studio-ui.js");
 
 var LANES = model.LANES;
 var COLUMNS_BREAKPOINT = 760;
@@ -103,8 +104,8 @@ function selectItem(host, item) {
   teamCards.safeFire(host);
 }
 
-/** @param {any} host @param {any} item @param {number} index @returns {any} */
-function queueCard(host, item, index) {
+/** @param {any} host @param {any} item @param {number} index @param {boolean} wide columns layout @returns {any} */
+function queueCard(host, item, index, wide) {
   var look = teamCards.phaseAppearance(item.phase || "running");
   var selected = isSelected(host.state, item);
   var warning = item.badge === "warning";
@@ -113,23 +114,37 @@ function queueCard(host, item, index) {
     ui.icon(warning ? "warning" : look.icon, { key: "queue-icon-" + index, size: 14, color: warning ? "status-warning" : look.dot, help: item.statusText || "" }),
     teamCards.clippedText("queue-label-" + index, item.label, { size: 12, weight: "medium", color: "text-strong", help: item.label })
   ];
-  if (item.badge) head.push(ui.badge({ key: "queue-status-" + index, text: item.statusText, variant: item.badge }));
   var duration = teamCards.formatDuration(item.durationMs);
-  if (duration) head.push(ui.text(duration, { key: "queue-duration-" + index, size: 10, mono: true, color: "text-weak", noWrap: true, shrink: false }));
+  var durationNode = duration ? ui.text(duration, { key: "queue-duration-" + index, size: 10, mono: true, color: "text-weak", noWrap: true, shrink: false }) : null;
+  if (!wide) {
+    if (item.badge) head.push(ui.badge({ key: "queue-status-" + index, text: item.statusText, variant: item.badge }));
+    if (durationNode) head.push(durationNode);
+  }
 
   var role = item.seat ? "" : teamSeat.roleLabel(host.t, item.role);
-  var reason = teamSeat.clip(item.reason, 120);
-  var summary = [reason, role, item.task !== item.label ? teamSeat.clip(item.task, 120) : ""].filter(Boolean).join(" · ");
+  var reason = studioUi.plainExcerpt(item.reason, 120);
+  var task = item.task !== item.label ? studioUi.plainExcerpt(item.task, 120) : "";
+  var summary = (wide ? [reason, task || role] : [reason, role, task]).filter(Boolean).join(" · ");
   var stamp = stampOf(item);
+  var stampNode = stamp ? ui.text(stamp, { key: "queue-time-" + index, size: 10, mono: true, color: "text-weak", noWrap: true, shrink: false }) : null;
   /** @type {any[]} */
   var children = [ui.row({ key: "queue-head-" + index, gap: 4, align: "center", w: "full", minW: 0 }, head)];
-  if (summary || stamp) {
+  if (summary || (stamp && !wide)) {
     children.push(ui.row({ key: "queue-line-" + index, gap: 6, align: "center", w: "full", minW: 0 }, [
-      teamCards.clippedText("queue-summary-" + index, summary, { size: 11, color: reason ? "status-warning" : "text-weak", help: reason ? summary : item.task || summary }),
-      stamp ? ui.text(stamp, { key: "queue-time-" + index, size: 10, mono: true, color: "text-weak", noWrap: true, shrink: false }) : null
+      teamCards.clippedText("queue-summary-" + index, summary, { size: 11, color: reason ? "status-warning" : "text-weak", help: summary }),
+      wide ? null : stampNode
     ]));
   }
+  var retry = teamCards.retryNotice(host, item, "queue-retry-" + index);
+  if (retry) children.push(retry);
   if (item.seat) children.push.apply(children, teamSeat.seatNodes(ui, teamCards.clippedText, host.t, item.seat, "queue-" + index, { role: true, model: true }));
+  if (wide) {
+    var status = item.kind === "worker" && !item.badge ? teamCards.tr(host, "team.graph.status." + item.phase, item.statusText) : item.statusText;
+    children.push(ui.row({ key: "queue-foot-" + index, gap: 6, align: "center", wrap: true, w: "full", minW: 0, clip: true }, [
+      ui.badge({ key: "queue-status-" + index, text: teamCards.capText(status, 24), help: status, variant: item.badge || look.badge }),
+      durationNode, stampNode
+    ]));
+  }
   return teamCards.miniCard("queue-item-" + index, children, {
     gap: 4, role: "button", focusable: true, cursor: "pointer", hover: "surface-hover", label: item.label + ", " + (item.statusText || ""),
     fill: selected ? "surface-selected" : "surface-2", border: selected ? "border-strong" : "border-weak",
@@ -137,27 +152,27 @@ function queueCard(host, item, index) {
   });
 }
 
-/** Arrow keys move between a lane's cards where the host has frames. @param {any} host @param {string} key @param {any[]} items @returns {any} */
-function laneList(host, key, items) {
-  var list = laneRows(host, key, items);
+/** Arrow keys move between a lane's cards where the host has frames. @param {any} host @param {string} key @param {any[]} items @param {boolean} [wide] @returns {any} */
+function laneList(host, key, items, wide) {
+  var list = laneRows(host, key, items, Boolean(wide));
   if (!items.length || typeof ui.frame !== "function") return list;
   return ui.frame(/** @type {any} */ ({ key: key + "-roving", focusGroup: true, role: "list", w: "full", minW: 0 }), [list]);
 }
 
-/** @param {any} host @param {string} key @param {any[]} items @returns {any} */
-function laneRows(host, key, items) {
+/** @param {any} host @param {string} key @param {any[]} items @param {boolean} wide @returns {any} */
+function laneRows(host, key, items, wide) {
   if (!items.length) {
     return ui.text(teamCards.tr(host, "team.queue.emptyLane", "Nothing in this lane yet."), { key: key.replace("team-queue-list", "team-queue-empty"), size: 12, color: "text-weak", w: "full", minW: 0 });
   }
   /** @param {number} index @returns {any} */
-  function renderRow(index) { return queueCard(host, items[index], index); }
+  function renderRow(index) { return queueCard(host, items[index], index, wide); }
   if (typeof ui.virtualList !== "function") {
     return ui.col({ key: key, gap: 4, w: "full", minW: 0 }, items.map(function (/** @type {any} */ _item, /** @type {number} */ index) { return renderRow(index); }));
   }
   return ui.virtualList({
     key: key, w: "full", minW: 0, count: items.length, estimatedRowHeight: 58, scrollY: false, gap: 4,
-    version: JSON.stringify([host.state.teamSelection, host.state.refreshedAt, items.map(function (item) {
-      return [item.key, item.label, item.statusText, item.task, item.durationMs, item.reason];
+    version: JSON.stringify([host.state.teamSelection, host.state.refreshedAt, wide, items.map(function (item) {
+      return [item.key, item.label, item.statusText, item.task, item.durationMs, item.reason, Math.ceil(teamCards.retryRemaining(item) / 1000)];
     })]),
     rowKey: function (/** @type {number} */ index) { var item = items[index]; return item ? item.key : "queue-item-" + index; },
     renderRow: renderRow
@@ -242,7 +257,8 @@ function selectionPanel(host, sessionId, lanes) {
 function renderQueue(host, sessionId, layout) {
   var state = host && host.state ? host.state : {};
   var lanes = model.collectQueue(state, host, sessionId);
-  var width = layout && typeof layout.contentWidth === "number" ? layout.contentWidth : 0;
+  // 0 stands for an unmeasured pane.
+  var width = layout ? studioUi.usableWidth(layout) : 0;
   var total = LANES.reduce(function (sum, lane) { return sum + lanes[lane].length; }, 0);
   var stale = state.stale === true;
   /** @type {any[]} */
@@ -268,7 +284,7 @@ function renderQueue(host, sessionId, layout) {
           teamCards.clippedText(key + "-title", laneLabel(host, lane), { size: 12, weight: "semibold", color: "text-strong" })
         ]),
         ui.text(itemsText(host, lanes[lane].length), { key: key + "-count", size: 10, mono: true, color: "text-weak" }),
-        laneList(host, "team-queue-list-" + lane, lanes[lane])
+        laneList(host, "team-queue-list-" + lane, lanes[lane], true)
       ]);
     })));
   } else {

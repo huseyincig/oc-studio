@@ -43,11 +43,34 @@ export const imageDecodeArgs = (absPath: string, animated = false): string[] => 
   ...inputArgs(absPath), ...(animated ? [] : ["-frames:v", "1"]), "-sn", "-dn", "-f", "null", "-",
 ];
 
-type StreamInfo = Pick<QaFileResult, "width" | "height" | "durationSec" | "hasVideo" | "hasAudio">;
+type StreamInfo = Pick<QaFileResult, "width" | "height" | "durationSec" | "fps" | "codec" | "hasVideo" | "hasAudio">;
 
 const positive = (value: unknown): number | undefined => {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+};
+
+const MAX_FPS = 1000;
+/** ffprobe gives stills a nominal frame rate, which is not a property of the file. */
+const STILL_FORMAT = /(?:^|,)(?:image2|(?:png|jpeg|webp|bmp|tiff)_pipe)(?:,|$)/;
+
+/** `num/den` or a plain decimal; undefined for `0/0` and implausible rates. */
+const frameRate = (value: unknown): number | undefined => {
+  const parts = /^(\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?))?$/.exec(String(value ?? ""));
+  if (!parts) return undefined;
+  const rate = positive(Number(parts[1]) / Number(parts[2] ?? 1));
+  return rate && rate <= MAX_FPS ? positive(Math.round(rate * 100) / 100) : undefined;
+};
+
+const CODEC_LABELS = new Map(Object.entries({
+  h264: "H.264", hevc: "H.265", h265: "H.265", vp9: "VP9", av1: "AV1", mpeg4: "MPEG-4", prores: "ProRes",
+  aac: "AAC", mp3: "MP3", opus: "Opus", flac: "FLAC", vorbis: "Vorbis",
+}));
+
+const codecLabel = (value: unknown): string | undefined => {
+  const name = typeof value === "string" ? value.toLowerCase() : "";
+  if (!name) return undefined;
+  return CODEC_LABELS.get(name) ?? (name.startsWith("pcm_") ? "PCM" : name.toUpperCase());
 };
 
 const probeData = (stdout: string): { data: any; streams: any[]; video: any } => {
@@ -79,12 +102,18 @@ export function parseProbe(stdout: string): StreamInfo | undefined {
   const width = positive(turned ? video?.height : video?.width);
   const height = positive(turned ? video?.width : video?.height);
   const durationSec = positive(data.format?.duration);
+  const audio = streams.find((stream) => stream?.codec_type === "audio");
+  const still = STILL_FORMAT.test(String(data.format?.format_name ?? ""));
+  const fps = still ? undefined : frameRate(video?.avg_frame_rate) ?? frameRate(video?.r_frame_rate);
+  const codec = codecLabel(video?.codec_name ?? audio?.codec_name);
   return {
     hasVideo: Boolean(video),
-    hasAudio: streams.some((stream) => stream?.codec_type === "audio"),
+    hasAudio: Boolean(audio),
     ...(width ? { width } : {}),
     ...(height ? { height } : {}),
     ...(durationSec ? { durationSec } : {}),
+    ...(fps ? { fps } : {}),
+    ...(codec ? { codec } : {}),
   };
 }
 

@@ -113,6 +113,7 @@ function collectQueue(state, host, sessionId) {
       model: worker.model, variant: worker.variant, durationMs: teamCards.durationFor(worker),
       startedAt: worker.startedAt, endedAt: worker.endedAt, timestamp: String((worker.raw && worker.raw.timestamp) || ""),
       task: worker.task, path: "", childSessionId: worker.childSessionId,
+      retryUntil: (worker.raw || worker).retryUntil, raw: worker.raw,
       seat: teamSeat.isSeat(worker) ? worker : null
     });
   });

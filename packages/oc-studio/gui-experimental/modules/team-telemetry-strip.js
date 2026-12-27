@@ -8,6 +8,7 @@ var teamCards = require("./team-cards.js");
 var teamSeat = require("./team-seat.js");
 var gantt = require("./team-trajectory-gantt.js");
 var models = require("./team-model-telemetry.js");
+var studioUi = require("../shell/studio-ui.js");
 
 var tr = teamCards.tr;
 var clippedText = teamCards.clippedText;
@@ -123,8 +124,8 @@ function pickedLine(host, picked) {
   ]);
 }
 
-/** @param {any} host @param {any} [layout] @param {any} [root] @param {any[]} [workers] @returns {any} */
-function usageCard(host, layout, root, workers) {
+/** @param {any} host @param {any} [layout] @param {any} [root] @param {any[]} [workers] @param {boolean} [expanded] @returns {any} */
+function usageCard(host, layout, root, workers, expanded) {
   var state = host && host.state;
   if (!state || !(state.refreshedAt > 0)) return null;
   var usage = state.usage;
@@ -134,7 +135,7 @@ function usageCard(host, layout, root, workers) {
   var width = (layout && (layout.contentWidth || layout.width)) || 360;
   var children = [heading("team-usage", "brain", tr(host, "team.telemetry.title", "Model usage"))];
   children.push.apply(children, sessionMetrics(host, usage || {}, rows, width));
-  children.push(models.section(host, rows, width));
+  children.push(models.section(host, rows, width, expanded));
   return teamCards.card("team-usage-card", children, { gap: 6 });
 }
 
@@ -171,8 +172,8 @@ function switchLines(host, entry, index) {
   return out;
 }
 
-/** @param {any} host @returns {any} hidden while every model is healthy */
-function fallbackNotice(host) {
+/** @param {any} host @param {any} [layout] @returns {any} hidden while every model is healthy */
+function fallbackNotice(host, layout) {
   var fallback = reported(host, "fallback");
   if (!fallback) return null;
   var now = Date.now();
@@ -190,10 +191,17 @@ function fallbackNotice(host) {
   if (fallback.active === true && switches.length > 1) {
     switches.forEach(function (/** @type {any} */ entry, /** @type {number} */ index) { children.push.apply(children, switchLines(host, entry, index)); });
   } else if (fallback.active === true) {
-    if (fallback.primaryModel) children.push(line("team-fallback-primary", tr(host, "team.fallback.primary", "Primary: {{model}}", { model: fallback.primaryModel })));
-    if (fallback.activeModel) children.push(line("team-fallback-active", tr(host, "team.fallback.current", "→ Now: {{model}}", { model: fallback.activeModel }), { color: "text-strong" }));
+    var covered = cooling.filter(function (/** @type {any} */ entry) { return entry.model === fallback.primaryModel; })[0];
+    var until = (covered || fallback).untilMs;
+    var stacked = studioUi.usableWidth(layout) < 440;
+    [
+      ["primary", tr(host, "team.fallback.primaryLabel", "Primary"), fallback.primaryModel],
+      ["active", tr(host, "team.fallback.nowLabel", "Now"), fallback.activeModel],
+      ["cooldown", tr(host, "team.fallback.untilLabel", "Cooldown until"), until > now ? gantt.formatClock(until) : ""]
+    ].forEach(function (row) {
+      if (row[2]) children.push(studioUi.kvRow("team-fallback-" + row[0], row[1], row[2], { stacked: stacked, mono: true, selectable: true }));
+    });
     // A matching cooldown row below already counts down with its bar.
-    var covered = cooling.some(function (/** @type {any} */ entry) { return entry.model === fallback.primaryModel; });
     children.push.apply(children, cooldownLines(host, "team-fallback", covered ? { reason: fallback.reason } : fallback));
   }
   cooling.forEach(function (/** @type {any} */ entry, /** @type {number} */ index) {
@@ -259,10 +267,35 @@ function deliverableRow(host, item, index) {
   ]);
 }
 
+/**
+ * Inspect needs a listed worker row for the campaign session; Open Session needs only its id.
+ * @param {any} host @param {string} key @param {string} childId @returns {any}
+ */
+function workerActions(host, key, childId) {
+  if (!childId) return null;
+  var match = teamCards.mergeWorkers(host.state, host, String(host.state.sessionId || "")).filter(function (/** @type {any} */ row) {
+    return row.childSessionId === childId || row.id === childId;
+  })[0];
+  return ui.row({ key: key + "-actions", gap: 4, wrap: true, w: "full", minW: 0 }, [
+    match ? ui.button({
+      key: key + "-inspect", text: tr(host, "team.graph.inspect", "Inspect"), icon: "eye", size: "small", variant: "ghost",
+      onPress: function () { host.state.teamSelection = { kind: "worker", id: match.id }; teamCards.safeFire(host); }
+    }) : null,
+    ui.button({
+      key: key + "-session", text: tr(host, "team.inspector.openSession", "Open Session"), icon: "branch", size: "small", variant: "ghost",
+      onPress: function () { teamCards.openSubagent(host, childId); }
+    })
+  ]);
+}
+
 /** @param {any} host @param {string} kind @param {string} title @param {any[]} workers @returns {any[]} */
 function workerList(host, kind, title, workers) {
   if (!workers.length) return [];
-  return [line("team-continuity-" + kind + "-title", title, { weight: "semibold", color: "text-strong" })].concat(workers.map(function (worker, index) {
+  var head = ui.row({ key: "team-continuity-" + kind + "-head", gap: 6, align: "center", w: "full", minW: 0 }, [
+    clippedText("team-continuity-" + kind + "-title", title, { size: 11, weight: "semibold", color: "text-strong", help: title }),
+    ui.badge({ key: "team-continuity-" + kind + "-count", text: String(workers.length), variant: kind === "stopped" ? "warning" : "success", shrink: false })
+  ]);
+  var rows = workers.map(function (worker, index) {
     var key = "team-continuity-" + kind + "-" + index;
     var role = teamSeat.roleLabel(host.t, worker.agent) || worker.agent || "—";
     return ui.col({ key: key, gap: 2, w: "full", minW: 0, clip: true }, [
@@ -273,9 +306,11 @@ function workerList(host, kind, title, workers) {
           key: key + "-file-" + at, text: teamCards.capText(path.split("/").pop(), 24), label: path, help: path,
           icon: "eye", size: "small", variant: "ghost", onPress: function () { preview(host, path); }
         });
-      })) : null
+      })) : null,
+      workerActions(host, key, worker.childSessionID)
     ]);
-  }));
+  });
+  return [teamCards.miniCard("team-continuity-" + kind, [head].concat(rows), { gap: 6 })];
 }
 
 /** @param {any} host @param {any} continuity @returns {any[]} */
@@ -336,4 +371,4 @@ function continuityBar(host) {
   return teamCards.card("team-continuity-card", children, { gap: 4, border: failure ? "status-danger" : "border-weak" });
 }
 
-module.exports = { usageCard: usageCard, fallbackNotice: fallbackNotice, continuityBar: continuityBar };
+module.exports = { usageCard: usageCard, fallbackNotice: fallbackNotice, continuityBar: continuityBar, proofOf: proofOf };

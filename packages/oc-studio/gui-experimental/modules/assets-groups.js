@@ -7,6 +7,10 @@ var helpers = require("../shell/rpc-helpers.js");
 var mediaCache = require("../shell/media-cache.js");
 var projectScope = require("../shell/project-scope.js");
 var media = require("./media-quick-actions.js");
+var brandColors = require("./brand-colors.js");
+var assetPaths = require("../shell/asset-paths.js");
+var studioUi = require("../shell/studio-ui.js");
+var specSheet = require("./preview-spec-sheet.js");
 
 var tr = media.tr;
 // Same name discipline as preview-filmstrip.js, so an opened group shows the same series.
@@ -54,14 +58,14 @@ function aggregateStatus(statuses) {
   if (statuses.every(function (status) { return status === "pass" || status === "integrity"; })) return "integrity";
   return statuses.every(function (status) { return status === "pass" || status === "integrity" || status === "delivered"; }) ? "delivered" : "";
 }
-/** @param {any} host @param {string} status @returns {any} */
-function statusBadge(host, status) {
+/** @param {any} host @param {string} status @param {any} [overrides] badge props @returns {any} */
+function statusBadge(host, status, overrides) {
   var spec = STATUS[status];
   if (!spec) return null;
   var text = tr(host, spec[0], spec[1]);
   var props = /** @type {any} */ ({ key: "asset-qa-badge", text: text, help: text, variant: spec[2] });
   if (spec[3]) props.icon = spec[3];
-  return ui.badge(props);
+  return ui.badge(Object.assign(props, overrides));
 }
 /** Status top-right and Compare A/B bottom-right, laid over a thumbnail. @param {any} host @param {string} status @param {string[]} paths @returns {any[]} */
 function pinnedMarks(host, status, paths) {
@@ -90,7 +94,7 @@ function videoPoster(asset) {
 function posterHandle(host, asset) {
   var url = videoPoster(asset);
   if (!url) return null;
-  try { return mediaCache.thumbFor(host && host.svc, url, helpers.workspaceScopeKey(host && host.state)); } catch (ignored) { return null; }
+  return mediaCache.viewImage(host, url, "thumb").handle;
 }
 /** @param {any} asset @returns {{ dir: string, prefix: string, key: string, tag: string } | null} */
 function seriesOf(asset) {
@@ -151,6 +155,64 @@ function seriesToggle(host, grouped) {
       if (typeof host.fire === "function") host.fire();
     } });
 }
+/** @type {Record<string, string>} */
+var AREAS = { deliverables: "Deliverables", exports: "Exports", assets: "Assets", sources: "Sources", research: "Research", brand: "Brand" };
+/** @param {any} host @param {string} path @returns {string} the listed folder name of the file's area */
+function areaText(host, path) {
+  var area = assetPaths.areaOf(path);
+  if (!area) return "";
+  return AREAS[area] ? tr(host, "assets.folder." + area, AREAS[area]) : area.charAt(0).toUpperCase() + area.slice(1);
+}
+/** "Area / Project", or the file name when the file sits in neither. @param {any} host @param {string} path @returns {string} */
+function placeText(host, path) {
+  return [areaText(host, path), helpers.projectOfPath(path)].filter(Boolean).join(" / ") || helpers.baseName(path);
+}
+/** @param {any} asset @returns {string} "" unless a video reports its duration */
+function durationText(asset) {
+  return asset && asset.kind === "video" ? studioUi.formatDurationClock(specSheet.durationOf(asset)) : "";
+}
+/** Visible route to the context menu. @param {any} host @param {string} sessionId @param {any} asset @param {any} ops @returns {any} */
+function moreButton(host, sessionId, asset, ops) {
+  var key = "asset-more-" + ops.assetPath(asset), name = tr(host, "assets.actions", "Asset actions");
+  return ui.button({ key: key, text: "…", label: name, help: name, size: "small", variant: "ghost",
+    onPress: function () { return ops.openAssetMenu(host, sessionId, asset, { anchorKey: key }); } });
+}
+/** @param {any} host @param {string} sessionId @param {any} state @param {{ label: Function, btn: Function, requestOpen: Function }} ops @returns {any} */
+function renderBrandCard(host, sessionId, state, ops) {
+  var label = ops.label, btn = ops.btn, requestOpen = ops.requestOpen;
+  var summary = state && state.brandSummary;
+  if (!summary || typeof summary !== "object") return null;
+  var hasColors = Array.isArray(summary.colors) && summary.colors.some(brandColors.isValidBrandColor);
+  if (!summary.hasKit && !summary.hasVoice && !summary.hasProfile && !summary.brandName && !hasColors) return null;
+  var head = [
+    ui.icon("folder", { key: "brand-kit-icon", size: 16 }),
+    ui.text(label(host, "assets.brandKit", "Brand Kit"), { key: "brand-kit-title", size: 13, weight: "semibold", color: "text-strong" })
+  ];
+  if (summary.brandName) head.push(ui.box({ key: "brand-name-box", grow: 1, shrink: true, minW: 0, clip: true }, [
+    ui.text(String(summary.brandName), { key: "brand-name", size: 12, weight: "medium", color: "text-weak", truncate: true, help: String(summary.brandName) })
+  ]));
+  /** @type {any[]} */
+  var children = [ui.row({ key: "brand-kit-head", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, head)];
+  var chips = brandColors.swatchChips(host, summary);
+  if (chips) children.push(chips);
+  /** @type {any[]} */
+  var actions = [];
+  if (summary.hasKit) { var kitPath = String(summary.kitPath || "brand/brand-kit.json"); actions.push(btn("brand-open-kit", label(host, "assets.openBrandKit", "Open brand kit"), "file-document", async function () { await requestOpen(host, sessionId, kitPath, "studio"); }, { help: kitPath })); }
+  if (summary.hasVoice) { var voicePath = String(summary.voicePath || "brand/brand-voice.md"); actions.push(btn("brand-open-voice", label(host, "assets.openBrandVoice", "Open brand voice"), "speech-bubble", async function () { await requestOpen(host, sessionId, voicePath, "studio"); }, { help: voicePath })); }
+  if (summary.hasProfile) { var profilePath = String(summary.profilePath || "brand/profile.md"); actions.push(btn("brand-open-profile", label(host, "assets.openBrandProfile", "Open brand profile"), "file-document", async function () { await requestOpen(host, sessionId, profilePath, "studio"); }, { help: profilePath })); }
+  if (actions.length) children.push(ui.row({ key: "brand-kit-actions", gap: 4, wrap: true }, actions));
+  return ui.col({
+    key: "assets-brand-card",
+    w: "full",
+    minW: 0,
+    fill: "surface-1",
+    border: "border-weak",
+    radius: 10,
+    pad: 10,
+    gap: 6,
+    clip: true
+  }, children);
+}
 /** 2×2 collage card; pressing it previews the first frame, where the filmstrip lists the series. @param {any} host @param {string} sessionId @param {any} group @param {any} ops @returns {any} */
 function renderGroupCard(host, sessionId, group, ops) {
   var state = (host && host.state) || {};
@@ -179,7 +241,8 @@ function renderGroupCard(host, sessionId, group, ops) {
   }, [
     collage,
     ui.text(group.title, { key: "asset-series-title", size: 12, weight: "medium", color: "text-strong", truncate: true, help: group.dir }),
-    ui.row({ key: "asset-series-actions", gap: 2, wrap: true }, [
+    ui.row({ key: "asset-series-actions", gap: 4, align: "center", wrap: true }, [
+      areaText(host, group.path) ? ui.badge({ key: "asset-series-area", text: areaText(host, group.path), variant: "subtle" }) : null,
       ui.button({ key: "asset-series-open", text: openText, label: openText, icon: "eye", size: "small", variant: "ghost", onPress: open })
     ])
   ]);
@@ -189,5 +252,6 @@ module.exports = {
   qaStatusOf: qaStatusOf, aggregateStatus: aggregateStatus, statusBadge: statusBadge, pinnedMarks: pinnedMarks,
   kindChip: kindChip, videoPoster: videoPoster, posterHandle: posterHandle,
   groupDeliverableSeries: groupDeliverableSeries, groupsByDefault: groupsByDefault,
-  seriesToggle: seriesToggle, renderGroupCard: renderGroupCard
+  seriesToggle: seriesToggle, renderGroupCard: renderGroupCard,
+  placeText: placeText, durationText: durationText, moreButton: moreButton, renderBrandCard: renderBrandCard
 };

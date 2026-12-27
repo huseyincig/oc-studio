@@ -10,6 +10,7 @@ var teamData = require("./team-data.js");
 var teamInspector = require("./team-inspector.js");
 var graphModel = require("./team-graph-model.js");
 var geometry = require("./team-graph-layout.js");
+var studioUi = require("../shell/studio-ui.js");
 
 var ZOOM_FACTOR = 1.2;
 var COMPACT_SCALE = 0.7;
@@ -19,6 +20,7 @@ var DIMMED = 0.35;
 var WHEEL_ZOOM = 0.0015;
 var PULSE = "blink:1.6:0.45";
 var BAND_WIDTH = 440;
+var SIDE_BREAKPOINT = 900;
 // Below this card width the model badge cannot sit beside the status badge.
 var NARROW_CARD = 168;
 
@@ -295,6 +297,27 @@ function viewport(host, height, selected, layers) {
 }
 
 /**
+ * Narrow stand-in for the side Inspector; the full card opens below it on demand.
+ * @param {any} host @param {any} worker @param {string} name @param {boolean} open @returns {any}
+ */
+function selectionBar(host, worker, name, open) {
+  var phase = typeof worker.telemetryPhase === "string" ? worker.phase : teamData.workerPhase(worker.status, worker);
+  var look = teamCards.phaseAppearance(phase);
+  return teamCards.card("team-graph-selected", [
+    ui.text(teamCards.tr(host, "team.graph.selected", "Selected specialist"), { key: "team-graph-selected-label", size: 10, color: "text-weak" }),
+    ui.row({ key: "team-graph-selected-row", gap: 6, align: "center", w: "full", minW: 0 }, [
+      teamCards.clippedText("team-graph-selected-name", name, { size: 12, weight: "semibold", color: "text-strong", help: name }),
+      ui.badge({ key: "team-graph-selected-status", text: teamCards.tr(host, "team.graph.status." + phase, phase), variant: look.badge, shrink: false }),
+      control(host, "team-graph-selected-inspect", {
+        text: open ? teamCards.tr(host, "team.graph.hideDetails", "Hide details") : teamCards.tr(host, "team.graph.inspectMore", "Inspect ›"), shrink: false
+      }, function () { host.state.teamSections = Object.assign({}, host.state.teamSections, { graphDetails: !open }); }),
+      control(host, "team-graph-selected-close", { icon: "close", label: teamCards.tr(host, "team.inspector.close", "Close"), shrink: false },
+        function () { host.state.teamSelection = null; })
+    ])
+  ], { gap: 4 });
+}
+
+/**
  * @param {any} host studio host from studio-host.createHost
  * @param {string} sessionId routed session id
  * @param {any} [layoutProps] responsive layout ({ contentWidth, width, height })
@@ -307,8 +330,8 @@ function renderTaskGraph(host, sessionId, layoutProps) {
   var shown = folded ? foldDone(graph) : { nodes: graph.nodes, edges: graph.edges, hidden: 0 };
   var selected = state.teamSelection && state.teamSelection.kind === "worker" ? teamInspector.selectedWorker(host, sessionId) : null;
   var capped = capNodes(shown, selected ? selected.id : "");
-  var contentWidth = (layoutProps && (layoutProps.contentWidth || layoutProps.width)) || 360;
-  var mainWidth = selected && contentWidth >= 900 ? contentWidth - 308 : contentWidth;
+  var contentWidth = studioUi.usableWidth(layoutProps, 360);
+  var mainWidth = selected && contentWidth >= SIDE_BREAKPOINT ? contentWidth - 308 : contentWidth;
   var vw = Math.max(160, Math.floor(mainWidth - 22));
   var freeHeight = layoutProps && layoutProps.height > 0 ? teamCards.clampNumber(layoutProps.height - 260, 280, 560, 380) : 380;
   // Narrow panes default to the band view; zooming or the toggle opens the pan/zoom graph.
@@ -389,12 +412,18 @@ function renderTaskGraph(host, sessionId, layoutProps) {
     toolbar.push(ui.badge({ key: "team-graph-folded-count", text: teamCards.tr(host, "team.graph.foldedCount", "{{count}} completed folded", { count: shown.hidden }), variant: "success" }));
   }
 
+  /** @type {any[]} */
+  var header = [
+    teamCards.clippedText("team-graph-title", teamCards.tr(host, "team.graph.title", "Agency hierarchy"), { size: 13, weight: "semibold", color: "text-strong" }),
+    ui.badge({ key: "team-graph-node-count", text: teamCards.tr(host, "team.graph.nodeCount", "{{count}} nodes", { count: capped.nodes.length }), variant: "subtle", shrink: false })
+  ];
   if (capped.overflow > 0) {
-    toolbar.push(ui.badge({ key: "team-graph-overflow", text: teamCards.tr(host, "team.graph.overflow", "+{{count}} more not shown", { count: capped.overflow }), variant: "warning" }));
+    header.push(ui.badge({ key: "team-graph-overflow", text: teamCards.tr(host, "team.graph.overflow", "+{{count}} more not shown", { count: capped.overflow }), variant: "warning", shrink: false }));
   }
 
   /** @type {any[]} */
   var children = [
+    ui.row({ key: "team-graph-header", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, header),
     ui.row({ key: "team-graph-toolbar", gap: 4, align: "center", wrap: true, w: "full", minW: 0 }, toolbar),
     viewport(host, vh, Boolean(selected), layers)
   ];
@@ -404,9 +433,14 @@ function renderTaskGraph(host, sessionId, layoutProps) {
   var main = teamCards.card("team-graph-col", children);
   if (!selected) return main;
   var owner = graph.nodes.filter(function (/** @type {any} */ node) { return holds(node, selected.id); })[0];
-  return teamInspector.withInspector(layoutProps, main, teamInspector.renderInspector(host, selected, {
+  var wide = contentWidth >= SIDE_BREAKPOINT;
+  var detailsOpen = Boolean(state.teamSections && state.teamSections.graphDetails);
+  var panel = wide || detailsOpen ? teamInspector.renderInspector(host, selected, {
     sessionId: sessionId, attempts: owner ? owner.attemptCount : 1, runs: owner ? owner.runs : undefined
-  }));
+  }) : null;
+  if (wide) return teamInspector.withInspector({ contentWidth: contentWidth }, main, panel);
+  var name = owner ? owner.label : String(selected.label || selected.id);
+  return ui.col({ key: "team-graph-layout", w: "full", minW: 0, gap: 8 }, [main, selectionBar(host, selected, name, detailsOpen), panel]);
 }
 
 module.exports = { renderTaskGraph: renderTaskGraph };

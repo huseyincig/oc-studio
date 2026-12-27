@@ -14,6 +14,7 @@ var chrome = require("../shell/studio-chrome-helpers.js");
 var assetPaths = require("../shell/asset-paths.js");
 var assetsEmpty = require("./assets-empty.js");
 var media = require("./media-quick-actions.js");
+var pager = require("./assets-pager.js");
 var ASSET_GROUP = "oc-studio-assets";
 /** @type {Record<string, number>} */
 var IMAGE_EXTS = { png: 1, jpg: 1, jpeg: 1, gif: 1, webp: 1, svg: 1, avif: 1, bmp: 1, ico: 1, tif: 1, tiff: 1, heic: 1, heif: 1 };
@@ -218,41 +219,6 @@ async function runDefaultAction(host, id, asset, sessionId) {
   if (id === "attach-quote") return media.attachAssetQuote(host, assetPath(asset), String((asset && asset.label) || ""));
   revealInFolder(host, id === "reveal" ? assetPath(asset) : ""); return null;
 }
-/** @param {any} host @param {string} sessionId @param {any} state @returns {any} */
-function brandCard(host, sessionId, state) {
-  var summary = state && state.brandSummary;
-  if (!summary || typeof summary !== "object") return null;
-  var hasColors = Array.isArray(summary.colors) && summary.colors.some(assetsCards.isValidBrandColor);
-  if (!summary.hasKit && !summary.hasVoice && !summary.hasProfile && !summary.brandName && !hasColors) return null;
-  var head = [
-    ui.icon("folder", { key: "brand-kit-icon", size: 16 }),
-    ui.text(label(host, "assets.brandKit", "Brand Kit"), { key: "brand-kit-title", size: 13, weight: "semibold", color: "text-strong" })
-  ];
-  if (summary.brandName) head.push(ui.box({ key: "brand-name-box", grow: 1, shrink: true, minW: 0, clip: true }, [
-    ui.text(String(summary.brandName), { key: "brand-name", size: 12, weight: "medium", color: "text-weak", truncate: true, help: String(summary.brandName) })
-  ]));
-  /** @type {any[]} */
-  var children = [ui.row({ key: "brand-kit-head", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, head)];
-  var chips = assetsCards.swatchChips(host, summary);
-  if (chips) children.push(chips);
-  /** @type {any[]} */
-  var actions = [];
-  if (summary.hasKit) { var kitPath = String(summary.kitPath || "brand/brand-kit.json"); actions.push(btn("brand-open-kit", label(host, "assets.openBrandKit", "Open brand kit"), "file-document", async function () { await requestOpen(host, sessionId, kitPath, "studio"); }, { help: kitPath })); }
-  if (summary.hasVoice) { var voicePath = String(summary.voicePath || "brand/brand-voice.md"); actions.push(btn("brand-open-voice", label(host, "assets.openBrandVoice", "Open brand voice"), "speech-bubble", async function () { await requestOpen(host, sessionId, voicePath, "studio"); }, { help: voicePath })); }
-  if (summary.hasProfile) { var profilePath = String(summary.profilePath || "brand/profile.md"); actions.push(btn("brand-open-profile", label(host, "assets.openBrandProfile", "Open brand profile"), "file-document", async function () { await requestOpen(host, sessionId, profilePath, "studio"); }, { help: profilePath })); }
-  if (actions.length) children.push(ui.row({ key: "brand-kit-actions", gap: 4, wrap: true }, actions));
-  return ui.col({
-    key: "assets-brand-card",
-    w: "full",
-    minW: 0,
-    fill: "surface-1",
-    border: "border-weak",
-    radius: 10,
-    pad: 10,
-    gap: 6,
-    clip: true
-  }, children);
-}
 /** @param {any} host @param {any} state @param {boolean} compact @returns {any[]} */
 function folderButtons(host, state, compact) {
   var current = String((state && state.assetFolder) || "all");
@@ -292,7 +258,9 @@ async function openAssetMenu(host, sessionId, asset, event) {
     if (action.checked !== undefined) entry.checked = Boolean(action.checked);
     items.push(entry);
   });
-  var spec = { x: event && typeof event.x === "number" ? event.x : 0, y: event && typeof event.y === "number" ? event.y : 0, label: String((asset && asset.label) || path), items: items };
+  var spec = /** @type {any} */ ({ label: String((asset && asset.label) || path), items: items });
+  if (event && event.anchorKey) spec.anchorKey = event.anchorKey;
+  else { spec.x = event && typeof event.x === "number" ? event.x : 0; spec.y = event && typeof event.y === "number" ? event.y : 0; }
   var chosen = null;
   try { chosen = await menu.OpenAsync(spec); } catch (err) { logError(host, "menu.open", err); return null; }
   if (!chosen) return null;
@@ -368,7 +336,7 @@ function renderAssets(view, host, sessionId, layout) {
     ]));
   }
   var producing = visible.length ? null : producingStrip(host, state, view); if (producing) rows.push(producing);
-  var brand = brandCard(host, sid, state); if (brand) rows.push(brand);
+  var brand = assetsGroups.renderBrandCard(host, sid, state, { label: label, btn: btn, requestOpen: requestOpen }); if (brand) rows.push(brand);
   /** @type {any[]} */
   var controls = [];
   if (searchEditor) controls.push(ui.field({ key: "assets-search", editor: searchEditor, grow: 1, shrink: true, minW: 120, icon: "magnifying-glass", clearable: Boolean(query), placeholder: label(host, "assets.searchPlaceholder", "Filter by name or path…"), onSubmit: function () { safeFire(host); } }));
@@ -424,7 +392,10 @@ function renderAssets(view, host, sessionId, layout) {
     if (!state.error) { await refreshAssets(host, sid); return; }
     try { if (host && typeof host.refresh === "function") await host.refresh(sid); } catch (err) { logError(host, "refresh", err); }
   }));
-  rows.push(ui.row({ key: "assets-count-row", w: "full", minW: 0, gap: 6, align: "center" }, countChildren));
+  var pageView = viewMode === "cards" || viewMode === "grid" ? viewMode : "list";
+  var paged = pager.pageWindow(state, pageView, query, grouped ? entries : visible);
+  if (paged.pages > 1) countChildren.push(ui.badge({ key: "assets-count-page", text: label(host, "assets.pageOf", "Page " + (paged.page + 1) + " / " + paged.pages, { page: paged.page + 1, pages: paged.pages }), variant: "subtle" }));
+  rows.push(ui.row({ key: "assets-count-row", w: "full", minW: 0, gap: 6, align: "center", wrap: true }, countChildren));
   if (problem) rows.push(ui.text(String(problem), { key: "assets-error", size: 12 }));
   var cardOps = {
     assetPath: assetPath,

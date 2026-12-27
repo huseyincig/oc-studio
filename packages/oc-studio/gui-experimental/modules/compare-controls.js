@@ -5,6 +5,8 @@ var helpers = require("../rpc-helpers.js");
 var projectScope = require("../shell/project-scope.js");
 var comparePairs = require("./compare-pairs.js");
 var media = require("./media-quick-actions.js");
+var specSheet = require("./preview-spec-sheet.js");
+var studioUi = require("../shell/studio-ui.js");
 
 /** @param {any} host @param {string} key @param {any} [args] @param {string} [fallback] @returns {string} */
 function safeT(host, key, args, fallback) {
@@ -147,6 +149,21 @@ function activeCompareMode(host, state, options) {
  */
 function controlsCard(host, sessionId, layout, modeItems, compareMode) {
   var state = host.state || {};
+  /** Listed facts for a chosen side; unlisted paths get no pill. @param {string} id @param {string} path @returns {any} */
+  function filePill(id, path) {
+    var asset = path ? projectScope.findAsset(state, path) : null;
+    if (!asset) return null;
+    var key = "compare-file-" + id;
+    var info = [specSheet.dimensionsOf(asset), specSheet.formatSize(Number(asset.sizeBytes || (asset.raw && asset.raw.sizeBytes)))].filter(Boolean).join(" · ");
+    var type = studioUi.typeBadgeText(path);
+    return ui.row({ key: key, gap: 6, align: "center", pad: 4, radius: 6, fill: "surface-2", w: "full", minW: 0, clip: true }, [
+      type ? ui.badge({ key: key + "-type", text: type, variant: "subtle", mono: true }) : null,
+      ui.box({ key: key + "-name-box", grow: 1, shrink: true, minW: 0, clip: true }, [
+        ui.text(helpers.baseName(path), { key: key + "-name", size: 11, weight: "medium", truncate: true, help: path })
+      ]),
+      info ? ui.text(info, { key: key + "-info", size: 10, mono: true, color: "text-weak" }) : null
+    ]);
+  }
   /**
    * Route compare path submissions through the server-backed open request.
    * @param {string} slot "A" or "B"
@@ -191,9 +208,14 @@ function controlsCard(host, sessionId, layout, modeItems, compareMode) {
       placeholder: safeT(host, "compare." + id) + " — " + safeT(host, "compare.pathPlaceholder"),
       clearable: Boolean(editor && editor.Text()), onPaste: async function (/** @type {any} */ event) { await media.handlePaste(host, sessionId, event); },
       onSubmit: async function (/** @type {any} */ event) { await submitComparePath(slot, (event && event.text) || (editor ? editor.Text() : "")); } };
+    var pill = filePill(id, slot === "A" ? state.compareA : state.compareB);
     // In a column, grow would stretch the field's height instead of its width.
-    if (stacked) props.w = "full"; else props.grow = 1;
-    return ui.field(props);
+    if (stacked || pill) props.w = "full"; else props.grow = 1;
+    if (!pill) return ui.field(props);
+    /** @type {any} */
+    var column = { key: "compare-side-" + id, gap: 4, shrink: true, minW: 0, clip: true };
+    if (stacked) column.w = "full"; else column.grow = 1;
+    return ui.col(column, [ui.field(props), pill]);
   }
   var fields = [pathField("A", editorA), pathField("B", editorB)];
   return ui.col({
@@ -205,9 +227,6 @@ function controlsCard(host, sessionId, layout, modeItems, compareMode) {
     gap: 8,
     w: "full", minW: 0, clip: true
   }, [
-    ui.text(safeT(host, "compare.hint", undefined, "Paste a workspace path for each side, then compare."), {
-      key: "compare-hint", size: 11, color: "text-weak", wrap: true, w: "full", minW: 0
-    }),
     ui.row({ key: "compare-mode-row", gap: 6, align: "center", wrap: true }, [
       ui.text(safeT(host, "compare.mode.label", undefined, "Compare mode"), { key: "compare-mode-label", size: 11, color: "text-weak" }),
       ui.segmented({
@@ -220,6 +239,9 @@ function controlsCard(host, sessionId, layout, modeItems, compareMode) {
         }
       })
     ]),
+    ui.text(safeT(host, "compare.hint", undefined, "Paste a workspace path for each side, then compare."), {
+      key: "compare-hint", size: 11, color: "text-weak", wrap: true, w: "full", minW: 0
+    }),
     stacked
       ? ui.col({ key: "compare-editors", gap: 6, w: "full", minW: 0 }, fields)
       : ui.row({ key: "compare-editors", gap: 6, wrap: true }, fields),

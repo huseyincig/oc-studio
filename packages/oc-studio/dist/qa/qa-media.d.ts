@@ -9,7 +9,7 @@ export declare function decodeArgs(absPath: string, hasVideo: boolean, hasAudio:
  * Warning level, because FFmpeg reports unsupported features only as warnings.
  */
 export declare const imageDecodeArgs: (absPath: string, animated?: boolean) => string[];
-type StreamInfo = Pick<QaFileResult, "width" | "height" | "durationSec" | "hasVideo" | "hasAudio">;
+type StreamInfo = Pick<QaFileResult, "width" | "height" | "durationSec" | "fps" | "codec" | "hasVideo" | "hasAudio">;
 export declare function isAnimatedImage(stdout: string): boolean;
 /** Returns undefined when the probe output describes no streams. */
 export declare function parseProbe(stdout: string): StreamInfo | undefined;

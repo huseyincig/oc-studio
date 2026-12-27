@@ -6,6 +6,7 @@ var ui = require("@opencode/ui");
 var helpers = require("../rpc-helpers.js");
 var mediaCache = require("../shell/media-cache.js");
 var tasks = require("../shell/studio-task.js");
+var studioUi = require("../shell/studio-ui.js");
 /** @type {number[]} */
 var RATES = [0.5, 1, 1.5, 2];
 /** @type {Record<string, number>} */
@@ -138,8 +139,13 @@ function matchesVideo(asset) { return helpers.isPlayableVideoPath(helpers.assetP
 function matchesAudio(asset) { return helpers.assetKindOf(asset) === "audio" || helpers.classifyPath(helpers.assetPathOf(asset)) === "audio"; }
 /** @param {any} asset @returns {boolean} */
 function matchesWeb(asset) { var path = helpers.assetPathOf(asset); return helpers.assetKindOf(asset) === "web" || helpers.isUrlLike(path) || helpers.classifyPath(path) === "web"; }
-/** @param {any} host @param {string} path @param {string} sessionId @param {any} event @returns {Promise<void>} */
-async function imageContextMenu(host, path, sessionId, event) {
+/** Stage height follows the pane: 300px narrow, capped so wide panes never go gigantic. @param {any} layout @returns {number} */
+function stageHeight(layout) {
+  var width = studioUi.usableWidth(layout);
+  return width < 520 ? 300 : Math.min(520, Math.max(300, Math.round(width * 0.75)));
+}
+/** @param {any} host @param {string} path @param {string} sessionId @param {any} event @param {string} [anchorKey] @returns {Promise<void>} */
+async function imageContextMenu(host, path, sessionId, event, anchorKey) {
   /** @type {any} */
   var spec = { label: tr(host, "preview.imageMenu", "Image actions"), items: [
     { id: "browser", title: tr(host, "preview.openBrowser", "Open in Browser"), icon: "globe" },
@@ -148,7 +154,7 @@ async function imageContextMenu(host, path, sessionId, event) {
     { id: "compare", title: tr(host, "preview.compareWith", "Set as Compare B"), icon: "split" },
     { id: "pin", title: tr(host, "preview.pinTab", "Pin in Tab"), icon: "eye" }
   ] };
-  if (event && typeof event.x === "number" && typeof event.y === "number") { spec.x = event.x; spec.y = event.y; } else spec.anchorKey = "preview-image-box";
+  if (event && typeof event.x === "number" && typeof event.y === "number") { spec.x = event.x; spec.y = event.y; } else spec.anchorKey = anchorKey || "preview-image-box";
   var picked = await openMenu(host, spec);
   if (!picked) return;
   var state = stateOf(host);
@@ -163,8 +169,8 @@ async function imageContextMenu(host, path, sessionId, event) {
     state.tab = "compare"; fire(host);
   } else if (picked === "pin") { try { if (host && typeof host.openInspect === "function") host.openInspect({ kind: "asset", path: path }); } catch (ignored) { /* unavailable */ } }
 }
-/** @param {any} asset @param {any} hostArg @param {any} [view] @param {string} [sessionId] @returns {any} */
-function renderImagePreview(asset, hostArg, view, sessionId) {
+/** @param {any} asset @param {any} hostArg @param {any} [view] @param {string} [sessionId] @param {any} [layout] @returns {any} */
+function renderImagePreview(asset, hostArg, view, sessionId, layout) {
   var args = resolveArgs(asset, hostArg, view, sessionId);
   var host = args.host;
   var path = helpers.assetPathOf(args.asset);
@@ -177,7 +183,7 @@ function renderImagePreview(asset, hostArg, view, sessionId) {
   var shown = mediaCache.viewImage(host, path, "progressive");
   var handle = shown.handle;
   if (!handle && shown.loading) {
-    return ui.col({ key: "preview-image-loading", h: 300, w: "full", minW: 0, align: "center", justify: "center" }, [
+    return ui.col({ key: "preview-image-loading", h: stageHeight(layout), w: "full", minW: 0, align: "center", justify: "center" }, [
       ui.icon("photo", { key: "preview-image-loading-icon", size: 20, color: "text-weak" })
     ]);
   }
@@ -187,13 +193,20 @@ function renderImagePreview(asset, hostArg, view, sessionId) {
       ui.text(path, { key: "preview-image-missing-path", size: 12, mono: true, selectable: true, truncate: true })
     ]);
   }
-  var image = ui.image({ key: "preview-image", image: handle, label: path, fit: "contain", preview: true, w: "full", h: 300, radius: 8 });
+  var image = ui.image({ key: "preview-image", image: handle, label: path, fit: "contain", preview: true, w: "full", h: stageHeight(layout), radius: 8 });
   var menu = svcOf(host, "Menu");
   if (!menu || typeof menu.OpenAsync !== "function" || typeof ui.frame !== "function") return image;
-  return ui.frame({ key: "preview-image-box", gap: 0, onContextMenu: async function (/** @type {any} */ event) { await imageContextMenu(host, path, args.sessionId, event); } }, [image]);
+  return ui.col({ key: "preview-image-col", gap: 6, w: "full", minW: 0 }, [
+    ui.frame({ key: "preview-image-box", gap: 0, onContextMenu: async function (/** @type {any} */ event) { await imageContextMenu(host, path, args.sessionId, event); } }, [image]),
+    ui.row({ key: "preview-image-tools", gap: 6, wrap: true }, [
+      btn("preview-image-actions-btn", tr(host, "preview.imageMenu", "Image actions"), { icon: "sliders" }, async function () {
+        await imageContextMenu(host, path, args.sessionId, null, "preview-image-actions-btn");
+      })
+    ])
+  ]);
 }
-/** @param {any} asset @param {any} hostArg @param {any} [view] @param {string} [sessionId] @returns {any} */
-function renderVideoPreview(asset, hostArg, view, sessionId) {
+/** @param {any} asset @param {any} hostArg @param {any} [view] @param {string} [sessionId] @param {any} [layout] @returns {any} */
+function renderVideoPreview(asset, hostArg, view, sessionId, layout) {
   var args = resolveArgs(asset, hostArg, view, sessionId);
   var host = args.host;
   var state = stateOf(host);
@@ -218,9 +231,10 @@ function renderVideoPreview(asset, hostArg, view, sessionId) {
       }
     } catch (ignored) { /* handle already released */ }
   }
+  var height = stageHeight(layout);
   var player = id
-    ? ui.video({ key: "preview-video", video: id, controls: true, w: "full", h: 300, radius: 8 })
-    : ui.video({ key: "preview-video", src: path, controls: true, w: "full", h: 300, radius: 8, playing: false, muted: true });
+    ? ui.video({ key: "preview-video", video: id, controls: true, w: "full", h: height, radius: 8 })
+    : ui.video({ key: "preview-video", src: path, controls: true, w: "full", h: height, radius: 8, playing: false, muted: true });
   var controls = [
     btn("video-play", playing ? tr(host, "preview.pause", "Pause") : tr(host, "preview.play", "Play"), { icon: playing ? "stop" : "eye", variant: "primary", disabled: !id }, function () {
       if (!id || !videoSvc) return;
@@ -362,8 +376,8 @@ function renderWebPreview(asset, hostArg, view, sessionId) {
 /** @param {any} registry @returns {void} */
 function registerMediaPreviewers(registry) {
   if (!registry || typeof registry.registerPreviewer !== "function") return;
-  registry.registerPreviewer({ id: "image", order: 20, matches: matchesImage, render: function (/** @type {any} */ a, /** @type {any} */ h, /** @type {any} */ v, /** @type {any} */ s) { return renderImagePreview(a, h, v, s); } });
-  registry.registerPreviewer({ id: "video", order: 30, matches: matchesVideo, render: function (/** @type {any} */ a, /** @type {any} */ h, /** @type {any} */ v, /** @type {any} */ s) { return renderVideoPreview(a, h, v, s); } });
+  registry.registerPreviewer({ id: "image", order: 20, matches: matchesImage, render: function (/** @type {any} */ a, /** @type {any} */ h, /** @type {any} */ v, /** @type {any} */ s, /** @type {any} */ l) { return renderImagePreview(a, h, v, s, l); } });
+  registry.registerPreviewer({ id: "video", order: 30, matches: matchesVideo, render: function (/** @type {any} */ a, /** @type {any} */ h, /** @type {any} */ v, /** @type {any} */ s, /** @type {any} */ l) { return renderVideoPreview(a, h, v, s, l); } });
   registry.registerPreviewer({ id: "audio", order: 40, matches: matchesAudio, render: function (/** @type {any} */ a, /** @type {any} */ h, /** @type {any} */ v, /** @type {any} */ s) { return renderAudioPreview(a, h, v, s); } });
   registry.registerPreviewer({ id: "web", order: 50, matches: matchesWeb, render: function (/** @type {any} */ a, /** @type {any} */ h, /** @type {any} */ v, /** @type {any} */ s) { return renderWebPreview(a, h, v, s); } });
 }

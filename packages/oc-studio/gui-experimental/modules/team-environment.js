@@ -84,11 +84,11 @@ function mcpTile(host, server, index) {
 function mcpCard(host, state, layout) {
   var snap = toolHealthSnapshot(state);
   if (!snap.present && !(snap.configLoaded > 0)) return null;
-  var count = snap.connected.length;
+  var count = snap.connected.length, total = snap.servers.length;
   var badges = [
     ui.badge({
-      key: "team-tool-health-mcp", variant: count ? "success" : "subtle",
-      text: count ? tr(host, "team.mcp.summary", "{{count}} connected", { count: count }) : tr(host, "team.mcp.summaryNone", "None connected"),
+      key: "team-tool-health-mcp", variant: !count ? "subtle" : count === total ? "success" : "warning",
+      text: total ? tr(host, "team.mcp.summaryRatio", "{{count}}/{{total}} connected", { count: count, total: total }) : tr(host, "team.mcp.summaryNone", "None connected"),
       help: snap.connected.join(", ")
     }),
     ui.badge({ key: "team-tool-health-config", variant: "subtle", text: tr(host, "team.toolHealth.config", "Config: {{count}} loaded", { count: snap.configLoaded }) })
@@ -109,8 +109,25 @@ function mcpCard(host, state, layout) {
   ]);
 }
 
-/** @param {any} host @param {any} state @returns {any} */
-function brandCard(host, state) {
+/** Quick-open buttons for the brand files that exist. @param {any} host @param {string} sessionId @param {any} summary @returns {any} */
+function brandActions(host, sessionId, summary) {
+  var buttons = [
+    { id: "kit", has: summary.hasKit, path: summary.kitPath, icon: "file-document", label: tr(host, "team.brand.openKit", "Brand kit") },
+    { id: "voice", has: summary.hasVoice, path: summary.voicePath, icon: "speech-bubble", label: tr(host, "team.brand.openVoice", "Brand voice") },
+    { id: "profile", has: summary.hasProfile, path: summary.profilePath, icon: "file-document", label: tr(host, "team.brand.openProfile", "Profile") }
+  ].filter(function (file) { return file.has && file.path; }).map(function (file) {
+    return ui.button({
+      key: "team-brand-open-" + file.id, text: file.label, help: String(file.path), icon: /** @type {any} */ (file.icon), size: "small", variant: "ghost",
+      onPress: async function () {
+        if (typeof host.requestOpen === "function") await host.requestOpen({ sessionId: sessionId, path: String(file.path), mode: "studio" });
+      }
+    });
+  });
+  return buttons.length ? ui.row({ key: "team-brand-actions", gap: 4, wrap: true, w: "full", minW: 0 }, buttons) : null;
+}
+
+/** @param {any} host @param {any} state @param {string} sessionId @returns {any} */
+function brandCard(host, state, sessionId) {
   var summary = state && state.brandSummary;
   if (!summary || typeof summary !== "object") return null;
   var profile = brandProfile(summary);
@@ -130,7 +147,8 @@ function brandCard(host, state) {
         help: tr(host, "team.brandProfile", "Brand profile")
       }),
       clippedText("team-brand-profile-path", profile.path, { size: 11, mono: true, color: "text-weak", selectable: true, help: profile.path })
-    ])
+    ]),
+    brandActions(host, sessionId, summary)
   ]);
 }
 
@@ -237,6 +255,8 @@ function roleRow(host, role, index) {
   var trailing = [];
   if (custom) trailing.push(ui.badge({ key: "role-custom-badge-" + index, text: tr(host, "team.customRoles", "Custom roles"), variant: "accent" }));
   if (role.disabled) trailing.push(ui.badge({ key: "role-disabled-badge-" + index, text: tr(host, "team.disabled", "Disabled"), variant: "subtle" }));
+  var model = String(role.model || ""), effort = String(role.defaultEffort || "");
+  if (effort) trailing.push(ui.badge({ key: "role-effort-" + index, text: teamCards.capText(effort, 16), help: effort, variant: "subtle" }));
   return ui.row({
     key: "role-row-" + index, gap: 8, align: "center", wrap: true, w: "full", minW: 0, clip: true,
     fill: "surface-2", border: "border-weak", radius: 8, pad: 8
@@ -244,6 +264,7 @@ function roleRow(host, role, index) {
     ui.icon(custom ? "flask" : "brain", { key: "role-icon-" + index, size: 16 }),
     clippedText("role-label-" + index, label, { size: 13, weight: "medium", color: "text-strong", help: label }),
     id && id !== label ? clippedText("role-id-" + index, id, { size: 11, mono: true, color: "text-weak", help: id }) : null,
+    model ? clippedText("role-model-" + index, teamCards.shortModel(model), { size: 11, mono: true, color: "text-weak", help: model }, { grow: 0, maxW: 180 }) : null,
     trailing.length ? ui.row({ key: "role-badges-" + index, gap: 4, wrap: true, minW: 0 }, trailing) : null
   ]);
 }
@@ -332,13 +353,19 @@ function effortSelector(host, sessionId, layout) {
 /** @param {any} host @param {string} sessionId @param {any} [layout] @returns {any} closed by default; the body is only built while open */
 function setupSection(host, sessionId, layout) {
   var state = host.state || {};
+  var roles = Array.isArray(state.roles) ? state.roles.length : 0;
+  var servers = toolHealthSnapshot(state).servers.length;
+  var badge = [
+    roles ? tr(host, "team.setup.rolesBadge", "{{count}} roles", { count: roles }) : "",
+    servers ? tr(host, "team.setup.mcpBadge", "{{count}} MCP", { count: servers }) : ""
+  ].filter(Boolean).join(" · ");
   return teamCards.drawer(host, {
-    key: "team-setup", sectionId: "setup", icon: "sliders", title: tr(host, "team.overview.setupTitle", "Team setup"), gap: 8,
+    key: "team-setup", sectionId: "setup", icon: "sliders", title: tr(host, "team.overview.setupTitle", "Team setup"), gap: 8, badge: badge,
     body: function () {
       return [
         effortSelector(host, sessionId, layout),
         mcpCard(host, state, layout),
-        brandCard(host, state),
+        brandCard(host, state, sessionId),
         rolesSection(host, layout),
         environmentSection(host, state),
         recentSection(host, sessionId, state)

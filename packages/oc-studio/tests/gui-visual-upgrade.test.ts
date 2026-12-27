@@ -318,14 +318,26 @@ describe("OC-Studio visual upgrade", () => {
     const preview = env.load("modules/preview-module.js");
     const tree = preview.renderPreview({}, host, "s1", { width: 640, height: 500 });
     const gallery = findNode(tree, (n) => n.props.key === "preview-quick-picks");
-    expect(gallery.props).toMatchObject({ cols: 2, gap: 6 });
+    expect(gallery.props).toMatchObject({ cols: 3, gap: 6, w: "full", minW: 0 });
+    for (const [width, cols] of [[320, 1], [500, 2], [960, 4]]) {
+      const other = preview.renderPreview({}, host, "s1", { width, height: 500 });
+      expect(findNode(other, (n) => n.props.key === "preview-quick-picks").props.cols).toBe(cols);
+    }
     const cards = findAll(gallery, (n) => /^preview-quick-pick-\d+$/.test(String(n.props.key || "")));
     expect(cards).toHaveLength(5);
     expect(cards.map((card) => findNode(card, (n) => n.kind === "text").props.text)).toEqual(["Newest", "Another", "Middle", "Old", "Oldest"]);
-    for (const card of cards) {
-      expect(card.props).toMatchObject({ fill: "surface-2", border: "border-weak", radius: 8, pad: 6, hover: "surface-hover", role: "button" });
+    for (const [index, card] of cards.entries()) {
+      // The frame is separate from the open target so the action buttons are not nested inside it.
+      const frame = findNode(gallery, (n) => n.props.key === `preview-quick-pick-card-${index}`);
+      expect(frame.props).toMatchObject({ fill: "surface-2", border: "border-weak", radius: 8, pad: 6, hover: "surface-hover", w: "full", minW: 0, clip: true });
+      expect(card.props).toMatchObject({ role: "button", w: "full", minW: 0, clip: true });
+      expect(findNode(card, (n) => n.props.key === `preview-pick-actions-${index}`)).toBeUndefined();
+      expect(findNode(frame, (n) => n.props.key === `preview-pick-actions-${index}`)).toBeTruthy();
     }
-    const firstImage = findNode(cards[0], (n) => n.kind === "image");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const settledTree = preview.renderPreview({}, host, "s1", { width: 640, height: 500 });
+    const settledFirstCard = findNode(settledTree, (n) => n.props.key === "preview-quick-pick-0");
+    const firstImage = findNode(settledFirstCard, (n) => n.kind === "image");
     expect(firstImage.props).toMatchObject({ w: "full", h: 64, fit: "contain", radius: 4 });
     await cards[0].props.onPress();
     expect(opens[0]).toMatchObject({ sessionId: "s1", path: "projects/p1/exports/newest.png", mode: "studio" });
@@ -338,7 +350,8 @@ describe("OC-Studio visual upgrade", () => {
     expect(findNode(active, (n) => n.props.key === "preview-stage")).toBeTruthy();
     const activeContent = findNode(active, (n) => n.props.key === "preview-content");
     const activeOrder = activeContent.children.map((child: any) => child.props.key);
-    expect(activeOrder.slice(0, 4)).toEqual(["preview-header", "preview-dropzone", "preview-path-row", "preview-import-row"]);
+    expect(activeOrder.slice(0, 5)).toEqual(["preview-header", "preview-actions", "preview-dropzone", "preview-path-row", "preview-import-row"]);
+    expect(findNode(findNode(active, (n) => n.props.key === "preview-stage"), (n) => n.props.key === "preview-actions")).toBeUndefined();
     expect(findNode(findNode(active, (n) => n.props.key === "preview-dropzone"), (n) => n.props.key === "preview-stage")).toBeTruthy();
     const emptyTree = preview.renderPreview({}, host, "s1", { width: 720 });
     expect(findNode(findNode(emptyTree, (n) => n.props.key === "preview-dropzone"), (n) => n.props.key === "preview-stage")).toBeTruthy();

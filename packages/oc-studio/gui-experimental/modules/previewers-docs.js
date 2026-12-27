@@ -6,6 +6,11 @@ var ui = require("@opencode/ui");
 var helpers = require("../rpc-helpers.js");
 var mediaCache = require("../shell/media-cache.js");
 var tasks = require("../shell/studio-task.js");
+var studioUi = require("../shell/studio-ui.js");
+var media = require("./media-quick-actions.js");
+var MASTER_WIDE = 820;
+/** @type {Record<string, [string, string]>} */
+var LOCAL_APPS = { kra: ["preview.openKrita", "Open in Krita"], xcf: ["preview.openGimp", "Open in GIMP"], svg: ["preview.openInkscape", "Open in Inkscape"] };
 /** @type {Record<string, number>} */
 var IMAGE_EXTS = { png: 1, webp: 1, jpg: 1, jpeg: 1, gif: 1, svg: 1, avif: 1, bmp: 1, tif: 1, tiff: 1, heic: 1, heif: 1, ico: 1 };
 /** @type {Record<string, number>} */
@@ -82,7 +87,8 @@ function companionOf(asset, state) {
 }
 /** @param {any} host @param {string} path @returns {any} */
 function openLocalButton(host, path) {
-  return btn("master-open-local", tr(host, "preview.openLocal", "Open in Local App"), { icon: "monitor" }, function () {
+  var app = LOCAL_APPS[extensionOf(path)] || ["preview.openLocal", "Open in Local App"];
+  return btn("master-open-local", tr(host, app[0], app[1]), { icon: "monitor" }, function () {
     var opened = false;
     try {
       if (host && typeof host.openLocalApp === "function") opened = Boolean(host.openLocalApp(path));
@@ -91,8 +97,17 @@ function openLocalButton(host, path) {
     if (!opened && host && typeof host.toastError === "function") { try { host.toastError(tr(host, "toast.previewFailed", "Could not open the preview"), path); } catch (ignored) { /* toast */ } }
   });
 }
-/** @param {any} asset @param {any} hostArg @param {any} [view] @param {string} [sessionId] @returns {any} */
-function renderMasterPreview(asset, hostArg, view, sessionId) {
+/** The asset index flags the export that is older than its master, so check both sides of the pair. @param {any} asset @param {any} state @param {string} path @param {string} companion */
+function sourceIsNewer(asset, state, path, companion) {
+  if (asset && asset.sourceNewer === true) return true;
+  var list = state && Array.isArray(state.assets) ? state.assets : [];
+  return list.some(function (/** @type {any} */ entry) {
+    var own = helpers.assetPathOf(entry);
+    return Boolean(entry) && entry.sourceNewer === true && (own === path || entry.sourceMaster === path || Boolean(companion && own === companion && !entry.sourceMaster));
+  });
+}
+/** @param {any} asset @param {any} hostArg @param {any} [view] @param {string} [sessionId] @param {any} [layout] @returns {any} */
+function renderMasterPreview(asset, hostArg, view, sessionId, layout) {
   var args = resolveArgs(asset, hostArg, view, sessionId);
   var host = args.host;
   var state = stateOf(host);
@@ -100,25 +115,32 @@ function renderMasterPreview(asset, hostArg, view, sessionId) {
   var sid = args.sessionId || state.sessionId || "";
   var isSvgMaster = extensionOf(path) === "svg";
   var companion = companionOf(args.asset, state);
+  var wide = studioUi.usableWidth(layout) >= MASTER_WIDE;
+  var stageH = wide ? 420 : 300;
   /** @type {any[]} */
-  var children = [
+  var source = [
     ui.row({ key: "master-head", gap: 8, align: "center", wrap: true }, [
       ui.icon("photo", { key: "master-icon", size: 16 }),
       ui.text(tr(host, "preview.masterTitle", "Master file"), { key: "master-title", size: 14, weight: "semibold" }),
-      ui.badge({ key: "master-badge", text: tr(host, "preview.master", "Master"), variant: "accent" })
+      ui.badge({ key: "master-badge", text: tr(host, "preview.master", "Master"), variant: "accent" }),
+      sourceIsNewer(args.asset, state, path, companion)
+        ? ui.badge({ key: "master-source-newer", text: tr(host, "assets.badge.sourceNewer", "Source newer"), help: tr(host, "assets.badge.sourceNewerHelp", "The linked source master was saved more recently. Check whether a fresh export is needed."), variant: "warning", icon: "warning" })
+        : null
     ]),
     ui.text(path, { key: "master-path", size: 12, mono: true, selectable: true, truncate: true })
   ];
+  /** @type {any[]} */
+  var children = [];
   if (isSvgMaster) {
     var svgHandle = imageHandle(host, path);
-    if (svgHandle) children.push(ui.image({ key: "master-svg-image", image: svgHandle, label: path, fit: "contain", preview: true, w: "full", h: 300, radius: 8 }));
+    if (svgHandle) children.push(ui.image({ key: "master-svg-image", image: svgHandle, label: path, fit: "contain", preview: true, w: "full", h: stageH, radius: 8 }));
     else children.push(ui.text(tr(host, "preview.masterNeedLocal", "Open this master in a local app to view it."), { key: "master-svg-missing", size: 12 }));
   } else {
     var companionIsImage = Boolean(companion) && !helpers.isMasterFile(companion) && Boolean(IMAGE_EXTS[extensionOf(companion)]);
     var companionHandle = companionIsImage ? imageHandle(host, companion) : null;
     if (companionHandle) {
       children.push(ui.text(tr(host, "preview.companionPreview", "Companion export") + ": " + companion, { key: "master-companion-path", size: 12, mono: true, selectable: true, truncate: true }));
-      children.push(ui.image({ key: "master-companion-image", image: companionHandle, label: companion, fit: "contain", preview: true, w: "full", h: 300, radius: 8 }));
+      children.push(ui.image({ key: "master-companion-image", image: companionHandle, label: companion, fit: "contain", preview: true, w: "full", h: stageH, radius: 8 }));
     } else if (companion) {
       children.push(ui.col({ key: "master-companion-info", gap: 4, pad: 8 }, [
         ui.text(tr(host, "preview.companionPreview", "Companion export"), { key: "master-companion-head", size: 13, weight: "semibold" }),
@@ -140,9 +162,23 @@ function renderMasterPreview(asset, hostArg, view, sessionId) {
       try { if (host && typeof host.openLocalApp === "function") host.openLocalApp(companion); } catch (ignored) { /* unavailable */ }
     }));
   }
+  var target = companion && IMAGE_EXTS[extensionOf(companion)] ? companion : path;
+  /** @type {Array<"A" | "B">} */ (["A", "B"]).forEach(function (slot) {
+    actions.push(btn("master-compare-" + slot.toLowerCase(), tr(host, "assets.compare" + slot, "Compare " + slot), { icon: "split", pressed: state["compare" + slot] === target }, function () { media.setCompareSlot(host, slot, target); }));
+  });
   actions.push(openLocalButton(host, path));
-  children.push(ui.row({ key: "master-actions", gap: 6, wrap: true }, actions));
-  return ui.col({ key: "preview-master-col", gap: 8 }, children);
+  var actionRow = ui.row({ key: "master-actions", gap: 6, wrap: true }, actions);
+  if (!wide) return ui.col({ key: "preview-master-col", gap: 8 }, source.concat(children, [actionRow]));
+  /** @param {string} key @param {any[]} nodes */
+  function panel(key, nodes) {
+    return ui.col({ key: key, grow: 1, shrink: true, minW: 0, w: "full", clip: true, gap: 8, pad: 8, radius: 8, border: "border-weak" }, nodes);
+  }
+  return ui.col({ key: "preview-master-col", gap: 8, w: "full", minW: 0 }, [
+    ui.box({ key: "master-split", w: "full", minW: 0, cols: 2, gap: 10 }, [
+      panel("master-companion-panel", children),
+      panel("master-source-panel", source.concat([actionRow]))
+    ])
+  ]);
 }
 /** @param {any} host @returns {Record<string, any>} */
 function deferredGuard(host) {
@@ -257,7 +293,7 @@ function matchesText(asset) { return helpers.isTextPreviewPath(helpers.assetPath
 /** @param {any} registry @returns {void} */
 function registerDocPreviewers(registry) {
   if (!registry || typeof registry.registerPreviewer !== "function") return;
-  registry.registerPreviewer({ id: "master", order: 10, matches: matchesMaster, render: function (/** @type {any} */ a, /** @type {any} */ h, /** @type {any} */ v, /** @type {any} */ s) { return renderMasterPreview(a, h, v, s); } });
+  registry.registerPreviewer({ id: "master", order: 10, matches: matchesMaster, render: function (/** @type {any} */ a, /** @type {any} */ h, /** @type {any} */ v, /** @type {any} */ s, /** @type {any} */ l) { return renderMasterPreview(a, h, v, s, l); } });
   registry.registerPreviewer({ id: "text", order: 45, matches: matchesText, render: function (/** @type {any} */ a, /** @type {any} */ h, /** @type {any} */ v, /** @type {any} */ s) { return renderTextPreview(a, h, v, s); } });
 }
 module.exports = { scheduleTextLoad: scheduleTextLoad, registerDocPreviewers: registerDocPreviewers, renderMasterPreview: renderMasterPreview, renderTextPreview: renderTextPreview };

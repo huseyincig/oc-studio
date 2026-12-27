@@ -68,6 +68,15 @@ function formatClock(ts) {
   return [date.getHours(), date.getMinutes(), date.getSeconds()].map(function (/** @type {number} */ part) { return String(part).padStart(2, "0"); }).join(":");
 }
 
+/** Recorded run time; a running worker is measured up to the last refresh, never the render clock. @param {any} worker merged row @param {number} refreshedAt @returns {number} */
+function elapsedMs(worker, refreshedAt) {
+  if (worker.durationMs > 0) return worker.durationMs;
+  var start = teamCards.parseTimestamp(worker.startedAt);
+  var end = teamCards.parseTimestamp(worker.endedAt);
+  if (!Number.isFinite(end) && worker.phase === "running") end = refreshedAt;
+  return end > start ? end - start : 0;
+}
+
 /** @param {any} host @param {any} span @returns {string} */
 function spanLabel(host, span) {
   return teamSeat.isSeat(span) ? teamSeat.seatMeta(host.t, span).label : span.displayLabel || span.label;
@@ -89,6 +98,7 @@ function spanText(host, item) {
 /** @param {any} host @param {any} selection @returns {void} */
 function select(host, selection) {
   host.state.teamSelection = selection;
+  host.state.teamTimelineInspect = "";
   teamCards.safeFire(host);
 }
 
@@ -241,7 +251,7 @@ function markerNodes(host, events, geo, top, selectedId, shapes) {
 function axisNodes(host, model, geo, height, shapes) {
   /** @type {any[]} */
   var nodes = [];
-  /** @type {number[]} */
+  /** @type {Array<{ x: number, w: number }>} */
   var taken = [];
   model.breaks.forEach(function (/** @type {any} */ gap, /** @type {number} */ index) {
     var from = geo.map.x(gap.from);
@@ -251,18 +261,20 @@ function axisNodes(host, model, geo, height, shapes) {
     // Hairline between batches of work separated by the idle gap.
     var middle = geo.trackX + left + Math.min(geo.trackW - left, geo.map.breakW) / 2;
     shapes.push({ kind: "line", from: [middle, AXIS_H], to: [middle, height], color: "border-base", width: 0.5 });
-    var labelX = Math.max(0, Math.min(geo.trackW - 56, from + geo.map.breakW / 2 - 28));
-    if (taken.some(function (x) { return Math.abs(x - labelX) < 58; })) return;
-    taken.push(labelX);
     var text = teamCards.tr(host, "team.timeline.idleBreak", "{{duration}} idle", { duration: teamCards.formatDuration(gap.durationMs) });
-    nodes.push(ui.box({ key: "team-trajectory-break-" + index, pin: { left: geo.trackX + labelX, top: 3 }, w: 56, h: 14, clip: true }, [
+    // Longer labels get a wider box, pulled left so they end inside the track.
+    var labelW = Math.min(geo.trackW, Math.max(56, text.length * 6 + 4));
+    var labelX = Math.max(0, Math.min(geo.trackW - labelW, from + geo.map.breakW / 2 - labelW / 2));
+    if (taken.some(function (at) { return labelX < at.x + at.w + 2 && at.x < labelX + labelW + 2; })) return;
+    taken.push({ x: labelX, w: labelW });
+    nodes.push(ui.box({ key: "team-trajectory-break-" + index, pin: { left: geo.trackX + labelX, top: 3 }, w: labelW, h: 14, clip: true }, [
       ui.text(text, { key: "team-trajectory-break-text-" + index, size: 10, color: "text-weak", truncate: true })
     ]));
   });
   scale.ticks(model, geo.map, geo.trackW).forEach(function (tick, index) {
     var x = geo.trackX + tick.x;
     shapes.push({ kind: "line", from: [x, AXIS_H - 4], to: [x, height], color: "border-weak", width: 1 });
-    if (tick.x > geo.trackW - 34 || taken.some(function (at) { return tick.x + 40 > at && tick.x < at + 58; })) return;
+    if (tick.x > geo.trackW - 34 || taken.some(function (at) { return tick.x + 40 > at.x && tick.x < at.x + at.w + 2; })) return;
     nodes.push(ui.box({ key: "team-trajectory-tick-" + index, pin: { left: x + 2, top: 3 }, w: 44, h: 14, clip: true }, [
       ui.text(teamCards.formatDuration(tick.elapsedMs) || "0s", { key: "team-trajectory-tick-text-" + index, size: 10, mono: true, color: "text-weak" })
     ]));
@@ -372,7 +384,7 @@ function stepRow(host, event, nav) {
   ]);
 }
 
-/** @param {any} host @param {string} sessionId @param {any} event @param {{ model: any, sequence: any[], trackW: number }} nav @returns {any} */
+/** @param {any} host @param {string} sessionId @param {any} event @param {{ model: any, sequence: any[], trackW: number, summarized?: boolean }} nav `summarized`: a worker summary already offers Inspect and Clear @returns {any} */
 function detailCard(host, sessionId, event, nav) {
   /** @type {any[]} */
   var children = [
@@ -395,13 +407,13 @@ function detailCard(host, sessionId, event, nav) {
       }
     }));
   }
-  if (event.workerId) {
+  if (event.workerId && !nav.summarized) {
     actions.push(ui.button({
       key: "team-trajectory-detail-inspect", text: teamCards.tr(host, "team.trajectory.inspectWorker", "Inspect worker"), icon: "brain", size: "small", variant: "ghost",
       onPress: function () { teamCards.openInspect(host, event.workerId, event.label); }
     }));
   }
-  actions.push(ui.button({
+  if (!nav.summarized) actions.push(ui.button({
     key: "team-trajectory-detail-clear", text: teamCards.tr(host, "team.trajectory.clear", "Clear"), icon: "close", size: "small", variant: "ghost",
     onPress: function () { select(host, null); }
   }));
@@ -412,6 +424,8 @@ function detailCard(host, sessionId, event, nav) {
 
 module.exports = {
   formatClock: formatClock,
+  elapsedMs: elapsedMs,
+  select: select,
   buildRows: buildRows,
   chart: chart,
   trackWidth: trackWidth,

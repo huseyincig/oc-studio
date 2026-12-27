@@ -409,14 +409,16 @@ function normalizeRoles(rows, translate) {
   return rows.map(function (/** @type {any} */ row) {
     if (typeof row === "string") {
       var key = ROLE_I18N_KEYS[row];
-      return { id: row, label: key ? translate(key) : row, custom: !key, disabled: false };
+      return { id: row, label: key ? translate(key) : row, custom: !key, disabled: false, model: "", defaultEffort: "" };
     }
     var r = /** @type {any} */ (row || {});
     var id = String(r.id || r.role || r.name || "");
     var known = ROLE_I18N_KEYS[id];
     return {
       id: id, label: known ? translate(known) : String(r.label || r.name || id),
-      custom: !known, disabled: Boolean(r.disabled)
+      custom: !known, disabled: Boolean(r.disabled),
+      model: typeof r.model === "string" ? r.model : "",
+      defaultEffort: typeof r.defaultEffort === "string" ? r.defaultEffort : ""
     };
   }).filter(function (/** @type {any} */ r) { return r.id || r.label; });
 }

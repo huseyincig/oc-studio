@@ -135,8 +135,10 @@ describe("overview telemetry", () => {
     expect(textOf(tree, "team-usage-ttft-value")).toBe("420 ms");
     expect(textOf(tree, "team-usage-tps-value")).toBe("64 tok/s");
     expect(textOf(tree, "team-usage-model")).toBe("anthropic/claude-sonnet");
-    expect(textOf(tree, "team-fallback-primary")).toContain("openai/primary");
-    expect(textOf(tree, "team-fallback-active")).toContain("anthropic/backup");
+    expect(textOf(tree, "team-fallback-primary-label")).toBe("Primary");
+    expect(textOf(tree, "team-fallback-primary-value")).toBe("openai/primary");
+    expect(textOf(tree, "team-fallback-active-label")).toBe("Now");
+    expect(textOf(tree, "team-fallback-active-value")).toBe("anthropic/backup");
     expect(textOf(tree, "team-fallback-reason")).toContain("rate_limit");
     expect(textOf(tree, "team-continuity-verified")).toBe("3 delivered");
     expect(textOf(tree, "team-continuity-interrupted")).toBe("1 interrupted");

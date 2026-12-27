@@ -72,15 +72,27 @@ var POSTER_MAX = 70000;
 var QA_VERDICTS = ["pass", "fail", "incomplete"];
 var ACTIVE_WRITES_MAX = 8;
 
-/** Keep the reviewer's written verdict and report path. @param {any} qa normalized @param {any} raw @returns {any} */
+/** Copy positive ffprobe measurements and a non-empty codec. @param {any} target @param {any} source @param {string[]} keys */
+function copyMedia(target, source, keys) {
+  keys.forEach(function (key) {
+    var value = source[key];
+    if (key === "codec" ? typeof value === "string" && value.trim() : typeof value === "number" && Number.isFinite(value) && value > 0) target[key] = value;
+  });
+}
+
+/** Keep the reviewer's verdict, report path and matched stream info. @param {any} qa normalized @param {any} raw @returns {any} */
 function withVerdict(qa, raw) {
   if (QA_VERDICTS.indexOf(raw.verdict) >= 0) qa.verdict = raw.verdict;
   var report = typeof raw.reportPath === "string" ? raw.reportPath.replace(/\\/g, "/") : "";
   if (report && report.split("/").indexOf("..") < 0) qa.reportPath = report;
   (Array.isArray(raw.files) ? raw.files : []).forEach(function (/** @type {any} */ file) {
-    if (!file || QA_VERDICTS.indexOf(file.verdict) < 0) return;
+    if (!file) return;
     var path = String(file.path || "").replace(/\\/g, "/");
-    qa.files.forEach(function (/** @type {any} */ entry) { if (entry.path === path) entry.verdict = file.verdict; });
+    qa.files.forEach(function (/** @type {any} */ entry) {
+      if (entry.path !== path) return;
+      if (QA_VERDICTS.indexOf(file.verdict) >= 0) entry.verdict = file.verdict;
+      if (entry.hashStatus === "match") copyMedia(entry, file, ["fps", "codec"]);
+    });
   });
   return qa;
 }
@@ -114,6 +126,8 @@ function normalizeAssetRows(rows, roots) {
       raw: asset
     });
     if (qa) row.qa = withVerdict(qa, r.qa);
+    copyMedia(row, { width: r.width, height: r.height, durationSeconds: r.durationSeconds || r.durationSec, fps: r.fps, codec: r.codec },
+      ["width", "height", "durationSeconds", "fps", "codec"]);
     var poster = r.videoPosterDataUrl;
     if (typeof poster === "string" && poster.length <= POSTER_MAX && poster.indexOf("data:image/jpeg;base64,") === 0) row.videoPosterDataUrl = poster;
     return row;

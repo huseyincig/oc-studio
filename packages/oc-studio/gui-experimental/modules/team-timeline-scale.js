@@ -41,7 +41,8 @@ function buildTimeline(spans, events, refreshedAt) {
   /** @type {number[][]} */
   var intervals = items.map(function (item) { return [item.start, Number.isFinite(item.lastEventTs) ? item.lastEventTs : item.end]; })
     .concat(events.map(function (event) { return [event.ts, event.ts]; }));
-  if (intervals.length && now > 0) intervals.push([now, now]);
+  // Only running work reaches up to the last refresh; a finished session ends at its last report.
+  if (now > 0 && items.some(function (item) { return item.shape === "open"; })) intervals.push([now, now]);
   intervals.sort(function (a, b) { return a[0] - b[0]; });
   /** @type {Array<{ from: number, to: number }>} */
   var segments = [];

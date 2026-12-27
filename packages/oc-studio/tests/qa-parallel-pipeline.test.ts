@@ -103,11 +103,12 @@ describe("pipelined per-deliverable QA", () => {
       [C1, C2, R1, reportOf("c1"), reportOf("c2"), reportOf("r1")].sort(),
     );
     for (const [name, path] of [["c1", C1], ["c2", C2], ["r1", R1]] as const) {
+      const file = { path, hashStatus: "match", width: 1080, height: 1920, ...(path.endsWith(".mp4") ? { durationSec: 10 } : {}) };
       expect(annotated.find((row) => row.path === reportOf(name))!.qa).toEqual({
-        hashStatus: "verified", stale: false, files: [{ path, hashStatus: "match" }],
+        hashStatus: "verified", stale: false, files: [file],
       });
       expect(annotated.find((row) => row.path === path)!.qa).toEqual({
-        hashStatus: "verified", stale: false, reportPath: reportOf(name), files: [{ path, hashStatus: "match" }],
+        hashStatus: "verified", stale: false, reportPath: reportOf(name), files: [file],
       });
       expect(read(reportOf(name)).technical.status).toBe("pass");
     }

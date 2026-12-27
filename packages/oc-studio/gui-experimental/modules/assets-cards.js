@@ -123,6 +123,8 @@ function thumbnail(host, asset, ops, visual) {
   }
   var state = (host && host.state) || {};
   var marks = (handle ? [groups.kindChip(assetIcon(kind))] : []).concat(groups.pinnedMarks(host, groups.qaStatusOf(state, asset), [String((asset && asset.path) || "")]));
+  var duration = groups.durationText(asset);
+  if (duration) marks.push(ui.box({ key: "asset-duration-pin", pin: { bottom: 6, left: 6 } }, [ui.badge({ key: "asset-duration-badge", text: duration, variant: "neutral", mono: true })]));
   if (visual && handle) return ui.box(Object.assign({ key: "asset-visual-frame" }, frameProps), [content].concat(marks));
   return ui.box({ key: "asset-card-thumb", w: "full", minW: 0, shrink: true, clip: true }, [content].concat(marks));
 }
@@ -197,7 +199,8 @@ function renderAssetCard(host, sessionId, asset, ops) {
     }, state.compareB === path),
     cardButton("asset-pin", "sidebar", label(host, "assets.pin", "Pin"), function () {
       ops.pinAsset(host, asset);
-    }, undefined)
+    }, undefined),
+    groups.moreButton(host, sessionId, asset, ops)
   ];
   var card = ui.col({
     key: "asset-card-" + path,
@@ -263,6 +266,8 @@ function renderAssetRow(host, sessionId, asset, ops) {
   badges = badges.concat(markerBadges(host, state, asset, ops));
   var proof = groups.statusBadge(host, groups.qaStatusOf(state, asset));
   if (proof) badges.push(proof);
+  var duration = groups.durationText(asset);
+  if (duration) badges.push(ui.badge({ key: "asset-duration-badge", text: duration, variant: "neutral", mono: true }));
   if (state.compareA === path) badges.push(ui.badge({ key: "asset-a-badge", text: "A", variant: "accent" }));
   if (state.compareB === path) badges.push(ui.badge({ key: "asset-b-badge", text: "B", variant: "accent" }));
   var companion = ops.companionPathOf(asset);
@@ -298,6 +303,7 @@ function renderAssetRow(host, sessionId, asset, ops) {
     })
   ];
   if (typeof ui.openInButton === "function" && path) actions.push(ui.openInButton({ key: "asset-openin", path: path }));
+  actions.push(groups.moreButton(host, sessionId, asset, ops));
   // Badges and actions get their own lines so they never squeeze the filename.
   var row = ui.col({
     key: "asset-row",
@@ -315,7 +321,7 @@ function renderAssetRow(host, sessionId, asset, ops) {
       ops.thumbnailNode(host, asset),
       ui.col({ key: "asset-meta", gap: 2, grow: 1, shrink: true, minW: 0, clip: true }, [
         ui.text(text, { key: "asset-label", size: 13, weight: "medium", truncate: true, help: path }),
-        ui.text(path, { key: "asset-path", size: 11, mono: true, truncate: true, help: path })
+        ui.text(groups.placeText(host, path), { key: "asset-path", size: 11, color: "text-weak", truncate: true, help: path })
       ])
     ]),
     ui.row({ key: "asset-badges", gap: 4, align: "center", wrap: true, w: "full", minW: 0 }, badges),
@@ -342,7 +348,8 @@ function renderAssetVisualCard(host, sessionId, asset, ops) {
     cardButton("asset-preview", "eye", label(host, "assets.preview", "Preview"), async function () { await ops.requestOpen(host, sessionId, path, "studio"); }),
     cardButton("asset-compare-a", "split", label(host, "assets.compareA", "Compare A"), function () { ops.setCompare(host, state, "A", asset); }, state.compareA === path),
     cardButton("asset-compare-b", "split", label(host, "assets.compareB", "Compare B"), function () { ops.setCompare(host, state, "B", asset); }, state.compareB === path),
-    cardButton("asset-pin", "sidebar", label(host, "assets.pin", "Pin"), function () { ops.pinAsset(host, asset); }, undefined)
+    cardButton("asset-pin", "sidebar", label(host, "assets.pin", "Pin"), function () { ops.pinAsset(host, asset); }, undefined),
+    groups.moreButton(host, sessionId, asset, ops)
   ];
   /** @type {any[]} */
   var children = [

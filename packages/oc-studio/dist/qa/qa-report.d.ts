@@ -1,9 +1,11 @@
-import type { QaFileHash, QaReportStatus, QaResult } from "./qa-types.js";
+import type { QaFileHash, QaMediaMetadata, QaReportStatus, QaResult } from "./qa-types.js";
 export declare const QA_REPORT_NAME = "qa-report.json";
 export declare const MAX_QA_REPORT_BYTES: number;
 export declare const isRecord: (value: unknown) => value is Record<string, unknown>;
 export declare const checkedOf: (report: Record<string, unknown>) => string[];
 export declare const proofsOf: (report: Record<string, unknown>) => QaFileHash[];
+/** Valid measurements only: stored reports are editable text. */
+export declare function mediaMetadataOf(source: QaMediaMetadata): QaMediaMetadata;
 export declare const statusOf: (value: unknown) => QaReportStatus | undefined;
 /** Folders a legacy report entry may be relative to: workspace, project or report folder. */
 export declare const entryBases: (reportPath: string) => string[];

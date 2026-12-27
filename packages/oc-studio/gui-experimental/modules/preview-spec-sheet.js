@@ -7,6 +7,7 @@ var projectScope = require("../shell/project-scope.js");
 var qaStatus = require("../shell/qa-status.js");
 var tr = require("./media-quick-actions.js").tr;
 var filmstrip = require("./preview-filmstrip.js");
+var studioUi = require("../shell/studio-ui.js");
 
 var STACK_AT = 22;
 
@@ -56,23 +57,66 @@ function qaText(host, asset) {
   if (status === "stale") return tr(host, "preview.analysis.stale", "Outdated");
   return status ? tr(host, "preview.analysis.unverified", "Not verified") : "";
 }
+/** FPS and codec only as measured on this file: the asset itself, else a hash-matched QA entry naming it. @param {any} host @param {any} asset */
+function streamInfo(host, asset) {
+  var state = host && host.state ? host.state : {};
+  var path = projectScope.relativizePath(state, helpers.assetPathOf(asset));
+  var out = { fps: 0, codec: "" };
+  /** @param {any} source */
+  function take(source) {
+    if (!source) return;
+    if (!out.fps) out.fps = positive(source.fps);
+    if (!out.codec && typeof source.codec === "string") out.codec = source.codec.trim().slice(0, 24);
+  }
+  /** @param {any} qa */
+  function match(qa) {
+    if (!qa || qa.stale || qa.hashStatus === "stale") return;
+    (Array.isArray(qa.files) ? qa.files : []).forEach(function (/** @type {any} */ file) {
+      if (!file || file.hashStatus !== "match") return;
+      if (projectScope.relativizePath(state, String(file.path || "")) === path) take(file);
+    });
+  }
+  take(asset);
+  take(asset.raw);
+  match(asset.qa);
+  (Array.isArray(state.assets) ? state.assets : []).forEach(function (/** @type {any} */ item) {
+    var report = projectScope.relativizePath(state, helpers.assetPathOf(item));
+    if (!/(^|[^a-z])qa([^a-z]|$)[^/]*\.json$/i.test(helpers.baseName(report)) || helpers.projectOfPath(report) !== helpers.projectOfPath(path)) return;
+    match(item.qa);
+  });
+  return out;
+}
 /** @param {any} host @param {any} asset @returns {{ id: string, label: string, value: string }[]} */
 function specRows(host, asset) {
   if (!asset) return [];
   var duration = durationOf(asset);
-  return [
+  var stream = streamInfo(host, asset);
+  var rows = [
     { id: "dimensions", label: tr(host, "spec.dimensions", "Dimensions"), value: dimensionsOf(asset) },
     { id: "duration", label: tr(host, "spec.duration", "Duration"), value: duration ? Number(duration.toFixed(2)) + " s" : "" },
+    { id: "fps", label: tr(host, "spec.fps", "FPS"), value: stream.fps ? String(Number(stream.fps.toFixed(2))) : "" },
+    { id: "codec", label: tr(host, "spec.codec", "Codec"), value: stream.codec },
     { id: "size", label: tr(host, "spec.size", "Size"), value: formatSize(asset.sizeBytes) },
     { id: "modified", label: tr(host, "compare.modified", "Modified"), value: String(asset.modifiedAt || "") },
     { id: "qa", label: tr(host, "spec.qa", "QA"), value: qaText(host, asset) },
     { id: "role", label: tr(host, "spec.role", "Role"), value: String(asset.assetRole || "") }
   ].filter(function (row) { return Boolean(row.value); });
+  // The extension alone is not worth a sheet, so Format only joins measured rows.
+  var format = studioUi.typeBadgeText(helpers.assetPathOf(asset));
+  if (rows.length && format) rows.push({ id: "format", label: tr(host, "spec.format", "Format"), value: format });
+  return rows;
 }
-/** @param {any} host @param {any} asset @param {string} prefix key prefix @param {string} [suffix] key suffix @returns {any} */
-function renderSpecSheet(host, asset, prefix, suffix) {
+/** @param {any} host @param {any} asset @param {string} prefix key prefix @param {string} [suffix] key suffix @param {any} [layout] tiles when wide enough @returns {any} */
+function renderSpecSheet(host, asset, prefix, suffix, layout) {
   var tail = suffix ? "-" + suffix : "";
-  var rows = specRows(host, asset).map(function (row) {
+  var list = specRows(host, asset);
+  var width = layout ? studioUi.usableWidth(layout) : 0;
+  if (list.length && width >= 520) {
+    return ui.box({ key: prefix + "-spec" + tail, w: "full", minW: 0, cols: width >= 620 ? 3 : 2, gap: 6 }, list.map(function (row) {
+      return studioUi.metricTile(prefix + "-" + row.id + tail, row.label, row.value);
+    }));
+  }
+  var rows = list.map(function (row) {
     var key = prefix + "-" + row.id;
     var stacked = row.value.length > STACK_AT;
     var label = ui.text(row.label, { key: key + "-label" + tail, size: 11, color: "text-weak" });
@@ -142,4 +186,4 @@ function renderDelta(host, path, reportsFor) {
     }))
   ]);
 }
-module.exports = { formatSize: formatSize, specRows: specRows, renderSpecSheet: renderSpecSheet, renderDelta: renderDelta };
+module.exports = { durationOf: durationOf, dimensionsOf: dimensionsOf, formatSize: formatSize, specRows: specRows, renderSpecSheet: renderSpecSheet, renderDelta: renderDelta };

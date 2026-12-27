@@ -498,8 +498,22 @@ describe("Creative Lab meetings", () => {
   it("stacks each meeting with its synthesis above its own seats", () => {
     for (const width of WIDTHS) {
       const env = makeEnv(labState());
-      const tree = env.load("modules/team-lab.js").renderLab(env.host, "s1", { width, contentWidth: width });
+      const render = () => env.load("modules/team-lab.js").renderLab(env.host, "s1", { width, contentWidth: width });
+      const collapsed = render();
+      expect(plain(matching(collapsed, /^team-lab-meeting-[a-z]+$/).map((n) => n.props.key))).toEqual(["team-lab-meeting-new"]);
+      expect(byKey(collapsed, "team-lab-seat-old-seat")).toBeUndefined();
+      expect(byKey(collapsed, "team-lab-decision-old")).toBeUndefined();
+      const archive = byKey(collapsed, "team-lab-previous");
+      expect(archive.props).toMatchObject({ w: "full", minW: 0, clip: true });
+      expect(byKey(archive, "team-lab-previous-meta-old").props.text).toContain("Participants: 2");
+      byKey(archive, "team-lab-previous-row-old").props.onPress();
+      const tree = render();
       expect(plain(matching(tree, /^team-lab-meeting-[a-z]+$/).map((n) => n.props.key))).toEqual(["team-lab-meeting-new", "team-lab-meeting-old"]);
+      const expanded = byKey(tree, "team-lab-meeting-old");
+      expect(findAll(expanded, (n) => ["team-lab-decision-old", "team-lab-seats-old"].includes(n.props.key)).map((n) => n.props.key))
+        .toEqual(["team-lab-decision-old", "team-lab-seats-old"]);
+      expect(byKey(expanded, "team-lab-seat-old-seat")).toBeTruthy();
+      expect(byKey(expanded, "team-lab-seat-new-seat")).toBeUndefined();
       const card = byKey(tree, "team-lab-meeting-new");
       expect(card.props).toMatchObject({ w: "full", minW: 0, clip: true });
       const order = findAll(card, (n) => ["team-lab-decision-new", "team-lab-seats-new"].includes(n.props.key)).map((n) => n.props.key);
@@ -519,6 +533,10 @@ describe("Creative Lab meetings", () => {
   it("opens each meeting's own synthesis and hides the document when it was replaced", () => {
     const env = makeEnv(labState());
     const render = () => env.load("modules/team-lab.js").renderLab(env.host, "s1", { width: 360, contentWidth: 360 });
+    byKey(render(), "team-lab-previous-open-old").props.onPress();
+    expect(env.host.state.labDetailId).toBe("synthesis:old");
+    env.host.state.labDetailId = "";
+    byKey(render(), "team-lab-previous-row-old").props.onPress();
     byKey(render(), "team-lab-decision-old").props.onPress();
     expect(env.host.state.labDetailId).toBe("synthesis:old");
     let tree = render();

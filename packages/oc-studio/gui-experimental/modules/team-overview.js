@@ -12,6 +12,10 @@ var teamSeat = require("./team-seat.js");
 var telemetry = require("./team-telemetry-strip.js");
 var workerLabel = require("./team-worker-label.js");
 var gantt = require("./team-trajectory-gantt.js");
+var artifacts = require("./team-inspector-artifacts.js");
+var studioUi = require("../shell/studio-ui.js");
+var helpers = require("../rpc-helpers.js");
+var assetsGroups = require("./assets-groups.js");
 
 var tr = teamCards.tr;
 var roleLabel = workerLabel.roleLabel;
@@ -84,12 +88,22 @@ function statusCard(host, workers, layout, sessionId) {
     teamDonut.renderDonut(host, teamData.summarizeWorkers(workers, root), layout),
     activityChart(host, host.state)
   ]);
-  // Notices lead; usage follows the status. Without any of them the card stands alone.
-  var notices = [telemetry.fallbackNotice(host), telemetry.continuityBar(host)].filter(Boolean);
-  var usage = telemetry.usageCard(host, layout, root, workers);
-  if (!notices.length && !usage) return status;
+  // Notices lead. Without any of them the card stands alone.
+  var notices = [telemetry.fallbackNotice(host, layout), telemetry.continuityBar(host)].filter(Boolean);
+  if (!notices.length) return status;
   return ui.col({ key: "team-status-stack", gap: layout && layout.isCompact ? 8 : 10, w: "full", minW: 0, clip: true },
-    notices.concat([status, usage]));
+    notices.concat([status]));
+}
+
+/** Model, variant and recorded run time of a worker; seats already name their model. @param {any} host @param {any} worker @param {number} index @param {boolean} seat @returns {any} */
+function runLine(host, worker, index, seat) {
+  var model = seat ? "" : [teamCards.shortModel(worker.model), worker.variant].filter(Boolean).join(" · ");
+  var duration = teamCards.formatDuration(gantt.elapsedMs(worker, host.state.refreshedAt));
+  if (!model && !duration) return null;
+  return ui.row({ key: "worker-run-" + index, gap: 6, align: "center", justify: "between", w: "full", minW: 0 }, [
+    clippedText("worker-model-" + index, model, { size: 11, mono: true, color: "text-weak", help: [worker.model, worker.variant].filter(Boolean).join(" · ") }),
+    duration ? ui.text(duration, { key: "worker-duration-" + index, size: 11, mono: true, color: "text-weak", shrink: false }) : null
+  ]);
 }
 
 /** @param {string} status @returns {"success" | "danger" | "warning" | "subtle"} */
@@ -117,6 +131,7 @@ function activeRow(host, worker, index, label) {
     ui.badge({ key: "worker-role-" + index, text: teamCards.capText(roleLabel(host, worker), 28), help: worker.roleId, variant: "accent" })
   ]));
   if (worker.task) summary.push(clippedText("worker-task-" + index, worker.task, { size: 12, help: worker.task }, STACKED));
+  summary.push(runLine(host, worker, index, seat));
   var child = String(worker.childSessionId || worker.childSessionID || "");
   /** @type {any[]} */
   var actions = [ui.button({
@@ -181,9 +196,49 @@ function finishedAt(worker) {
   return Number.isFinite(time) ? time : 0;
 }
 
-/** @param {any} text @returns {string} one capped line */
+/** @param {any} text @returns {string} one capped line without Markdown */
 function oneLine(text) {
-  return teamCards.capText(String(text || "").replace(/\s+/g, " ").trim(), EXCERPT_MAX);
+  return studioUi.plainExcerpt(text, EXCERPT_MAX);
+}
+
+/** Newest file reported for exactly this worker; role-attributed rows never count. @param {any} state @param {any} worker @returns {string} */
+function producedPath(state, worker) {
+  var rows = artifacts.activityFor(state, worker).filter(function (/** @type {any} */ row) {
+    return String(row.workerId || "") === String(worker.id) && (row.path || row.assetPath);
+  }).sort(function (/** @type {any} */ a, /** @type {any} */ b) {
+    return (teamData.parseTimestamp(b.timestamp) || 0) - (teamData.parseTimestamp(a.timestamp) || 0);
+  });
+  var raw = rows.length ? rows[0].path || rows[0].assetPath : worker.path;
+  if (!raw) return "";
+  var path = String(projectScope.relativizePath(state, String(raw)) || "").replace(/\\/g, "/");
+  if (!path || path.charAt(0) === "/" || /^[a-z][a-z0-9+.-]*:/i.test(path) || path.split("/").indexOf("..") >= 0) return "";
+  return projectScope.pathInScope(state, path) ? path : "";
+}
+
+/** The Assets status of the file, else what a report listing it proves. @param {any} host @param {string} path @returns {string} */
+function resultStatus(host, path) {
+  var own = (host.state.assets || []).filter(function (/** @type {any} */ asset) { return asset && asset.path === path; })[0];
+  var status = assetsGroups.qaStatusOf(host.state, own || { path: path });
+  if (status && status !== "delivered") return status;
+  var proof = telemetry.proofOf(host, path);
+  if (proof.hashStatus === "stale") return "stale";
+  return proof.hashStatus === "verified" ? proof.verdict || "integrity" : status;
+}
+
+/** File chip and proof badge. @param {any} host @param {string} path @param {number} index @returns {any} */
+function fileLine(host, path, index) {
+  if (!path) return null;
+  var name = helpers.baseName(path);
+  var type = studioUi.typeBadgeText(path);
+  var status = resultStatus(host, path);
+  /** @type {any} */
+  var badge = { key: "team-result-proof-" + index, shrink: false };
+  if (status === "integrity" || status === "delivered") badge.variant = "subtle";
+  return ui.row({ key: "team-result-asset-" + index, gap: 6, align: "center", w: "full", minW: 0 }, [
+    type ? ui.badge({ key: "team-result-type-" + index, text: type, variant: "subtle", mono: true, shrink: false }) : null,
+    clippedText("team-result-file-" + index, name, { size: 12, color: "text-strong", help: path }),
+    assetsGroups.statusBadge(host, status, badge)
+  ]);
 }
 
 /** @param {any} host @param {any[]} workers @returns {any} the last three completed results outside the Creative Lab, or null */
@@ -196,6 +251,7 @@ function resultsCard(host, workers) {
     var role = roleLabel(host, worker);
     var time = teamSeat.formatStamp(worker.endedAt || worker.updatedAt);
     return teamCards.miniCard("team-result-row-" + index, [
+      fileLine(host, producedPath(host.state, worker), index),
       ui.row({ key: "team-result-meta-" + index, gap: 6, align: "center", w: "full", minW: 0 }, [
         clippedText("team-result-role-" + index, role, { size: 12, weight: "medium", color: "text-strong", help: role }),
         time ? ui.text(time, { key: "team-result-time-" + index, size: 10, mono: true, color: "text-weak", shrink: false }) : null
@@ -205,7 +261,18 @@ function resultsCard(host, workers) {
   });
   var title = tr(host, "team.overview.recentResults", "Latest results");
   return teamCards.card("team-results-card", [
-    ui.text(title, { key: "team-results-title", size: 13, weight: "semibold", color: "text-strong", w: "full", minW: 0 })
+    ui.row({ key: "team-results-head", gap: 6, align: "center", w: "full", minW: 0 }, [
+      clippedText("team-results-title", title, { size: 13, weight: "semibold", color: "text-strong" }),
+      ui.button({
+        key: "team-results-all", text: tr(host, "team.overview.viewAll", "View all"), icon: "task", size: "small", variant: "ghost", shrink: false,
+        onPress: function () {
+          teamUiState.setTeamView(host.state, "queue");
+          host.state.teamQueueLane = "done";
+          host.state.teamQueueLanePicked = "";
+          teamCards.safeFire(host);
+        }
+      })
+    ])
   ].concat(rows), { gap: 6 });
 }
 

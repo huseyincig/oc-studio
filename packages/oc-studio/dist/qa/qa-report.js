@@ -9,6 +9,19 @@ export const checkedOf = (report) => Array.isArray(report.checked) ? report.chec
 export const proofsOf = (report) => Array.isArray(report.fileHashes)
     ? report.fileHashes.filter((entry) => isRecord(entry) && typeof entry.path === "string" && typeof entry.sha256 === "string")
     : [];
+/** Valid measurements only: stored reports are editable text. */
+export function mediaMetadataOf(source) {
+    const out = {};
+    for (const key of ["width", "height", "durationSec", "fps"]) {
+        const value = source[key];
+        if (typeof value === "number" && Number.isFinite(value) && value > 0)
+            out[key] = value;
+    }
+    const codec = typeof source.codec === "string" ? source.codec.trim().slice(0, 24) : "";
+    if (codec)
+        out.codec = codec;
+    return out;
+}
 const STATUSES = ["pass", "fail", "incomplete"];
 export const statusOf = (value) => STATUSES.includes(value) ? value : undefined;
 /** Folders a legacy report entry may be relative to: workspace, project or report folder. */
@@ -55,7 +68,11 @@ export function mergeQaReport(existing, result, now) {
             continue;
         if (changed)
             proofChanged = true;
-        proofs.set(file.path, { path: file.path, sha256: file.sha256, sizeBytes: file.sizeBytes ?? 0, checkedAt: now });
+        proofs.set(file.path, {
+            path: file.path, sha256: file.sha256, sizeBytes: file.sizeBytes ?? 0, checkedAt: now,
+            // ffprobe gives a still a nominal duration; only animated pictures also have a frame rate.
+            ...mediaMetadataOf(file.kind === "image" && !file.fps ? { ...file, durationSec: undefined } : file),
+        });
     }
     const rechecked = new Set(result.files.map((file) => file.path));
     const prior = Array.isArray(merged.findings) ? merged.findings : merged.findings === undefined ? [] : [merged.findings];

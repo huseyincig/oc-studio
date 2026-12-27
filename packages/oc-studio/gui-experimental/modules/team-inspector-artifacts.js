@@ -10,6 +10,7 @@ var teamSeat = require("./team-seat.js");
 var helpers = require("../rpc-helpers.js");
 var projectScope = require("../shell/project-scope.js");
 var mediaCache = require("../shell/media-cache.js");
+var studioUi = require("../shell/studio-ui.js");
 
 var MAX_FILES = 8;
 var CADENCE_BINS = 16;
@@ -73,6 +74,8 @@ function fileRow(host, sessionId, path, index) {
   var key = "team-inspector-file-" + index;
   var handle = cachedThumb(host.state, path);
   var name = helpers.baseName(path);
+  var type = studioUi.typeBadgeText(path);
+  var dir = path.slice(0, path.lastIndexOf("/") + 1);
   return ui.row({
     key: key, gap: 6, align: "center", w: "full", minW: 0, clip: true, pad: 4, radius: 6,
     role: "button", focusable: true, cursor: "pointer", hover: "surface-hover", label: path, help: path,
@@ -83,8 +86,15 @@ function fileRow(host, sessionId, path, index) {
   }, [
     handle && typeof ui.image === "function"
       ? ui.image({ key: "team-inspector-file-thumb-" + index, image: handle, label: name, fit: "contain", w: 28, h: 28, radius: 4 })
-      : ui.icon("eye", { key: key + "-icon", size: 14, color: "text-weak" }),
-    teamCards.clippedText(key + "-name", name, { size: 12, color: "text-strong" })
+      : type
+        ? ui.box({ key: key + "-chip", w: 34, h: 28, radius: 4, shrink: false, clip: true, fill: "surface-2", border: "border-weak", align: "center", justify: "center" }, [
+          ui.text(type, { key: key + "-type", size: 10, weight: "semibold", color: "text-weak", noWrap: true })
+        ])
+        : ui.icon("eye", { key: key + "-icon", size: 14, color: "text-weak" }),
+    ui.col({ key: key + "-text", gap: 1, grow: 1, shrink: true, minW: 0, clip: true }, [
+      teamCards.clippedText(key + "-name", name, { size: 12, color: "text-strong" }, { w: "full", grow: 0 }),
+      dir ? teamCards.clippedText(key + "-dir", dir, { size: 10, color: "text-weak" }, { w: "full", grow: 0 }) : null
+    ])
   ]);
 }
 
@@ -153,7 +163,8 @@ function attemptRow(host, run, index, number, current) {
  * @param {string} currentId @returns {any}
  */
 function attemptsSection(host, runs, total, currentId) {
-  var open = Boolean(host.state.teamSections && host.state.teamSections.inspectorAttempts);
+  var chosen = host.state.teamSections ? host.state.teamSections.inspectorAttempts : undefined;
+  var open = typeof chosen === "boolean" ? chosen : runs.length > 1;
   var nodes = [ui.button({
     key: "team-inspector-attempts-toggle", size: "small", variant: "ghost", icon: open ? "chevron-down" : "chevron-right",
     text: teamCards.tr(host, "team.inspector.attempts", "Attempts") + " (" + total + ")",

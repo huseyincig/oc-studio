@@ -7,6 +7,11 @@ var ui = require("@opencode/ui");
 var helpers = require("../rpc-helpers.js");
 var projectScope = require("../shell/project-scope.js");
 var assetPaths = require("../shell/asset-paths.js");
+var studioUi = require("../shell/studio-ui.js");
+var mediaCache = require("../shell/media-cache.js");
+var assetsGroups = require("./assets-groups.js");
+var specSheet = require("./preview-spec-sheet.js");
+var media = require("./media-quick-actions.js");
 
 var LIMITS = [5, 10, 15];
 /** @type {Record<string, number>} */
@@ -109,33 +114,72 @@ function quickThumbnail(host, asset, path, state) {
   var source = path;
   if (kind === "master") source = companionPath(asset, state);
   else if (kind !== "image") source = "";
-  if (!source) return null;
+  return source ? mediaCache.viewImage(host, source, "thumb").handle : null;
+}
+
+/** @param {any} host @param {string} sessionId @param {string} path */
+async function openPick(host, sessionId, path) {
+  if (host && typeof host.requestOpen === "function") {
+    try {
+      await host.requestOpen({ sessionId: String(sessionId || ""), path: path, mode: "studio" });
+    } catch (ignored) { /* host reports open errors */ }
+    return;
+  }
+  if (host && typeof host.setPreviewPath === "function") {
+    host.setPreviewPath(path);
+  } else if (host && host.editors && host.editors.path && typeof host.editors.path.SetText === "function") {
+    host.editors.path.SetText(path);
+  }
+}
+
+/** @param {any} host @param {string} sessionId @param {string} path @param {string} anchorKey */
+async function openPickMenu(host, sessionId, path, anchorKey) {
   try {
-    if (host && typeof host.thumbFor === "function") {
-      var thumb = host.thumbFor(source);
-      if (thumb !== null && thumb !== undefined) return thumb;
-    }
-  } catch (ignored) { /* fall through */ }
-  try {
-    if (host && typeof host.progressiveImage === "function") {
-      var progressive = host.progressiveImage(source);
-      if (progressive !== null && progressive !== undefined) return progressive;
-    }
-  } catch (ignored) { /* fall through */ }
-  try {
-    if (host && typeof host.imageFor === "function") {
-      var full = host.imageFor(source);
-      if (full !== null && full !== undefined) return full;
-    }
-  } catch (ignored) { /* unavailable image */ }
-  return null;
+    var picked = await host.svc("Menu").OpenAsync({ anchorKey: anchorKey, label: tr(host, "assets.actions", "Asset actions"), items: [
+      { id: "browser", title: tr(host, "preview.openBrowser", "Open in Browser"), icon: "globe" },
+      { id: "local", title: tr(host, "preview.openLocal", "Open in Local App"), icon: "monitor" },
+      { id: "reveal", title: tr(host, "preview.reveal", "Reveal in Folder"), icon: "folder" },
+      { id: "copy", title: tr(host, "actions.copyPath", "Copy path"), icon: "copy" }
+    ] });
+    if (picked === "browser") await host.requestOpen({ sessionId: String(sessionId || ""), path: path, mode: "browser" });
+    else if (picked === "local") host.openLocalApp(path);
+    else if (picked === "reveal") host.revealInExplorer(path);
+    else if (picked === "copy") media.copyPath(host, path);
+  } catch (err) {
+    if (host && typeof host.logError === "function") host.logError("OC-Studio preview: quick pick menu", err);
+  }
+}
+
+/** @param {any} host @param {string} sessionId @param {string} path @param {number} index @param {any} state */
+function pickActions(host, sessionId, path, index, state) {
+  var suffix = "-" + index;
+  var buttons = [ui.button({ key: "preview-pick-open" + suffix, text: tr(host, "assets.preview", "Preview"), size: "small", variant: "ghost",
+    onPress: async function () { await openPick(host, sessionId, path); } })];
+  /** @type {Array<"A" | "B">} */ (["A", "B"]).forEach(function (slot) {
+    var help = tr(host, "assets.compare" + slot, "Compare " + slot);
+    buttons.push(ui.button({ key: "preview-pick-" + slot.toLowerCase() + suffix, text: slot, label: help, help: help, size: "small", variant: "ghost",
+      pressed: state["compare" + slot] === path, onPress: function () { media.setCompareSlot(host, slot, path); } }));
+  });
+  var menu = null;
+  try { menu = host && typeof host.svc === "function" ? host.svc("Menu") : null; } catch (ignored) { menu = null; }
+  if (menu && typeof menu.OpenAsync === "function") {
+    var more = tr(host, "assets.actions", "Asset actions"), key = "preview-pick-more" + suffix;
+    buttons.push(ui.button({ key: key, text: "…", label: more, help: more, size: "small", variant: "ghost",
+      onPress: async function () { await openPickMenu(host, sessionId, path, key); } }));
+  }
+  return ui.row({ key: "preview-pick-actions" + suffix, gap: 2, wrap: true, w: "full", minW: 0 }, buttons);
 }
 
 /** @param {any} host @param {string} sessionId @param {any} item @param {number} index @param {any} state @returns {any} */
 function quickPickCard(host, sessionId, item, index, state) {
   var path = String(item.path || "");
   var name = String((item.asset && (item.asset.label || item.asset.title)) || helpers.baseName(path) || path);
-  var handle = quickThumbnail(host, item.asset, path, state);
+  var handle = quickThumbnail(host, item.asset, path, state) || (item.kind === "video"
+    ? (companionPath(item.asset, state) ? quickThumbnail(host, { kind: "image" }, companionPath(item.asset, state), state) : assetsGroups.posterHandle(host, item.asset))
+    : null);
+  var duration = item.kind === "video" ? studioUi.formatDurationClock(specSheet.durationOf(item.asset)) : "";
+  var meta = [studioUi.typeBadgeText(path), specSheet.dimensionsOf(item.asset)].filter(Boolean).join(" · ");
+  var proof = assetsGroups.statusBadge(host, assetsGroups.qaStatusOf(state, item.asset));
   var thumb = handle
     ? ui.box({ key: "preview-quick-pick-matte-" + index, fill: "surface-1", border: "border-weak", radius: 4, w: "full", minW: 0, h: 64, clip: true, align: "center", justify: "center" }, [
         ui.image({ key: "preview-quick-pick-image-" + index, image: handle, label: name, fit: "contain", w: "full", h: 64, radius: 4 })
@@ -153,39 +197,92 @@ function quickPickCard(host, sessionId, item, index, state) {
           key: "preview-quick-pick-glyph-" + index, size: 20
         })
       ]);
-  return ui.col({
+  var visual = duration
+    ? ui.box({ key: "preview-quick-pick-media-" + index, w: "full", minW: 0, clip: true }, [
+        thumb,
+        ui.box({ key: "preview-quick-pick-duration-pin-" + index, pin: { bottom: 4, right: 4 } }, [
+          ui.badge({ key: "preview-quick-pick-duration-" + index, text: duration, variant: "neutral", mono: true })
+        ])
+      ])
+    : thumb;
+  var press = ui.col({
     key: "preview-quick-pick-" + index,
-    fill: "surface-2",
-    border: "border-weak",
-    radius: 8,
-    pad: 6,
     gap: 4,
     w: "full",
     minW: 0,
     clip: true,
-    hover: "surface-hover",
     role: "button",
     label: tr(host, "preview.quickOpenLatest", "Open latest: {{name}}", { name: name }),
     help: path,
-    onPress: async function () {
-      if (host && typeof host.requestOpen === "function") {
-        try {
-          await host.requestOpen({ sessionId: String(sessionId || ""), path: path, mode: "studio" });
-        } catch (ignored) { /* host reports open errors */ }
-        return;
-      }
-      if (host && typeof host.setPreviewPath === "function") {
-        host.setPreviewPath(path);
-      } else if (host && host.editors && host.editors.path && typeof host.editors.path.SetText === "function") {
-        host.editors.path.SetText(path);
-      }
-    }
+    onPress: async function () { await openPick(host, sessionId, path); }
   }, [
-    thumb,
+    visual,
     ui.box({ key: "preview-quick-pick-name-box-" + index, w: "full", minW: 0, clip: true }, [
       ui.text(name, { key: "preview-quick-pick-name-" + index, size: 11, weight: "medium", color: "text-strong", truncate: true })
     ])
   ]);
+  return ui.col({
+    key: "preview-quick-pick-card-" + index,
+    fill: "surface-2", border: "border-weak", radius: 8, pad: 6, gap: 4, w: "full", minW: 0, clip: true, hover: "surface-hover"
+  }, [
+    press,
+    ui.row({ key: "preview-quick-pick-meta-row-" + index, gap: 4, align: "center", wrap: true, w: "full", minW: 0 }, [
+      meta ? ui.text(meta, { key: "preview-quick-pick-meta-" + index, size: 10, color: "text-weak" }) : null,
+      proof
+    ]),
+    pickActions(host, sessionId, path, index, state)
+  ]);
+}
+
+/** Button labels cannot truncate, so long filenames are capped; callers keep the full path in help. @param {string} name */
+function capName(name) { return name.length > 28 ? name.slice(0, 27) + "…" : name; }
+
+/** @param {any} host @param {string} sessionId @param {string} path @param {string} mode @param {string} [compareWith] */
+async function requestProjectOpen(host, sessionId, path, mode, compareWith) {
+  if (!path || !host || typeof host.requestOpen !== "function") return null;
+  /** @type {any} */
+  var request = { sessionId: String(sessionId || ""), path: String(path), mode: mode || "studio" };
+  if (compareWith) request.compareWith = String(compareWith);
+  try { return await host.requestOpen(request); } catch (err) {
+    if (typeof host.logError === "function") host.logError("OC-Studio preview: open project path", err);
+    return null;
+  }
+}
+
+/** Quick open and recents for a single-project scope. @param {any} host @param {any} state @param {string} sessionId @param {string} path @param {boolean} outOfScope @returns {any} */
+function renderProjectFocus(host, state, sessionId, path, outOfScope) {
+  var scope = projectScope.normalizeScope(state.activeProject);
+  if (scope === "all") return null;
+  var scopeText = projectScope.scopeLabel(host, scope);
+  var latest = projectScope.latestProjectAsset(state);
+  var recent = projectScope.recentInScope(state, 3);
+  /** @type {any[]} */
+  var children = [];
+  if (!path || outOfScope) {
+    if (latest) {
+      var latestPath = projectScope.relativizePath(state, helpers.assetPathOf(latest));
+      var latestName = String((latest && latest.label) || helpers.baseName(latestPath));
+      children.push(ui.col({ key: "preview-quick-open-col", gap: 4 }, [
+        ui.text(tr(host, "preview.quickOpenHint", "Quick open in {{project}}", { project: scopeText }), { key: "preview-quick-hint", size: 12 }),
+        ui.button({ key: "preview-quick-open", text: tr(host, "preview.quickOpenLatest", "Open latest: {{name}}", { name: capName(latestName) }), icon: "eye", size: "small", variant: "primary", help: latestPath,
+          onPress: async function () { await requestProjectOpen(host, sessionId, latestPath, "studio"); } })
+      ]));
+    } else {
+      children.push(ui.text(tr(host, "preview.noProjectAssets", "No deliverables in {{project}} yet.", { project: scopeText }), { key: "preview-project-empty", size: 12 }));
+    }
+  }
+  if (recent.length) {
+    var buttons = recent.map(function (/** @type {any} */ entry, /** @type {number} */ index) {
+      var mode = entry.mode === "compare" ? "compare" : "studio";
+      return ui.button({ key: "preview-recent-" + index, text: capName(helpers.baseName(entry.path)), icon: "eye", size: "small", variant: "ghost", help: entry.path,
+        onPress: async function () { await requestProjectOpen(host, sessionId, entry.path, mode, entry.compareWith); } });
+    });
+    children.push(ui.col({ key: "preview-recent-col", gap: 4 }, [
+      ui.text(tr(host, "preview.recentProject", "Recent in {{project}}", { project: scopeText }), { key: "preview-recent-label", size: 11, weight: "semibold" }),
+      ui.row({ key: "preview-recent-row", gap: 4, wrap: true }, buttons)
+    ]));
+  }
+  return children.length ? ui.col({ key: "preview-project-focus", gap: 6 }, children) : null;
 }
 
 /**
@@ -199,7 +296,8 @@ function renderQuickPickGallery(host, sessionId, state, layout) {
   var finished = finishedAssets(state);
   if (!finished.length) return null;
   var picks = finished.slice(0, normalizeLimit(state.quickPickLimit));
-  var cols = layout && (layout.isCompact || layout.width < 380) ? 1 : 2;
+  var width = studioUi.usableWidth(layout);
+  var cols = layout && layout.isCompact ? 1 : width >= 900 ? 4 : width >= 640 ? 3 : width >= 380 ? 2 : 1;
   return ui.col({ key: "preview-quick-picks-section", gap: 6, w: "full", minW: 0 }, [
     ui.row({ key: "preview-quick-picks-head", gap: 6, align: "center", w: "full", minW: 0 }, [
       ui.icon("photo", { key: "preview-quick-picks-icon", size: 14 }),
@@ -219,5 +317,6 @@ function renderQuickPickGallery(host, sessionId, state, layout) {
 module.exports = {
   normalizeLimit: normalizeLimit,
   latestQuickAssets: latestQuickAssets,
-  renderQuickPickGallery: renderQuickPickGallery
+  renderQuickPickGallery: renderQuickPickGallery,
+  renderProjectFocus: renderProjectFocus
 };

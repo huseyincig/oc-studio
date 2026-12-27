@@ -79,9 +79,9 @@ const cardKeys = (tree: any) => findAll(tree, (n) => n.kind === "col" && /^team-
   .map((n) => n.props.key.slice("team-lab-seat-".length));
 
 describe("Creative Lab grid", () => {
-  it("picks 1, 2 or 3 columns from the content width", () => {
+  it("picks 1 to 4 columns from the content width", () => {
     const { lab } = setup();
-    expect([0, 439, 440, 779, 780, 1400].map(lab.labColumns)).toEqual([1, 1, 2, 2, 3, 3]);
+    expect([0, 439, 440, 779, 780, 1039, 1040, 1400].map(lab.labColumns)).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
   });
 
   it("orders seats by round, then start time", () => {

@@ -14,6 +14,8 @@ var filmstrip = require("./preview-filmstrip.js");
 var media = require("./media-quick-actions.js");
 var specSheet = require("./preview-spec-sheet.js");
 var teamUi = require("../shell/team-ui-state.js");
+var studioUi = require("../shell/studio-ui.js");
+var storyboard = require("./preview-storyboard.js");
 /** @type {any} */
 var builtinRegistry = null;
 /** @param {any} host @param {string} key @param {string} fallback @param {any} [args] @returns {string} */
@@ -28,8 +30,6 @@ function btn(key, text, extra, onPress) {
 }
 /** @param {any} host @param {string} label @param {any} err @returns {void} */
 function logError(host, label, err) { try { if (host && typeof host.logError === "function") host.logError("OC-Studio preview: " + label, err); } catch (ignored) { /* best-effort */ } }
-/** Button labels cannot truncate, so long filenames are capped; callers keep the full path in help. @param {string} name @returns {string} */
-function capName(name) { return name.length > 28 ? name.slice(0, 27) + "…" : name; }
 /** A malformed report must never break Preview. @param {any} host @param {string} sessionId @param {string} path @returns {any} */
 function safeAnalysis(host, sessionId, path) {
   try { return analysisModule.renderAnalysis(host, sessionId, path); } catch (err) { logError(host, "analysis", err); return null; }
@@ -112,13 +112,13 @@ function fallbackCard(host, sessionId, asset) {
     ])
   ]);
 }
-/** @param {any} view @param {any} host @param {string} sessionId @param {any} asset @param {any} registry @returns {any} */
-function previewBody(view, host, sessionId, asset, registry) {
+/** @param {any} view @param {any} host @param {string} sessionId @param {any} asset @param {any} registry @param {any} [layout] @returns {any} */
+function previewBody(view, host, sessionId, asset, registry, layout) {
   var previewer = findPreviewer(registry, asset, host);
   if (previewer) {
     var render = typeof previewer.render === "function" ? previewer.render : (typeof previewer.renderPreview === "function" ? previewer.renderPreview : previewer.preview);
     if (typeof render === "function") {
-      try { var node = render.call(previewer, asset, host, view, sessionId); if (node !== undefined && node !== null) return node; } catch (err) { logError(host, "previewer.render", err); }
+      try { var node = render.call(previewer, asset, host, view, sessionId, layout); if (node !== undefined && node !== null) return node; } catch (err) { logError(host, "previewer.render", err); }
     }
   }
   return fallbackCard(host, sessionId, asset);
@@ -130,32 +130,46 @@ function actionRow(host, sessionId) {
   if (!path) return [];
   var sid = sessionId || state.sessionId || "";
   /** @type {any[]} */
+  /** @param {"A" | "B"} slot */
+  function compareWith(slot) {
+    var fallback = "Set as Compare " + slot;
+    var key = slot === "A" ? "preview.compareWithA" : "preview.compareWith";
+    return btn("preview-compare-" + slot.toLowerCase(), tr(host, key, fallback), { icon: "split" }, function () {
+      media.setCompareSlot(host, slot, path);
+      pausePreviewMedia(host);
+      teamUi.rememberReturn(state, "compare");
+      state.tab = "compare";
+      try { if (host && typeof host.fire === "function") host.fire(); } catch (ignored) { /* disposed */ }
+    });
+  }
+  /** @type {any[]} */
   var buttons = [
+    btn("preview-pin", tr(host, "preview.pinTab", "Pin in Tab"), { icon: "eye" }, function () {
+      try { if (host && typeof host.openInspect === "function") host.openInspect({ kind: "asset", path: path }); } catch (err) { logError(host, "pin in tab", err); }
+    }),
+    btn("preview-reveal", tr(host, "preview.reveal", "Reveal in Folder"), { icon: "folder" }, function () {
+      try {
+        if (host && typeof host.revealInExplorer === "function") host.revealInExplorer(path);
+        else if (host && typeof host.svc === "function") { var system = host.svc("System"); if (system && typeof system.Reveal === "function") system.Reveal(path); }
+      } catch (ignored) { /* path may be remote */ }
+    }),
+    btn("preview-local", tr(host, "preview.openLocal", "Open in Local App"), { icon: "monitor" }, function () { openLocal(host, path); }),
     btn("preview-browser", tr(host, "preview.openBrowser", "Open in Browser"), { icon: "globe" }, async function () { await openInBrowser(host, sid, path); }),
-    btn("preview-local", tr(host, "preview.openLocal", "Open in Local App"), { icon: "monitor" }, function () { openLocal(host, path); })
+    compareWith("A"),
+    compareWith("B")
   ];
   if (typeof ui.openInButton === "function") buttons.push(ui.openInButton({ key: "preview-open-in", path: path }));
-  buttons.push(btn("preview-reveal", tr(host, "preview.reveal", "Reveal in Folder"), { icon: "folder" }, function () {
-    try {
-      if (host && typeof host.revealInExplorer === "function") host.revealInExplorer(path);
-      else if (host && typeof host.svc === "function") { var system = host.svc("System"); if (system && typeof system.Reveal === "function") system.Reveal(path); }
-    } catch (ignored) { /* path may be remote */ }
-  }));
-  buttons.push(btn("preview-compare-b", tr(host, "preview.compareWith", "Set as Compare B"), { icon: "split" }, function () {
-    state.compareB = path;
-    try { if (host.editors && host.editors.compareB) host.editors.compareB.SetText(path); } catch (ignored) { /* editor gone */ }
-    pausePreviewMedia(host);
-    teamUi.rememberReturn(state, "compare");
-    state.tab = "compare";
-    try { if (host && typeof host.fire === "function") host.fire(); } catch (ignored) { /* disposed */ }
-  }));
-  buttons.push(btn("preview-pin", tr(host, "preview.pinTab", "Pin in Tab"), { icon: "eye" }, function () {
-    try { if (host && typeof host.openInspect === "function") host.openInspect({ kind: "asset", path: path }); } catch (err) { logError(host, "pin in tab", err); }
-  }));
   if (media.canAttachQuote(host)) buttons.push(btn("preview-quote", tr(host, "actions.attachQuote", "Attach to chat"), { icon: "speech-bubble" }, function () {
     media.attachAssetQuote(host, path, helpers.baseName(path));
   }));
-  return [ui.divider({ key: "preview-actions-divider" }), ui.row({ key: "preview-actions", gap: 6, wrap: true }, buttons)];
+  return [ui.row({ key: "preview-actions", gap: 6, wrap: true, w: "full", minW: 0 }, buttons)];
+}
+/** @type {Record<string, string>} */
+var KIND_LABELS = { video: "Video", image: "Image", audio: "Audio", document: "Document", master: "Master", web: "Web" };
+/** @param {any} host @param {string} kind @returns {any} */
+function kindBadge(host, kind) {
+  var fallback = KIND_LABELS[kind];
+  return fallback ? ui.badge({ key: "preview-kind-badge", text: tr(host, "preview.kind." + kind, fallback), variant: "subtle" }) : null;
 }
 /** @param {any} view @param {any} host @param {string} sessionId @param {any} reg @param {any} target @returns {any[]} */
 function inspectorNodes(view, host, sessionId, reg, target) {
@@ -179,43 +193,6 @@ function requestProjectOpen(host, sessionId, path, mode, compareWith) {
   var request = { sessionId: String(sessionId || ""), path: String(path), mode: mode || "studio" };
   if (compareWith) request.compareWith = String(compareWith);
   try { return Promise.resolve(host.requestOpen(request)); } catch (err) { logError(host, "open project path", err); return Promise.resolve(null); }
-}
-/** @param {any} host @param {any} state @param {string} sessionId @param {string} path @param {boolean} outOfScope @returns {any} */
-function projectFocusNode(host, state, sessionId, path, outOfScope) {
-  var scope = projectScope.normalizeScope(state.activeProject);
-  if (scope === "all") return null;
-  var scopeText = projectScope.scopeLabel(host, scope);
-  var latest = projectScope.latestProjectAsset(state);
-  var recent = projectScope.recentInScope(state, 3);
-  /** @type {any[]} */
-  var children = [];
-  if (!path || outOfScope) {
-    if (latest) {
-      var latestPath = projectScope.relativizePath(state, helpers.assetPathOf(latest));
-      var latestName = String((latest && latest.label) || helpers.baseName(latestPath));
-      children.push(ui.col({ key: "preview-quick-open-col", gap: 4 }, [
-        ui.text(tr(host, "preview.quickOpenHint", "Quick open in {{project}}", { project: scopeText }), { key: "preview-quick-hint", size: 12 }),
-        btn("preview-quick-open", tr(host, "preview.quickOpenLatest", "Open latest: {{name}}", { name: capName(latestName) }), { icon: "eye", variant: "primary", help: latestPath }, async function () {
-          await requestProjectOpen(host, sessionId, latestPath, "studio");
-        })
-      ]));
-    } else {
-      children.push(ui.text(tr(host, "preview.noProjectAssets", "No deliverables in {{project}} yet.", { project: scopeText }), { key: "preview-project-empty", size: 12 }));
-    }
-  }
-  if (recent.length) {
-    var buttons = recent.map(function (/** @type {any} */ entry, /** @type {number} */ index) {
-      var mode = entry.mode === "compare" ? "compare" : "studio";
-      return btn("preview-recent-" + index, capName(helpers.baseName(entry.path)), { icon: "eye", help: entry.path }, async function () {
-        await requestProjectOpen(host, sessionId, entry.path, mode, entry.compareWith);
-      });
-    });
-    children.push(ui.col({ key: "preview-recent-col", gap: 4 }, [
-      ui.text(tr(host, "preview.recentProject", "Recent in {{project}}", { project: scopeText }), { key: "preview-recent-label", size: 11, weight: "semibold" }),
-      ui.row({ key: "preview-recent-row", gap: 4, wrap: true }, buttons)
-    ]));
-  }
-  return children.length ? ui.col({ key: "preview-project-focus", gap: 6 }, children) : null;
 }
 /** @param {any} host @returns {void} */
 function clearPreview(host) {
@@ -261,6 +238,51 @@ function siblingPreviewPaths(state) {
   }
   return paths;
 }
+var SPLIT_AT = 860;
+/**
+ * The open file: one column, or stage and facts beside series and analysis on wide panes.
+ * Masters lay out their own two columns, so they keep the full width.
+ * @param {any[]} body @param {any} view @param {any} h @param {string} sid @param {string} path @param {any} registry @param {any} layout
+ */
+function pushActive(body, view, h, sid, path, registry, layout) {
+  var state = h.state || {};
+  var asset = buildAsset(h, path);
+  var width = studioUi.usableWidth(layout);
+  var canSplit = width >= SPLIT_AT && asset.kind !== "master";
+  var columnWidth = canSplit ? Math.floor((width - 10) * 0.6) : 0;
+  var columnLayout = canSplit ? { width: columnWidth, contentWidth: columnWidth } : layout;
+  /** @type {any[]} */
+  var series = [];
+  var sideWidth = width - 10 - columnWidth;
+  var strip = filmstrip.renderFilmstrip(h, sid, path, canSplit ? { width: sideWidth, contentWidth: sideWidth } : layout);
+  if (strip) series.push(strip);
+  /** @type {any[]} */
+  var review = [];
+  var analysis = safeAnalysis(h, sid, path);
+  if (analysis) review.push(ui.text(tr(h, "preview.analysis.title", "Analysis & QA"), { key: "preview-analysis-heading", size: 12, weight: "semibold" }), analysis);
+  review = review.concat(inspectorNodes(view, h, sid, registry, { kind: "asset", asset: asset, path: path }));
+  var split = canSplit && series.length + review.length > 0;
+  if (!split) columnLayout = layout;
+  var stage = [previewBody(view, h, sid, asset, registry, layout)];
+  // The web card draws its own embed; other previewers (URL ending in .png etc.) would hide it.
+  var previewer = findPreviewer(registry, asset, h);
+  if (state.embedId && state.embedUrl === state.previewPath && !(previewer && previewer.id === "web") && typeof ui.embed === "function") {
+    stage.push(ui.embed({ key: "preview-embed", embed: state.embedId, w: "full", h: 280, radius: 8 }));
+  }
+  var facts = [media.pathLine(h, "preview-path", ui.text(path, { key: "preview-path", size: 12, mono: true, selectable: true, truncate: true }), path)];
+  var spec = specSheet.renderSpecSheet(h, projectScope.findAsset(state, path), "preview-meta", "", columnLayout);
+  if (spec) facts.push(spec);
+  var scenes = storyboard.renderStoryboard(h, sid, path, columnLayout);
+  if (scenes) facts.push(scenes);
+  if (!split) {
+    stage.concat(series, facts, review).forEach(function (node) { body.push(node); });
+    return;
+  }
+  body.push(ui.row({ key: "preview-split", gap: 10, align: "start", w: "full", minW: 0 }, [
+    ui.col({ key: "preview-col-main", grow: 3, shrink: true, minW: 0, clip: true, gap: 8 }, stage.concat(facts)),
+    ui.col({ key: "preview-col-side", grow: 2, shrink: true, minW: 0, clip: true, gap: 8 }, series.concat(review))
+  ]));
+}
 /**
  * Render the Preview tab for a session.
  * @param {any} view render View (Handler/Memo)
@@ -288,8 +310,9 @@ function renderPreview(view, host, sessionId, layout) {
       ? btn("preview-back", backText, { icon: "arrow-left", variant: "ghost" }, function () { goBack(h); })
       : null,
     ui.box({ key: "preview-heading-box", grow: 1, shrink: true, minW: 0, clip: true }, [
-      ui.text(tr(h, "preview.title", "Deliverable preview"), { key: "preview-heading", size: 13, weight: "semibold", truncate: true })
-    ])
+      ui.text(path ? helpers.baseName(path) : tr(h, "preview.title", "Deliverable preview"), { key: "preview-heading", size: 13, weight: "semibold", truncate: true, help: path || undefined })
+    ]),
+    path ? kindBadge(h, buildAsset(h, path).kind) : null
   ];
   /** @type {any[]} */
   var navItems = [
@@ -315,7 +338,7 @@ function renderPreview(view, host, sessionId, layout) {
       navItems.some(Boolean) ? ui.row({ key: "preview-header-nav", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, navItems) : null
     ])
     : ui.row({ key: "preview-header", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, titleItems.concat(navItems));
-  var focusNode = projectFocusNode(h, state, sid, path, outOfScope);
+  var focusNode = quickPicksModule.renderProjectFocus(h, state, sid, path, outOfScope);
   var registry = registryFor(h);
   var compact = Boolean(layout && (layout.isCompact || (typeof layout.width === "number" && layout.width < 380)));
   /** @type {any[]} */
@@ -326,22 +349,7 @@ function renderPreview(view, host, sessionId, layout) {
     body.push(ui.image({ key: "clipboard-image", image: capture.image, label: caption, fit: "contain", preview: true, w: "full", h: 300, radius: 8 }));
     body.push(ui.text(caption, { key: "clipboard-caption", size: 12 }));
   } else if (path) {
-    var asset = buildAsset(h, path);
-    body.push(previewBody(view, h, sid, asset, registry));
-    // The web card draws its own embed; other previewers (URL ending in .png etc.) would hide it.
-    var previewer = findPreviewer(registry, asset, h);
-    if (state.embedId && state.embedUrl === state.previewPath && !(previewer && previewer.id === "web") && typeof ui.embed === "function") {
-      body.push(ui.embed({ key: "preview-embed", embed: state.embedId, w: "full", h: 280, radius: 8 }));
-    }
-    var strip = filmstrip.renderFilmstrip(h, sid, path, layout);
-    if (strip) body.push(strip);
-    body.push(media.pathLine(h, "preview-path", ui.text(path, { key: "preview-path", size: 12, mono: true, selectable: true, truncate: true }), path));
-    var spec = specSheet.renderSpecSheet(h, projectScope.findAsset(state, path), "preview-meta");
-    if (spec) body.push(spec);
-    var analysis = safeAnalysis(h, sid, path);
-    if (analysis) body.push(analysis);
-    var target = { kind: "asset", asset: asset, path: path };
-    inspectorNodes(view, h, sid, registry, target).forEach(function (/** @type {any} */ node) { body.push(node); });
+    pushActive(body, view, h, sid, path, registry, layout);
   } else {
     body.push(ui.text(tr(h, "preview.empty", "Pick an asset from Assets, paste a path below, or drop a file here."), { key: "preview-empty", size: 13, color: "text-weak" }));
     var projectAnalysis = safeAnalysis(h, sid, "");
@@ -383,7 +391,7 @@ function renderPreview(view, host, sessionId, layout) {
     w: "full",
     minW: 0,
     clip: true
-  }, body.concat(actionRow(h, sid)));
+  }, path ? body : body.concat(actionRow(h, sid)));
   var pathRow = ui.row({ key: "preview-path-row", gap: 6, wrap: true, w: "full", minW: 0 }, pathChildren);
   var importRow = ui.row({ key: "preview-import-row", gap: 6, wrap: true }, [
     btn("preview-pick", tr(h, "preview.pickFile", "Pick reference file"), { icon: "plus" }, async function () { try { if (h && typeof h.pickReferenceFile === "function") await h.pickReferenceFile(sid); } catch (err) { logError(h, "pick file", err); } }),
@@ -405,7 +413,7 @@ function renderPreview(view, host, sessionId, layout) {
   if (hasActivePreview) {
     // Show the artwork right under the header before input controls; keep the
     // drop target wrapped around the stage so drops work across the preview.
-    contentChildren = [header, stageDropZone];
+    contentChildren = [header].concat(path ? actionRow(h, sid) : [], [stageDropZone]);
     if (focusNode) contentChildren.push(focusNode);
     contentChildren.push(pathRow, importRow, dropHint);
   } else {

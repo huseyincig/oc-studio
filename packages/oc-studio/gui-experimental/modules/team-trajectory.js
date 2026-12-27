@@ -12,8 +12,40 @@ var teamInspector = require("./team-inspector.js");
 var projectScope = require("../shell/project-scope.js");
 var scale = require("./team-timeline-scale.js");
 var gantt = require("./team-trajectory-gantt.js");
+var studioUi = require("../shell/studio-ui.js");
 
 var FILTERS = ["all", "workers", "events", "attention"];
+var COMPACT_WIDTH = 760;
+
+/** Narrow panes get this short card in place of the full Inspector. @param {any} host @param {any} worker merged row @returns {any} */
+function workerSummary(host, worker) {
+  var title = teamSeat.isSeat(worker) ? teamSeat.seatMeta(host.t, worker).label : String(worker.label || worker.id);
+  var model = [teamCards.shortModel(worker.model), worker.variant].filter(Boolean).join(" · ");
+  var rows = [
+    ["start", teamCards.tr(host, "team.timeline.start", "Start"), gantt.formatClock(teamCards.parseTimestamp(worker.startedAt))],
+    ["duration", teamCards.tr(host, "team.inspector.duration", "Duration"), teamCards.formatDuration(gantt.elapsedMs(worker, host.state.refreshedAt))],
+    ["model", teamCards.tr(host, "team.trajectory.modelVariant", "Model / Variant"), model]
+  ].filter(function (row) { return row[2]; }).map(function (row) {
+    return studioUi.kvRow("team-trajectory-summary-" + row[0], row[1], row[2], { stacked: false, mono: true });
+  });
+  /** @param {string} id @param {string} text @param {any} icon @param {() => void} onPress */
+  function action(id, text, icon, onPress) {
+    return ui.button({ key: "team-trajectory-summary-" + id, text: text, icon: icon, size: "small", variant: "ghost", onPress: onPress });
+  }
+  var actions = [
+    action("inspect", teamCards.tr(host, "team.trajectory.inspectWorker", "Inspect worker"), "brain", function () {
+      host.state.teamTimelineInspect = worker.id;
+      teamCards.safeFire(host);
+    }),
+    worker.childSessionId ? action("session", teamCards.tr(host, "team.inspector.openSession", "Open Session"), "branch", function () {
+      teamCards.openSubagent(host, worker.childSessionId);
+    }) : null,
+    action("clear", teamCards.tr(host, "team.trajectory.clear", "Clear"), "close", function () { gantt.select(host, null); })
+  ];
+  return teamCards.card("team-trajectory-summary", [
+    teamCards.clippedText("team-trajectory-summary-title", title, { size: 12, weight: "semibold", color: "text-strong", help: title }, { w: "full", grow: 0 })
+  ].concat(rows, [ui.row({ key: "team-trajectory-summary-actions", gap: 4, wrap: true, w: "full", minW: 0 }, actions)]), { fill: "surface-2", pad: 8, gap: 5 });
+}
 
 /** @param {string} raw @param {Record<string, number>} seen @returns {string} */
 function uniqueEventId(raw, seen) {
@@ -236,6 +268,7 @@ function renderTrajectory(host, sessionId, layout) {
   var picked = selection ? (selection.kind === "worker" ? "worker-" + selection.id : selection.id) : "";
   var event = picked ? sequence.filter(function (item) { return item.id === picked; })[0] : null;
   var contentWidth = (layout && (layout.contentWidth || layout.width)) || 360;
+  var summarized = Boolean(worker && layout && studioUi.usableWidth(layout) < COMPACT_WIDTH && state.teamTimelineInspect !== worker.id);
   var mainWidth = worker && contentWidth >= 900 ? contentWidth - 308 : contentWidth;
 
   var filter = filterOf(state);
@@ -254,16 +287,21 @@ function renderTrajectory(host, sessionId, layout) {
       view: state.teamTimelineView, showSpans: filter !== "events"
     }));
   }
+  if (summarized) children.push(workerSummary(host, worker));
   if (untimed.length) children.push(gantt.untimedSection(host, untimed));
   if (!rows.length && !untimed.length) {
     children.push(ui.text(teamCards.tr(host, "team.trajectory.filterEmpty", "No events in this filter yet."), { key: "team-trajectory-filter-empty", size: 11, color: "text-weak", wrap: true }));
   }
-  if (event) children.push(gantt.detailCard(host, sessionId, event, { model: model, sequence: sequence, trackW: trackW }));
+  if (event) children.push(gantt.detailCard(host, sessionId, event, { model: model, sequence: sequence, trackW: trackW, summarized: summarized }));
   else if (!worker) {
     children.push(ui.text(teamCards.tr(host, "team.trajectory.hint", "Select an event to inspect details or open deliverables."), { key: "team-trajectory-hint", size: 11, color: "text-weak", wrap: true }));
   }
   var main = teamCards.card("team-trajectory-col", children);
-  return worker ? teamInspector.withInspector(layout, main, teamInspector.renderInspector(host, worker, { sessionId: sessionId })) : main;
+  if (!worker || summarized) return main;
+  return teamInspector.withInspector(layout, main, teamInspector.renderInspector(host, worker, {
+    sessionId: sessionId,
+    onClose: function () { state.teamSelection = null; state.teamTimelineInspect = ""; }
+  }));
 }
 
 module.exports = {

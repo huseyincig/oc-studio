@@ -2,7 +2,7 @@ import { lstatSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { writeFileAtomicSync } from "../doctor/doctor-config-patch.js";
 import { workspaceTarget } from "./qa-runner.js";
-import type { QaFileHash, QaReportStatus, QaResult } from "./qa-types.js";
+import type { QaFileHash, QaMediaMetadata, QaReportStatus, QaResult } from "./qa-types.js";
 
 export const QA_REPORT_NAME = "qa-report.json";
 export const MAX_QA_REPORT_BYTES = 64 * 1024;
@@ -18,6 +18,18 @@ export const proofsOf = (report: Record<string, unknown>): QaFileHash[] =>
     ? report.fileHashes.filter((entry): entry is QaFileHash =>
       isRecord(entry) && typeof entry.path === "string" && typeof entry.sha256 === "string")
     : [];
+
+/** Valid measurements only: stored reports are editable text. */
+export function mediaMetadataOf(source: QaMediaMetadata): QaMediaMetadata {
+  const out: QaMediaMetadata = {};
+  for (const key of ["width", "height", "durationSec", "fps"] as const) {
+    const value = source[key];
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) out[key] = value;
+  }
+  const codec = typeof source.codec === "string" ? source.codec.trim().slice(0, 24) : "";
+  if (codec) out.codec = codec;
+  return out;
+}
 
 const STATUSES: readonly unknown[] = ["pass", "fail", "incomplete"];
 
@@ -69,7 +81,11 @@ export function mergeQaReport(
     if (changed || (file.status ?? result.status) !== "pass") staleFiles.push(file.path);
     if (!file.sha256) continue;
     if (changed) proofChanged = true;
-    proofs.set(file.path, { path: file.path, sha256: file.sha256, sizeBytes: file.sizeBytes ?? 0, checkedAt: now });
+    proofs.set(file.path, {
+      path: file.path, sha256: file.sha256, sizeBytes: file.sizeBytes ?? 0, checkedAt: now,
+      // ffprobe gives a still a nominal duration; only animated pictures also have a frame rate.
+      ...mediaMetadataOf(file.kind === "image" && !file.fps ? { ...file, durationSec: undefined } : file),
+    });
   }
 
   const rechecked = new Set(result.files.map((file) => file.path));

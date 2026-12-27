@@ -6,14 +6,15 @@
 var ui = require("@opencode/ui");
 var teamCards = require("./team-cards.js");
 var teamData = require("./team-data.js");
+var modelChart = require("./team-model-chart.js");
 
 var tr = teamCards.tr;
 var clippedText = teamCards.clippedText;
 var STACKED = { grow: 0, w: "full" };
-// From this width a card puts the status beside the name and the figures on one line.
+// From this width a card puts the status beside the name instead of on the provider line.
 var NARROW = 540;
-var CHART_H = 180;
-var PAD = 16;
+// Below this width the four figures wrap onto two columns.
+var FOUR_COLUMNS = 420;
 var DASH = "—";
 
 /** @param {any} value @returns {number | null} */
@@ -155,31 +156,70 @@ function toggle(host, id) {
   teamCards.safeFire(host);
 }
 
+/** @param {any} row @returns {number} input plus output, 0 when neither was measured */
+function tokensOf(row) { return (row.input || 0) + (row.output || 0); }
+
 /**
- * One pressable entry per model. A wide card puts the status beside the name and all figures on a wrapping line.
- * @param {any} host @param {any} row @param {string} key @param {number} width @returns {any}
+ * One basis for every bar: output rate against the fastest model, or the token share when no rate was measured.
+ * @param {any[]} rows @returns {(row: any) => { percent: number, rate: boolean } | null}
  */
-function modelCard(host, row, key, width) {
+function shareOf(rows) {
+  var fastest = Math.max.apply(null, rows.map(function (row) { return row.tps || 0; }).concat(0));
+  var total = rows.reduce(function (sum, row) { return sum + tokensOf(row); }, 0);
+  return function (row) {
+    var part = fastest ? row.tps || 0 : tokensOf(row);
+    return part ? { percent: Math.round(part / (fastest || total) * 100), rate: fastest > 0 } : null;
+  };
+}
+
+/** @param {any} host @param {string} key @param {{ percent: number, rate: boolean }} share @returns {any[]} */
+function shareNodes(host, key, share) {
+  var args = { value: share.percent };
+  var text = share.rate ? tr(host, "team.models.rateShare", "Output rate: {{value}}% of the fastest", args)
+    : tr(host, "team.models.tokenShare", "Token share: {{value}}%", args);
+  var bar = typeof ui.progressBar === "function"
+    ? ui.progressBar({ key: key + "-bar", value: share.percent, max: 100, tone: "accent", h: 4, w: "full", minW: 0, label: text })
+    : ui.row({ key: key + "-bar", w: "full", h: 4, minW: 0, clip: true, radius: 2, fill: "surface-1", label: text }, [
+      ui.box({ key: key + "-bar-fill", grow: share.percent, h: 4, minW: 0, fill: "accent" }),
+      ui.box({ key: key + "-bar-rest", grow: 100 - share.percent, h: 4, minW: 0 })
+    ]);
+  return [clippedText(key + "-share", text, { size: 10, color: "text-weak", help: text }, STACKED), bar];
+}
+
+/**
+ * One pressable entry per model: name and run count, provider, four labelled figures and a proportional bar.
+ * @param {any} host @param {any} row @param {string} key @param {number} width @param {(row: any) => any} share @returns {any}
+ */
+function modelCard(host, row, key, width, share) {
   var selected = host.state.selectedTelemetryModel === row.id;
   var shown = cells(host, row);
   var full = labelOf(host, row, row.model);
-  var usage = tr(host, "team.models.runs", "Runs") + " " + shown.runs + " · " + tr(host, "team.telemetry.input", "Input") + " " + shown.input +
-    " · " + tr(host, "team.telemetry.output", "Output") + " " + shown.output;
-  var speed = tr(host, "team.telemetry.ttft", "TTFT") + " " + shown.ttft + " · " + tr(host, "team.telemetry.tps", "TPS") + " " + shown.tps;
-  var nameProps = { size: 12, weight: "semibold", color: "text-strong", help: full };
-  var lineProps = { size: 11, mono: true, color: "text-weak" };
-  var children = width < NARROW
-    ? [clippedText(key + "-name", shown.model, nameProps, STACKED)].concat([usage, speed, shown.status].map(function (text, index) {
-      return clippedText(key + "-line-" + index, text, Object.assign({ help: text }, lineProps), STACKED);
-    }))
-    : [
-      ui.row({ key: key + "-head", justify: "between", align: "center", gap: 8, w: "full", minW: 0 }, [
-        clippedText(key + "-name", shown.model, nameProps),
-        ui.badge({ key: key + "-status", text: shown.status, variant: row.failed ? "danger" : row.running ? "accent" : "success", shrink: false })
-      ]),
-      ui.text(usage + " · " + speed, { key: key + "-line-0", size: 11, mono: true, color: "text-weak", wrap: true, w: "full", minW: 0 })
-    ];
-  return teamCards.miniCard(key, children, Object.assign({ gap: 2 }, pressProps(host, row, full, selected)));
+  var wide = width >= NARROW;
+  var slash = row.model.indexOf("/");
+  var origin = [slash > 0 ? row.model.slice(0, slash) : "", row.variant, wide ? "" : shown.status].filter(Boolean).join(" · ");
+  var head = [clippedText(key + "-name", shown.model, { size: 12, weight: "semibold", color: "text-strong", help: full })];
+  if (wide) head.push(ui.badge({ key: key + "-status", text: shown.status, variant: row.failed ? "danger" : row.running ? "accent" : "success", shrink: false }));
+  head.push(ui.badge({
+    key: key + "-runs", variant: "subtle", shrink: false,
+    text: row.runs === 1 ? tr(host, "team.models.runOne", "1 run") : tr(host, "team.models.runsBadge", "{{count}} runs", { count: row.runs })
+  }));
+  var figures = [
+    ["input", tr(host, "team.telemetry.input", "Input"), shown.input], ["output", tr(host, "team.telemetry.output", "Output"), shown.output],
+    ["ttft", tr(host, "team.telemetry.ttft", "TTFT"), shown.ttft], ["tps", tr(host, "team.telemetry.tps", "TPS"), shown.tps]
+  ].map(function (figure) {
+    var id = key + "-" + figure[0];
+    return ui.col({ key: id, gap: 1, w: "full", minW: 0, clip: true }, [
+      ui.text(figure[1], { key: id + "-label", size: 10, color: "text-weak", truncate: true }),
+      ui.text(figure[2], { key: id + "-value", size: 12, weight: "semibold", mono: true, color: "text-strong", truncate: true, help: figure[2] })
+    ]);
+  });
+  var part = share(row);
+  var children = [
+    ui.row({ key: key + "-head", justify: "between", align: "center", gap: 8, w: "full", minW: 0 }, head),
+    origin ? clippedText(key + "-subtitle", origin, { size: 11, color: "text-weak", help: origin }, STACKED) : null,
+    ui.box({ key: key + "-kpis", cols: width < FOUR_COLUMNS ? 2 : 4, gap: 6, w: "full", minW: 0, clip: true }, figures)
+  ].concat(part ? shareNodes(host, key, part) : []);
+  return teamCards.miniCard(key, children, Object.assign({ gap: 3 }, pressProps(host, row, full, selected)));
 }
 
 /** @param {any} host @param {any} row @param {string} full @param {boolean} selected @returns {any} shared look of a pressable model entry */
@@ -193,56 +233,18 @@ function pressProps(host, row, full, selected) {
 
 /** @param {any} host @param {any[]} rows @param {number} width @returns {any} */
 function cardList(host, rows, width) {
+  var share = shareOf(rows);
   return ui.col({ key: "team-models-list", gap: 6, w: "full", minW: 0, clip: true },
-    rows.map(function (row, index) { return modelCard(host, row, "team-models-card-" + index, width); }));
+    rows.map(function (row, index) { return modelCard(host, row, "team-models-card-" + index, width, share); }));
 }
 
-/** @param {any[]} points @returns {any[]} points no other point beats on both speed and first token, by speed */
-function frontier(points) {
-  return points.filter(function (point) {
-    return !points.some(function (other) {
-      return other.tps >= point.tps && other.ttft <= point.ttft && (other.tps > point.tps || other.ttft < point.ttft);
-    });
-  }).sort(function (a, b) { return a.tps - b.tps; });
-}
-
-/** @param {any} host @param {any[]} points @param {number} width @returns {any} speed scatter with the picked model below */
-function chart(host, points, width) {
-  var state = host.state;
-  var w = Math.max(160, Math.min(560, Math.floor(width - 44))), h = CHART_H;
-  var maxTps = Math.max.apply(null, points.map(function (p) { return p.tps; })) * 1.1;
-  var maxTtft = Math.max.apply(null, points.map(function (p) { return p.ttft; })) * 1.1;
-  var picked = points.filter(function (p) { return p.id === state.teamModelPick; })[0] || points[0];
-  /** @param {any} p @returns {number[]} */
-  function at(p) { return [PAD + (p.tps / maxTps) * (w - 2 * PAD), h - PAD - (p.ttft / maxTtft) * (h - 2 * PAD)]; }
-  var front = frontier(points);
-  /** @type {any[]} */
-  var shapes = [
-    { kind: "line", from: [PAD, h - PAD], to: [w - PAD, h - PAD], color: "border-base", width: 1 },
-    { kind: "line", from: [PAD, PAD], to: [PAD, h - PAD], color: "border-base", width: 1 }
-  ];
-  for (var i = 1; i < front.length; i += 1) shapes.push({ kind: "line", from: at(front[i - 1]), to: at(front[i]), color: "accent", width: 1.5, dash: [4, 3] });
-  var markers = points.map(function (p, index) {
-    var spot = at(p), onFront = front.indexOf(p) >= 0;
-    var label = labelOf(host, p, p.model) + " · " + teamCards.formatLatency(host, p.ttft) + " · " + teamCards.formatTps(host, p.tps);
-    // Frontier markers are round and filled, the others square and hollow.
-    return ui.box({
-      key: "team-models-marker-" + index, pin: { left: spot[0] - 8, top: spot[1] - 8 }, w: 16, h: 16, radius: onFront ? 8 : 3,
-      fill: onFront ? "accent" : "surface-2", border: p === picked ? "text-strong" : "accent",
-      focusable: true, role: "button", cursor: "pointer", label: label, help: label,
-      onPress: function () { state.teamModelPick = p.id; teamCards.safeFire(host); }
-    });
+/** @param {any} host @param {any[]} points @param {any[]} rows @param {number} width @returns {any} */
+function scatter(host, points, rows, width) {
+  var share = shareOf(rows);
+  return modelChart.render(host, points, width, {
+    labelOf: function (row) { return labelOf(host, row, row.model); },
+    card: function (row) { return modelCard(host, row, "team-models-picked", width, share); }
   });
-  var canvas = ui.canvas(/** @type {any} */ ({
-    key: "team-models-canvas", pin: { left: 0, top: 0 }, w: w, h: h, viewBox: [w, h], shapes: shapes,
-    label: tr(host, "team.models.chartLabel", "Speed scatter: output rate against first-token time")
-  }));
-  return ui.col({ key: "team-models-chart", gap: 4, w: "full", minW: 0, clip: true }, [
-    ui.text("↑ " + tr(host, "team.telemetry.ttft", "TTFT") + " · " + tr(host, "team.telemetry.tps", "TPS") + " →", { key: "team-models-axes", size: 10, color: "text-weak" }),
-    ui.box({ key: "team-models-plot", w: w, h: h, minW: 0, clip: true }, [canvas].concat(markers)),
-    ui.text(tr(host, "team.models.frontier", "Dashed line: speed frontier (lower first-token time, higher rate). Not a quality ranking."), { key: "team-models-frontier", size: 10, color: "text-weak", wrap: true, w: "full", minW: 0 }),
-    modelCard(host, picked, "team-models-picked", width)
-  ]);
 }
 
 /** @param {any} host @param {any[]} rows @param {number} width @returns {any[]} */
@@ -264,17 +266,25 @@ function body(host, rows, width) {
         teamCards.safeFire(host);
       }
     }) : null,
-    mode === "chart" ? chart(host, points, width) : cardList(host, rows, width)
+    mode === "chart" ? scatter(host, points, rows, width) : cardList(host, rows, width)
   ].concat(highlights(host, rows));
 }
 
-/** @param {any} host @param {any[]} rows from aggregate @param {number} width @returns {any} */
-function section(host, rows, width) {
+/**
+ * @param {any} host @param {any[]} rows from aggregate @param {number} width
+ * @param {boolean} [expanded] open until the user closes it (two-column Overview)
+ * @returns {any}
+ */
+function section(host, rows, width, expanded) {
   if (!rows.length) return null;
-  return teamCards.drawer(host, {
-    key: "team-models", sectionId: "models", icon: "brain", title: tr(host, "team.models.title", "Per-model telemetry"),
-    badge: String(rows.length), body: function () { return body(host, rows, width); }
-  });
+  var title = tr(host, "team.models.title", "Per-model telemetry");
+  var render = function () { return body(host, rows, width); };
+  if (expanded) {
+    return teamCards.disclosureCard(host, host.state, {
+      key: "team-models", sectionId: "models", icon: "brain", title: title, badgeText: String(rows.length), defaultOpen: true, renderBody: render
+    });
+  }
+  return teamCards.drawer(host, { key: "team-models", sectionId: "models", icon: "brain", title: title, badge: String(rows.length), body: render });
 }
 
 module.exports = { aggregate: aggregate, section: section, nameOf: nameOf, labelOf: labelOf, mean: mean, toggle: toggle };

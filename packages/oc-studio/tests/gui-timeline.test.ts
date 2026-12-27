@@ -187,6 +187,10 @@ describe("horizontal timeline rendering", () => {
     const env = makeHost(state());
     findKey(env.render(640), "team-trajectory-event-worker-w-art").props.onPress();
     expect(env.host.state.teamSelection).toEqual({ kind: "worker", id: "w-art" });
+    const compact = env.render(640);
+    expect(findKey(compact, "team-trajectory-summary")).toBeTruthy();
+    expect(findKey(compact, "team-inspector")).toBeUndefined();
+    findKey(compact, "team-trajectory-summary-inspect").props.onPress();
     expect(findKey(env.render(640), "team-inspector")).toBeTruthy();
 
     findKey(env.render(640), "team-trajectory-event-activity-a-export").props.onPress();

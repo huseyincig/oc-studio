@@ -204,9 +204,14 @@ describe("Creative Lab settled-seat folding", () => {
       { id: "old", seatIds: ["o1", "o2", "o3", "o4", "o5"] }
     ];
     const old = ["o1", "o2", "o3", "o4", "o5"].map((id) => seat(id));
-    const tree = setup({ workerDetails: [...busy, ...old], creativeLabMeetings: meetings }).render();
+    const env = setup({ workerDetails: [...busy, ...old], creativeLabMeetings: meetings });
+    let tree = env.render();
     expect(byKey(tree, "team-lab-settled-toggle-live")).toBeTruthy();
     expect(byKey(tree, "team-lab-decision-live")).toBeTruthy();
+    expect(byKey(tree, "team-lab-meeting-old")).toBeUndefined();
+    byKey(tree, "team-lab-previous-row-old").props.onPress();
+    tree = env.render();
+    expect(byKey(tree, "team-lab-settled-toggle-live")).toBeTruthy();
     expect(byKey(tree, "team-lab-settled-toggle-old")).toBeUndefined();
     expect(seatKeys(byKey(tree, "team-lab-meeting-old"))).toHaveLength(5);
   });

@@ -69,14 +69,14 @@ function makeEnv(state: Record<string, any> = {}, lang = "en") {
   return { host, load, calls, render, graph, apply };
 }
 
-/** Wide-pane model cards as display strings. */
+/** Wide-pane model cards as display strings: the run badge and the four KPI values. */
 const modelRows = (tree: any): any[] => findAll(tree, (node) => /^team-models-card-\d+$/.test(String(node.props?.key)))
   .map((card) => {
-    const figures = String(textOf(card, card.props.key + "-line-0"));
-    const field = (label: string) => new RegExp(label + " ([^·]+?)(?: ·|$)").exec(figures)?.[1];
+    const field = (name: string) => textOf(card, `${card.props.key}-${name}-value`);
     return {
       model: textOf(card, card.props.key + "-name"), status: byKey(card, card.props.key + "-status").props.text, help: card.props.help,
-      runs: field("Runs"), input: field("Input"), output: field("Output"), ttft: field("TTFT"), tps: field("TPS")
+      runs: /^(\d+) runs?$/.exec(String(textOf(card, card.props.key + "-runs")))?.[1],
+      input: field("input"), output: field("output"), ttft: field("ttft"), tps: field("tps")
     };
   });
 

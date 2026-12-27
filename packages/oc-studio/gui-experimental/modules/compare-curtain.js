@@ -343,7 +343,7 @@ function renderCurtainCompare(view, host, sessionId, layout) {
   var pathA = state.compareA ? projectScope.relativizePath(state, String(state.compareA)) : "";
   var pathB = state.compareB ? projectScope.relativizePath(state, String(state.compareB)) : "";
   if (!pathA || !pathB || pathKind(h, pathA) !== "image" || pathKind(h, pathB) !== "image") return fallbackCard(h, state);
-  var ratio = curtainRatio(state), stageW = stageWidth(layout), stageH = BASE_STAGE_H;
+  var ratio = curtainRatio(state), stageW = stageWidth(layout), stageH = Math.max(BASE_STAGE_H, Math.min(540, Math.round(stageW * 0.56)));
   var beforeW = Math.round(stageW * ratio);
   var zoom = typeof state.compareZoom === "string" && ZOOM_PRESETS.some(function (/** @type {any} */ e) { return e.id === state.compareZoom; }) ? state.compareZoom : "fit";
   var imageH = Math.round(stageH * zoomFactor(zoom));

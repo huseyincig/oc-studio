@@ -340,7 +340,7 @@ describe("OC-Studio modular Assets, Previewers, Compare and Team", () => {
     findNode(tree, (node: any) => node.props.key === "worker-inspect-0").props.onPress(); expect(inspections).toEqual([{ kind: "worker", workerId: "w1", label: "Copy Bot" }]);
     findNode(tree, (node: any) => node.props.key === "worker-subagent-0").props.onPress(); expect(tabs).toEqual([{ sessionId: "child-1", focus: true }]);
     expect(findNode(tree, (node: any) => node.props.key === "team-activity-list")).toBeUndefined();
-    expect(findNode(tree, (node: any) => node.props.key === "team-tool-health-mcp").props).toMatchObject({ text: "1 connected", help: "oc-studio" });
+    expect(findNode(tree, (node: any) => node.props.key === "team-tool-health-mcp").props).toMatchObject({ text: "1/2 connected", help: "oc-studio", variant: "warning" });
     expect(findNode(tree, (node: any) => node.props.key === "team-mcp-name-1").props.text).toBe("oc-bad");
     expect(findNode(tree, (node: any) => node.props.key === "team-mcp-status-1").props).toMatchObject({ text: "Error", variant: "danger" });
     expect(findNode(tree, (node: any) => node.props.key === "team-tool-health-config").props.text).toBe("Config: 2 loaded");
@@ -418,7 +418,7 @@ describe("OC-Studio instance tabs and localization", () => {
         if (!entry.name.endsWith(".js")) continue;
         const source = readFileSync(full, "utf8");
         for (const regex of [/\.t\(\s*"([^"]+)"\s*[,)]/g, /\b(?:safeT|tr|label)\(\s*[^,\n]+,\s*"([^"]+)"\s*[,)]/g,
-          /\b(?:t|translate)\(\s*"([^"]+)"\s*[,)]/g, /(?:titleKey|labelKey)\s*:\s*"([^"]+)"/g, /(?:^|[\s,{])key:\s*"(assets\.[a-zA-Z0-9_.]+)"/g]) {
+          /\b(?:t|translate)\(\s*"([^"]+)"\s*[,)]/g, /"((?:preview|spec|team)\.[a-zA-Z0-9_.]*[a-zA-Z0-9])"(?!\s*\+)/g, /(?:titleKey|labelKey)\s*:\s*"([^"]+)"/g, /(?:^|[\s,{])key:\s*"(assets\.[a-zA-Z0-9_.]+)"/g]) {
           for (const match of source.matchAll(regex)) keys.add(match[1]);
         }
       }
@@ -426,6 +426,7 @@ describe("OC-Studio instance tabs and localization", () => {
     walk(guiDir);
     const helpers = loadGui("rpc-helpers.js", {}, new Map());
     for (const roleKey of Object.values(helpers.ROLE_I18N_KEYS)) keys.add(String(roleKey));
+    for (const kind of ["audio", "document", "image", "master", "video", "web"]) keys.add(`preview.kind.${kind}`);
     expect([...keys].filter((key) => !(key in en) || !(key in tr)).sort()).toEqual([]);
     expect([en["assets.folder.research"], tr["assets.folder.research"], en["project.openBrief"], tr["project.openBrief"]].every(Boolean)).toBe(true);
     expect(keys.size).toBeGreaterThan(100);

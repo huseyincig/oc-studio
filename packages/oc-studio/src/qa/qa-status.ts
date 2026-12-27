@@ -4,7 +4,9 @@ import type { Stats } from "node:fs";
 import { resolve } from "node:path";
 import { resolveWorkspacePath } from "../path-containment.js";
 import { hashFile } from "./qa-hash.js";
-import { MAX_QA_REPORT_BYTES, QA_REPORT_NAME, checkedOf, entryBases, isRecord, proofsOf, statusOf } from "./qa-report.js";
+import {
+  MAX_QA_REPORT_BYTES, QA_REPORT_NAME, checkedOf, entryBases, isRecord, mediaMetadataOf, proofsOf, statusOf,
+} from "./qa-report.js";
 import type { AssetQaStatus, QaFileHash, QaReportStatus } from "./qa-types.js";
 
 const MAX_CACHE_ENTRIES = 128;
@@ -176,10 +178,14 @@ async function readReportStatus(reportPath: string, listing: Listing, rowPaths: 
   const hasUnsafeProof = [...proofs.keys()].some((path) => !isRelativePath(path));
   const stale = hasUnsafeProof || [...statuses.values()].some((status) => status === "changed" || status === "missing");
   const verified = checked.length > 0 && checked.every((path) => statuses.get(path) === "match");
-  const entry = (path: string, hashStatus: FileEntry["hashStatus"]): FileEntry =>
-    ({ path, hashStatus, ...withVerdict(reviewed.get(path) ?? verdict) });
+  const entry = (path: string, hashStatus: FileEntry["hashStatus"], proof = proofs.get(path)): FileEntry => ({
+    path,
+    hashStatus,
+    ...withVerdict(reviewed.get(path) ?? verdict),
+    ...(hashStatus === "match" && proof ? mediaMetadataOf(proof) : {}),
+  });
   const files = new Map<string, FileEntry>();
-  for (const [path, hashStatus] of statuses) files.set(listed(path), entry(listed(path), hashStatus));
+  for (const [path, hashStatus] of statuses) files.set(listed(path), entry(listed(path), hashStatus, proofs.get(path)));
   for (const path of reviewed.keys()) {
     if (isRelativePath(path) && !files.has(path)) files.set(path, entry(path, "unchecked"));
   }
@@ -234,7 +240,11 @@ export async function annotateQaStatus(
 
   return rows.map((row, index) => {
     const path = paths[index]!;
-    const qa = reports.get(path)?.qa ?? deliverables.get(path);
-    return qa ? { ...row, qa } : row;
+    const report = reports.get(path)?.qa;
+    if (report) return { ...row, qa: report };
+    const qa = deliverables.get(path);
+    if (!qa) return row;
+    const file = qa.files[0]!;
+    return { ...(file.hashStatus === "match" ? mediaMetadataOf(file) : {}), ...row, qa };
   });
 }

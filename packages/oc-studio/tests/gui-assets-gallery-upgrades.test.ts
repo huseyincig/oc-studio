@@ -136,9 +136,11 @@ describe("QA verdict versus file integrity", () => {
 describe("video posters", () => {
   const poster = "data:image/jpeg;base64,/9j/AAAA";
 
-  it.each(["grid", "cards", "list"])("renders the extracted frame in %s view", (assetView) => {
+  it.each(["grid", "cards", "list"])("renders the extracted frame in %s view", async (assetView) => {
     const env = makeEnv({ assets: [asset("exports/intro.mp4", { videoPosterDataUrl: poster })], assetView });
-    const tree = env.render();
+    expect(images(env.render())).toHaveLength(0);
+    expect(env.calls.loads).toEqual([]);
+    const tree = await env.settled();
     expect(images(tree)).toHaveLength(1);
     expect(images(tree)[0].props.image.url).toBe(poster);
     expect(env.calls.loads).toEqual([poster]);

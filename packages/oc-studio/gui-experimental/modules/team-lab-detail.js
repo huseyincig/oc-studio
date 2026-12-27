@@ -9,6 +9,30 @@ var teamCards = require("./team-cards.js");
 var teamSeat = require("./team-seat.js");
 var labMedia = require("./team-lab-media.js");
 var teamUiState = require("../shell/team-ui-state.js");
+var studioUi = require("../shell/studio-ui.js");
+
+var WIDE_DETAIL = 820;
+
+/** @param {any} round @returns {any} badge variant of a seat round */
+function roundVariant(round) {
+  return round === "ideation" ? "accent" : round === "critique" ? "warning" : "subtle";
+}
+
+/** Markdown-free text that keeps the paragraph breaks of a full result. @param {any} text @returns {string} */
+function plainParagraphs(text) {
+  return String(text || "")
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, " ")
+    .replace(/^[ \t]*```.*$/gm, "")
+    .split(/\n[ \t]*\n/)
+    .map(function (part) { return studioUi.plainExcerpt(part, 0); })
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** Two equal columns sharing the key of the single card they replace. @param {any} left @param {any} right @returns {any} */
+function columns(left, right) {
+  return ui.box({ key: "team-lab-col", cols: 2, gap: 8, w: "full", minW: 0 }, [left, right]);
+}
 
 /** @param {any} host @param {any} worker @returns {{ label: string, icon: string, color: any, badge: any, finished: boolean, live: string }} */
 function seatStatus(host, worker) {
@@ -82,26 +106,25 @@ function block(key, text, props) {
   return ui.text(text, Object.assign({ key: key, size: 12, color: "text-strong", selectable: true, w: "full", minW: 0 }, props));
 }
 
-/** @param {any} host @param {any} worker merged seat row @returns {any} */
-function renderSeatDetail(host, worker) {
+/** @param {any} host @param {any} worker merged seat row @param {number} [width] usable panel width @returns {any} */
+function renderSeatDetail(host, worker, width) {
   var meta = teamSeat.seatMeta(host.t, worker);
   var status = seatStatus(host, worker);
   /** @type {any[]} */
   var badges = [];
-  if (meta.round) badges.push(ui.badge({ key: "team-lab-detail-round", text: meta.round, variant: "subtle" }));
+  if (meta.round) badges.push(ui.badge({ key: "team-lab-detail-round", text: meta.round, variant: roundVariant(worker.seatRound) }));
   badges.push(ui.badge({ key: "team-lab-detail-status", text: status.label, variant: status.badge, icon: status.icon }));
   var children = header(host, meta.label, badges);
-  if (worker.resultExcerpt) children.push(block("team-lab-detail-result", worker.resultExcerpt));
+  var result = plainParagraphs(worker.resultExcerpt);
+  if (result) children.push(block("team-lab-detail-result", result));
   else children.push(block("team-lab-detail-result", status.finished ? noResultText(host) : status.live || status.label, { color: "text-weak" }));
 
+  /** @type {any[]} */
+  var facts = [];
   /** @param {string} name @param {string} fallback @param {any} value @param {boolean} [mono] */
   function field(name, fallback, value, mono) {
     if (!value) return;
-    var key = "team-lab-detail-" + name;
-    children.push(ui.col({ key: key, gap: 1, w: "full", minW: 0, clip: true }, [
-      ui.text(teamCards.tr(host, "team.inspector." + name, fallback), { key: key + "-label", size: 10, color: "text-weak" }),
-      block(key + "-value", String(value), mono ? { mono: true } : undefined)
-    ]));
+    facts.push(studioUi.kvRow("team-lab-detail-" + name, teamCards.tr(host, "team.inspector." + name, fallback), value, { mono: mono, selectable: true }));
   }
   var start = teamSeat.formatStamp(worker.startedAt);
   var end = status.finished ? teamSeat.formatStamp(worker.endedAt) : start ? status.label : "";
@@ -118,7 +141,7 @@ function renderSeatDetail(host, worker) {
   var actions = [];
   if (worker.childSessionId) {
     actions.push(ui.button({
-      key: "team-lab-detail-session", text: teamCards.tr(host, "team.inspector.openSession", "Open Session"), icon: "branch", size: "small", variant: "ghost",
+      key: "team-lab-detail-session", text: teamCards.tr(host, "team.inspector.openSession", "Open Session"), icon: "branch", size: "small", variant: "primary",
       onPress: function () { teamCards.openSubagent(host, worker.childSessionId); }
     }));
   }
@@ -128,8 +151,17 @@ function renderSeatDetail(host, worker) {
       onPress: function () { teamCards.openInspect(host, worker.id, meta.label); }
     }));
   }
-  if (actions.length) children.push(ui.row({ key: "team-lab-detail-actions", gap: 4, wrap: true, w: "full", minW: 0 }, actions));
-  return teamCards.card("team-lab-col", children);
+  var actionRow = actions.length ? ui.row({ key: "team-lab-detail-actions", gap: 4, wrap: true, w: "full", minW: 0 }, actions) : null;
+  if (width && width >= WIDE_DETAIL && facts.length) {
+    var title = teamCards.tr(host, "team.lab.participantDetails", "Participant details");
+    return columns(
+      teamCards.card("team-lab-detail-main", children.concat([actionRow])),
+      teamCards.card("team-lab-detail-info", [
+        ui.text(title, { key: "team-lab-detail-info-title", size: 13, weight: "semibold", color: "text-strong", w: "full", minW: 0 })
+      ].concat(facts), { gap: 6 })
+    );
+  }
+  return teamCards.card("team-lab-col", children.concat(facts, [actionRow]));
 }
 
 /** @param {any} host @param {string} sessionId @param {any} decision normalized decision @param {boolean} [replaced] the file no longer holds this meeting @param {number} [width] @returns {any} */
@@ -141,7 +173,8 @@ function renderSynthesisDetail(host, sessionId, decision, replaced, width) {
   if (decision.hasRecommendation) badges.push(ui.badge({ key: "team-lab-detail-recommendation", text: teamCards.tr(host, "team.lab.recommendation", "Recommendation"), variant: "accent" }));
   var title = decision.title || teamCards.tr(host, "team.lab.synthesis", "Chair synthesis");
   var children = header(host, title, badges);
-  if (decision.excerpt) children.push(block("team-lab-detail-excerpt", decision.excerpt));
+  var excerpt = plainParagraphs(decision.excerpt);
+  if (excerpt) children.push(block("team-lab-detail-excerpt", excerpt));
   if (replaced) {
     children.push(block("team-lab-detail-replaced", teamCards.tr(host, "team.lab.documentReplaced", "The file on disk has changed since this meeting. This is the saved excerpt."), { size: 11, color: "text-weak" }));
   } else {
@@ -149,14 +182,22 @@ function renderSynthesisDetail(host, sessionId, decision, replaced, width) {
       children.push(block("team-lab-detail-truncated", teamCards.tr(host, "team.lab.truncated", "Excerpt shortened. Open the document to read the rest."), { size: 11, color: "text-weak" }));
     }
     children.push(ui.button({
-      key: "team-lab-open-document", text: teamCards.tr(host, "team.lab.openDocument", "Open document"), icon: "file-document", size: "small", variant: "ghost",
+      key: "team-lab-open-document", text: teamCards.tr(host, "team.lab.openDocument", "Open document"), icon: "file-document", size: "small", variant: "primary",
       help: decision.path, onPress: function () { openPath(host, sessionId, decision.path); }
     }));
+  }
+  if (width && width >= WIDE_DETAIL && decision.mediaPaths.length) {
+    return columns(
+      teamCards.card("team-lab-detail-main", children),
+      teamCards.card("team-lab-detail-media", labMedia.renderMediaGrid(host, sessionId, decision, Math.floor(width / 2) - 24))
+    );
   }
   return teamCards.card("team-lab-col", children.concat(labMedia.renderMediaGrid(host, sessionId, decision, width)));
 }
 
 module.exports = {
+  roundVariant: roundVariant,
+  openPath: openPath,
   seatStatus: seatStatus,
   noResultText: noResultText,
   seatDuration: seatDuration,

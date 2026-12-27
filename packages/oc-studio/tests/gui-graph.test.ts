@@ -287,8 +287,12 @@ describe("flow graph rendering", () => {
     expect(findKey(wide, "team-inspector-side").props.w).toBe(300);
     expect(canvasOf(wide).props.w).toBeLessThanOrEqual(960 - 300);
     const narrow = env.render(layoutFor(400));
-    expect(findKey(narrow, "team-inspector")).toBeTruthy();
-    expect(findKey(narrow, "team-inspector-side")).toBeUndefined();
+    expect(findKey(narrow, "team-graph-selected")).toBeTruthy();
+    expect(findKey(narrow, "team-inspector")).toBeUndefined();
+    findKey(narrow, "team-graph-selected-inspect").props.onPress();
+    const detailed = env.render(layoutFor(400));
+    expect(findKey(detailed, "team-inspector")).toBeTruthy();
+    expect(findKey(detailed, "team-inspector-side")).toBeUndefined();
   });
 
   it("folds completed leaves and reports the count", () => {

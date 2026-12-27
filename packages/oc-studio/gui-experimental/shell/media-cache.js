@@ -205,6 +205,11 @@ function loadsWorkspace(host) {
   return Boolean(images && typeof images.LoadWorkspace === "function");
 }
 
+/** Data URLs decode through Images.Load, so they never need the host's workspace loaders. @param {any} host @param {string} src */
+function usesHostLoaders(host, src) {
+  return !helpers.isRasterDataUrl(src) && !loadsWorkspace(host);
+}
+
 /** @param {any} host @param {string} path @param {string} mode @param {string} key @returns {any} */
 function hostImage(host, path, mode, key) {
   var loaders = mode === "thumb" ? ["thumbFor", "progressiveImage", "imageFor"] : ["progressiveImage", "imageFor", "thumbFor"];
@@ -240,7 +245,7 @@ function deferLoad(host, path, mode, key) {
     pending.delete(ticket);
     var fresh = host.state || {};
     if (String(fresh.sessionId || "") !== session || helpers.workspaceScopeKey(fresh) !== scope) return;
-    var handle = !loadsWorkspace(host) ? hostImage(host, path, mode, key)
+    var handle = usesHostLoaders(host, path) ? hostImage(host, path, mode, key)
       : mode === "progressive" ? progressiveImage(host.svc, path, scope) : imageFor(host.svc, path, mode === "thumb" ? "thumb" : "full", scope);
     if (handle === null || handle === undefined) {
       if (failed.has(ticket)) return;
@@ -265,7 +270,7 @@ function viewImage(host, path, mode) {
   var src = String(path || "");
   if (!host || !src) return { handle: null, loading: false };
   var key = cacheKey(helpers.workspaceScopeKey(host.state), src);
-  if (!loadsWorkspace(host)) {
+  if (usesHostLoaders(host, src)) {
     var cached = peek(mode === "thumb" ? "thumb" : "full", key);
     if (cached === null && mode === "thumb") cached = peek("full", key);
     if (cached === null && hosted.has(mode + "|" + key)) cached = hosted.get(mode + "|" + key);

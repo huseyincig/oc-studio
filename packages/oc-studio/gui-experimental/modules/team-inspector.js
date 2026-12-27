@@ -7,6 +7,7 @@ var teamData = require("./team-data.js");
 var teamCards = require("./team-cards.js");
 var teamSeat = require("./team-seat.js");
 var artifacts = require("./team-inspector-artifacts.js");
+var studioUi = require("../shell/studio-ui.js");
 
 var SIDE_WIDTH = 300;
 var SIDE_BREAKPOINT = 900;
@@ -46,6 +47,17 @@ function field(key, label, value, look) {
   ]);
 }
 
+/** @param {Function} say @param {any} stats from teamCards.workerStats @returns {any} 2×2 tiles, null without any reported figure */
+function telemetryGrid(say, stats) {
+  if (!(stats.input || stats.output || stats.ttft || stats.tps)) return null;
+  return teamCards.grid("team-inspector-telemetry", 2, [
+    ["inputTokens", "Input tokens", stats.input], ["outputTokens", "Output tokens", stats.output],
+    ["ttft", "TTFT", stats.ttft], ["tps", "TPS", stats.tps]
+  ].map(function (entry) {
+    return studioUi.metricTile("team-inspector-" + entry[0], say(entry[0], entry[1]), entry[2] || "—");
+  }));
+}
+
 /**
  * @param {any} host
  * @param {any} worker merged row
@@ -83,6 +95,7 @@ function renderInspector(host, worker, options) {
 
   /** @type {any[]} */
   var children = [
+    ui.text(say("title", "Specialist inspector"), { key: "team-inspector-heading", size: 10, color: "text-weak" }),
     ui.row({ key: "team-inspector-head", gap: 6, align: "center", w: "full", minW: 0 }, [
       ui.icon(look.icon, { key: "team-inspector-status-icon", size: 16, color: look.dot }),
       teamCards.clippedText("team-inspector-title", title, { size: 13, weight: "semibold", color: "text-strong", help: title }),
@@ -103,12 +116,9 @@ function renderInspector(host, worker, options) {
     row("phase", "Phase", telemetry.phase ? teamCards.tr(host, "team.worker.phase." + telemetry.phase, telemetry.phase) : ""),
     row("tools", "Tool calls", telemetry.toolCount, { mono: true }),
     row("lastTool", "Last tool", telemetry.lastTool, { mono: true }),
-    row("inputTokens", "Input tokens", stats.input, { mono: true }),
-    row("outputTokens", "Output tokens", stats.output, { mono: true }),
-    row("ttft", "TTFT", stats.ttft, { mono: true }),
-    row("tps", "TPS", stats.tps, { mono: true }),
+    telemetryGrid(say, stats),
     worker.failureClass ? field("team-inspector-failure", say("failureClass", "Failure class"), String(worker.failureClass), {}) : null,
-    row("result", "Result", worker.resultExcerpt, { long: true }),
+    row("result", "Result", studioUi.plainExcerpt(worker.resultExcerpt, 0), { long: true }),
     artifacts.filesSection(host, activity, opts.sessionId || ""),
     artifacts.cadenceStrip(host, activity),
     row("model", "Model", worker.model, { mono: true }),
@@ -139,7 +149,7 @@ function renderInspector(host, worker, options) {
   var actions = [];
   if (worker.childSessionId) {
     actions.push(ui.button({
-      key: "team-inspector-open-session", text: say("openSession", "Open Session"), icon: "branch", size: "small", variant: "ghost",
+      key: "team-inspector-open-session", text: say("openSession", "Open Session"), icon: "branch", size: "small", variant: "primary",
       onPress: function () { teamCards.openSubagent(host, worker.childSessionId); }
     }));
   }

@@ -9,8 +9,32 @@ var helpers = require("../rpc-helpers.js");
 var teamCards = require("./team-cards.js");
 var comparePairs = require("./compare-pairs.js");
 var mediaCache = require("../shell/media-cache.js");
+var projectScope = require("../shell/project-scope.js");
+var studioUi = require("../shell/studio-ui.js");
+var assetsGroups = require("./assets-groups.js");
 
 var VISIBLE = 4;
+
+/**
+ * Recorded dimensions and QA status of a tile; nothing for a file the asset list does not hold.
+ * @param {any} host @param {string} path @param {number} index @returns {any[]}
+ */
+function assetFacts(host, path, index) {
+  var asset = projectScope.findAsset(host.state, path);
+  if (!asset) return [];
+  var dims = asset.dimensions || {};
+  var w = Number(asset.width || asset.pixelWidth || dims.width || 0);
+  var h = Number(asset.height || asset.pixelHeight || dims.height || 0);
+  /** @type {any[]} */
+  var out = [];
+  if (w > 0 && h > 0) {
+    var meta = w + " × " + h;
+    out.push(teamCards.clippedText("team-lab-media-meta-" + index, meta, { size: 10, color: "text-weak", help: [studioUi.typeBadgeText(path), meta].filter(Boolean).join(" · ") }, { w: "full", grow: 0 }));
+  }
+  var badge = assetsGroups.statusBadge(host, assetsGroups.qaStatusOf(host.state, asset));
+  if (badge) out.push(ui.row({ key: "team-lab-media-qa-" + index, w: "full", minW: 0, clip: true }, [badge]));
+  return out;
+}
 
 /** @param {string} path @returns {boolean} */
 function isVisual(path) {
@@ -99,7 +123,7 @@ function tile(host, path, index) {
   }, [
     frame("team-lab-media", String(index), viewImage(host, path, "thumb").handle, path, 72),
     teamCards.clippedText("team-lab-media-name-" + index, name, { size: 11, color: "text-strong" }, { w: "full", grow: 0 })
-  ]);
+  ].concat(assetFacts(host, path, index)));
 }
 
 /** @param {any} host @param {string} sessionId @param {string} path @returns {any} */

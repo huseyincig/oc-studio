@@ -92,7 +92,7 @@ describe("OC-Studio narrow sidebar layout", () => {
     expect(byKey(narrow, "team-mcp-grid").props).toMatchObject({ cols: 1, gap: 6, w: "full", minW: 0 });
     expect(byKey(team.renderTeam({}, env.host, "s1", { width: 520 }), "team-mcp-grid").props.cols).toBe(2);
     expect(byKey(narrow, "team-mcp-grid").children).toHaveLength(4);
-    expect(byKey(narrow, "team-tool-health-mcp").props).toMatchObject({ text: "1 connected", help: LONG_NAME });
+    expect(byKey(narrow, "team-tool-health-mcp").props).toMatchObject({ text: "1/4 connected", help: LONG_NAME, variant: "warning" });
     expectClipped(narrow, "team-mcp-name-0", LONG_NAME);
     expect(byKey(narrow, "team-mcp-status-0").props).toMatchObject({ text: "Connected", variant: "success" });
     expect(byKey(narrow, "team-mcp-status-1").props).toMatchObject({ text: "Error", variant: "danger" });

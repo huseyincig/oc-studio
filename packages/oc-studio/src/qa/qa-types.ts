@@ -35,6 +35,9 @@ export interface QaFileResult {
   width?: number;
   height?: number;
   durationSec?: number;
+  fps?: number;
+  /** Human-readable codec of the picture stream, else of the first audio stream. */
+  codec?: string;
   hasVideo?: boolean;
   hasAudio?: boolean;
 }
@@ -47,7 +50,9 @@ export interface QaResult {
   findings: QaFinding[];
 }
 
-export interface QaFileHash {
+export type QaMediaMetadata = Pick<QaFileResult, "width" | "height" | "durationSec" | "fps" | "codec">;
+
+export interface QaFileHash extends QaMediaMetadata {
   path: string;
   sha256: string;
   sizeBytes: number;
@@ -60,5 +65,7 @@ export interface AssetQaStatus {
   /** Reviewer verdict written in the report; never derived from `hashStatus`. */
   verdict?: QaReportStatus;
   reportPath?: string;
-  files: Array<{ path: string; hashStatus: "match" | "changed" | "missing" | "unchecked"; verdict?: QaReportStatus }>;
+  files: Array<QaMediaMetadata & {
+    path: string; hashStatus: "match" | "changed" | "missing" | "unchecked"; verdict?: QaReportStatus;
+  }>;
 }

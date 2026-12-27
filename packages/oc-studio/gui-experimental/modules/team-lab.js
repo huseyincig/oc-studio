@@ -11,11 +11,14 @@ var teamData = require("./team-data.js");
 var detail = require("./team-lab-detail.js");
 var labMeetings = require("./team-lab-meetings.js");
 var labMedia = require("./team-lab-media.js");
+var labCompare = require("./team-lab-compare.js");
+var studioUi = require("../shell/studio-ui.js");
 
 var SYNTHESIS_ID = "synthesis";
 
 /** @param {number} contentWidth @returns {number} */
 function labColumns(contentWidth) {
+  if (contentWidth >= 1040) return 4;
   if (contentWidth >= 780) return 3;
   return contentWidth >= 440 ? 2 : 1;
 }
@@ -43,8 +46,8 @@ function line(key, text, props) {
   return ui.text(text, Object.assign({ key: key, size: 11, color: "text-weak", w: "full", minW: 0 }, props));
 }
 
-/** @param {any} host @param {any} decision @param {string} [meetingId] @returns {any} */
-function decisionCard(host, decision, meetingId) {
+/** @param {any} host @param {any} decision @param {string} [meetingId] @param {boolean} [replaced] the file no longer holds this meeting @returns {any} */
+function decisionCard(host, decision, meetingId, replaced) {
   var title = teamCards.tr(host, "team.lab.synthesis", "Chair synthesis");
   /** @type {any[]} */
   var badges = [];
@@ -56,16 +59,24 @@ function decisionCard(host, decision, meetingId) {
   }
   var children = [
     ui.row({ key: "team-lab-decision-head", gap: 6, align: "center", w: "full", minW: 0 }, [
-      ui.icon("flask", { key: "team-lab-decision-icon", size: 16 }),
+      ui.icon("flask", { key: "team-lab-decision-icon", size: 16, color: decision.hasRecommendation ? "accent" : undefined }),
       teamCards.clippedText("team-lab-decision-title", title, { size: 13, weight: "semibold", color: "text-strong" })
     ])
   ];
   if (decision.title) children.push(teamCards.clippedText("team-lab-decision-name", decision.title, { size: 12, color: "text-strong", help: decision.title }, { w: "full", grow: 0 }));
   if (badges.length) children.push(ui.row({ key: "team-lab-decision-badges", gap: 4, wrap: true, w: "full", minW: 0, clip: true }, badges));
   if (decision.mediaPaths.length) children.push(labMedia.renderCompactMediaStrip(host, String(host.state.sessionId || ""), decision.mediaPaths));
-  if (decision.excerpt) children.push(line("team-lab-decision-excerpt", teamSeat.clip(decision.excerpt, 240)));
-  return teamCards.miniCard(meetingId ? "team-lab-decision-" + meetingId : "team-lab-decision", children,
-    pressable(host, meetingId ? SYNTHESIS_ID + ":" + meetingId : SYNTHESIS_ID, title));
+  var excerpt = studioUi.plainExcerpt(decision.excerpt, 240);
+  if (excerpt) children.push(line("team-lab-decision-excerpt", excerpt));
+  if (decision.path && !replaced) {
+    children.push(ui.row({ key: "team-lab-decision-actions", w: "full", minW: 0 }, [ui.button({
+      key: "team-lab-decision-open", text: teamCards.tr(host, "team.lab.openDocument", "Open document"), icon: "file-document", size: "small", variant: "ghost",
+      help: decision.path, onPress: function () { detail.openPath(host, String(host.state.sessionId || ""), decision.path); }
+    })]));
+  }
+  var props = pressable(host, meetingId ? SYNTHESIS_ID + ":" + meetingId : SYNTHESIS_ID, title);
+  if (decision.hasRecommendation) props.border = "accent";
+  return teamCards.miniCard(meetingId ? "team-lab-decision-" + meetingId : "team-lab-decision", children, props);
 }
 
 /** @param {any} host @param {any} worker @returns {any} */
@@ -73,30 +84,34 @@ function seatCard(host, worker) {
   var key = "team-lab-seat-" + worker.id;
   var meta = teamSeat.seatMeta(host.t, worker);
   var status = detail.seatStatus(host, worker);
-  var model = [worker.model, worker.variant].filter(Boolean).join(" · ");
+  var model = [teamCards.shortModel(worker.model), worker.variant].filter(Boolean).join(" · ");
+  var fullModel = [worker.model, worker.variant].filter(Boolean).join(" · ");
   var duration = status.finished ? detail.seatDuration(worker) : "";
   var started = status.finished ? "" : teamSeat.formatStamp(worker.startedAt);
   /** @type {any[]} */
-  var facts = [];
-  if (meta.round) facts.push(ui.badge({ key: "team-lab-round-" + worker.id, text: meta.round, variant: "subtle", shrink: false }));
-  facts.push(model
-    ? teamCards.clippedText(key + "-model", model, { size: 10, mono: true, color: "text-weak", help: model })
-    : ui.box({ key: key + "-spacer", grow: 1, minW: 0 }, []));
-  if (duration) facts.push(ui.badge({ key: "team-lab-duration-" + worker.id, text: duration, variant: "subtle", icon: "clock", mono: true, shrink: false }));
+  var facts = [model
+    ? teamCards.clippedText(key + "-model", model, { size: 10, mono: true, color: "text-weak", help: fullModel })
+    : ui.box({ key: key + "-spacer", grow: 1, minW: 0 }, [])];
+  if (duration) facts.push(ui.text(duration, { key: "team-lab-duration-" + worker.id, size: 10, mono: true, color: "text-weak", noWrap: true, shrink: false }));
   if (started) facts.push(ui.text(started, { key: key + "-started", size: 10, mono: true, color: "text-weak", shrink: false }));
   var children = [
     ui.row({ key: key + "-head", gap: 6, align: "center", w: "full", minW: 0 }, [
       ui.icon(status.icon, { key: key + "-icon", size: 14, color: status.color }),
       teamCards.clippedText(key + "-title", meta.label, { size: 13, weight: "semibold", color: "text-strong", help: meta.label }),
       ui.badge({ key: "team-lab-status-" + worker.id, text: status.label, variant: status.badge, shrink: false })
-    ]),
-    ui.row({ key: key + "-facts", gap: 4, align: "center", w: "full", minW: 0, clip: true }, facts)
+    ])
   ];
+  if (meta.round) {
+    children.push(ui.row({ key: key + "-round-row", w: "full", minW: 0, clip: true }, [
+      ui.badge({ key: "team-lab-round-" + worker.id, text: meta.round, variant: detail.roundVariant(worker.seatRound) })
+    ]));
+  }
   if (meta.lens) children.push(teamCards.clippedText(key + "-lens", teamCards.tr(host, "team.seat.lens", "Lens") + ": " + meta.lens, { size: 11, color: "text-weak", help: meta.lens }, { w: "full", grow: 0 }));
-  var excerpt = teamSeat.clip(worker.resultExcerpt, 180);
+  var excerpt = studioUi.plainExcerpt(worker.resultExcerpt, 180);
   var empty = status.finished ? [detail.noResultText(host), teamSeat.seatReason(worker)].filter(Boolean).join(" · ") : status.live;
   if (excerpt) children.push(line("team-lab-preview-" + worker.id, excerpt, { size: 12, color: "text-strong" }));
   else if (empty) children.push(teamCards.clippedText("team-lab-preview-" + worker.id, empty, { size: 11, color: "text-weak", help: empty }, { w: "full", grow: 0 }));
+  children.push(ui.row({ key: key + "-facts", gap: 4, align: "center", w: "full", minW: 0, clip: true }, facts));
   return teamCards.miniCard(key, children, pressable(host, worker.id, meta.label));
 }
 
@@ -117,7 +132,7 @@ function seatGrid(host, seats, cols, groupId) {
   var returnRow = rows.findIndex(function (row) { return row.some(function (worker) { return worker.id === returnId; }); });
   /** @type {any} */
   var props = {
-    key: key, w: "full", minW: 0, count: rows.length, estimatedRowHeight: 150, scrollY: false, gap: 6,
+    key: key, w: "full", minW: 0, count: rows.length, estimatedRowHeight: 160, scrollY: false, gap: 6,
     version: JSON.stringify([cols, returnId, host.state.refreshedAt, seats.map(function (worker) {
       return [worker.id, worker.status, worker.health, worker.telemetryPhase, worker.lastTool, String(worker.resultExcerpt || "").length];
     })]),
@@ -128,6 +143,19 @@ function seatGrid(host, seats, cols, groupId) {
   return ui.virtualList(props);
 }
 
+/**
+ * Seats and decision behind a "compare" or "compare:<meetingId>" id; plain "compare" is the newest meeting.
+ * @param {string} id @param {any[]} meetings @param {any[]} seats @param {any} decision
+ * @returns {{ seats: any[], decision: any, synthesisId: string }}
+ */
+function compareTarget(id, meetings, seats, decision) {
+  if (!meetings.length) return { seats: seats, decision: decision, synthesisId: SYNTHESIS_ID };
+  var groups = labMeetings.groupSeats(meetings, seats).groups;
+  var group = id === "compare" ? groups[0] : groups.filter(function (entry) { return "compare:" + entry.meeting.id === id; })[0];
+  if (!group) return { seats: [], decision: null, synthesisId: "" };
+  return { seats: group.seats, decision: group.meeting.decision, synthesisId: SYNTHESIS_ID + ":" + group.meeting.id };
+}
+
 /** @param {any} host @param {string} [sessionId] @param {any} [layout] @returns {any} */
 function renderLab(host, sessionId, layout) {
   var state = host && host.state ? host.state : {};
@@ -135,7 +163,12 @@ function renderLab(host, sessionId, layout) {
   var seats = teamSeat.orderSeats(teamData.mergeCouncilSeats(state, host, sessionId));
   var detailId = String(state.labDetailId || "");
   var meetings = Array.isArray(state.creativeLabMeetings) ? state.creativeLabMeetings : [];
-  var width = layout && typeof layout.contentWidth === "number" ? layout.contentWidth : 0;
+  var width = studioUi.usableWidth(layout);
+  var compareId = labCompare.activeCompare(state);
+  if (compareId) {
+    var target = compareTarget(compareId, meetings, seats, decision);
+    if (target.seats.length >= 2) return labCompare.renderCompare(host, target.seats, target.decision, target.synthesisId, width, open);
+  }
   var newest = meetings.filter(function (/** @type {any} */ meeting) { return meeting.decision; })[0];
   var opened = meetings.filter(function (/** @type {any} */ meeting) { return meeting.decision && detailId === SYNTHESIS_ID + ":" + meeting.id; })[0];
   if (detailId === SYNTHESIS_ID) {
@@ -147,12 +180,13 @@ function renderLab(host, sessionId, layout) {
     return detail.renderSynthesisDetail(host, String(sessionId || ""), opened.decision, opened.documentReplaced, width);
   }
   var selected = seats.filter(function (worker) { return worker.id === detailId; })[0];
-  if (selected) return detail.renderSeatDetail(host, selected);
+  if (selected) return detail.renderSeatDetail(host, selected, width);
 
   /** @type {any[]} */
   var head = [ui.text(teamCards.tr(host, "team.lab.title", "Creative Lab"), { key: "team-lab-title", size: 13, weight: "semibold", color: "text-strong" })];
   if (seats.length) head.push(ui.badge({ key: "team-lab-count", text: String(seats.length), variant: "subtle" }));
   if (state.stale === true) head.push(ui.badge({ key: "team-lab-stale", text: teamCards.tr(host, "team.toolHealth.stale", "Stale"), variant: "warning", icon: "warning" }));
+  if (!meetings.length && seats.length >= 2) head.push(labCompare.toggleButton(host));
   /** @type {any[]} */
   var children = [ui.row({ key: "team-lab-head", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, head)];
   var unscoped = !state.activeProject || state.activeProject === "all" || state.activeProject === "__brand__";

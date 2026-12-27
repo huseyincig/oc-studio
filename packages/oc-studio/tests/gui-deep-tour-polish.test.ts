@@ -114,19 +114,21 @@ describe("2. per-model telemetry names", () => {
     expect(rows[1].props.help).toBe(MODEL + " · This session");
   });
 
-  it("shows all seven fields on two lines on wide panes, with no table", () => {
+  it("shows all seven fields in a head row and four KPI columns on wide panes, with no table", () => {
     const tree = open(900).tree();
     expect(byKey(tree, "team-models-table")).toBeUndefined();
     const card = byKey(byKey(tree, "team-models-list"), "team-models-card-0");
-    expect(card.children).toHaveLength(2);
-    const [head, figures] = card.children;
+    const head = card.children[0];
+    const kpis = byKey(card, "team-models-card-0-kpis");
     expect(head.kind).toBe("row");
     expect(head.props).toMatchObject({ justify: "between", align: "center", gap: 8, w: "full", minW: 0 });
     expect(byKey(head, "team-models-card-0-name-box").props).toMatchObject({ grow: 1, shrink: true, minW: 0, clip: true });
     expect(byKey(head, "team-models-card-0-name").props).not.toHaveProperty("w");
     expect(byKey(head, "team-models-card-0-status").props).toMatchObject({ text: "Finished", shrink: false });
-    expect(figures.props).toMatchObject({ text: "Runs 1 · Input 100 · Output — · TTFT — · TPS —", wrap: true, minW: 0 });
-    expect(figures.props).not.toHaveProperty("truncate");
+    expect(byKey(head, "team-models-card-0-runs").props).toMatchObject({ text: "1 run", shrink: false });
+    expect(kpis.props).toMatchObject({ cols: 4, w: "full", minW: 0, clip: true });
+    expect(["input", "output", "ttft", "tps"].map((id) => byKey(kpis, `team-models-card-0-${id}-value`).props.text))
+      .toEqual(["100", "—", "—", "—"]);
   });
 
   it("presents rows as toggles with an accent border when picked", () => {

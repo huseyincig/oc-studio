@@ -62,10 +62,10 @@ function makeEnv(state: Record<string, any> = {}, lang = "en") {
   return { host, load, calls, render, apply };
 }
 
-/** Model cards as display strings; the first number on the figures line is the run count. */
+/** Model cards as display strings; the run count comes from the run badge. */
 const modelRows = (tree: any): any[] => findAll(tree, (node) => /^team-models-card-\d+$/.test(String(node.props?.key)))
   .map((card) => ({
-    node: card, model: textOf(card, card.props.key + "-name"), runs: /\d+/.exec(textOf(card, card.props.key + "-line-0") ?? "")![0]
+    node: card, model: textOf(card, card.props.key + "-name"), runs: /\d+/.exec(textOf(card, card.props.key + "-runs") ?? "")![0]
   }));
 const pressRow = (tree: any, model: string) => modelRows(tree).find((row) => row.model === model).node.props.onPress();
 
