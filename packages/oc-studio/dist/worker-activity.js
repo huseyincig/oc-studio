@@ -283,6 +283,9 @@ export class WorkerActivityTracker {
         const session = this.details.get(sessionID);
         return session ? [...session.values()].map((detail) => ({ ...detail })) : [];
     }
+    detailSessionIDs() {
+        return [...this.details.keys()];
+    }
     getWorkerHistory(sessionID) {
         return [...(this.history.get(sessionID) ?? [])].map((detail) => ({ ...detail }));
     }

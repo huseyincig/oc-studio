@@ -10,6 +10,7 @@ import {
   resolveWatchdogConfig,
 } from "../src/config.js";
 import type { WatchdogConfig } from "../src/config.js";
+import { adoptBackgroundWorker } from "../src/delegation-workers-model.js";
 import { activeWorkerCount, releaseDelegatedWorker, trackDelegatedWorker } from "../src/delegation-workers.js";
 import { EffortStateManager } from "../src/effort-state.js";
 import { SESSION_LIFECYCLE_EVENT_TYPES, watchSessionLifecycle } from "../src/lifecycle.js";
@@ -2057,6 +2058,42 @@ describe("watchdog parallel council seats", () => {
       ...keys,
       `${SEAT}:child-1`,
     ]);
+  });
+
+  it("keeps a republished provisional row provisional until the host names its call", async () => {
+    const harness = createHarness();
+    await createSeat(harness, "ses_one", "a", "x");
+    await emit(harness, "session.execution.started", { sessionID: "ses_one" });
+    await emit(harness, "session.reasoning.started", { sessionID: "ses_one" });
+    harness.clock.now += 5_000;
+    await emit(harness, "session.reasoning.delta", { sessionID: "ses_one", delta: "weighing angles" });
+    await settle();
+    const keys = trackSeats(harness, ["a/x", "a/x"]);
+    await emit(harness, "session.tool.progress", { sessionID: "root-1", callID: "seat-0", metadata: { sessionID: "ses_one" } });
+    await settle();
+    expect(harness.effortState.getWorkerDetails("root-1").map((detail) => detail.id)).toEqual(keys);
+    expect(harness.effortState.getActiveWorkers("root-1")).toEqual([...keys].sort());
+  });
+});
+
+describe("watchdog adopted provisional workers", () => {
+  it("keeps a child on its adopted key when another same-role call is tracked", async () => {
+    const harness = createHarness();
+    const adopted = "copywriter:ses_one";
+    await emit(harness, "session.created", { sessionID: "ses_one", parentID: "root-1", agent: "copywriter" });
+    await emit(harness, "session.execution.started", { sessionID: "ses_one" });
+    await settle();
+    adoptBackgroundWorker(harness.effortState, "root-1", {
+      workerKey: adopted, agent: "copywriter", childSessionID: "ses_one", startedAt: new Date(harness.clock.now).toISOString(),
+    });
+    const call = trackDelegatedWorker(harness.effortState, { sessionID: "root-1", callID: "next" }, "copywriter")!;
+    harness.clock.now += 5_000;
+    await emit(harness, "session.reasoning.started", { sessionID: "ses_one" });
+    await emit(harness, "session.reasoning.delta", { sessionID: "ses_one", delta: "drafting hooks" });
+    await settle();
+    const children = harness.effortState.getWorkerDetails("root-1").map((detail) => [detail.id, detail.childSessionID]);
+    expect(children).toEqual([[adopted, "ses_one"], [call, undefined]]);
+    expect(harness.effortState.getActiveWorkers("root-1")).toEqual([call, adopted].sort());
   });
 });
 

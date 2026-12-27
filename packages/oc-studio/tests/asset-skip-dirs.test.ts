@@ -74,6 +74,17 @@ describe("transient directories in workspace scans", () => {
     expect(listWorkspaceProjects(root)).toMatchObject([{ id: "p", assetCount: 4 }]);
   });
 
+  it("hides HyperFrames internal state, cache and artifacts", () => {
+    const root = workspace([
+      "sources/video/index.html",
+      "sources/video/.hyperframes/video-state.json",
+      "sources/video/.hyperframes/cache/check.json",
+      "sources/video/.hyperframes/artifacts/checks/a.json",
+      ".hyperframes/cache/check.json",
+    ]);
+    expect(pathsOf(root, [".", "sources"])).toEqual(["sources/video/index.html"]);
+  });
+
   it("never applies transient patterns to a configured asset directory itself", () => {
     const files = ["client-work/a.png", "exports/reel-01-work/b.png", "research/qc-frames/c.png"];
     const root = workspace(files);

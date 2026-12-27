@@ -74,6 +74,7 @@ export interface WorkerWatchdogContextLike {
 /** Minimal effort-state surface needed for telemetry updates. */
 export interface WorkerWatchdogEffortStateLike {
     getActiveWorkers?(sessionID: string): string[];
+    getExplicitWorkers?(sessionID: string): string[];
     getWorkerDetails?(sessionID: string): WorkerDetail[];
     upsertWorkerDetail?(sessionID: string, detail: WorkerDetailInput): unknown;
     removeWorkerDetail?(sessionID: string, workerId: string, patch?: {

@@ -365,6 +365,14 @@ describe("oc-gimp MCP tools", () => {
     expect([...tool.inputSchema.properties.filter.enum].sort()).toEqual(python.sort());
   });
 
+  it.each(["doc_mask_ops", "doc_selection_ops"])("documents the threshold scale in the %s schema", async (name) => {
+    const { server } = createHarness();
+    const listed = await request(server, "tools/list");
+    const tool = listed.tools.find((entry: { name: string }) => entry.name === name);
+    const description = tool.inputSchema.properties.threshold.description;
+    for (const fact of ["0–1", "1.0 = 100%", ">1–255", "divided by 255", "0.004 for 1/255"]) expect(description).toContain(fact);
+  });
+
   it("reports install guidance when GIMP is missing and fails raster tools with actionable approval guidance", async () => {
     const workspaceRoot = makeTempDir();
     const { server, runtime } = createOcGimpServer({ workspaceRoot, detect: async () => null });

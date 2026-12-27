@@ -33,6 +33,9 @@ export declare const OC_DOCTOR_OUTPUT_SCHEMA: {
         readonly workspaceDir: {
             readonly type: "string";
         };
+        readonly capabilityInventoryPath: {
+            readonly type: "string";
+        };
         readonly items: {
             readonly type: "array";
             readonly items: {
@@ -373,6 +376,9 @@ export declare const OC_DOCTOR_APPLY_OUTPUT_SCHEMA: {
                 readonly workspaceDir: {
                     readonly type: "string";
                 };
+                readonly capabilityInventoryPath: {
+                    readonly type: "string";
+                };
                 readonly items: {
                     readonly type: "array";
                     readonly items: {
@@ -623,6 +629,9 @@ export declare const OC_DOCTOR_APPLY_OUTPUT_SCHEMA: {
                     readonly enum: readonly ["all", "project", "global"];
                 };
                 readonly workspaceDir: {
+                    readonly type: "string";
+                };
+                readonly capabilityInventoryPath: {
                     readonly type: "string";
                 };
                 readonly items: {

@@ -1,3 +1,4 @@
+import { mergeActiveWorkers } from "./active-workers.js";
 import { isEffortMode, isEffortTier } from "./config.js";
 import type { EffortMode, EffortTier } from "./config.js";
 import { clearCouncils, councilStorageKey, noteSeatRow } from "./creative-lab-council.js";
@@ -285,18 +286,22 @@ export class EffortStateManager {
     return this.getActiveWorkers(sessionID);
   }
 
-  /** Returns a sorted copy of the active worker ids for a session. */
+  /** Returns the sorted ids of added workers and live running worker details. */
   getActiveWorkers(sessionID: string): string[] {
-    const set = this.workers.get(sessionID);
-    return set ? [...set].sort() : [];
+    return mergeActiveWorkers(this.workers.get(sessionID), this.workerActivity.getDetails(sessionID));
+  }
+
+  /** Only the added keys, without those derived from worker details. */
+  getExplicitWorkers(sessionID: string): string[] {
+    return [...(this.workers.get(sessionID) ?? [])].sort();
   }
 
   /** Returns the number of active workers, optionally for one session. */
   activeWorkerCount(sessionID?: string): number {
-    if (sessionID !== undefined) return this.workers.get(sessionID)?.size ?? 0;
-    let total = 0;
-    for (const set of this.workers.values()) total += set.size;
-    return total;
+    const sessions = sessionID !== undefined
+      ? [sessionID]
+      : new Set([...this.workers.keys(), ...this.workerActivity.detailSessionIDs()]);
+    return [...sessions].reduce((total, id) => total + this.getActiveWorkers(id).length, 0);
   }
 
   /**
@@ -342,6 +347,7 @@ export class EffortStateManager {
     patch?: WorkerDetailPatch,
   ): WorkerDetail[] {
     requireSessionID(sessionID, "removeWorkerDetail");
+    this.removeWorker(sessionID, workerID);
     const details = this.workerActivity.removeDetail(sessionID, workerID, patch);
     this.noteCouncilSeat(sessionID, workerID);
     this.sessions.changed(sessionID);

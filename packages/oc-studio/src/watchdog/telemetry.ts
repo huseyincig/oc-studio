@@ -111,7 +111,8 @@ function claimedByOtherChild(rt: WatchdogRuntime, state: WatchdogState, workerKe
 function resolveWorkerKey(rt: WatchdogRuntime, state: WatchdogState): string {
   const effort = rt.effortState;
   const details = effort?.getWorkerDetails?.(state.rootSessionID) ?? [];
-  const active = effort?.getActiveWorkers?.(state.rootSessionID) ?? [];
+  const explicit = effort?.getExplicitWorkers?.(state.rootSessionID);
+  const active = explicit ?? effort?.getActiveWorkers?.(state.rootSessionID) ?? [];
   let trackerKey = exactCallKey(rt, state, details);
   if (trackerKey) {
     // The host's binding overrides an earlier, weaker match held by another row.
@@ -143,7 +144,10 @@ function resolveWorkerKey(rt: WatchdogRuntime, state: WatchdogState): string {
     }
   }
   if (!trackerKey) {
-    const activeMatch = active.find((id) => id.endsWith(`:${state.childID}`));
+    // A derived list also holds the provisional row, which identifies no tracked worker.
+    const activeMatch = active.find(
+      (id) => (explicit !== undefined || id !== state.fallbackWorkerKey) && id.endsWith(`:${state.childID}`),
+    );
     if (activeMatch) trackerKey = activeMatch;
   }
   if (!trackerKey) {

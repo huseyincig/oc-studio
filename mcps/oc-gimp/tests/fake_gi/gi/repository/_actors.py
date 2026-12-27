@@ -23,7 +23,7 @@ class Layer:
         self.visible = True
         self.opacity = 100.0
         self.mode = LAYER_MODE.NORMAL
-        self.alpha = True
+        self.alpha = os.environ.get("FAKE_NO_ALPHA") != "1"
         self.mask = None
         names = [part for part in os.environ.get("FAKE_FILTER_STACK", "Test Filter").split(",") if part]
         self.filters = [Filter(item, "gegl:unsharp-mask") for item in names] if with_filter else []
@@ -75,6 +75,10 @@ class Layer:
 
     def has_alpha(self):
         return self.alpha
+
+    def add_alpha(self):
+        self.alpha = True
+        _log("layer_add_alpha", target=self.name)
 
     def get_name(self):
         return self.name

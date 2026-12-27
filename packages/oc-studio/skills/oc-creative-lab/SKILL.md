@@ -73,6 +73,10 @@ fixed identities. Each ideation seat returns Idea Cards (see `oc-creative-ideati
   than 2 distinct models will run, use the single-model divergent path: one pass generating
   divergent mechanisms across lenses, labelled single-model ideation. Never claim a multi-model
   council, and never spawn same-model copies to simulate one.
+  With fewer than 2 distinct usable council models, do not call `creative-lab-seat` or pass
+  seat-only skills (`oc-creative-ideation`/`oc-creative-critique`) to production roles: delegate
+  that pass directly to a production specialist (e.g. the copy or strategy specialist) with its
+  own production skill and label the output `single-model ideation`.
 - **Fresh critique context:** the critique seat is a new context that was not an ideation seat,
   preferring a distinct model from the ideation seats where one is available.
 - **Quorum:** synthesis requires usable cards from at least 2 seats. Retry a failed or empty seat

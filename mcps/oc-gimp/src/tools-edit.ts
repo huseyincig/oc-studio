@@ -22,6 +22,7 @@ const MASK_OP_KINDS: GimpMaskOpKind[] = [
   "luminosity_lights", "luminosity_midtones", "luminosity_darks",
 ];
 const MASK_TYPES = ["white", "black", "alpha", "selection", "grayscale_copy"] as string[];
+const THRESHOLD_SCALE = "Accepts 0–1 normalized (1.0 = 100%, so 1 is the maximum, not one 8-bit level) or >1–255 on the 8-bit scale, divided by 255. Use ~0.004 for 1/255.";
 const SELECTION_OP_KINDS: GimpSelectionOpKind[] = [
   "select_rect", "select_ellipse", "select_by_color", "select_contiguous", "select_polygon", "select_all", "select_none", "invert",
   "grow", "shrink", "feather", "sharpen", "clear_selection", "fill_selection", "mask_from_selection",
@@ -201,7 +202,7 @@ export function createEditTools(runtime: OcGimpRuntime): ToolDefinition[] {
   const maskOps: ToolDefinition = {
     name: "doc_mask_ops",
     description: "Add, invert, feather, levels-adjust, apply or remove layer masks; create luminosity masks or knockout a uniform background color.",
-    inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: MASK_OP_KINDS }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, maskType: { type: "string", enum: MASK_TYPES }, color: { type: "string" }, threshold: { type: "number" }, feather: { type: "number" }, levels: { type: "object" }, merge: { type: "boolean", description: "Bake GEGL-backed mask effects into the layer instead of keeping them non-destructive (knockout_color defaults to true)." }, label: { type: "string" } }, required: ["docId", "op"] },
+    inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: MASK_OP_KINDS }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, maskType: { type: "string", enum: MASK_TYPES }, color: { type: "string" }, threshold: { type: "number", description: `knockout_color transparency threshold. ${THRESHOLD_SCALE}` }, feather: { type: "number" }, levels: { type: "object" }, merge: { type: "boolean", description: "Bake GEGL-backed mask effects into the layer instead of keeping them non-destructive (knockout_color defaults to true)." }, label: { type: "string" } }, required: ["docId", "op"] },
     async handler(args, context) {
       const docId = reqString(args, "docId"), op = requireOp(reqString(args, "op"), MASK_OP_KINDS, "mask operation");
       const params = paramRecord(args); params.op = op; params.kind = op;
@@ -222,7 +223,7 @@ export function createEditTools(runtime: OcGimpRuntime): ToolDefinition[] {
   const selectionOps: ToolDefinition = {
     name: "doc_selection_ops",
     description: "Create geometric, polygon or color selections, grow/shrink/feather/sharpen them, clear or fill selections, and convert selections to layer masks.",
-    inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: SELECTION_OP_KINDS }, x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" }, geometry: { type: "object" }, region: { type: "object" }, points: { type: "array", minItems: 3, maxItems: 1024, items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" } }, required: ["x", "y"] } }, color: { type: "string" }, threshold: { type: "number" }, sampleMerged: { type: "boolean" }, selectTransparent: { type: "boolean" }, diagonal: { type: "boolean" }, antialias: { type: "boolean" }, radius: { type: "number" }, steps: { type: "number" }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, operation: { type: "string" }, fillType: { type: "string" }, label: { type: "string" } }, required: ["docId", "op"] },
+    inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: SELECTION_OP_KINDS }, x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" }, geometry: { type: "object" }, region: { type: "object" }, points: { type: "array", minItems: 3, maxItems: 1024, items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" } }, required: ["x", "y"] } }, color: { type: "string" }, threshold: { type: "number", description: `select_by_color/select_contiguous tolerance (default 15 on the 8-bit scale). ${THRESHOLD_SCALE}` }, sampleMerged: { type: "boolean" }, selectTransparent: { type: "boolean" }, diagonal: { type: "boolean" }, antialias: { type: "boolean" }, radius: { type: "number" }, steps: { type: "number" }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, operation: { type: "string" }, fillType: { type: "string" }, label: { type: "string" } }, required: ["docId", "op"] },
     async handler(args, context) {
       const docId = reqString(args, "docId"), op = requireOp(reqString(args, "op"), SELECTION_OP_KINDS, "selection operation");
       const params = paramRecord(args); params.op = op; params.kind = op; fillGeometry(params, args);

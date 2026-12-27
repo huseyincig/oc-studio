@@ -128,6 +128,8 @@ export interface LanguageInstallPlan {
 }
 
 export interface DoctorReport {
+  /** The loaded package's capability inventory, when the file exists. */
+  capabilityInventoryPath?: string;
   ok: boolean;
   platform: NodeJS.Platform;
   scope: DoctorScope;

@@ -119,6 +119,7 @@ export const SKIP_DIRS: ReadonlySet<string> = new Set([
   "build",
   ".cache",
   ".opencode",
+  ".hyperframes",
   "coverage",
   "__pycache__",
   ".venv",

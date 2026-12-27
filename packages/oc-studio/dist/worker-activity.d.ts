@@ -138,6 +138,7 @@ export declare class WorkerActivityTracker {
     upsertDetail(sessionID: string, input: WorkerDetailInput): WorkerDetail[];
     removeDetail(sessionID: string, workerID: string, patch?: WorkerDetailPatch): WorkerDetail[];
     getDetails(sessionID: string): WorkerDetail[];
+    detailSessionIDs(): string[];
     getWorkerHistory(sessionID: string): WorkerDetail[];
     record(sessionID: string, input: ActivityEntryInput): ActivityEntry[];
     getActivity(sessionID: string): ActivityEntry[];

@@ -90,7 +90,7 @@ describe("generated Python behavior", () => {
       },
     });
     expectOk(run);
-    expect(callsOf(run.calls, "context_set_sample_threshold").map((call) => call.value)).toEqual([23.5, 12.5]);
+    expect(callsOf(run.calls, "context_set_sample_threshold").map((call) => call.value)).toEqual([23.5 / 255, 12.5 / 255]);
     expect(callsOf(run.calls, "context_set_sample_merged").map((call) => call.value)).toEqual([false, true]);
     expect(callsOf(run.calls, "context_set_sample_transparent").map((call) => call.value)).toEqual([true, true]);
     expect(callsOf(run.calls, "context_set_antialias").map((call) => call.value)).toEqual([false, true]);
@@ -101,6 +101,43 @@ describe("generated Python behavior", () => {
     const contiguousCalls = callsOf(run.calls, "select_contiguous_color");
     expect(contiguousCalls).toHaveLength(1);
     expect(contiguousCalls[0].count).toBe(4);
+  });
+
+  it.each(["select_by_color", "select_contiguous"])("normalizes %s thresholds to GIMP 3's 0..1 scale", (kind) => {
+    if (!hasPython) return;
+    const inputs = [undefined, -5, 0, 0.25, 1, 5, 255, 400];
+    const run = runPythonJob({
+      action: "selection_ops",
+      params: { ops: inputs.map((threshold) => ({ kind, layer: "base", ...(threshold === undefined ? {} : { threshold }) })) },
+    });
+    expectOk(run);
+    expect(callsOf(run.calls, "context_set_sample_threshold").map((call) => call.value))
+      .toEqual([15 / 255, 0, 0, 0.25, 1, 5 / 255, 1, 1]);
+  });
+
+  it.each([["an RGB", "1", 1], ["an RGBA", "0", 0]])("knocks out a color on %s layer without a mask", (_label, noAlpha, added) => {
+    if (!hasPython) return;
+    const run = runPythonJob({
+      action: "mask_ops", params: { ops: [{ kind: "knockout_color", layer: "base", color: "#ffffff" }] },
+    }, { FAKE_NO_ALPHA: noAlpha });
+    expectOk(run);
+    expect(callsOf(run.calls, "layer_add_alpha")).toHaveLength(added);
+    expect(callsOf(run.calls, "filter_new").map((call) => call.operation)).toEqual(["gegl:color-to-alpha"]);
+    const order = run.calls.map((call) => call.kind).filter((kind) => kind === "layer_add_alpha" || kind === "filter_append");
+    expect(order).toEqual(added ? ["layer_add_alpha", "filter_append"] : ["filter_append"]);
+  });
+
+  it.each([
+    ["8-bit", 10, 255, 10 / 255, 1],
+    ["normalized", 0.2, 0.8, 0.2, 0.8],
+  ])("passes %s knockout_color thresholds to GEGL on the 0..1 scale", (_label, transparency, opacity, low, high) => {
+    if (!hasPython) return;
+    const run = runPythonJob({
+      action: "mask_ops",
+      params: { ops: [{ kind: "knockout_color", layer: "base", transparencyThreshold: transparency, opacityThreshold: opacity }] },
+    });
+    expectOk(run);
+    expect(configured(run)).toMatchObject({ "transparency-threshold": low, "opacity-threshold": high });
   });
 
   it("runs gradient_fill with the 10-argument GIMP 3.0 signature", (ctx) => {

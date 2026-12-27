@@ -79,6 +79,7 @@ export const SKIP_DIRS = new Set([
     "build",
     ".cache",
     ".opencode",
+    ".hyperframes",
     "coverage",
     "__pycache__",
     ".venv",

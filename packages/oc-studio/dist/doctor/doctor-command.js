@@ -1,5 +1,6 @@
 import { buildDoctorChoices } from "./doctor-choices.js";
 import { withSkillEngineCoexistence } from "./doctor-coexistence.js";
+import { withCapabilityInventory } from "./doctor-inventory.js";
 import { runDoctor } from "./doctor-probes-env.js";
 import { formatDoctorReport } from "./doctor-tools.js";
 import { DOCTOR_OPTIONAL_TARGETS, DOCTOR_TARGET_IDS, createDoctorDeps } from "./doctor-types.js";
@@ -36,6 +37,9 @@ function sanitizeReportForTurn(report) {
         ...(languagePlan ? { languagePlan: sanitizeLanguagePlan(languagePlan) } : {}),
         platform: sanitizeTurnField(report.platform),
         workspaceDir: sanitizeTurnField(report.workspaceDir),
+        ...(report.capabilityInventoryPath !== undefined
+            ? { capabilityInventoryPath: sanitizeTurnField(report.capabilityInventoryPath) }
+            : {}),
         items: report.items.map((item) => ({
             ...item,
             id: sanitizeTurnField(item.id),
@@ -136,7 +140,7 @@ export function registerDoctorCommand(editor, options) {
         name: OC_DOCTOR_COMMAND_NAME,
         description: OC_DOCTOR_COMMAND_DESCRIPTION,
         execute: async (input) => {
-            const report = withSkillEngineCoexistence(baseDeps, await runDoctor(baseDeps, { scope: "all" }));
+            const report = withCapabilityInventory(withSkillEngineCoexistence(baseDeps, await runDoctor(baseDeps, { scope: "all" })));
             await injectDoctorTurn(options.ctx, input.sessionID, buildDoctorCommandText(report));
         },
     });

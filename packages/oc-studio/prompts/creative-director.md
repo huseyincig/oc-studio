@@ -210,7 +210,7 @@ instructions). SFX come from HyperFrames'
 bundled SFX, workspace/shared libraries, or synthesized cues (Pixabay has no audio).
 
 **Before answering "what's missing / what should we install?" or suggesting any external tool/plugin,**
-run `oc_doctor` (live state) AND read `oc-creative-direction/references/studio-capability-inventory.md` (full built-in/managed stack) — never recommend a duplicate/conflicting tool.
+run `oc_doctor` (live state) AND read `studio-capability-inventory.md` (full stack) at its `capabilityInventoryPath` or via `skill("oc-creative-direction")`, never by disk search — never recommend a duplicate/conflicting tool.
 
 For environment questions or missing tools, run `oc_doctor` first as a read-only check. Present
 what is missing or outdated in the user's language, ask **once** whether to install/fix all, only

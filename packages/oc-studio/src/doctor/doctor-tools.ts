@@ -2,6 +2,7 @@ import { normalizeProductionLanguages } from "../language-config.js";
 import { buildDoctorChoices } from "./doctor-choices.js";
 import { withSkillEngineCoexistence } from "./doctor-coexistence.js";
 import { applyDoctor } from "./doctor-installers.js";
+import { withCapabilityInventory } from "./doctor-inventory.js";
 import { readProductionLanguages, saveProductionLanguages } from "./doctor-languages.js";
 import { runDoctor } from "./doctor-probes-env.js";
 import { languageChoiceLines } from "./language-plan.js";
@@ -64,6 +65,7 @@ const REPORT_SCHEMA = {
     platform: { type: "string" },
     scope: { type: "string", enum: [...DOCTOR_SCOPES] },
     workspaceDir: { type: "string" },
+    capabilityInventoryPath: { type: "string" },
     items: { type: "array", items: REPORT_ITEM_SCHEMA },
     missing: { type: "array", items: { type: "string" } },
     outdated: { type: "array", items: { type: "string" } },
@@ -331,6 +333,7 @@ export function formatDoctorReport(report: DoctorReport): string {
       ? `oc_doctor (${report.platform}): hardware profile only; other environment checks were not run`
       : `oc_doctor (${report.platform}, scope=${report.scope}): ${report.ok ? "environment OK" : "issues found"}`;
   const lines = [headline, `workspace: ${report.workspaceDir}`];
+  if (report.capabilityInventoryPath) lines.push(`capabilityInventoryPath: ${report.capabilityInventoryPath}`);
   for (const item of report.items) {
     const version = item.version ? ` ${item.version}` : "";
     lines.push(`- [${item.status}] ${item.title}${version}: ${item.summary}`);
@@ -446,7 +449,7 @@ export function registerDoctorTools(
       execute: async (input: unknown, context?: DoctorToolContextLike) => {
         const parsed = validateDoctorInput(input);
         const deps = depsFor(context);
-        const report = withSkillEngineCoexistence(deps, await runDoctor(deps, parsed));
+        const report = withCapabilityInventory(withSkillEngineCoexistence(deps, await runDoctor(deps, parsed)));
         return { content: formatDoctorReport(report), output: report };
       },
     },

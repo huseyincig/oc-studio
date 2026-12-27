@@ -101,8 +101,10 @@ export declare class EffortStateManager {
     trackWorker(sessionID: string, workerID: string): string[];
     /** Removes a worker; empty sessions are dropped from the map. */
     removeWorker(sessionID: string, workerID: string): string[];
-    /** Returns a sorted copy of the active worker ids for a session. */
+    /** Returns the sorted ids of added workers and live running worker details. */
     getActiveWorkers(sessionID: string): string[];
+    /** Only the added keys, without those derived from worker details. */
+    getExplicitWorkers(sessionID: string): string[];
     /** Returns the number of active workers, optionally for one session. */
     activeWorkerCount(sessionID?: string): number;
     /**

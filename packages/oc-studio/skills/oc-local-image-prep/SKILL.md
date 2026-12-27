@@ -142,6 +142,10 @@ pipx install "rembg[cpu,cli]"
 # or a dedicated managed venv (never the system or app-embedded Python)
 ```
 
+A doctor-managed `rembg` that is not on `PATH` may live in its isolated venv
+(`~/.local/share/oc-studio/venvs/rembg/bin/rembg` on macOS/Linux,
+`%LOCALAPPDATA%\oc-studio\venvs\rembg\Scripts\rembg.exe` on Windows); run it by the `path` that `oc_doctor` reports.
+
 Prefer the `[cpu,cli]` extra for zero-VRAM reliability on <= 4 GB VRAM machines.
 `realesrgan-ncnn-vulkan` is a standalone executable and does not need a Python environment. Both
 local CLIs are discoverable via `/oc-doctor` (slash command) or `oc_doctor` (read-only check) and
