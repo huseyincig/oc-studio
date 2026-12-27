@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { collapseShadowRows } from "./delegation-workers-model.js";
 import { normalizeSkillNames } from "./skill-names.js";
 
 /** Metadata tracked for one delegated worker. */
@@ -293,7 +294,8 @@ function mergePatch(base: WorkerDetail, patch: WorkerDetailPatch | undefined): W
 }
 
 /** The newest entries, plus older seats of the latest councils so their meetings stay whole. */
-function capHistory(entries: WorkerDetail[]): WorkerDetail[] {
+function capHistory(rows: WorkerDetail[]): WorkerDetail[] {
+  const entries = collapseShadowRows(rows);
   if (entries.length <= MAX_WORKER_HISTORY_ENTRIES) return entries;
   const latestSeat = new Map<string, string>();
   for (const { councilId, startedAt = "" } of entries) {
@@ -317,6 +319,25 @@ function capHistory(entries: WorkerDetail[]): WorkerDetail[] {
 /** The foreground receipt and the watchdog both report a produced file. */
 function sameExport(a: ActivityEntry, b: ActivityEntry): boolean {
   return a.kind === "export" && !!a.path && b.kind === "export" && b.path === a.path && b.roleId === a.roleId;
+}
+
+/** One run can be reported twice; a new run of the role or a brand-guardian pass separates advisories. */
+function withoutRepeatedAdvisories(entries: ActivityEntry[]): ActivityEntry[] {
+  let kept: ActivityEntry[] = [];
+  /** A provisional `role:child` key names no particular call. */
+  const callOf = ({ workerId }: ActivityEntry) => (/^[^:]+:ses_[^:]+$/.test(workerId ?? "") ? undefined : workerId);
+  return entries.filter((entry) => {
+    if (entry.kind !== "qa") {
+      const runStarted = entry.kind === "delegation" && entry.status === "running";
+      kept = kept.filter((qa) => entry.roleId !== "brand-guardian" && !(runStarted && entry.roleId === qa.roleId));
+      return true;
+    }
+    if (entry.status !== "pending") return true;
+    const repeated = kept.some((qa) => qa.roleId === entry.roleId && qa.label === entry.label &&
+      (!callOf(qa) || !callOf(entry) || callOf(qa) === callOf(entry)));
+    if (!repeated) kept.push(entry);
+    return !repeated;
+  });
 }
 
 /** The part of a session's records that outlives a reload. */
@@ -344,7 +365,7 @@ export function mergeSessionRecords(current: SessionRecords, stored: unknown): S
   });
   return {
     history: capHistory([...current.history, ...history]),
-    activity: [...current.activity, ...activity].slice(0, MAX_ACTIVITY_ENTRIES),
+    activity: withoutRepeatedAdvisories([...current.activity, ...activity]).slice(0, MAX_ACTIVITY_ENTRIES),
   };
 }
 
@@ -438,10 +459,8 @@ export class WorkerActivityTracker {
   record(sessionID: string, input: ActivityEntryInput): ActivityEntry[] {
     const entry = normalizeActivity(input);
     if (!entry) return this.getActivity(sessionID);
-    const next = [entry, ...(this.activity.get(sessionID) ?? []).filter((old) => !sameExport(entry, old))].slice(
-      0,
-      MAX_ACTIVITY_ENTRIES,
-    );
+    const older = (this.activity.get(sessionID) ?? []).filter((old) => !sameExport(entry, old));
+    const next = withoutRepeatedAdvisories([entry, ...older]).slice(0, MAX_ACTIVITY_ENTRIES);
     this.activity.set(sessionID, next);
     return [...next];
   }

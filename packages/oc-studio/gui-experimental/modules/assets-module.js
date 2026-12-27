@@ -359,7 +359,8 @@ function renderAssets(view, host, sessionId, layout) {
   var sid = String(sessionId || state.sessionId || ""); var gap = compact ? 8 : 10;
   /** @type {any[]} */
   var rows = [];
-  if (state.activeProject && state.activeProject !== "all") {
+  // The panel's project bar already shows the scope whenever it has projects to list.
+  if (state.activeProject && state.activeProject !== "all" && !(Array.isArray(state.projects) && state.projects.length > 0)) {
     rows.push(ui.row({ key: "assets-project-scope", w: "full", minW: 0, gap: 6, align: "center", wrap: true }, [
       ui.icon("workspace", { key: "assets-project-scope-icon", size: 14 }),
       ui.text(label(host, "projects.scope", "Project scope"), { key: "assets-project-scope-label", size: 11, weight: "semibold" }),

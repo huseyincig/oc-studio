@@ -1,7 +1,7 @@
 /** Types, tracker storage and pure helpers behind delegated worker tracking. */
 import { createHash, randomUUID } from "node:crypto";
 import type { WorkerUpdatedEvent } from "./rpc-tool-surfaces.js";
-import type { ActivityEntryInput, WorkerDetailInput, WorkerDetailPatch } from "./worker-activity.js";
+import type { ActivityEntryInput, WorkerDetail, WorkerDetailInput, WorkerDetailPatch } from "./worker-activity.js";
 
 /** Optional callback receiving worker lifecycle changes (best-effort). */
 export type WorkerChangeHandler = (event: WorkerUpdatedEvent) => unknown;
@@ -180,6 +180,62 @@ export function createWorkerKey(agent: string, childSessionID?: string, callID?:
   const call = typeof callID === "string" ? callID.trim() : "";
   const unique = [child, call].filter((part) => part.length > 0).join(":") || randomUUID();
   return `${agent}:${unique}`;
+}
+
+const SHADOW_END_SKEW_MS = 2_000;
+/** What only the watchdog observes, so a provisional row may be its sole holder. */
+const SHADOW_TELEMETRY = [
+  "model", "variant", "reasoningChars", "outputChars", "toolCount", "lastTool", "loadedSkills",
+  "inputTokens", "outputTokens", "reasoningTokens", "cacheReadTokens", "cacheWriteTokens", "costUsd", "ttftMs", "tps",
+] as const;
+const SHADOW_SIGNALS = ["failureClass", "health", "stallReason"] as const;
+
+/** An interruption or failure only the shadow saw outranks the call row's generic `completed`. */
+function foldSignals(row: Record<string, unknown>, shadow: WorkerDetail): void {
+  if (shadow.status !== "interrupted" && shadow.status !== "failed") return;
+  const outranks = row.status === "completed";
+  if (outranks) {
+    row.status = shadow.status;
+    delete row.resultExcerpt;
+  }
+  for (const key of SHADOW_SIGNALS) if (shadow[key] && (outranks || !row[key])) row[key] = shadow[key];
+}
+
+/** True when both rows cover one run; a later turn of a reused child does not. */
+function sameRun(a: WorkerDetail, b: WorkerDetail): boolean {
+  const span = (row: WorkerDetail): [number, number] => {
+    const start = Date.parse(row.startedAt ?? "");
+    const open = row.status === "running" || row.status === "stalled";
+    const end = Date.parse(row.endedAt ?? "");
+    return [start, Number.isFinite(end) ? end : open ? Infinity : start + (row.durationMs ?? 0)];
+  };
+  const [aStart, aEnd] = span(a);
+  const [bStart, bEnd] = span(b);
+  return (aStart <= bEnd && bStart <= aEnd) || Math.abs(aEnd - bEnd) <= SHADOW_END_SKEW_MS;
+}
+
+/**
+ * Folds the watchdog's provisional `role:child` rows into the tracked call row
+ * of the same run, so one delegation is never counted twice.
+ */
+export function collapseShadowRows(rows: WorkerDetail[]): WorkerDetail[] {
+  const isShadow = (row: WorkerDetail): boolean =>
+    !!row.childSessionID && !row.taskSummary && !row.councilId &&
+    (row.id === `${row.roleId}:${row.childSessionID}` || row.id === `subagent:${row.childSessionID}`);
+  const result = [...rows];
+  for (const shadow of rows.filter(isShadow)) {
+    const index = result.findIndex((row) =>
+      !isShadow(row) && row.childSessionID === shadow.childSessionID &&
+      (row.roleId === shadow.roleId || shadow.roleId === "subagent") && sameRun(row, shadow));
+    if (index < 0) continue;
+    const filled: Record<string, unknown> = { ...result[index]! };
+    for (const key of SHADOW_TELEMETRY) filled[key] ??= shadow[key];
+    for (const key of SHADOW_TELEMETRY) if (filled[key] === undefined) delete filled[key];
+    foldSignals(filled, shadow);
+    result[index] = filled as unknown as WorkerDetail;
+    result.splice(result.indexOf(shadow), 1);
+  }
+  return result;
 }
 
 /** Records a new worker's call. A reused call ID never replaces the earlier entry. */

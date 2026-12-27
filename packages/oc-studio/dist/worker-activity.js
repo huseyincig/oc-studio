@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { collapseShadowRows } from "./delegation-workers-model.js";
 import { normalizeSkillNames } from "./skill-names.js";
 const USAGE_FIELDS = [
     "inputTokens", "outputTokens", "reasoningTokens", "cacheReadTokens", "cacheWriteTokens",
@@ -164,7 +165,8 @@ function mergePatch(base, patch) {
     return merged;
 }
 /** The newest entries, plus older seats of the latest councils so their meetings stay whole. */
-function capHistory(entries) {
+function capHistory(rows) {
+    const entries = collapseShadowRows(rows);
     if (entries.length <= MAX_WORKER_HISTORY_ENTRIES)
         return entries;
     const latestSeat = new Map();
@@ -190,6 +192,26 @@ function capHistory(entries) {
 function sameExport(a, b) {
     return a.kind === "export" && !!a.path && b.kind === "export" && b.path === a.path && b.roleId === a.roleId;
 }
+/** One run can be reported twice; a new run of the role or a brand-guardian pass separates advisories. */
+function withoutRepeatedAdvisories(entries) {
+    let kept = [];
+    /** A provisional `role:child` key names no particular call. */
+    const callOf = ({ workerId }) => (/^[^:]+:ses_[^:]+$/.test(workerId ?? "") ? undefined : workerId);
+    return entries.filter((entry) => {
+        if (entry.kind !== "qa") {
+            const runStarted = entry.kind === "delegation" && entry.status === "running";
+            kept = kept.filter((qa) => entry.roleId !== "brand-guardian" && !(runStarted && entry.roleId === qa.roleId));
+            return true;
+        }
+        if (entry.status !== "pending")
+            return true;
+        const repeated = kept.some((qa) => qa.roleId === entry.roleId && qa.label === entry.label &&
+            (!callOf(qa) || !callOf(entry) || callOf(qa) === callOf(entry)));
+        if (!repeated)
+            kept.push(entry);
+        return !repeated;
+    });
+}
 /** Stored rows count as older; one still open there lost its worker, so it is closed. */
 export function mergeSessionRecords(current, stored) {
     const saved = (stored && typeof stored === "object" ? stored : {});
@@ -210,7 +232,7 @@ export function mergeSessionRecords(current, stored) {
     });
     return {
         history: capHistory([...current.history, ...history]),
-        activity: [...current.activity, ...activity].slice(0, MAX_ACTIVITY_ENTRIES),
+        activity: withoutRepeatedAdvisories([...current.activity, ...activity]).slice(0, MAX_ACTIVITY_ENTRIES),
     };
 }
 /**
@@ -293,7 +315,8 @@ export class WorkerActivityTracker {
         const entry = normalizeActivity(input);
         if (!entry)
             return this.getActivity(sessionID);
-        const next = [entry, ...(this.activity.get(sessionID) ?? []).filter((old) => !sameExport(entry, old))].slice(0, MAX_ACTIVITY_ENTRIES);
+        const older = (this.activity.get(sessionID) ?? []).filter((old) => !sameExport(entry, old));
+        const next = withoutRepeatedAdvisories([entry, ...older]).slice(0, MAX_ACTIVITY_ENTRIES);
         this.activity.set(sessionID, next);
         return [...next];
     }

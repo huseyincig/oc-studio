@@ -265,15 +265,6 @@ function renderAssetRow(host, sessionId, asset, ops) {
   if (proof) badges.push(proof);
   if (state.compareA === path) badges.push(ui.badge({ key: "asset-a-badge", text: "A", variant: "accent" }));
   if (state.compareB === path) badges.push(ui.badge({ key: "asset-b-badge", text: "B", variant: "accent" }));
-  /** @type {any[]} */
-  var rowChildren = [
-    ops.thumbnailNode(host, asset),
-    ui.col({ key: "asset-meta", gap: 2, grow: 1, shrink: true, minW: 0, clip: true }, [
-      ui.text(text, { key: "asset-label", size: 13, weight: "medium", truncate: true }),
-      ui.text(path, { key: "asset-path", size: 11, mono: true, truncate: true })
-    ]),
-    ui.row({ key: "asset-badges", gap: 4, align: "center", wrap: true }, badges)
-  ];
   var companion = ops.companionPathOf(asset);
   if (companion) {
     var companionRole = role === "master"
@@ -281,7 +272,7 @@ function renderAssetRow(host, sessionId, asset, ops) {
       : label(host, "assets.role.master", "Master");
     var compBase = String(companion).split(/[\\/]/).pop() || String(companion);
     if (compBase.length > 24) compBase = compBase.slice(0, 23) + "…";
-    rowChildren.push(ops.btn("asset-companion", companionRole + ": " + compBase, "link", async function () {
+    badges.push(ops.btn("asset-companion", companionRole + ": " + compBase, "link", async function () {
       await ops.requestOpen(host, sessionId, companion, "studio");
     }, {
       help: companion,
@@ -307,11 +298,10 @@ function renderAssetRow(host, sessionId, asset, ops) {
     })
   ];
   if (typeof ui.openInButton === "function" && path) actions.push(ui.openInButton({ key: "asset-openin", path: path }));
-  var row = ui.row({
+  // Badges and actions get their own lines so they never squeeze the filename.
+  var row = ui.col({
     key: "asset-row",
-    gap: 8,
-    align: "center",
-    wrap: true,
+    gap: 6,
     fill: "surface-1",
     border: cursorBorder(state, path),
     radius: 8,
@@ -320,7 +310,17 @@ function renderAssetRow(host, sessionId, asset, ops) {
     w: "full",
     minW: 0,
     clip: true
-  }, rowChildren.concat(actions));
+  }, [
+    ui.row({ key: "asset-row-head", gap: 8, align: "center", w: "full", minW: 0, clip: true }, [
+      ops.thumbnailNode(host, asset),
+      ui.col({ key: "asset-meta", gap: 2, grow: 1, shrink: true, minW: 0, clip: true }, [
+        ui.text(text, { key: "asset-label", size: 13, weight: "medium", truncate: true, help: path }),
+        ui.text(path, { key: "asset-path", size: 11, mono: true, truncate: true, help: path })
+      ])
+    ]),
+    ui.row({ key: "asset-badges", gap: 4, align: "center", wrap: true, w: "full", minW: 0 }, badges),
+    ui.row({ key: "asset-actions", gap: 4, align: "center", wrap: true, w: "full", minW: 0 }, actions)
+  ]);
   var drag = ui.dragItem({ key: "asset-drag-" + path, group: ops.ASSET_GROUP, data: path, label: text }, [row]);
   return ui.frame({
     key: "asset-ctx-" + path,

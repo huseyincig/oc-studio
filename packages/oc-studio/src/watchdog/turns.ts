@@ -166,6 +166,10 @@ export function finishWorker(
   state.status = state.interrupted ? "interrupted" : outcome;
   state.resultExcerpt =
     state.status === "completed" ? resultExcerptOf(state.finalText) : undefined;
+  // A call row bound since the last publish owns this outcome, not the provisional row.
+  state.workerKey ??= rt.effortState
+    ?.getWorkerDetails?.(state.rootSessionID)
+    ?.find((detail) => detail.childSessionID === state.childID && detail.id !== state.fallbackWorkerKey)?.id;
   if (state.status === "completed") {
     const info = {
       rootSessionID: state.rootSessionID,

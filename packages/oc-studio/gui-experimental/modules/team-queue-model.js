@@ -67,6 +67,13 @@ function activityLane(item) {
   return "running";
 }
 
+/** @param {any} item @returns {boolean} */
+function isPendingQaAdvisory(item) {
+  return String(item.kind || item.type || "").toLowerCase() === "qa" &&
+    String(item.status || "").toLowerCase() === "pending" &&
+    /^no brand-guardian qa yet\b/i.test(String(item.label || item.text || item.message || "").trim());
+}
+
 /** @param {any} state @param {any} [host] @param {string} [sessionId] @returns {Record<string, any[]>} */
 function collectQueue(state, host, sessionId) {
   /** @type {Record<string, any[]>} */
@@ -79,6 +86,9 @@ function collectQueue(state, host, sessionId) {
   var workerRoles = {};
   /** @type {Record<string, number>} */
   var failedRoles = {};
+  var latestGuardianStartMs = -Infinity;
+  /** @type {Record<string, number>} */
+  var advisories = {};
   teamCards.mergeWorkers(state, host, sessionId).forEach(function (/** @type {any} */ worker) {
     workerIds[String(worker.id || "")] = 1;
     var workerLabel = String(worker.label || "").trim().toLowerCase();
@@ -87,6 +97,11 @@ function collectQueue(state, host, sessionId) {
     if (roleNorm) workerRoles[roleNorm] = 1;
     if (roleNorm && (worker.phase === "failed" || healthSignal(worker) === "interrupted")) failedRoles[roleNorm] = 1;
     var lane = workerLane(worker);
+    if (lane === "done" && (roleNorm === "brandguardian" || roleNorm === "brandqa" || roleNorm === "qa")) {
+      // A run only covers what existed when it started; an unknown start covers nothing.
+      var startedMs = Date.parse(worker.startedAt);
+      if (startedMs > latestGuardianStartMs) latestGuardianStartMs = startedMs;
+    }
     if (!lane) return;
     var signal = lane === "attention" ? healthSignal(worker) : "";
     lanes[lane].push({
@@ -118,6 +133,13 @@ function collectQueue(state, host, sessionId) {
     if (activityTypes.indexOf(kind) < 0) return;
     // Nudges are history; a still-stuck worker reaches Attention through its own health.
     if (/^watchdog nudge\b/i.test(text)) return;
+    if (isPendingQaAdvisory(item)) {
+      // The slack covers a receipt written just after an immediately launched guardian run.
+      if (Date.parse(item.timestamp || item.endedAt || item.startedAt) <= latestGuardianStartMs + 2000) return;
+      var advisory = text + "|" + normRole(item.roleId || item.role);
+      if (advisories[advisory]) return;
+      advisories[advisory] = 1;
+    }
     var itemWorkerId = String(item.workerId || item.worker || "").trim();
     if (kind === "worker" || kind === "delegation") {
       if (itemWorkerId && workerIds[itemWorkerId]) return;

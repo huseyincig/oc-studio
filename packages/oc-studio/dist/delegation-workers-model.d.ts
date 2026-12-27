@@ -1,5 +1,5 @@
 import type { WorkerUpdatedEvent } from "./rpc-tool-surfaces.js";
-import type { ActivityEntryInput, WorkerDetailInput, WorkerDetailPatch } from "./worker-activity.js";
+import type { ActivityEntryInput, WorkerDetail, WorkerDetailInput, WorkerDetailPatch } from "./worker-activity.js";
 /** Optional callback receiving worker lifecycle changes (best-effort). */
 export type WorkerChangeHandler = (event: WorkerUpdatedEvent) => unknown;
 /** Optional metadata captured when a delegated worker starts. */
@@ -81,6 +81,11 @@ export declare function taskSummaryOf(input: unknown): string | undefined;
 export declare function promptPrintOf(input: unknown): string | undefined;
 /** Builds a unique worker key so parallel same-role workers never collapse. */
 export declare function createWorkerKey(agent: string, childSessionID?: string, callID?: string): string;
+/**
+ * Folds the watchdog's provisional `role:child` rows into the tracked call row
+ * of the same run, so one delegation is never counted twice.
+ */
+export declare function collapseShadowRows(rows: WorkerDetail[]): WorkerDetail[];
 /** Records a new worker's call. A reused call ID never replaces the earlier entry. */
 export declare function registerWorker(tracker: WorkerTracker, entry: PendingWorker, callID: string | undefined): void;
 /** Forgets the call keys of one session that no remaining worker uses. */

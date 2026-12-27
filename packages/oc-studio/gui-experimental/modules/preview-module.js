@@ -279,10 +279,13 @@ function renderPreview(view, host, sessionId, layout) {
   var outOfScope = Boolean(path) && String(state.activeProject || "all") !== "all" && !projectScope.pathInScope(state, path);
   var siblings = path ? siblingPreviewPaths(state) : [];
   var siblingIdx = path ? siblings.indexOf(path) : -1;
+  var originTab = state.returnTo && state.returnTo.tab;
+  var backText = originTab && originTab !== "assets" && originTab !== "preview"
+    ? tr(h, "team.lab.back", "Back") : tr(h, "preview.back", "Back to list");
   /** @type {any[]} */
   var headerItems = [
     hasActivePreview
-      ? btn("preview-back", tr(h, "preview.back", "Back to list"), { icon: "arrow-left", variant: "ghost" }, function () { goBack(h); })
+      ? btn("preview-back", backText, { icon: "arrow-left", variant: "ghost" }, function () { goBack(h); })
       : null,
     ui.box({ key: "preview-heading-box", grow: 1, shrink: true, minW: 0, clip: true }, [
       ui.text(tr(h, "preview.title", "Deliverable preview"), { key: "preview-heading", size: 13, weight: "semibold", truncate: true })
