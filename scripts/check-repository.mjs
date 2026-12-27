@@ -34,9 +34,21 @@ const PATH_RULES = [
   ["system file", /(?:^|\/)(?:\.DS_Store|Thumbs\.db)$/i],
   ["environment file", /(?:^|\/)\.env(?!\.example$)(?:\.[^/]*)?$/i],
   ["private artifact", /(?:^|\/)\.agentworks\//i],
+  ["local agent config", /(?:^|\/)\.agents\//i],
+  ["local temp directory", /(?:^|\/)\.temp\//i],
   ["local test archive", /(?:^|\/)\.tests\//i],
   ["archive", /\.(?:tgz|tar\.gz|zip)$/i],
   ["nested AGENTS.md", /\/AGENTS\.md$/i],
+];
+
+const LOCAL_LEAK_RULES = [
+  ["local workspace path", /\/opt\/(?!homebrew\/)[a-z0-9._-]+-workspace\//i],
+  [
+    "local user home path",
+    /(?:^|[\s(`"'[])(?:\/(?:home|Users)\/|[A-Za-z]:\\+Users\\+|[A-Za-z]\\?:\/Users\/)(?!user\b|name\b|you\b|your\b|alice\b|bob\b|dev\b|example\b|placeholder\b|<)[A-Za-z0-9._-]{2,}[\\/]/,
+  ],
+  ["local root agent config path", /\/root\/\.(?:gemini|claude|codex|opencode|config)\//i],
+  ["local temp reference", /(?:^|[\s(`"'/])\.temp\/[A-Za-z0-9._-]/i],
 ];
 
 export function checkPaths(files) {
@@ -44,6 +56,13 @@ export function checkPaths(files) {
     const rule = PATH_RULES.find(([, pattern]) => pattern.test(file));
     return rule ? [`${file}: ${rule[0]} must not be tracked`] : [];
   });
+}
+
+export function checkLocalLeaks(entries) {
+  return entries.flatMap(({ path, text }) =>
+    text.split("\n").flatMap((line, index) =>
+      LOCAL_LEAK_RULES.flatMap(([label, pattern]) =>
+        pattern.test(line) ? [`${path}:${index + 1}: ${label}`] : [])));
 }
 
 export function checkTerminology(entries) {
@@ -76,13 +95,24 @@ function isTerminologyTarget(file) {
   return true;
 }
 
+function isLocalLeakTarget(file) {
+  if (file === "AGENTS.md") return true;
+  if (/\.test\./i.test(file) || file.startsWith("packages/oc-studio/tests/")) return false;
+  return isTerminologyTarget(file);
+}
+
 export function checkRepository(root = ROOT) {
   const files = listTrackedFiles(root);
+  const readEntry = (path) => ({ path, text: readFileSync(join(root, path), "utf8") });
   const entries = files
     .filter((file) => isTerminologyTarget(file) && isRegularFile(join(root, file)))
-    .map((path) => ({ path, text: readFileSync(join(root, path), "utf8") }))
+    .map(readEntry)
     .filter(({ text }) => !text.includes("\0"));
-  const errors = [...checkPaths(files), ...checkTerminology(entries)];
+  const leakEntries = [
+    ...entries.filter(({ path }) => isLocalLeakTarget(path)),
+    ...(files.includes("AGENTS.md") && isRegularFile(join(root, "AGENTS.md")) ? [readEntry("AGENTS.md")] : []),
+  ];
+  const errors = [...checkPaths(files), ...checkTerminology(entries), ...checkLocalLeaks(leakEntries)];
 
   const locales = ["en", "tr"].map((locale) => {
     const path = join(root, LOCALES, `${locale}.json`);

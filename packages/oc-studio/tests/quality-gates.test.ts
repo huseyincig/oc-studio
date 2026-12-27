@@ -217,6 +217,28 @@ describe("repository gate", () => {
     expect(repo.checkPaths(["tests/test-index.md", "packages/oc-studio/tests/quality-gates.test.ts"])).toEqual([]);
   });
 
+  it("rejects local .agents/ and .temp/ directories", () => {
+    expect(repo.checkPaths([".agents/rules/GEMINI.md", ".temp/rapor/notes.md"])).toEqual([
+      ".agents/rules/GEMINI.md: local agent config must not be tracked",
+      ".temp/rapor/notes.md: local temp directory must not be tracked",
+    ]);
+  });
+
+  it("rejects personal machine paths and .temp references while allowing standard system/placeholder paths", () => {
+    const errors = repo.checkLocalLeaks([
+      { path: "AGENTS.md", text: "Repo at /opt/dev-workspace/app\n" },
+      { path: "docs/a.md", text: "See /home/jdoe/work/file and /root/.gemini/skills/x\n" },
+      { path: "docs/b.md", text: "Open C:\\Users\\jdoe\\proj and .temp/notes/plan.md\n" },
+      { path: "ok.ts", text: 'const p = "/opt/homebrew/bin/uv";\nconst e = "C\\:/Users/name/proj/subs.srt";\n' },
+    ]);
+    expect(errors).toHaveLength(5);
+    expect(errors.join("\n")).toContain("AGENTS.md:1: local workspace path");
+    expect(errors.join("\n")).toContain("docs/a.md:1: local user home path");
+    expect(errors.join("\n")).toContain("docs/a.md:1: local root agent config path");
+    expect(errors.join("\n")).toContain("docs/b.md:1: local user home path");
+    expect(errors.join("\n")).toContain("docs/b.md:1: local temp reference");
+  });
+
   it("rejects the forbidden Turkish root in any case", () => {
     const errors = repo.checkTerminology([
       { path: "a.md", text: `ok\n${forbidden.toLocaleUpperCase("tr")}` },
