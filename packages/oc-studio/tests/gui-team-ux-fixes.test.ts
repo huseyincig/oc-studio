@@ -62,9 +62,11 @@ function makeEnv(state: Record<string, any> = {}, lang = "en") {
   return { host, load, calls, render, apply };
 }
 
-/** Wide-pane model rows as display strings. */
-const modelRows = (tree: any): any[] => findAll(tree, (node) => /^team-models-row-\d+$/.test(String(node.props?.key)))
-  .map((row) => Object.assign({ node: row }, ...["model", "runs"].map((id) => ({ [id]: textOf(row, `${row.props.key}-${id}`) }))));
+/** Model cards as display strings; the first number on the figures line is the run count. */
+const modelRows = (tree: any): any[] => findAll(tree, (node) => /^team-models-card-\d+$/.test(String(node.props?.key)))
+  .map((card) => ({
+    node: card, model: textOf(card, card.props.key + "-name"), runs: /\d+/.exec(textOf(card, card.props.key + "-line-0") ?? "")![0]
+  }));
 const pressRow = (tree: any, model: string) => modelRows(tree).find((row) => row.model === model).node.props.onPress();
 
 const usage = { stepCount: 1, inputTokens: 1000, outputTokens: 100, cacheReadTokens: 10, lastModel: "m/root", avgTtftMs: 300, avgTps: 30 };

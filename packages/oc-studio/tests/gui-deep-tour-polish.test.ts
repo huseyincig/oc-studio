@@ -107,41 +107,31 @@ describe("2. per-model telemetry names", () => {
 
   it("strips the provider, marks the root row and keeps the full id in help", () => {
     const { tree } = open(900);
-    const rows = [byKey(tree(), "team-models-row-0"), byKey(tree(), "team-models-row-1")];
-    expect(byKey(rows[0], "team-models-row-0-model").props).toMatchObject({ text: "muse-ember-1.1", truncate: true });
-    expect(byKey(rows[1], "team-models-row-1-model").props.text).toBe("muse-ember-1.1 · This session");
+    const rows = [byKey(tree(), "team-models-card-0"), byKey(tree(), "team-models-card-1")];
+    expect(byKey(rows[0], "team-models-card-0-name").props).toMatchObject({ text: "muse-ember-1.1", truncate: true });
+    expect(byKey(rows[1], "team-models-card-1-name").props.text).toBe("muse-ember-1.1 · This session");
     expect(rows[0].props.help).toBe(MODEL);
     expect(rows[1].props.help).toBe(MODEL + " · This session");
-    expect(byKey(rows[0], "team-models-row-0-model-box").props).toMatchObject({ grow: 1, minW: 0 });
-    for (const column of ["runs", "input", "output", "ttft", "tps", "status"]) {
-      const cell = byKey(rows[0], `team-models-row-0-${column}-box`).props;
-      expect(cell.grow).toBe(0);
-      expect(cell.w).toBeLessThanOrEqual(80);
-    }
   });
 
-  // In Rune a `w: "full"` text in a row cell takes the whole row and pushes its siblings off screen.
-  it("keeps the model cell from pushing the numeric columns off the row", () => {
+  it("shows all seven fields on two lines on wide panes, with no table", () => {
     const tree = open(900).tree();
-    for (const row of ["team-models-head", "team-models-row-0"]) {
-      const model = byKey(tree, row + "-model").props;
-      expect(model.truncate).toBe(true);
-      expect(model).not.toHaveProperty("w");
-      expect(model).not.toHaveProperty("wrap");
-      expect(byKey(tree, row + "-model-box").props).toMatchObject({ grow: 1, shrink: true, minW: 0, clip: true });
-      for (const column of ["runs", "input", "output", "ttft", "tps", "status"]) {
-        const cell = byKey(tree, `${row}-${column}-box`).props;
-        expect(cell.shrink).toBe(false);
-        expect(typeof cell.w).toBe("number");
-        expect(byKey(tree, `${row}-${column}`).props.truncate).toBe(true);
-        expect(byKey(tree, `${row}-${column}`).props).not.toHaveProperty("w");
-      }
-    }
+    expect(byKey(tree, "team-models-table")).toBeUndefined();
+    const card = byKey(byKey(tree, "team-models-list"), "team-models-card-0");
+    expect(card.children).toHaveLength(2);
+    const [head, figures] = card.children;
+    expect(head.kind).toBe("row");
+    expect(head.props).toMatchObject({ justify: "between", align: "center", gap: 8, w: "full", minW: 0 });
+    expect(byKey(head, "team-models-card-0-name-box").props).toMatchObject({ grow: 1, shrink: true, minW: 0, clip: true });
+    expect(byKey(head, "team-models-card-0-name").props).not.toHaveProperty("w");
+    expect(byKey(head, "team-models-card-0-status").props).toMatchObject({ text: "Finished", shrink: false });
+    expect(figures.props).toMatchObject({ text: "Runs 1 · Input 100 · Output — · TTFT — · TPS —", wrap: true, minW: 0 });
+    expect(figures.props).not.toHaveProperty("truncate");
   });
 
   it("presents rows as toggles with an accent border when picked", () => {
     const { env, tree } = open(900);
-    const row = () => byKey(tree(), "team-models-row-1");
+    const row = () => byKey(tree(), "team-models-card-1");
     expect(row().props).toMatchObject({ role: "button", focusable: true, hover: "surface-hover", fill: "surface-2", border: "border-weak" });
     row().props.onPress();
     expect(env.host.state.selectedTelemetryModel).toBe(session);
@@ -229,7 +219,7 @@ describe("3b. explicit lane pick across resets", () => {
   });
 });
 
-describe("2b. Turkish column widths and full model ids", () => {
+describe("2b. full model ids", () => {
   const FAST = "openai/gpt-5";
   const open = (extra: Record<string, unknown> = {}) => {
     const env = makeEnv({ teamSections: { models: true }, ...extra });
@@ -239,15 +229,6 @@ describe("2b. Turkish column widths and full model ids", () => {
     });
     return env;
   };
-
-  it("leaves room for the Turkish Runs and Status text", () => {
-    const tree = open().team(900);
-    for (const row of ["team-models-head", "team-models-row-0"]) {
-      expect(byKey(tree, row + "-runs-box").props.w).toBe(50);
-      expect(byKey(tree, row + "-status-box").props.w).toBe(80);
-      expect(byKey(tree, row + "-model-box").props).toMatchObject({ grow: 1, minW: 0 });
-    }
-  });
 
   it("puts provider/model in the highlight line tooltips", () => {
     const tree = open().team(900);

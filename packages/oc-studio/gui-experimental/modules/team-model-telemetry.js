@@ -10,7 +10,7 @@ var teamData = require("./team-data.js");
 var tr = teamCards.tr;
 var clippedText = teamCards.clippedText;
 var STACKED = { grow: 0, w: "full" };
-// Below this the fixed columns (398px with padding and gaps) squeeze the model name.
+// From this width a card puts the status beside the name and the figures on one line.
 var NARROW = 540;
 var CHART_H = 180;
 var PAD = 16;
@@ -155,22 +155,31 @@ function toggle(host, id) {
   teamCards.safeFire(host);
 }
 
-/** @param {any} host @param {any} row @param {string} key @returns {any} */
-function modelCard(host, row, key) {
+/**
+ * One pressable entry per model. A wide card puts the status beside the name and all figures on a wrapping line.
+ * @param {any} host @param {any} row @param {string} key @param {number} width @returns {any}
+ */
+function modelCard(host, row, key, width) {
   var selected = host.state.selectedTelemetryModel === row.id;
   var shown = cells(host, row);
-  var lines = [
-    tr(host, "team.models.runs", "Runs") + " " + shown.runs + " · " + tr(host, "team.telemetry.input", "Input") + " " + shown.input +
-      " · " + tr(host, "team.telemetry.output", "Output") + " " + shown.output,
-    tr(host, "team.telemetry.ttft", "TTFT") + " " + shown.ttft + " · " + tr(host, "team.telemetry.tps", "TPS") + " " + shown.tps,
-    shown.status
-  ];
   var full = labelOf(host, row, row.model);
-  return teamCards.miniCard(key, [
-    clippedText(key + "-name", shown.model, { size: 12, weight: "semibold", color: "text-strong", help: full }, STACKED)
-  ].concat(lines.map(function (text, index) {
-    return clippedText(key + "-line-" + index, text, { size: 11, mono: true, color: "text-weak", help: text }, STACKED);
-  })), Object.assign({ gap: 2 }, pressProps(host, row, full, selected)));
+  var usage = tr(host, "team.models.runs", "Runs") + " " + shown.runs + " · " + tr(host, "team.telemetry.input", "Input") + " " + shown.input +
+    " · " + tr(host, "team.telemetry.output", "Output") + " " + shown.output;
+  var speed = tr(host, "team.telemetry.ttft", "TTFT") + " " + shown.ttft + " · " + tr(host, "team.telemetry.tps", "TPS") + " " + shown.tps;
+  var nameProps = { size: 12, weight: "semibold", color: "text-strong", help: full };
+  var lineProps = { size: 11, mono: true, color: "text-weak" };
+  var children = width < NARROW
+    ? [clippedText(key + "-name", shown.model, nameProps, STACKED)].concat([usage, speed, shown.status].map(function (text, index) {
+      return clippedText(key + "-line-" + index, text, Object.assign({ help: text }, lineProps), STACKED);
+    }))
+    : [
+      ui.row({ key: key + "-head", justify: "between", align: "center", gap: 8, w: "full", minW: 0 }, [
+        clippedText(key + "-name", shown.model, nameProps),
+        ui.badge({ key: key + "-status", text: shown.status, variant: row.failed ? "danger" : row.running ? "accent" : "success", shrink: false })
+      ]),
+      ui.text(usage + " · " + speed, { key: key + "-line-0", size: 11, mono: true, color: "text-weak", wrap: true, w: "full", minW: 0 })
+    ];
+  return teamCards.miniCard(key, children, Object.assign({ gap: 2 }, pressProps(host, row, full, selected)));
 }
 
 /** @param {any} host @param {any} row @param {string} full @param {boolean} selected @returns {any} shared look of a pressable model entry */
@@ -182,49 +191,10 @@ function pressProps(host, row, full, selected) {
   };
 }
 
-// Numeric columns stay fixed so the model name takes all remaining width.
-var COLUMNS = [
-  { id: "runs", key: "team.models.runs", title: "Runs", w: 50 },
-  { id: "input", key: "team.telemetry.input", title: "Input", w: 48 },
-  { id: "output", key: "team.telemetry.output", title: "Output", w: 48 },
-  { id: "ttft", key: "team.telemetry.ttft", title: "TTFT", w: 48 },
-  { id: "tps", key: "team.telemetry.tps", title: "TPS", w: 72 },
-  { id: "status", key: "team.models.status", title: "Status", w: 80 }
-];
-
-/** @param {string} key @param {string} model @param {any} modelProps @param {(column: any) => string} value @param {any} textProps @returns {any[]} */
-function rowCells(key, model, modelProps, value, textProps) {
-  return [ui.box({ key: key + "-model-box", grow: 1, shrink: true, minW: 0, clip: true }, [
-    // No `w: "full"`: in a Rune row it takes the whole width and pushes the other cells off.
-    ui.text(model, Object.assign({ key: key + "-model", truncate: true }, modelProps))
-  ])].concat(COLUMNS.map(function (column) {
-    var text = value(column);
-    return ui.box({ key: key + "-" + column.id + "-box", grow: 0, shrink: false, w: column.w, minW: 0, clip: true }, [
-      ui.text(text, Object.assign({ key: key + "-" + column.id, truncate: true, help: text }, textProps))
-    ]);
-  }));
-}
-
 /** @param {any} host @param {any[]} rows @param {number} width @returns {any} */
-function table(host, rows, width) {
-  if (width < NARROW) {
-    return ui.col({ key: "team-models-list", gap: 6, w: "full", minW: 0, clip: true },
-      rows.map(function (row, index) { return modelCard(host, row, "team-models-card-" + index); }));
-  }
-  // Own rows rather than `ui.table`, which truncates the name and has no per-row hover or tooltip.
-  var head = ui.row({ key: "team-models-head", gap: 6, px: 8, align: "center", w: "full", minW: 0 },
-    rowCells("team-models-head", tr(host, "team.models.model", "Model / variant"), { size: 11, color: "text-weak" },
-      function (column) { return tr(host, column.key, column.title); }, { size: 11, color: "text-weak" }));
-  return ui.col({ key: "team-models-table", gap: 4, w: "full", minW: 0, clip: true, label: tr(host, "team.models.title", "Per-model telemetry") },
-    [head].concat(rows.map(function (row, index) {
-      var key = "team-models-row-" + index;
-      var shown = cells(host, row);
-      var selected = host.state.selectedTelemetryModel === row.id;
-      return ui.row(Object.assign({ key: key, gap: 6, px: 8, py: 6, radius: 8, align: "center", w: "full", minW: 0, clip: true },
-        pressProps(host, row, labelOf(host, row, row.model), selected)),
-      rowCells(key, shown.model, { size: 11, weight: "medium", color: "text-strong" },
-        function (column) { return /** @type {any} */ (shown)[column.id]; }, { size: 11, mono: true }));
-    })));
+function cardList(host, rows, width) {
+  return ui.col({ key: "team-models-list", gap: 6, w: "full", minW: 0, clip: true },
+    rows.map(function (row, index) { return modelCard(host, row, "team-models-card-" + index, width); }));
 }
 
 /** @param {any[]} points @returns {any[]} points no other point beats on both speed and first token, by speed */
@@ -271,7 +241,7 @@ function chart(host, points, width) {
     ui.text("↑ " + tr(host, "team.telemetry.ttft", "TTFT") + " · " + tr(host, "team.telemetry.tps", "TPS") + " →", { key: "team-models-axes", size: 10, color: "text-weak" }),
     ui.box({ key: "team-models-plot", w: w, h: h, minW: 0, clip: true }, [canvas].concat(markers)),
     ui.text(tr(host, "team.models.frontier", "Dashed line: speed frontier (lower first-token time, higher rate). Not a quality ranking."), { key: "team-models-frontier", size: 10, color: "text-weak", wrap: true, w: "full", minW: 0 }),
-    modelCard(host, picked, "team-models-picked")
+    modelCard(host, picked, "team-models-picked", width)
   ]);
 }
 
@@ -294,7 +264,7 @@ function body(host, rows, width) {
         teamCards.safeFire(host);
       }
     }) : null,
-    mode === "chart" ? chart(host, points, width) : table(host, rows, width)
+    mode === "chart" ? chart(host, points, width) : cardList(host, rows, width)
   ].concat(highlights(host, rows));
 }
 

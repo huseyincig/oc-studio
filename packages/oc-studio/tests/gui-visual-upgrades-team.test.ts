@@ -69,10 +69,16 @@ function makeEnv(state: Record<string, any> = {}, lang = "en") {
   return { host, load, calls, render, graph, apply };
 }
 
-/** Wide-pane model rows as display strings. */
-const modelRows = (tree: any): any[] => findAll(tree, (node) => /^team-models-row-\d+$/.test(String(node.props?.key)))
-  .map((row) => Object.fromEntries(["model", "runs", "input", "output", "ttft", "tps", "status"]
-    .map((id) => [id, textOf(row, `${row.props.key}-${id}`)]).concat([["help", row.props.help]])));
+/** Wide-pane model cards as display strings. */
+const modelRows = (tree: any): any[] => findAll(tree, (node) => /^team-models-card-\d+$/.test(String(node.props?.key)))
+  .map((card) => {
+    const figures = String(textOf(card, card.props.key + "-line-0"));
+    const field = (label: string) => new RegExp(label + " ([^·]+?)(?: ·|$)").exec(figures)?.[1];
+    return {
+      model: textOf(card, card.props.key + "-name"), status: byKey(card, card.props.key + "-status").props.text, help: card.props.help,
+      runs: field("Runs"), input: field("Input"), output: field("Output"), ttft: field("TTFT"), tps: field("TPS")
+    };
+  });
 
 const soon = (ms: number) => Date.now() + ms;
 const campaign = () => ({
@@ -195,7 +201,6 @@ describe("1.3 and 2.1 per-model telemetry", () => {
 
   it("includes Creative Lab seats and shows — for unmeasured figures", () => {
     const { tree } = open(800);
-    expect(textOf(tree, "team-models-head-model")).toBe("Model / variant");
     const seat = modelRows(tree).find((row: any) => row.model === "seat");
     expect(seat).toMatchObject({ runs: "1", input: "—", output: "—", ttft: "—", tps: "—" });
     expect(textOf(tree, "team-models-fastest")).toMatch(/^Latency measurement/);
@@ -215,19 +220,13 @@ describe("1.3 and 2.1 per-model telemetry", () => {
     }
   });
 
-  it("stacks cards in a narrow pane", () => {
-    const { tree } = open(320);
-    expect(byKey(tree, "team-models-table")).toBeUndefined();
-    expect(byKey(tree, "team-models-card-2")).toBeTruthy();
-  });
-
-  it("keeps cards until the table columns fit", () => {
-    for (const width of [440, 520]) {
+  it("lists cards at every width, with status on the name line once there is room", () => {
+    for (const width of [320, 520, 600, 900]) {
       const { tree } = open(width);
       expect(byKey(tree, "team-models-table")).toBeUndefined();
-      expect(byKey(tree, "team-models-card-0")).toBeTruthy();
+      expect(byKey(byKey(tree, "team-models-list"), "team-models-card-2")).toBeTruthy();
+      expect(Boolean(byKey(tree, "team-models-card-0-status"))).toBe(width >= 600);
     }
-    expect(byKey(open(600).tree, "team-models-table")).toBeTruthy();
   });
 
   it("offers the speed scatter and describes the picked model", () => {
