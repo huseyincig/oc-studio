@@ -18,6 +18,7 @@ function defaults() {
     teamChartHover: null,
     teamTimelineFilter: "all",
     teamQueueLane: "running",
+    teamQueueLanePicked: "",
     labDetailId: "",
     labReturnId: "",
     labReturnView: "",

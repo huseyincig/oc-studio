@@ -14,6 +14,9 @@ var COLUMNS_BREAKPOINT = 760;
 // Columns keep their own breakpoint beside the 300px Inspector and its gap.
 var SIDE_BREAKPOINT = COLUMNS_BREAKPOINT + 308;
 var PINNED_ITEMS = 2;
+// Below this the four pill tabs overflow, so the lanes become wrapping buttons.
+var WRAP_BREAKPOINT = 460;
+var DEFAULT_ORDER = ["running", "attention", "review", "done"];
 
 /** @param {any} host @param {string} id @returns {string} */
 function laneLabel(host, id) {
@@ -29,6 +32,50 @@ function laneIcon(id) {
   if (id === "review") return "shield";
   if (id === "attention") return "warning";
   return "check";
+}
+
+/** @param {any} state @returns {string} the session and project a lane choice belongs to */
+function pickScope(state) {
+  return String(state.sessionId || "") + "|" + String(state.activeProject || "all");
+}
+
+/** @param {any} host @param {string} lane */
+function pickLane(host, lane) {
+  host.state.teamQueueLane = lane;
+  host.state.teamQueueLanePicked = pickScope(host.state);
+  teamCards.safeFire(host);
+}
+
+/**
+ * The stored "running" is also the reset default, so it only counts as a choice
+ * when pressed here; otherwise the first lane with something in it opens.
+ * @param {any} state @param {Record<string, any[]>} lanes @returns {string}
+ */
+function laneOf(state, lanes) {
+  var stored = String(state.teamQueueLane || "");
+  if (LANES.indexOf(stored) >= 0 && (stored !== "running" || state.teamQueueLanePicked === pickScope(state))) return stored;
+  return DEFAULT_ORDER.filter(function (lane) { return lanes[lane].length > 0; })[0] || "running";
+}
+
+/** @param {any} host @param {Record<string, any[]>} lanes @param {string} active @returns {any} */
+function laneButtons(host, lanes, active) {
+  return ui.row({ key: "team-queue-tabs", gap: 4, wrap: true, w: "full", minW: 0 }, LANES.map(function (lane) {
+    var key = "team-queue-lane-" + lane;
+    var label = laneLabel(host, lane);
+    var count = String(lanes[lane].length);
+    var selected = lane === active;
+    return ui.row({
+      key: key, gap: 4, px: 8, py: 4, radius: 8, align: "center", minW: 0,
+      fill: selected ? "surface-selected" : "surface-2", border: selected ? "accent" : "border-weak",
+      role: "button", focusable: true, cursor: "pointer", hover: "surface-hover",
+      label: label + ", " + itemsText(host, lanes[lane].length),
+      onPress: function () { pickLane(host, lane); }
+    }, [
+      ui.icon(laneIcon(lane), { key: key + "-icon", size: 12 }),
+      ui.text(label, { key: key + "-label", size: 11, weight: selected ? "semibold" : "medium", color: "text-strong", noWrap: true }),
+      ui.badge({ key: key + "-count", text: count, variant: "subtle" })
+    ]);
+  }));
 }
 
 /** @param {any} host @param {number} count @returns {string} */
@@ -126,10 +173,7 @@ function pinnedStrip(host, items) {
     teamCards.clippedText("team-queue-pinned-title", title, { size: 12, weight: "semibold", color: "text-strong" }),
     ui.button({
       key: "team-queue-pinned-view", text: teamCards.tr(host, "team.queue.viewAttention", "View attention"), size: "small", variant: "ghost",
-      onPress: function () {
-        host.state.teamQueueLane = "attention";
-        teamCards.safeFire(host);
-      }
+      onPress: function () { pickLane(host, "attention"); }
     })
   ])];
   items.slice(0, PINNED_ITEMS).forEach(function (item, index) {
@@ -228,15 +272,15 @@ function renderQueue(host, sessionId, layout) {
       ]);
     })));
   } else {
-    var activeLane = LANES.indexOf(state.teamQueueLane) >= 0 ? state.teamQueueLane : "running";
+    var activeLane = laneOf(state, lanes);
     if (activeLane !== "attention" && lanes.attention.length) children.push(pinnedStrip(host, lanes.attention));
-    children.push(ui.tabs(/** @type {any} */ ({
+    // An unmeasured pane (width 0) keeps the tabs.
+    children.push(width > 0 && width < WRAP_BREAKPOINT ? laneButtons(host, lanes, activeLane) : ui.tabs(/** @type {any} */ ({
       key: "team-queue-tabs", variant: "pill", size: "small", value: activeLane,
       items: LANES.map(function (lane) { return { id: lane, label: laneLabel(host, lane), icon: laneIcon(lane), badge: String(lanes[lane].length) }; }),
       onChange: function (/** @type {any} */ event) {
         var next = event && event.value ? String(event.value) : "";
-        state.teamQueueLane = LANES.indexOf(next) >= 0 ? next : "running";
-        teamCards.safeFire(host);
+        pickLane(host, LANES.indexOf(next) >= 0 ? next : "running");
       }
     })));
     children.push(laneList(host, "team-queue-list", lanes[activeLane]));

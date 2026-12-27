@@ -19,6 +19,8 @@ var DIMMED = 0.35;
 var WHEEL_ZOOM = 0.0015;
 var PULSE = "blink:1.6:0.45";
 var BAND_WIDTH = 440;
+// Below this card width the model badge cannot sit beside the status badge.
+var NARROW_CARD = 168;
 
 /** Unknown counts as reduced: nothing animates. @param {any} host @returns {boolean} */
 function reducedMotion(host) {
@@ -96,10 +98,17 @@ function nodeCard(host, graph, node, rect, view) {
   } else {
     /** @type {any[]} */
     var meta = [status];
+    var modelRow = null;
     if (!dense) {
       if (!concurrent && node.attemptCount > 1) meta.push(ui.badge({ key: "team-graph-attempts-" + node.key, text: node.attemptCount + "×", variant: "subtle", mono: true }));
       if (node.kind === "custom" && node.roleId) meta.push(ui.badge({ key: key + "-role", text: teamCards.capText(node.roleId, 24), label: node.roleId, variant: "subtle" }));
-      if (node.model) meta.push(ui.badge({ key: "team-graph-model-" + node.key, text: teamCards.capText(node.model, 28), label: node.model, variant: "subtle", mono: true }));
+      if (node.model) {
+        var chip = ui.badge({ key: "team-graph-model-" + node.key, text: teamCards.capText(teamCards.shortModel(node.model), 28), label: node.model, help: node.model, variant: "subtle", mono: true });
+        // A busy Director keeps its active count; every other narrow card trades the detail line for the model.
+        if (rect.w < NARROW_CARD && !(node.kind === "director" && graph.activeCount > 0)) {
+          modelRow = ui.row({ key: key + "-model-row", w: "full", minW: 0, clip: true }, [chip]);
+        } else meta.push(chip);
+      }
       if (node.variant) meta.push(ui.badge({ key: "team-graph-variant-" + node.key, text: teamCards.capText(node.variant, 16), label: node.variant, variant: "accent", mono: true }));
     }
     children.push(ui.row({ key: key + "-meta", gap: 3, align: "center", w: "full", minW: 0, clip: true }, meta));
@@ -113,7 +122,8 @@ function nodeCard(host, graph, node, rect, view) {
     } else if (worker && worker.task) {
       detail = worker.task;
     }
-    if (!dense && detail) children.push(teamCards.clippedText(detailKey, detail, { size: 10, color: "text-weak", help: detail }, { w: "full", grow: 0 }));
+    if (modelRow) children.push(modelRow);
+    else if (!dense && detail) children.push(teamCards.clippedText(detailKey, detail, { size: 10, color: "text-weak", help: detail }, { w: "full", grow: 0 }));
   }
   /** @type {any} */
   var props = {

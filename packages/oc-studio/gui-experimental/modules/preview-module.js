@@ -283,13 +283,16 @@ function renderPreview(view, host, sessionId, layout) {
   var backText = originTab && originTab !== "assets" && originTab !== "preview"
     ? tr(h, "team.lab.back", "Back") : tr(h, "preview.back", "Back to list");
   /** @type {any[]} */
-  var headerItems = [
+  var titleItems = [
     hasActivePreview
       ? btn("preview-back", backText, { icon: "arrow-left", variant: "ghost" }, function () { goBack(h); })
       : null,
     ui.box({ key: "preview-heading-box", grow: 1, shrink: true, minW: 0, clip: true }, [
       ui.text(tr(h, "preview.title", "Deliverable preview"), { key: "preview-heading", size: 13, weight: "semibold", truncate: true })
-    ]),
+    ])
+  ];
+  /** @type {any[]} */
+  var navItems = [
     siblingIdx >= 0 && siblings.length > 1
       ? ui.row({ key: "preview-nav-group", gap: 4, align: "center" }, [
           btn("preview-prev", tr(h, "preview.prev", "Previous"), { icon: "chevron-left", disabled: siblingIdx <= 0 }, async function () {
@@ -304,7 +307,14 @@ function renderPreview(view, host, sessionId, layout) {
     projectScope.scopeBadge(h, state, "preview-project-badge"),
     outOfScope ? ui.badge({ key: "preview-out-of-scope-badge", text: tr(h, "preview.outOfScope", "Preview is from another project"), variant: "warning", icon: "warning" }) : null
   ];
-  var header = ui.row({ key: "preview-header", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, headerItems);
+  // One row crushes the title to a sliver on narrow panes.
+  var split = Boolean(layout && (layout.isCompact || (typeof layout.width === "number" && layout.width < 460)));
+  var header = split
+    ? ui.col({ key: "preview-header", gap: 6, w: "full", minW: 0 }, [
+      ui.row({ key: "preview-header-title", gap: 6, align: "center", w: "full", minW: 0 }, titleItems),
+      navItems.some(Boolean) ? ui.row({ key: "preview-header-nav", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, navItems) : null
+    ])
+    : ui.row({ key: "preview-header", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, titleItems.concat(navItems));
   var focusNode = projectFocusNode(h, state, sid, path, outOfScope);
   var registry = registryFor(h);
   var compact = Boolean(layout && (layout.isCompact || (typeof layout.width === "number" && layout.width < 380)));

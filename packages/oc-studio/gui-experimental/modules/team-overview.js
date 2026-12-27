@@ -167,6 +167,7 @@ function activeCard(host, sessionId, workers) {
       onPress: function () {
         teamUiState.setTeamView(state, "queue");
         state.teamQueueLane = "running";
+        state.teamQueueLanePicked = "";
         teamCards.safeFire(host);
       }
     }));

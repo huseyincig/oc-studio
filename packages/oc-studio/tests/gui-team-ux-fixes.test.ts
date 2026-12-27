@@ -62,6 +62,11 @@ function makeEnv(state: Record<string, any> = {}, lang = "en") {
   return { host, load, calls, render, apply };
 }
 
+/** Wide-pane model rows as display strings. */
+const modelRows = (tree: any): any[] => findAll(tree, (node) => /^team-models-row-\d+$/.test(String(node.props?.key)))
+  .map((row) => Object.assign({ node: row }, ...["model", "runs"].map((id) => ({ [id]: textOf(row, `${row.props.key}-${id}`) }))));
+const pressRow = (tree: any, model: string) => modelRows(tree).find((row) => row.model === model).node.props.onPress();
+
 const usage = { stepCount: 1, inputTokens: 1000, outputTokens: 100, cacheReadTokens: 10, lastModel: "m/root", avgTtftMs: 300, avgTps: 30 };
 const worker = (id: string, model: string, extra: Record<string, unknown> = {}) =>
   ({ id, roleId: "copywriter", label: id, status: "running", model, childSessionID: "c-" + id, ...extra });
@@ -92,8 +97,8 @@ describe("model usage totals and per-model pick", () => {
     byKey(tree(), "team-models-card-0").props.onPress();
     expect(host.state.selectedTelemetryModel).toBe("m/a|");
     expect(boxes(tree())).toEqual(["2k", "200", "500", "100 ms", "90 tok/s"]);
-    expect(textOf(tree(), "team-usage-model")).toBe("m/a");
-    expect(byKey(tree(), "team-models-card-0").props).toMatchObject({ fill: "surface-selected", border: "border-strong" });
+    expect(textOf(tree(), "team-usage-model")).toBe("a");
+    expect(byKey(tree(), "team-models-card-0").props).toMatchObject({ fill: "surface-selected", border: "accent" });
     byKey(tree(), "team-models-card-0").props.onPress();
     expect(host.state.selectedTelemetryModel).toBe("");
     expect(calls.fired).toBe(2);
@@ -104,9 +109,10 @@ describe("model usage totals and per-model pick", () => {
 
   it("uses row selection on the wide table", () => {
     const { tree, host } = env("en", 800);
-    byKey(tree(), "team-models-table").props.onRowPress({ key: "m/b|", index: 1 });
-    expect(byKey(tree(), "team-models-table").props.selectedKey).toBe("m/b|");
-    byKey(tree(), "team-models-table").props.onRowPress({ key: "m/b|", index: 1 });
+    pressRow(tree(), "b");
+    expect(host.state.selectedTelemetryModel).toBe("m/b|");
+    expect(modelRows(tree()).find((row) => row.model === "b").node.props.fill).toBe("surface-selected");
+    pressRow(tree(), "b");
     expect(host.state.selectedTelemetryModel).toBe("");
   });
 
@@ -203,7 +209,7 @@ describe("view transitions", () => {
 describe("runs, donut total and All models stay consistent", () => {
   const check = (env: ReturnType<typeof makeEnv>) => {
     const tree = env.render(800);
-    const table = byKey(tree, "team-models-table").props.rows;
+    const table = modelRows(tree);
     expect(textOf(tree, "team-donut-total")).toBe(String(table.reduce((sum: number, row: any) => sum + Number(row.runs), 0)));
     return { tree, table };
   };
@@ -213,7 +219,7 @@ describe("runs, donut total and All models stay consistent", () => {
     const env = makeEnv({ teamSections: { models: true }, rootBusy: true });
     env.apply({ workerDetails: [measuredWorker] });
     const { table } = check(env);
-    expect(table.map((row: any) => row.model)).toEqual(["m/a", "Unknown model · This session"]);
+    expect(table.map((row: any) => row.model)).toEqual(["a", "Unknown model · This session"]);
   });
 
   it("groups a worker without a model under the localized unknown entry", () => {
@@ -221,10 +227,9 @@ describe("runs, donut total and All models stay consistent", () => {
     env.apply({ workerDetails: [measuredWorker, worker("n", "", { inputTokens: 5 })] });
     const { tree, table } = check(env);
     expect(table.map((row: any) => row.model)).toContain("Bilinmeyen model");
-    const unknown = table.find((row: any) => row.model === "Bilinmeyen model");
-    byKey(tree, "team-models-table").props.onRowPress({ key: unknown.id });
+    pressRow(tree, "Bilinmeyen model");
     expect(textOf(env.render(800), "team-usage-input-value")).toBe("5");
-    byKey(env.render(800), "team-models-table").props.onRowPress({ key: unknown.id });
+    pressRow(env.render(800), "Bilinmeyen model");
     expect(env.host.state.selectedTelemetryModel).toBe("");
   });
 

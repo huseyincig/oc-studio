@@ -332,28 +332,19 @@ function effortSelector(host, sessionId, layout) {
 /** @param {any} host @param {string} sessionId @param {any} [layout] @returns {any} closed by default; the body is only built while open */
 function setupSection(host, sessionId, layout) {
   var state = host.state || {};
-  var open = Boolean(state.teamSections && state.teamSections.setup);
-  var title = tr(host, "team.overview.setupTitle", "Team setup");
-  function body() {
-    return [
-      effortSelector(host, sessionId, layout),
-      mcpCard(host, state, layout),
-      brandCard(host, state),
-      rolesSection(host, layout),
-      environmentSection(host, state),
-      recentSection(host, sessionId, state)
-    ];
-  }
-  if (typeof ui.collapsible !== "function") {
-    return teamCards.disclosureCard(host, state, { key: "team-setup", sectionId: "setup", icon: "sliders", title: title, renderBody: body });
-  }
-  return ui.collapsible(/** @type {any} */ ({
-    key: "team-setup", title: title, icon: "sliders", open: open, w: "full", minW: 0, gap: 8,
-    onToggle: function (/** @type {any} */ event) {
-      state.teamSections = Object.assign({}, state.teamSections, { setup: Boolean(event && event.open) });
-      teamCards.safeFire(host);
+  return teamCards.drawer(host, {
+    key: "team-setup", sectionId: "setup", icon: "sliders", title: tr(host, "team.overview.setupTitle", "Team setup"), gap: 8,
+    body: function () {
+      return [
+        effortSelector(host, sessionId, layout),
+        mcpCard(host, state, layout),
+        brandCard(host, state),
+        rolesSection(host, layout),
+        environmentSection(host, state),
+        recentSection(host, sessionId, state)
+      ];
     }
-  }), open ? body() : []);
+  });
 }
 
 module.exports = {

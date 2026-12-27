@@ -123,8 +123,19 @@ function capText(text, max) {
 function disclosureCard(host, state, opts) {
   var chosen = state.teamSections ? state.teamSections[opts.sectionId] : undefined;
   var open = typeof chosen === "boolean" ? chosen : Boolean(opts.defaultOpen);
+  var head = disclosureHead(host, state, opts, open);
+  return card(opts.key, [head].concat(open ? opts.renderBody() : []));
+}
+
+/**
+ * The pressable header of a disclosure; its chevron shows in both states.
+ * @param {any} host @param {any} state
+ * @param {{ key: string, sectionId: string, icon: any, title: string, badgeText?: string, badgeVariant?: "accent" | "success" | "warning" | "subtle" }} opts
+ * @param {boolean} open @param {any} [extra] @returns {any}
+ */
+function disclosureHead(host, state, opts, open, extra) {
   var key = opts.key;
-  var head = ui.row({
+  return ui.row(Object.assign({
     key: key + "-head", role: "button", focusable: true, cursor: "pointer", hover: "surface-hover", radius: 6,
     justify: "between", align: "center", gap: 6, w: "full", minW: 0, label: opts.title,
     onPress: function () {
@@ -133,7 +144,7 @@ function disclosureCard(host, state, opts) {
       state.teamSections = next;
       safeFire(host);
     }
-  }, [
+  }, extra), [
     ui.row({ key: key + "-head-main", gap: 6, align: "center", grow: 1, shrink: true, minW: 0 }, [
       ui.icon(open ? "chevron-down" : "chevron-right", { key: key + "-chevron", size: 14, color: "text-weak" }),
       ui.icon(opts.icon, { key: key + "-icon", size: 14 }),
@@ -141,7 +152,6 @@ function disclosureCard(host, state, opts) {
     ]),
     opts.badgeText ? ui.badge({ key: key + "-badge", text: opts.badgeText, variant: opts.badgeVariant || "subtle" }) : null
   ]);
-  return card(key, [head].concat(open ? opts.renderBody() : []));
 }
 
 /**
@@ -187,25 +197,28 @@ function retryNotice(host, worker, key) {
 }
 
 /**
- * Lazy disclosure section; the body is only built while open.
- * @param {any} host @param {{ key: string, sectionId: string, icon: any, title: string, badge?: string, body: () => any[] }} opts
+ * Lazy disclosure section; the body is only built while open. Drawn here
+ * because `ui.collapsible` shows no chevron while closed on Desktop.
+ * @param {any} host @param {{ key: string, sectionId: string, icon: any, title: string, badge?: string, gap?: number, body: () => any[] }} opts
  * @returns {any}
  */
 function drawer(host, opts) {
   var state = host.state;
-  if (typeof ui.collapsible !== "function") {
-    return disclosureCard(host, state, { key: opts.key, sectionId: opts.sectionId, icon: opts.icon, title: opts.title, badgeText: opts.badge, renderBody: opts.body });
-  }
   var open = Boolean(state.teamSections && state.teamSections[opts.sectionId]);
-  return ui.collapsible({
-    key: opts.key, title: opts.title, icon: opts.icon, badge: opts.badge, open: open, ghost: true, size: "small", w: "full", minW: 0,
-    onToggle: function (/** @type {any} */ event) {
-      var next = Object.assign({}, state.teamSections);
-      next[opts.sectionId] = Boolean(event && event.open);
-      state.teamSections = next;
-      safeFire(host);
-    }
-  }, open ? [ui.col({ key: opts.key + "-body", gap: 6, w: "full", minW: 0, clip: true }, opts.body())] : []);
+  var gap = opts.gap || 6;
+  var head = disclosureHead(host, state, {
+    key: opts.key, sectionId: opts.sectionId, icon: opts.icon, title: opts.title, badgeText: opts.badge
+  }, open, { fill: "surface-2", border: "border-weak", radius: 8, px: 8, py: 6 });
+  return ui.col({ key: opts.key, gap: gap, w: "full", minW: 0 }, [
+    head,
+    open ? ui.col({ key: opts.key + "-body", gap: gap, w: "full", minW: 0, clip: true }, opts.body()) : null
+  ]);
+}
+
+/** @param {any} model @returns {string} the id without its `provider/` prefix */
+function shortModel(model) {
+  var value = String(model || "");
+  return value.slice(value.indexOf("/") + 1) || value;
 }
 
 /** @param {any} host @param {any} ms @returns {string} "" when not measured */
@@ -391,6 +404,7 @@ module.exports = {
   retryRemaining: retryRemaining,
   retryNotice: retryNotice,
   drawer: drawer,
+  shortModel: shortModel,
   mergeWorkers: teamData.mergeWorkers,
   sessionContext: teamData.sessionContext,
   durationFor: teamData.durationFor,

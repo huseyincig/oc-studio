@@ -236,13 +236,8 @@ function renderSurfaceRow(host, state, surface, activeId, layout) {
   var urlAllowed = embedSurface.isAllowedToolUrl(url);
   var children = /** @type {any[]} */ ([
     ui.box({ key: "tool-dot-" + id, w: 7, h: 7, radius: 4, fill: look.dot }),
-    ui.box({ key: "tool-title-box-" + id, grow: 1, shrink: true, minW: 0, clip: true }, [
-      ui.text(title, {
-        key: "tool-title-" + id, size: 12, weight: "semibold",
-        color: look.text, truncate: true, help: title
-      })
-    ]),
-    ui.badge({ key: "tool-status-" + id, text: statusLabel(host, status, noComposition), variant: look.badge })
+    teamCards.clippedText("tool-title-" + id, title, { size: 12, weight: "semibold", color: look.text, help: title }, { key: "tool-title-box-" + id }),
+    ui.badge({ key: "tool-status-" + id, text: statusLabel(host, status, noComposition), variant: look.badge, shrink: false })
   ]);
   if (urlAllowed) {
     children.push(ui.badge({
@@ -304,7 +299,7 @@ function renderSurfaceRow(host, state, surface, activeId, layout) {
     ui.row({ key: "tool-row-head-" + id, gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, children)
   ]);
   var note = status !== "running" ? detailNote(host, surface, notLaunchable) : "";
-  if (note) body.push(ui.text(note, { key: "tool-detail-" + id, size: 11, color: "text-weak", w: "full", minW: 0 }));
+  if (note) body.push(ui.text(note, { key: "tool-detail-" + id, size: 11, color: "text-weak", wrap: true, w: "full", minW: 0 }));
   body.push(ui.row({ key: "tool-row-actions-" + id, gap: 6, align: "center", wrap: true, minW: 0 }, actions));
   return ui.col({
     key: "tool-row-" + id,

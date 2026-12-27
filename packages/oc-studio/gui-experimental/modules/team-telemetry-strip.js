@@ -85,11 +85,12 @@ function sessionMetrics(host, usage, rows, width) {
   var shown = figures(usage, rows, picked);
   var values = [shown.input, shown.output, shown.cache].map(tokens);
   var cols = width < 340 || values.some(function (value) { return value.length > 7; }) ? 2 : 3;
-  var out = [ui.box({ key: "team-usage-tokens", cols: cols, gap: 6, w: "full", minW: 0, clip: true }, [
+  var tiles = [
     metric("input", tr(host, "team.telemetry.input", "Input"), values[0]),
     metric("output", tr(host, "team.telemetry.output", "Output"), values[1]),
     metric("cache", tr(host, "team.telemetry.cache", "Cache read"), values[2])
-  ])];
+  ];
+  var out = [ui.box({ key: "team-usage-tokens", cols: cols, gap: 6, w: "full", minW: 0, clip: true }, tiles.slice(0, cols))];
   var speed = [
     { id: "ttft", label: tr(host, "team.telemetry.ttft", "TTFT"), format: teamCards.formatLatency, value: shown.ttft, avg: shown.avgTtft },
     { id: "tps", label: tr(host, "team.telemetry.tps", "TPS"), format: teamCards.formatTps, value: shown.tps, avg: shown.avgTps }
@@ -101,6 +102,8 @@ function sessionMetrics(host, usage, rows, width) {
     return list;
   }, []);
   if (speed.length) out.push(ui.box({ key: "team-usage-speed", cols: speed.length, gap: 6, w: "full", minW: 0, clip: true }, speed));
+  // A third tile in two columns would leave half a row empty, so it closes the grid full width.
+  out.push.apply(out, tiles.slice(cols));
   if (picked) out.push(pickedLine(host, picked));
   else if (rows.length) out.push(line("team-usage-model", tr(host, "team.telemetry.allModels", "All models ({{count}})", { count: rows.length })));
   else if (usage.lastModel) out.push(line("team-usage-model", usage.lastModel, { mono: true }));
@@ -112,7 +115,7 @@ function pickedLine(host, picked) {
   var name = models.nameOf(host, picked);
   var clear = tr(host, "team.telemetry.clearModel", "Show all models");
   return ui.row({ key: "team-usage-picked", gap: 4, align: "center", w: "full", minW: 0, clip: true }, [
-    clippedText("team-usage-model", name, { size: 11, mono: true, color: "text-strong", help: name }),
+    clippedText("team-usage-model", name, { size: 11, mono: true, color: "text-strong", help: models.labelOf(host, picked, picked.model) }),
     ui.button({
       key: "team-usage-model-clear", icon: "close", label: clear, help: clear, size: "small", variant: "ghost", shrink: false,
       onPress: function () { models.toggle(host, picked.id); }

@@ -307,12 +307,14 @@ describe("Overview cards", () => {
     const env = makeEnv({ effortMode: "balanced", brandSummary: { brandName: "Acme", hasProfile: true } });
     let tree = env.render();
     const setup = byKey(tree, "team-setup");
-    expect(setup.kind).toBe("collapsible");
-    expect(setup.props).toMatchObject({ open: false, title: "Team setup", w: "full", minW: 0 });
+    expect(setup.props).toMatchObject({ w: "full", minW: 0 });
+    const head = byKey(tree, "team-setup-head");
+    expect(head.props).toMatchObject({ role: "button", label: "Team setup" });
+    expect(byKey(tree, "team-setup-chevron").props.name).toBe("chevron-right");
     for (const key of ["team-effort-col", "team-health-card", "team-roles-col", "team-env-col"]) expect(byKey(tree, key), key).toBeUndefined();
-    setup.props.onToggle({ open: true });
+    head.props.onPress();
     tree = env.render();
-    expect(byKey(tree, "team-setup").props.open).toBe(true);
+    expect(byKey(tree, "team-setup-chevron").props.name).toBe("chevron-down");
     for (const key of ["team-effort-col", "team-health-card", "team-roles-col", "team-env-col"]) expect(byKey(tree, key), key).toBeTruthy();
   });
 

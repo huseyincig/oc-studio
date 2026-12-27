@@ -69,6 +69,11 @@ function makeEnv(state: Record<string, any> = {}, lang = "en") {
   return { host, load, calls, render, graph, apply };
 }
 
+/** Wide-pane model rows as display strings. */
+const modelRows = (tree: any): any[] => findAll(tree, (node) => /^team-models-row-\d+$/.test(String(node.props?.key)))
+  .map((row) => Object.fromEntries(["model", "runs", "input", "output", "ttft", "tps", "status"]
+    .map((id) => [id, textOf(row, `${row.props.key}-${id}`)]).concat([["help", row.props.help]])));
+
 const soon = (ms: number) => Date.now() + ms;
 const campaign = () => ({
   verifiedCount: 1, interruptedCount: 1, reconciledAt: "2026-12-26T10:00:00Z",
@@ -84,13 +89,13 @@ describe("1.1 continuity drawer", () => {
     const env = makeEnv();
     env.apply({ continuity: campaign() });
     let tree = env.render();
-    expect(byKey(tree, "team-continuity-drawer").props.open).toBe(false);
+    expect(byKey(tree, "team-continuity-drawer-chevron").props.name).toBe("chevron-right");
     expect(byKey(tree, "team-continuity-file-0")).toBeUndefined();
-    byKey(tree, "team-continuity-drawer").props.onToggle({ open: true });
+    byKey(tree, "team-continuity-drawer-head").props.onPress();
     tree = env.render();
+    expect(byKey(tree, "team-continuity-drawer-chevron").props.name).toBe("chevron-down");
     expect(textOf(tree, "team-continuity-file-0-proof")).toBe("Delivered");
     expect(byKey(tree, "team-continuity-drawer-body").props).toMatchObject({ gap: 6, w: "full", minW: 0, clip: true });
-    expect(byKey(tree, "team-continuity-drawer").props).not.toHaveProperty("gap");
     expect(textOf(tree, "team-continuity-stopped-0-reason")).toBe("host restart");
     expect(byKey(tree, "team-continuity-finished-0")).toBeTruthy();
     byKey(tree, "team-continuity-file-0").props.onPress();
@@ -190,9 +195,8 @@ describe("1.3 and 2.1 per-model telemetry", () => {
 
   it("includes Creative Lab seats and shows — for unmeasured figures", () => {
     const { tree } = open(800);
-    const table = byKey(tree, "team-models-table").props;
-    expect(table).toMatchObject({ compact: true, stickyHeader: true });
-    const seat = table.rows.find((row: any) => row.model === "m/seat");
+    expect(textOf(tree, "team-models-head-model")).toBe("Model / variant");
+    const seat = modelRows(tree).find((row: any) => row.model === "seat");
     expect(seat).toMatchObject({ runs: "1", input: "—", output: "—", ttft: "—", tps: "—" });
     expect(textOf(tree, "team-models-fastest")).toMatch(/^Latency measurement/);
     expect(textOf(tree, "team-models-quickest")).toMatch(/^Speed measurement/);
@@ -204,8 +208,8 @@ describe("1.3 and 2.1 per-model telemetry", () => {
       const env = makeEnv({ teamSections: { models: true }, rootBusy });
       env.apply({ usage, workerDetails: rows.slice(0, 2) });
       const tree = env.render(800);
-      const table = byKey(tree, "team-models-table").props.rows;
-      expect(table.find((row: any) => row.id.startsWith("session|"))).toMatchObject({ runs: "1", status });
+      const table = modelRows(tree);
+      expect(table.find((row: any) => row.help === "m/root · This session")).toMatchObject({ runs: "1", status });
       const runs = table.reduce((sum: number, row: any) => sum + Number(row.runs), 0);
       expect(textOf(tree, "team-donut-total")).toBe(String(runs));
     }
@@ -231,7 +235,7 @@ describe("1.3 and 2.1 per-model telemetry", () => {
     expect(byKey(tree, "team-models-view").props.value).toBe("chart");
     expect(byKey(tree, "team-models-canvas").kind).toBe("canvas");
     byKey(tree, "team-models-marker-1").props.onPress();
-    expect(textOf(env.render(320), "team-models-picked-name")).toBe("m/slow");
+    expect(textOf(env.render(320), "team-models-picked-name")).toBe("slow");
   });
 
   it("has no chart with a single measured model", () => {
