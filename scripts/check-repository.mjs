@@ -34,6 +34,7 @@ const PATH_RULES = [
   ["system file", /(?:^|\/)(?:\.DS_Store|Thumbs\.db)$/i],
   ["environment file", /(?:^|\/)\.env(?!\.example$)(?:\.[^/]*)?$/i],
   ["private artifact", /(?:^|\/)\.agentworks\//i],
+  ["local test archive", /(?:^|\/)\.tests\//i],
   ["archive", /\.(?:tgz|tar\.gz|zip)$/i],
   ["nested AGENTS.md", /\/AGENTS\.md$/i],
 ];

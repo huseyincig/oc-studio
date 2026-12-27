@@ -211,6 +211,12 @@ describe("repository gate", () => {
     expect(repo.checkPaths(["AGENTS.md", ".env.example", "src/index.ts", "a.gz.md"])).toEqual([]);
   });
 
+  it("rejects the local .tests/ archive but not ordinary tests/ paths", () => {
+    const archived = [".tests/test-index.md", "sub/.tests/matrices/test-results.csv"];
+    expect(repo.checkPaths(archived)).toEqual(archived.map((path) => `${path}: local test archive must not be tracked`));
+    expect(repo.checkPaths(["tests/test-index.md", "packages/oc-studio/tests/quality-gates.test.ts"])).toEqual([]);
+  });
+
   it("rejects the forbidden Turkish root in any case", () => {
     const errors = repo.checkTerminology([
       { path: "a.md", text: `ok\n${forbidden.toLocaleUpperCase("tr")}` },
