@@ -24,7 +24,7 @@ export interface ServerHandlerOptions {
     getResourceGateSnapshot?: () => ResourceGateSnapshot;
     getSessionUsage?: (sessionID: string) => SessionUsageSnapshot | undefined;
     getFallbackStatus?: (sessionID: string) => FallbackStatus | undefined;
-    getContinuitySnapshot?: (sessionID: string) => Promise<CampaignContinuityStatus | undefined>;
+    getContinuitySnapshot?: (sessionID: string, workspaceDir?: string) => Promise<CampaignContinuityStatus | undefined>;
     /** Plugin lifecycle; aborts in-flight asset scans on disposal. */
     signal?: AbortSignal;
 }

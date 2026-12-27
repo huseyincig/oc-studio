@@ -2,7 +2,9 @@
 import { detectAlternatingCycle } from "./alternation.js";
 import { clearWarning, hasSubstantialOutputProgressSinceNudge, softSteer, triggerInterrupt, triggerNudge, } from "./escalation.js";
 import { reportProgress } from "./progress-report.js";
+import { retryRootResolution } from "./sessions.js";
 import { scanStream } from "./stream-loops.js";
+import { expireUnconfirmed } from "./unconfirmed.js";
 import { secondsSince } from "./util.js";
 /** Long reasoning that has produced nothing concrete yet gets one reminder. */
 function remindDeadStream(rt, state, current) {
@@ -18,7 +20,10 @@ function remindDeadStream(rt, state, current) {
     state.deadStreamSteered = softSteer(rt, state, "silent", "reasoning without output", "[OC-Studio Watchdog] Long reasoning with no output yet. When ready, emit a concrete tool call or your final answer.", current);
 }
 export function runLivenessCheck(rt, current) {
+    rt.recovery.retry();
     for (const state of [...rt.workers.values()]) {
+        if (state.active)
+            retryRootResolution(rt, state, current);
         if (!state.active || state.interrupted || state.interruptInFlight)
             continue;
         // Before the skips below: a busy or queued worker is still worth reporting.
@@ -36,6 +41,7 @@ export function runLivenessCheck(rt, current) {
         // The quiet window restarts when the provider retry is due.
         const retryFloor = state.retryUntil ?? 0;
         const quietSince = Math.max(state.lastProgressAt, retryFloor);
+        expireUnconfirmed(rt, state, current);
         const activeWork = state.activeToolIds.size > 0 || state.activeShellIds.size > 0 || state.compacting;
         if (!activeWork)
             remindDeadStream(rt, state, current);

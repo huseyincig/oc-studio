@@ -1,14 +1,16 @@
 export const MAX_QUEUED_JOBS = 32;
 const EMIT_DELAY_MS = 250;
-const WAIT_MS = { heavy: 15 * 60_000, krita: 5 * 60_000 };
-const TTL_MS = { heavy: 2 * 60 * 60_000, krita: 10 * 60_000 };
+const WAIT_MS = { heavy: 15 * 60_000, krita: 5 * 60_000, static: 15 * 60_000 };
+const TTL_MS = { heavy: 2 * 60 * 60_000, krita: 10 * 60_000, static: 2 * 60 * 60_000 };
 const RECONNECT_GRACE_MS = 60_000;
 /** Assumed until a hardware probe succeeds: serial work is safe on any machine. */
 const SAFE_LIMIT = 1;
 const KRITA_BUSY = "[oc-studio] Krita bridge is busy with another operation; retry after the active Krita task finishes.";
+const STATIC_FULL = "[oc-studio] Too many static jobs are already queued; retry after an art-director job finishes.";
 export function createResourceSlots(options) {
     const active = new Set();
-    const queues = { heavy: [], krita: [] };
+    const queues = { heavy: [], krita: [], static: [] };
+    const queued = () => Object.values(queues).flat();
     const waitCounts = new Map();
     let heavyLimit;
     let staticLimit;
@@ -68,7 +70,7 @@ export function createResourceSlots(options) {
         changed();
     };
     function pump(pool) {
-        const limit = pool === "krita" ? 1 : heavyLimit;
+        const limit = pool === "krita" ? 1 : pool === "heavy" ? heavyLimit : staticLimit;
         while (!disposed && limit !== undefined && queues[pool].length > 0 && activeCount(pool) < limit) {
             grant(queues[pool][0]);
         }
@@ -85,6 +87,7 @@ export function createResourceSlots(options) {
                 changed();
             }
             pump("heavy");
+            pump("static");
         }, () => {
             if (disposed)
                 return;
@@ -94,6 +97,7 @@ export function createResourceSlots(options) {
                 changed();
             }
             pump("heavy");
+            pump("static");
         });
     };
     /** Krita takes one operation at a time, so an overdue waiter is refused rather than overlapped. */
@@ -104,9 +108,11 @@ export function createResourceSlots(options) {
         acquire(lease) {
             if (disposed)
                 return Promise.resolve();
-            if (lease.pool === "heavy")
+            if (lease.pool !== "krita")
                 refreshLimits();
             if (queues[lease.pool].length >= MAX_QUEUED_JOBS) {
+                if (lease.pool === "static")
+                    return Promise.reject(new Error(STATIC_FULL));
                 if (mustRefuse(lease))
                     return Promise.reject(new Error(KRITA_BUSY));
                 grant(lease);
@@ -133,7 +139,7 @@ export function createResourceSlots(options) {
         },
         /** Evict before releasing, so a freed slot cannot go to a dead waiter. */
         evict(matches) {
-            const dead = [...queues.heavy, ...queues.krita].filter(matches);
+            const dead = queued().filter(matches);
             for (const lease of dead)
                 settle(lease);
             if (dead.length > 0)
@@ -144,10 +150,17 @@ export function createResourceSlots(options) {
                 if (matches(lease))
                     release(lease);
         },
+        /** Restarts the TTL of leases the host just showed to be still running. */
+        renew(matches) {
+            for (const lease of active)
+                if (matches(lease))
+                    expireIn(lease, TTL_MS[lease.pool]);
+        },
         /** A background shell may have exited unheard, so its slot gets only a short grace. */
         onReconnect() {
             for (const lease of [...active]) {
-                if (!lease.background)
+                // A static lease has no shell to lose; its child session settles it.
+                if (!lease.background || lease.pool === "static")
                     continue;
                 const left = Math.min((lease.expiresAt ?? 0) - Date.now(), RECONNECT_GRACE_MS);
                 if (left <= 0)
@@ -167,14 +180,15 @@ export function createResourceSlots(options) {
                 },
                 krita: { active: activeCount("krita"), queued: queues.krita.length, limit: 1 },
                 static: {
-                    active: options.getStaticActive?.() ?? 0,
+                    // The worker tracker also counts launches still waiting for a slot.
+                    active: Math.max(0, (options.getStaticActive?.() ?? 0) - queues.static.length),
                     ...(staticLimit !== undefined ? { limit: staticLimit } : {}),
                 },
             };
         },
         dispose() {
             disposed = true;
-            for (const lease of [...queues.heavy, ...queues.krita])
+            for (const lease of queued())
                 settle(lease);
             for (const lease of active)
                 clearTimeout(lease.timer);

@@ -271,18 +271,19 @@ describe("bounded Assets page windows", () => {
   const images = (tree: any) => findAll(tree, (n) => n.kind === "image").map((n) => n.props.image.path);
 
   it.each([["list", 30, 3], ["grid", 24, 3], ["cards", 12, 6]] as const)(
-    "pages the %s view in fixed windows of %i", (view, size, pages) => {
+    "pages the %s view in fixed windows of %i", async (view, size, pages) => {
       const { env, render } = setup(view);
-      let tree = render();
+      const settled = async () => { render(); await new Promise((done) => setTimeout(done, 0)); return render(); };
+      let tree = await settled();
       expect(images(tree)).toHaveLength(size);
       expect(findAll(tree, (n) => n.kind === "virtualList")).toHaveLength(0);
       expect(byKey(tree, "assets-page-label").props.text).toBe(`Page 1 / ${pages}`);
       expect(byKey(tree, "assets-page-prev").props.disabled).toBe(true);
       byKey(tree, "assets-page-next").props.onPress();
-      tree = render();
+      tree = await settled();
       expect(images(tree)).toHaveLength(size);
       expect(images(tree)[0]).toBe(`assets/shot-${size}.png`);
-      for (let i = 0; i < pages; i += 1) { byKey(tree, "assets-page-next")?.props.onPress(); tree = render(); }
+      for (let i = 0; i < pages; i += 1) { byKey(tree, "assets-page-next")?.props.onPress(); tree = await settled(); }
       expect(byKey(tree, "assets-page-next").props.disabled).toBe(true);
       expect(images(tree)).toHaveLength(70 - size * (pages - 1));
       byKey(tree, "assets-page-prev").props.onPress();
@@ -296,7 +297,7 @@ describe("bounded Assets page windows", () => {
     ["project", (env: any) => { env.host.state.activeProject = "p1"; env.host.state.assets = assets.map((a) => ({ ...a, path: "projects/p1/" + a.path })); }],
     ["search", (env: any) => { env.host.editors.search.SetText("shot"); }],
     ["view", (env: any) => { env.host.state.assetView = "grid"; }],
-  ])("returns to page 1 after a %s change, also when changed back", (_name, change) => {
+  ])("shows page 1 after a %s change and keeps the paged set's page for the way back", (_name, change) => {
     const { env, render } = setup("list");
     byKey(render(), "assets-page-next").props.onPress();
     const before = { ...env.host.state };
@@ -304,7 +305,7 @@ describe("bounded Assets page windows", () => {
     expect(byKey(render(), "assets-page-label").props.text).toMatch(/^Page 1 /);
     Object.assign(env.host.state, before, { assetPage: env.host.state.assetPage, assetPageKey: env.host.state.assetPageKey });
     env.host.editors.search.SetText("");
-    expect(byKey(render(), "assets-page-label").props.text).toBe("Page 1 / 3");
+    expect(byKey(render(), "assets-page-label").props.text).toBe("Page 2 / 3");
   });
 
   it("clears the page on session reset", () => {

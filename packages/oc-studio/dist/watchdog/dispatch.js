@@ -9,6 +9,7 @@ import { maybePublishDetail } from "./telemetry.js";
 import { addProducedFiles, handleToolCalled, handleToolFailed, handleToolProgress, handleToolSuccess, } from "./tool-events.js";
 import { phaseAfterWork, touch } from "./turns.js";
 import { MAX_TOOL_NAMES, RETRY_GRACE_MAX_MS, TAIL_MAX_CHARS } from "./types.js";
+import { settleUnconfirmed } from "./unconfirmed.js";
 import { iso, isRecord, nonEmpty, safeCall } from "./util.js";
 function recordTimeline(rt, state, entry, now) {
     const workerId = state.workerKey ?? state.fallbackWorkerKey;
@@ -36,6 +37,7 @@ function servedModelOf(data) {
     return { model: formatModelRef(providerID, id), ...(variant ? { variant } : {}) };
 }
 export function dispatchChildEvent(rt, state, type, data, now) {
+    settleUnconfirmed(state, type, data);
     switch (type) {
         case "session.reasoning.started": {
             state.phase = "thinking";
@@ -121,7 +123,14 @@ export function dispatchChildEvent(rt, state, type, data, now) {
             const changed = !!served && (served.model !== state.served?.model || served.variant !== state.served?.variant);
             if (served)
                 state.served = served;
-            maybePublishDetail(rt, state, now, changed);
+            const agent = state.agent === "subagent" ? nonEmpty(data.agent) : undefined;
+            if (agent) {
+                state.agent = agent;
+                const meta = rt.sessionMeta.get(state.childID);
+                if (meta)
+                    meta.agent = agent;
+            }
+            maybePublishDetail(rt, state, now, changed || !!agent);
             return;
         }
         case "session.skill.activated": {

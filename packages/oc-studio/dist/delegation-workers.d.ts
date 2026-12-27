@@ -6,6 +6,7 @@ export interface WorkerReleaseOptions extends BaseReleaseOptions {
     /** Kept only when the worker completed. */
     resultExcerpt?: string;
 }
+export declare function rollbackTrackedCall(event: object): void;
 /** Records an active delegated worker and remembers its call for `execute.after`. */
 export declare function trackDelegatedWorker(effortState: object, event: DelegationCallEventLike, agent: string, childSessionID?: string, optionsOrCallback?: WorkerTrackingOptions | WorkerChangeHandler): string | undefined;
 /** Models of this session's pending or running seats in one council round. */
@@ -14,7 +15,7 @@ export declare function runningSeatModels(effortState: object, sessionID: string
 export declare function pendingUnboundSeatRound(effortState: object, agent: string): string | undefined;
 /** Running workers of one role in every session; a child tracked twice counts once. */
 export declare function activeWorkerCount(effortState: object, agent: string): number;
-/** True while a pending delegated call is bound to this child session. */
+/** True while a pending call or a supervised worker detail binds this child session. */
 export declare function isChildTracked(effortState: object, childSessionID: string): boolean;
 /** True when a pending call or a supervised worker detail binds this child session to `agent`. */
 export declare function isTrackedChildOf(effortState: object, childSessionID: string, agent: string): boolean;

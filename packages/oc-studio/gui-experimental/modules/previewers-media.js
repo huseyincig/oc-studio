@@ -64,15 +64,6 @@ function resolveArgs(a, b, c, d) {
   }
   return { host: b || {}, asset: normalizeAsset(a), view: c && typeof c === "object" ? c : null, sessionId: typeof d === "string" ? d : (typeof c === "string" ? c : "") };
 }
-/** @param {any} host @param {string} path @returns {any} */
-function imageHandle(host, path) {
-  var target = String(path || "");
-  if (!target) return null;
-  try { if (host && typeof host.progressiveImage === "function") { var progressive = host.progressiveImage(target); if (progressive !== null && progressive !== undefined) return progressive; } } catch (ignored) { /* fall through */ }
-  try { if (host && typeof host.imageFor === "function") { var full = host.imageFor(target); if (full !== null && full !== undefined) return full; } } catch (ignored) { /* fall through */ }
-  try { if (host && typeof host.svc === "function") return mediaCache.imageFor(host.svc, target, "full", helpers.workspaceScopeKey(stateOf(host))); } catch (ignored) { /* unavailable */ }
-  return null;
-}
 /** Schedule Inspect-tab video handle allocation outside render when missing. @param {any} host @param {string} path */
 function ensureVideoDeferred(host, path) {
   var state = stateOf(host);
@@ -182,7 +173,13 @@ function renderImagePreview(asset, hostArg, view, sessionId) {
       ui.text(path, { key: "preview-image-missing-path", size: 12, mono: true, selectable: true, truncate: true })
     ]);
   }
-  var handle = imageHandle(host, path);
+  var shown = mediaCache.viewImage(host, path, "progressive");
+  var handle = shown.handle;
+  if (!handle && shown.loading) {
+    return ui.col({ key: "preview-image-loading", h: 300, w: "full", minW: 0, align: "center", justify: "center" }, [
+      ui.icon("photo", { key: "preview-image-loading-icon", size: 20, color: "text-weak" })
+    ]);
+  }
   if (!handle) {
     return ui.col({ key: "preview-image-missing", gap: 6 }, [
       ui.text(tr(host, "preview.unsupported", "This file type opens in the local app or browser."), { key: "preview-image-missing-text", size: 12 }),
@@ -222,7 +219,7 @@ function renderVideoPreview(asset, hostArg, view, sessionId) {
   }
   var player = id
     ? ui.video({ key: "preview-video", video: id, controls: true, w: "full", h: 300, radius: 8 })
-    : ui.video({ key: "preview-video-src", src: path, controls: true, w: "full", h: 300, radius: 8, playing: false, muted: true });
+    : ui.video({ key: "preview-video", src: path, controls: true, w: "full", h: 300, radius: 8, playing: false, muted: true });
   var controls = [
     btn("video-play", playing ? tr(host, "preview.pause", "Pause") : tr(host, "preview.play", "Play"), { icon: playing ? "stop" : "eye", variant: "primary", disabled: !id }, function () {
       if (!id || !videoSvc) return;

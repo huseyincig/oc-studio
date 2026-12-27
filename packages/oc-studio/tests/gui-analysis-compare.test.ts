@@ -340,12 +340,16 @@ describe("Assets capture and icon routing", () => {
     expect(shown(render(paths, "research"))).toEqual(paths.slice(0, 2));
   });
 
-  it("lists icons under Assets with an Icon badge and an SVG thumbnail", () => {
+  it("lists icons under Assets with an Icon badge and an SVG thumbnail", async () => {
     const paths = ["assets/icons/lucide/star.svg", "shared-assets/icons/lucide/zap.svg", "projects/p1/icons/a.svg", "assets/logo.svg"];
     expect(shown(render(paths, "assets"))).toEqual(paths);
     expect(shown(render(paths, "masters"))).toEqual(["assets/logo.svg"]);
     for (const view of ["list", "grid", "cards"]) {
-      const tree = render(paths, "all", view);
+      const env = makeEnv({ assets: paths.map((path) => asset(path, { assetRole: "master" })), assetFolder: "all", assetView: view });
+      const draw = () => env.load("modules/assets-module.js").renderAssets({}, env.host, "s1", { width: 960 });
+      draw();
+      await flush();
+      const tree = draw();
       expect(findAll(tree, (n) => n.props.key === "asset-icon-badge").map((n) => n.props.text)).toEqual(["Icon", "Icon", "Icon"]);
       expect(findAll(tree, (n) => n.kind === "image").length).toBe(3);
     }

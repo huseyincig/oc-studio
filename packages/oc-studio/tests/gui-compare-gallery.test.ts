@@ -45,7 +45,7 @@ function findAll(root: any, predicate: (node: any) => boolean, out: any[] = []):
 const findNode = (root: any, predicate: (node: any) => boolean): any => findAll(root, predicate)[0];
 function makeHost(options: { state?: any; shimmer?: boolean; images?: any; registry?: any; ui?: any; host?: any; services?: any } = {}) {
   const ui = options.ui || makeUi({ shimmer: options.shimmer });
-  const images = options.images || { LoadWorkspace: () => null, Load: () => null, Release: () => undefined, State: () => ({ status: "loaded" }) };
+  const images = options.images || { LoadWorkspace: (path: string) => ({ id: path, path }), Load: () => null, Release: () => undefined, State: () => ({ status: "loaded" }) };
   const services: Record<string, any> = {
     Layout: { PanelSidebar: () => ({ opened: true, side: "start" }) },
     Menu: { OpenAsync: async () => null },
@@ -84,10 +84,12 @@ function makeSafeZoneImages() {
 }
 
 describe("Pro Creative Review — compare-curtain.js", () => {
-  it("renders a clipped Before layer, After base, divider, drag, slider and presets", () => {
+  it("renders a clipped Before layer, After base, divider, drag, slider and presets", async () => {
     const env = makeHost({ state: { compareA: "assets/before.png", compareB: "assets/after.png", compareCurtainRatio: 0.5, compareZoom: "fit", compareSafeZone: "off" } });
     const { host, state, calls } = env;
     const mod = env.load("modules/compare-curtain.js");
+    mod.renderCurtainCompare({}, host, "s1", { width: 400 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const tree = mod.renderCurtainCompare({}, host, "s1", { width: 400 });
     const stage = findNode(tree, (n) => n.props.key === "compare-curtain-stage");
     // The stage leaves room for the surrounding padding so nothing clips off the right edge.
@@ -130,10 +132,12 @@ describe("Pro Creative Review — compare-curtain.js", () => {
     expect(state.compareCurtainRatio).toBe(0.75);
   });
 
-  it("switches zoom presets and re-renders larger image frames", () => {
+  it("switches zoom presets and re-renders larger image frames", async () => {
     const env = makeHost({ state: { compareA: "assets/a.png", compareB: "assets/b.png", compareCurtainRatio: 0.5 } });
     const mod = env.load("modules/compare-curtain.js");
     const { host, state } = env;
+    mod.renderCurtainCompare({}, host, "s1", { width: 320 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const initial = mod.renderCurtainCompare({}, host, "s1", { width: 320 });
     expect(findNode(initial, (n) => n.props.key === "compare-curtain-after-image").props.h).toBe(320);
     const zoom = findNode(initial, (n) => n.kind === "segmented" && n.props.key === "compare-curtain-zoom");
@@ -153,7 +157,7 @@ describe("Pro Creative Review — compare-curtain.js", () => {
     expect(reels).toContain('fill="none"');
     expect(reels).toContain('data-guide="top-13"');
     expect(reels).toContain('data-guide="static-bottom-20"');
-    expect(reels).toContain('data-guide="caption-27"');
+    expect(reels).not.toContain("caption");
     expect(reels).toContain('data-guide="rail-13"');
     expect(reels).toContain("<line ");
     const ig = buildSafeZoneSvg("4:5", 400, 500);
@@ -194,7 +198,7 @@ describe("Pro Creative Review — compare-curtain.js", () => {
     expect(findNode(zoned, (n) => n.props.key === "compare-curtain-stage").props.clip).toBe(true);
     expect(images.svgs).toHaveLength(1);
     expect(images.svgs[0]).toContain("rail-13");
-    expect(findAll(overlay, (n) => n.kind === "badge").map((n) => n.props.text)).toEqual(expect.arrayContaining(["Top 13%", "Static bottom 20%", "Caption 27%", "Right icon rail 13%"]));
+    expect(findAll(overlay, (n) => n.kind === "badge").map((n) => n.props.text)).toEqual(expect.arrayContaining(["Top 13%", "Static bottom 20%", "Right icon rail 13%"]));
     mod.renderCurtainCompare({}, host, "s1", { width: 400 });
     expect(images.svgs).toHaveLength(1);
 
@@ -329,6 +333,8 @@ describe("Pro Creative Review — Nyx-grade Assets gallery", () => {
     const env = makeHost({ state: { assetView: "cards", assets: sampleAssets(), activeProject: "all", assetFolder: "all", assetKind: "all" } });
     const mod = env.load("modules/assets-module.js");
     const { host, state, calls } = env;
+    mod.renderAssets({}, host, "s1", { width: 960, isWide: true });
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const tree = mod.renderAssets({}, host, "s1", { width: 960, isWide: true });
     expect(findNode(tree, (n) => n.props.key === "assets-cards-grid").props).toMatchObject({ cols: 2, gap: 8 });
     const exportCard = findNode(tree, (n) => n.props.key === "asset-card-projects/p1/exports/hero.png");
@@ -373,12 +379,14 @@ describe("Pro Creative Review — Nyx-grade Assets gallery", () => {
     expect(kinds.props.items.every((item: any) => Boolean(item.icon))).toBe(true);
   });
 
-  it("paginates Cards past 12 items and List directly in render() without virtualList around ui.image", () => {
+  it("paginates Cards past 12 items and List directly in render() without virtualList around ui.image", async () => {
     const assets = Array.from({ length: 13 }, (_, index) => ({
       path: `assets/shot-${index}.png`, kind: "image", label: `Shot ${index}`,
     }));
     const env = makeHost({ state: { assetView: "cards", assets, activeProject: "all", assetFolder: "all", assetKind: "all" } });
     const mod = env.load("modules/assets-module.js");
+    mod.renderAssets({}, env.host, "s1", { width: 960, isWide: true });
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const tree = mod.renderAssets({}, env.host, "s1", { width: 960, isWide: true });
     expect(findNode(tree, (n) => n.kind === "virtualList")).toBeUndefined();
     const cardsGrid = findNode(tree, (n) => n.props.key === "assets-cards-grid");
@@ -447,7 +455,6 @@ describe("Pro Creative Review — Nyx-grade Assets gallery", () => {
     const reels = mod.buildSafeZoneSvg("9:16", 1080, 1920);
     expect(rectAttrs(reels, "top-13")).toMatchObject({ y: 0, height: 250 });
     expect(rectAttrs(reels, "static-bottom-20")).toMatchObject({ y: 1540, height: 380 });
-    expect(rectAttrs(reels, "caption-27")).toMatchObject({ y: 1400, height: 520 });
     expect(rectAttrs(reels, "rail-13")).toMatchObject({ x: 940, width: 140 });
 
     const images = makeSafeZoneImages();

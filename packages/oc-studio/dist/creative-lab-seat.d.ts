@@ -12,6 +12,7 @@ export interface SeatRequest {
 }
 /** Registers the agency roles and the hidden seat; a pre-existing user agent wins. */
 export declare function registerStudioAgents(editor: AgentEditorLike, config: OcStudioConfig, prompts: ResolvedPrompts, packageRoot: string, ownedRoleIds: Set<string>): void;
+export declare function forgetSeatSession(sessionID: string): void;
 /** Leaves the seat only its read-only tools; returns false for every other agent. */
 export declare function filterSeatTools(event: ContextHookEventLike): boolean;
 /** Execution-time half of the allowlist, for tools that reach the seat anyway. */

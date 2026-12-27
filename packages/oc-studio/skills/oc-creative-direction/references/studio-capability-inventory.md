@@ -1,0 +1,150 @@
+# OC-Studio Full Capability Inventory
+
+Single on-demand reference for everything a full OC-Studio setup ships and manages.
+It is **not** auto-injected into every turn: read it only when deciding what exists,
+what is missing, or whether an external tool/plugin is being considered.
+
+## Two inventories — never confuse them
+
+| Inventory | Source | Answers |
+| --- | --- | --- |
+| **Full Capability Inventory** (this file) | Package code + `upstream-manifest.json` | What OC-Studio ships and manages in a full setup |
+| **Live Installation Inventory** | `oc_doctor` (read-only) on this machine | What is actually installed, ready, outdated, or missing here |
+
+**Rule:** before answering "what's missing / what should we install?" or suggesting any
+external tool/plugin, run `oc_doctor` (live state) **and** read this file (full stack).
+Never recommend a duplicate or conflicting tool. Installs happen only via one approved
+`oc_doctor_apply { confirm: true, ... }` (coordinator/primary session only).
+
+## Agency roles (6 + 1 seat)
+
+- `creative-director` — primary coordinator: brief intake, direction, delegation, synthesis.
+- `brand-strategist` — client/competitor/social research, brand memory, campaign strategy.
+- `copywriter` — hooks, scripts, ad copy, captions, brand voice.
+- `art-director` — static design: Inkscape/GIMP/Krita visuals, carousels, infographics.
+- `motion-designer` — HyperFrames motion graphics, MakeMyClip/FFmpeg editing, audio/voiceover.
+- `brand-guardian` — visual/text/brand/technical QA; sole runner of `oc_qa_check` on delivered work.
+- `creative-lab-seat` — read-only Creative Lab seat participant (delegation-only, not a
+  production role or final reviewer; direct native launches are blocked).
+
+## Built-in plugin tools (8)
+
+Registered by the `oc-studio` server plugin (`src/tool-registration.ts`):
+
+- `oc_delegate` — delegate to a specialist/seat with effort; steers a reused child session.
+- `oc_doctor` — read-only live installation check (the Live Inventory above).
+- `oc_doctor_apply` — install/fix approved targets only (`confirm: true` required).
+- `oc_qa_check` — technical deliverable QA report (codec, loudness, captions, spans, hashes).
+- `oc_fonts` — `list`/`search`/`install` fonts with real-copy glyph (`checkText`) verification.
+- `oc_icons` — keyless Lucide SVG search/install into the local icon library.
+- `oc_infographic` — offline AntV data/process/comparison infographics (static or HyperFrames).
+- `oc_client_init` — initialize a client workspace (coordinator/primary session only).
+
+Slash commands: `/oc-doctor`, `/oc-init`, `/oc-client`, `/oc-effort`.
+
+## Bundled local MCP servers (4)
+
+Registered in memory from the loaded package (`ctx.mcp.transform`); user
+`opencode.json` entries (e.g. `disabled: true`, custom `PIXABAY_API_KEY`) and user
+`.opencode/skills/*` skills always win. No static npm-cache paths are written to config.
+
+| Server | Tools | Capability |
+| --- | --- | --- |
+| `oc-inkscape` | 14 | Local Inkscape: vector/SVG, logos, brand marks, print/PDF, multilingual typography |
+| `oc-gimp` | 14 | Local GIMP 3: photo retouch, packshots, masks/cutouts, compositing, social/print raster |
+| `oc-krita` | 14 | Local Krita 5+: illustration, concept art, vector text, 2D frame animation; silent managed bridge for live ops |
+| `oc-pixabay` | 8 | Pixabay stock photos/illustrations/vectors/B-roll: slim search, cached pagination/detail, workspace download with attribution (no audio, never hotlink) |
+
+Doctor-managed (not bundled): the `makemyclip-editor` MCP from `@makemyclip/editor`
+(talking-head/multi-cut editing, transcript edits, captions, NLE XML).
+
+## Doctor targets (26) and pinned components
+
+`DOCTOR_TARGET_IDS` in `src/doctor/doctor-types.ts`. `"all"` expands to the 17 core
+targets below; the other 9 targets are explicit-only or excluded from `"all"` (see groups).
+
+- **Core apps/CLIs (in `"all"`):** `inkscape`, `gimp`, `krita`, `krita-bridge`, `ffmpeg`,
+  `hyperframes`, `hyperframes-skills`, `yt-dlp`.
+- **Media/audio/video tools (in `"all"`):** `realesrgan`, `rembg`, `edge-tts`, `scenedetect`,
+  `makemyclip`, `makemyclip-skills`, `whisper-cpp`, `whisper-model`.
+- **OpenCode/Studio config:** `opencode-config` (in `"all"`); `oc-studio-models` and
+  `studio-isolation` (explicit only — never in `"all"`; isolation is project-config only);
+  `repo-update` (status report, excluded from `"all"`).
+- **Optional explicit-only (named only, never in `"all"`):** `uv`, `tesseract`,
+  `ema-lightning`, `seslen-tts` (pre-warms ~330 MB Turkish voice weights),
+  `cmudict`, `antv-infographic`.
+
+The pinned stack lives solely in `packages/oc-studio/upstream-manifest.json`
+(25 component keys; exact versions, download URLs, and SHA-256 pins are authoritative
+there — never duplicate a second copy or a floating `@latest` in prose):
+`hyperframes`, `makemyclip`, `ema-lightning`, `seslen-tts`, `uv`, `antv-infographic`,
+`whisper-cpp`, `realesrgan`, `tessdata`, `whisper-model`, `cmudict`, `node`,
+`node-makemyclip`, `inkscape`, `gimp`, `krita`, `torch`, `edge-tts`, `yt-dlp`,
+`scenedetect`, `rembg`, `ffmpeg`, `tesseract`, `opencode`, `gui-contract`.
+
+Version floors/policy (host contract `@opencode/plugin >=2.6.0 <3`, Rune GUI contract
+`1.23`) and per-target readiness are reported live by `oc_doctor`, not frozen here.
+
+## Bundled skills (30) + upstream skills
+
+**Agency skills (14):** `oc-advertising-copywriting`, `oc-art-direction-design`,
+`oc-brand-guardian-qa`, `oc-brand-strategy-research`, `oc-creative-critique`,
+`oc-creative-direction`, `oc-creative-ideation`, `oc-creative-lab`,
+`oc-ffmpeg-production`, `oc-local-image-prep`, `oc-motion-video-production`,
+`oc-scene-analysis`, `oc-social-growth-research`, `oc-voiceover-captions`.
+
+**MCP skills (16):** `oc-gimp-color-retouch`, `oc-gimp-core`, `oc-gimp-export-critique`,
+`oc-gimp-masks-compositing`, `oc-gimp-typography-social`; `oc-inkscape-core`,
+`oc-inkscape-logo-brand`, `oc-inkscape-social-ads`, `oc-inkscape-typography`,
+`oc-inkscape-visual-polish`; `oc-krita-animation-color`, `oc-krita-concept-art`,
+`oc-krita-core`, `oc-krita-illustration-painting`, `oc-krita-vector-text`;
+`oc-pixabay-stock`.
+
+**Upstream, doctor-managed (not part of the 30):** HyperFrames core skills
+`hyperframes`, `hyperframes-cli`, `hyperframes-registry`, `media-use`,
+`reverse-any-video`, `style-sampling` (plus allowed optional `remotion-to-hyperframes`
+when present), and the MakeMyClip `editor` skill via `makemyclip-skills` /
+`makemyclip-editor` MCP. Keep upstream skills intact; load `media-use` only for an
+explicit official-logo lookup.
+
+## Host and workspace surface
+
+- **Native OpenCode Desktop Browser** (`tools.browser.*`) for research, live pages, and
+  viewport checks — plus `oc_studio_preview`, `open_file`, and Session media for review.
+- **Rune Desktop Studio sidebar** (`gui-experimental/`, contract `1.23`): native panels
+  for agency work, previews, and settings.
+- **3-layer workspace:** `sharedLibraryDir` (optional read-only shared pool) -> client/
+  channel workspace (`brand/`, `assets/`) -> `projects/YYYY-MM-DD-slug/` per campaign.
+- **Hardware stance:** free/local tools first-class on <= 4 GB VRAM; no local LLM and no
+  paid media API is ever required. Heavy/optional tools stay explicit opt-ins.
+
+## Overlap & anti-duplication matrix
+
+Check this table before suggesting anything external — the built-in path is listed first.
+
+| Tempting external addition | Use the managed OC-Studio capability instead |
+| --- | --- |
+| Lucide/icon repository packs | `oc_icons` (keyless Lucide SVGs, local library) |
+| Font bundles or CDN font packs | `oc_fonts` (`list`/`search`/`install` with `checkText` glyph coverage) |
+| Another video editor/NLE | MakeMyClip (talking-head/transcript edits) **or** HyperFrames (motion graphics) **or** FFmpeg (custom filters/final encode) — one owner per job |
+| Playwright/browser automation for media QA | `oc_qa_check` + `brand-guardian`; HyperFrames `snapshot`/`check`/`measure`/`compare`/`diff`; Desktop Browser for live web/viewport checks only |
+| Extra Python/pip managers or ad-hoc venvs | `uv` doctor target (explicit opt-in) and doctor-managed isolated tools (`scenedetect-headless`, `rembg`, `edge-tts`, `seslen-tts`) |
+| Stock photo/B-roll scraper | `oc-pixabay` (search/download/attribution, workspace export, no hotlinking) |
+| Music/SFX scraper or audio library site | HyperFrames bundled SFX, workspace/shared libraries, or FFmpeg-synthesized cues (Pixabay has no audio) |
+| Second Whisper install or model download | Central `whisper.cpp`: literal `whisper-model` path reported by `oc_doctor`; one transcription owner per source |
+| Duplicate scene detection | `oc-scene-analysis` assigned to exactly one specialist per video; reuse cached CSV/keyframes |
+| Generic TTS/caption cloud service | `seslen-tts` (Turkish, explicit) / `edge-tts` / offline `hyperframes tts` via `oc-voiceover-captions`, including its caption leak gate |
+| Separate upscaler/cutout utilities | `oc-local-image-prep`: `realesrgan` -> `rembg` -> GIMP masks |
+| OCR add-on service | `tesseract` doctor target (explicit, advisory in QA; packs per `oc_doctor`) |
+| Standalone infographic generator | `oc_infographic` (AntV explicit target `antv-infographic`); Inkscape only when an editable SVG master is required |
+
+## Sources of truth
+
+- Tools/roles: `packages/oc-studio/src/tool-registration.ts`, `src/index.ts`, `src/default-roles.ts`
+- Doctor targets: `packages/oc-studio/src/doctor/doctor-types.ts` (`DOCTOR_TARGET_IDS`)
+- Bundled MCPs: `packages/oc-studio/src/bundled-mcps.ts` (`OPENCODE_MCP_SERVERS`)
+- Bundled skills: `packages/oc-studio/src/skills.ts` (`loadAllBundledSkills` = agency + MCP)
+- Versions/pins: `packages/oc-studio/upstream-manifest.json` (single source)
+
+If this file and live code/manifest disagree, trust the code/manifest, fix this file,
+and report the drift — do not invent a new tool, MCP, skill, or second doctor.

@@ -59,6 +59,18 @@ function withTimeout(promise, ms) {
             clearTimeout(timer);
     });
 }
+/** One poll walks the same parent chain several times, so each session is read once. */
+function memoSessions(ctx) {
+    if (typeof ctx.session?.get !== "function")
+        return ctx;
+    const seen = new Map();
+    const get = (input) => {
+        if (!seen.has(input.sessionID))
+            seen.set(input.sessionID, ctx.session.get(input));
+        return seen.get(input.sessionID);
+    };
+    return { session: { get }, agent: ctx.agent, location: ctx.location };
+}
 /**
  * Builds the RPC handler surface for the oc-studio contract. Handlers are
  * session-scoped, validate input before mutating persisted state, and record
@@ -151,13 +163,15 @@ export function createServerHandlers(options) {
     };
     const getState = async (input) => {
         const rawSessionID = isRecord(input) ? textOf(input.sessionID) : "";
-        const sessionID = await resolveRootSessionId(ctx, rawSessionID);
+        const host = memoSessions(ctx);
+        const sessionID = await resolveRootSessionId(host, rawSessionID);
         const refresh = isRecord(input) && input.refresh === true;
         const toolHealthPromise = getToolHealth(refresh);
+        await effortState.hydrateActivity?.(sessionID);
         const effortMode = await effortState.getEffort(sessionID);
         const config = getConfig();
         const loaded = getLoaded();
-        const variant = await resolveDirectorVariant(ctx, config, effortState, getModelCatalog, sessionID);
+        const variant = await resolveDirectorVariant(host, config, effortState, getModelCatalog, sessionID);
         const activeWorkers = effortState.getActiveWorkers(sessionID);
         const recentPreviews = effortState.getRecentPreviews(sessionID);
         const storedDetails = typeof effortState.getWorkerDetails === "function"
@@ -181,7 +195,7 @@ export function createServerHandlers(options) {
                 ...(preview.mode ? { status: preview.mode } : {}),
                 timestamp: preview.requestedAt,
             }));
-        const sessionWorkspace = await resolveSessionWorkspaceRoot(ctx, rawSessionID || sessionID, workspaceDir);
+        const sessionWorkspace = await resolveSessionWorkspaceRoot(host, rawSessionID || sessionID, workspaceDir);
         if (refresh)
             assetCache.clear(sessionWorkspace);
         const brandSummary = brandSummaryFor(sessionWorkspace);
@@ -208,7 +222,7 @@ export function createServerHandlers(options) {
         const meetingSeatIds = new Set(creativeLabMeetings.flatMap((meeting) => meeting.seatIds));
         const usage = options.getSessionUsage?.(sessionID);
         const fallback = options.getFallbackStatus?.(sessionID);
-        const continuity = await options.getContinuitySnapshot?.(sessionID).catch(() => undefined);
+        const continuity = await options.getContinuitySnapshot?.(sessionID, sessionWorkspace).catch(() => undefined);
         return {
             effortMode,
             ...(variant ? { resolvedDirectorVariant: variant } : {}),

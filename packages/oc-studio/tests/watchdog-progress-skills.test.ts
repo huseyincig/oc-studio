@@ -192,14 +192,18 @@ describe("director progress reports", () => {
         note: expect.stringContaining("Status only"),
         workers: [{
           childSessionID: "ses_a",
-          status: "[OC-Studio] copywriter still running (3 min) · phase: thinking · tools: 1 (last: skill) · skills: oc-hooks.",
+          status: "[OC-Studio] copywriter still running · phase: thinking (last: skill) · skills: oc-hooks.",
         }],
       },
     }]);
+    // Unchanged text is not rewritten, so the root prompt cache is left alone.
     for (let index = 0; index < 3; index += 1) await h.check(180_000);
-    expect(h.puts).toHaveLength(4);
+    expect(h.puts).toHaveLength(1);
+    await h.emit("session.tool.called", { id: "c2", tool: "read", input: {} });
+    await h.check(180_000);
+    expect(h.puts).toHaveLength(2);
     expect(h.entries.size).toBe(1);
-    expect(h.statuses()).toEqual([expect.stringContaining("(12 min)")]);
+    expect(h.statuses()).toEqual([expect.stringContaining("(last: read)")]);
     expect([h.prompts, h.interrupts, h.synthetics]).toEqual([[], [], []]);
   });
 
@@ -250,7 +254,7 @@ describe("director progress reports", () => {
     await h.check(180_000);
     const [status] = h.statuses();
     expect(status).not.toMatch(/[\p{Cc}\p{Cf}]/u);
-    expect(status).toContain(`[OC-Studio] copy writer${"x".repeat(69)} still running`);
+    expect(status).toContain(`[OC-Studio] copy writer${"x".repeat(69)} still running ·`);
     expect(status).toContain(`(last: bad tool${"y".repeat(72)})`);
   });
 

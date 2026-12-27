@@ -9,6 +9,7 @@ import {
   queuePendingLookupEvent,
   rememberMeta,
   resolveRootChainSync,
+  retryRootResolution,
   scheduleMissingLookup,
 } from "./sessions.js";
 import { toolCallIdOf } from "./payload.js";
@@ -165,7 +166,13 @@ export function ingestEvent(rt: WatchdogRuntime, event: unknown): void {
 
   let state = rt.workers.get(sessionID);
   if (!state) {
-    const meta = rt.sessionMeta.get(sessionID);
+    let meta = rt.sessionMeta.get(sessionID);
+    // Only our own re-adoption after a reload names the parent here; it counts as a resume.
+    const adopter = type === "session.execution.started" ? nonEmpty(data.parentID) : undefined;
+    if (!meta && adopter) {
+      meta = { child: true, parentID: adopter, agent: nonEmpty(data.agent), ended: true };
+      rememberMeta(rt, sessionID, meta);
+    }
     if (meta && !meta.child) return;
     if (meta?.child && meta.ended && type !== "session.execution.started") {
       // A resumed child can be handed a skill before its next turn starts.
@@ -187,6 +194,8 @@ export function ingestEvent(rt: WatchdogRuntime, event: unknown): void {
     if (!meta.ended) rt.recovery.supersede(state.rootSessionID, recoveryKey(state));
     if (chain.unresolved) kickRootResolution(rt, sessionID, chain.unresolved);
   }
+
+  retryRootResolution(rt, state, now);
 
   if (type === "session.execution.started") {
     const eventAgent = nonEmpty(data.agent) ?? nonEmpty(data.agentID);

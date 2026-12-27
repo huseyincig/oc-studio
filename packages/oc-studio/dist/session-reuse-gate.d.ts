@@ -26,6 +26,8 @@ export interface PendingSteer {
     checkActive?: () => ChildReuseState | undefined;
     /** The supervisor reported the child running when the steer was accepted. */
     supervised?: boolean;
+    /** Set on registration. */
+    queuedAt?: number;
 }
 /** The part of the host or tool-call context that steering reads. */
 export interface SteerContext {
@@ -90,5 +92,7 @@ export declare function consumeSteeredAfterCall(effortState: object, event: {
  * tick as `trackDelegatedWorker` so parallel calls cannot both claim one child.
  */
 export declare function prepareReuseGate(input: ReuseGateInput): Promise<() => ReuseDecision>;
+/** The agent the host records for a session, or "" when it cannot say. */
+export declare function sessionAgentOf(ctx: ReuseGateInput["ctx"], sessionID: string): Promise<string>;
 export {};
 //# sourceMappingURL=session-reuse-gate.d.ts.map

@@ -9,6 +9,11 @@ import { hashFile } from "../src/qa/qa-hash.js";
 import { imageDecodeArgs } from "../src/qa/qa-media.js";
 import { runQaCheck } from "../src/qa/qa-runner.js";
 
+vi.mock("../src/qa/qa-hash.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/qa/qa-hash.js")>();
+  return { ...actual, hashFile: vi.fn(actual.hashFile) };
+});
+
 let root: string;
 let outside: string;
 beforeEach(() => {
@@ -352,6 +357,75 @@ describe("total time budget", () => {
     expect(base.calls).toHaveLength(1);
     expect(result.files[0]!.status).toBe("incomplete");
     expect(result.findings.map((f) => f.code)).toEqual(["time-budget"]);
+  });
+});
+
+describe("fair budgets and no redundant work", () => {
+  it("gives each file a share of the remaining budget", async () => {
+    const limits: number[] = [];
+    const base = fake();
+    const exec = async (file: string, args: string[], opts: { timeoutMs: number }) => {
+      if (file.endsWith("ffmpeg")) limits.push(opts.timeoutMs);
+      return base.exec(file, args);
+    };
+    await runQaCheck(
+      { files: [put("a.mp4"), put("b.mp4"), put("c.mp4")] },
+      { workspaceRoot: root, exec, find: base.find, totalTimeoutMs: 60_000 },
+    );
+    expect(limits[0]).toBeLessThanOrEqual(20_000);
+    expect(limits[1]).toBeGreaterThan(20_000);
+    expect(limits[1]).toBeLessThanOrEqual(30_000);
+    expect(limits[2]).toBeGreaterThan(30_000);
+  });
+
+  /** A decode of a `slow*` file needs `needMs`; a shorter limit times it out. */
+  const slowExec = (needMs: number) => {
+    const base = fake();
+    let clock = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => clock);
+    const exec = async (file: string, args: string[], opts: { timeoutMs: number }) => {
+      const slow = file.endsWith("ffmpeg") && args.some((arg) => arg.includes("slow"));
+      if (!slow) return base.exec(file, args);
+      clock += Math.min(needMs, opts.timeoutMs);
+      return opts.timeoutMs < needMs ? { ...(await base.exec(file, args)), ok: false, timedOut: true } : base.exec(file, args);
+    };
+    return { exec, find: base.find, workspaceRoot: root, totalTimeoutMs: 60_000 };
+  };
+
+  it("lets a slow video listed first use what the stills leave, in input order", async () => {
+    const deps = slowExec(50_000);
+    const result = await runQaCheck({ files: [put("slow.mp4"), put("a.png"), put("b.png")] }, deps);
+    vi.restoreAllMocks();
+    expect(result.files.map((file) => file.path)).toEqual(["slow.mp4", "a.png", "b.png"]);
+    expect(result.findings.filter((entry) => entry.code === "time-budget")).toEqual([]);
+  });
+
+  it("retries a video that outlasted its share, and says why one could not be retried", async () => {
+    const retried = await runQaCheck({ files: [put("slow.mp4"), put("q1.mp4"), put("q2.mp4")] }, slowExec(35_000));
+    expect(retried.findings.filter((entry) => entry.code === "time-budget")).toEqual([]);
+    const starved = await runQaCheck({ files: [put("slow1.mp4"), put("slow2.mp4")] }, slowExec(90_000));
+    vi.restoreAllMocks();
+    expect(starved.files.map((file) => file.path)).toEqual(["slow1.mp4", "slow2.mp4"]);
+    const messages = starved.findings.filter((entry) => entry.code === "time-budget").map((entry) => entry.message);
+    expect(messages).toEqual([expect.stringContaining("total time budget ran out"), expect.stringContaining("total time")]);
+  });
+
+  it("resolves each tool once per run", async () => {
+    const find = vi.fn(async (name: string) => `/bin/${name}`);
+    await runQaCheck({ files: [put("a.mp4"), put("b.mp4")] }, { workspaceRoot: root, exec: fake().exec, find });
+    expect(find.mock.calls.map((call) => call[0]).sort()).toEqual(["ffmpeg", "ffprobe"]);
+  });
+
+  it("hashes once when nothing is analyzed and twice around a decode", async () => {
+    vi.mocked(hashFile).mockClear();
+    const onProof = vi.fn();
+    const deps = { workspaceRoot: root, onProof, ...fake() };
+    await runQaCheck({ files: [put("a.svg"), put("b.mp4", ""), put("c.m3u8")] }, deps);
+    expect(hashFile).toHaveBeenCalledTimes(3);
+    expect(onProof).toHaveBeenCalledTimes(3);
+    vi.mocked(hashFile).mockClear();
+    await runQaCheck({ files: [put("d.mp4")] }, deps);
+    expect(hashFile).toHaveBeenCalledTimes(2);
   });
 });
 

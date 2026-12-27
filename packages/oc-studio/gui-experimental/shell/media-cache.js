@@ -7,6 +7,7 @@
 // by another cached entry.
 
 var helpers = require("./rpc-helpers.js");
+var tasks = require("./studio-task.js");
 
 /** @type {Record<string, { maxSize: number, cap: number }>} */
 var TIERS = {
@@ -19,6 +20,16 @@ var caches = {
   thumb: new Map(),
   full: new Map()
 };
+
+/** @type {Set<string>} */
+var pending = new Set();
+/** @type {Set<string>} */
+var failed = new Set();
+// Bumped on release so a load queued before it can never re-allocate a handle.
+var epoch = 0;
+var FAILED_LIMIT = 256;
+/** Handles owned by host loaders that never entered the tier caches. @type {Map<string, any>} */
+var hosted = new Map();
 
 /** @param {any} tier @returns {string} */
 function normalizeTier(tier) {
@@ -178,6 +189,104 @@ function progressiveImage(svc, path, scope) {
   return full;
 }
 
+/** Cache-only lookup that refreshes LRU order; never allocates. @param {string} tier @param {string} key @returns {any} */
+function peek(tier, key) {
+  var map = caches[tier];
+  var handle = map.get(key);
+  if (handle === null || handle === undefined) return null;
+  map.delete(key);
+  map.set(key, handle);
+  return handle;
+}
+
+/** @param {any} host @returns {boolean} */
+function loadsWorkspace(host) {
+  var images = imagesService(host.svc);
+  return Boolean(images && typeof images.LoadWorkspace === "function");
+}
+
+/** @param {any} host @param {string} path @param {string} mode @param {string} key @returns {any} */
+function hostImage(host, path, mode, key) {
+  var loaders = mode === "thumb" ? ["thumbFor", "progressiveImage", "imageFor"] : ["progressiveImage", "imageFor", "thumbFor"];
+  for (var i = 0; i < loaders.length; i += 1) {
+    try {
+      var own = typeof host[loaders[i]] === "function" ? host[loaders[i]](path) : null;
+      if (own === null || own === undefined) continue;
+      if (caches.thumb.get(key) !== own && caches.full.get(key) !== own) {
+        if (hosted.size >= TIERS.full.cap + TIERS.thumb.cap) hosted.clear();
+        hosted.set(mode + "|" + key, own);
+      }
+      return own;
+    } catch (ignored) { /* unavailable image */ }
+  }
+  return null;
+}
+
+/**
+ * Load after the current render and redraw once the outcome changes. A repeated
+ * failure stays silent, so a missing file cannot cause a redraw loop.
+ * @param {any} host @param {string} path @param {string} mode @param {string} key
+ */
+function deferLoad(host, path, mode, key) {
+  var ticket = mode + "|" + key;
+  if (pending.has(ticket)) return;
+  pending.add(ticket);
+  var queuedEpoch = epoch;
+  var state = host.state || {};
+  var session = String(state.sessionId || "");
+  var scope = helpers.workspaceScopeKey(state);
+  tasks.defer(function () {
+    if (queuedEpoch !== epoch) return;
+    pending.delete(ticket);
+    var fresh = host.state || {};
+    if (String(fresh.sessionId || "") !== session || helpers.workspaceScopeKey(fresh) !== scope) return;
+    var handle = !loadsWorkspace(host) ? hostImage(host, path, mode, key)
+      : mode === "progressive" ? progressiveImage(host.svc, path, scope) : imageFor(host.svc, path, mode === "thumb" ? "thumb" : "full", scope);
+    if (handle === null || handle === undefined) {
+      if (failed.has(ticket)) return;
+      if (failed.size >= FAILED_LIMIT) failed.clear();
+      failed.add(ticket);
+    } else {
+      failed.delete(ticket);
+    }
+    try { if (typeof host.fire === "function") host.fire(); } catch (ignored) { /* disposed */ }
+  });
+}
+
+/**
+ * Render-safe image access: returns a cached handle and queues any missing load.
+ * A host that cannot load workspace images stays the only source through its own loaders.
+ * @param {any} host
+ * @param {string} path
+ * @param {"thumb" | "full" | "progressive"} mode
+ * @returns {{ handle: any, loading: boolean }}
+ */
+function viewImage(host, path, mode) {
+  var src = String(path || "");
+  if (!host || !src) return { handle: null, loading: false };
+  var key = cacheKey(helpers.workspaceScopeKey(host.state), src);
+  if (!loadsWorkspace(host)) {
+    var cached = peek(mode === "thumb" ? "thumb" : "full", key);
+    if (cached === null && mode === "thumb") cached = peek("full", key);
+    if (cached === null && hosted.has(mode + "|" + key)) cached = hosted.get(mode + "|" + key);
+    if (cached !== null) return { handle: cached, loading: false };
+    deferLoad(host, src, mode, key);
+    return { handle: null, loading: !failed.has(mode + "|" + key) };
+  }
+  var handle = peek(mode === "thumb" ? "thumb" : "full", key);
+  if (handle !== null) {
+    if (mode !== "progressive") return { handle: handle, loading: false };
+    var status = peekState(host.svc, handle);
+    if (!status || status.status !== "loading") return { handle: handle, loading: false };
+    var small = peek("thumb", key);
+    if (small === null && !failed.has("thumb|" + key)) deferLoad(host, src, "thumb", key);
+    return { handle: small === null ? handle : small, loading: false };
+  }
+  deferLoad(host, src, mode, key);
+  var standIn = mode === "progressive" ? peek("thumb", key) : null;
+  return { handle: standIn, loading: standIn === null && !failed.has(mode + "|" + key) };
+}
+
 /**
  * Release memoized handles for one tier (or every tier when omitted) and clear
  * those cache entries. Handles still referenced by another tier stay alive.
@@ -188,6 +297,10 @@ function release(svc, tier) {
   var names = tier === "thumb" || tier === "full" ? [tier] : ["full", "thumb"];
   /** @type {any[]} */
   var removed = [];
+  epoch += 1;
+  pending.clear();
+  failed.clear();
+  hosted.clear();
   names.forEach(function (name) {
     var map = caches[name];
     map.forEach(function (/** @type {any} */ handle) {
@@ -222,6 +335,7 @@ module.exports = {
   thumbFor: thumbFor,
   progressiveImage: progressiveImage,
   peekState: peekState,
+  viewImage: viewImage,
   release: release,
   releaseAll: releaseAll
 };

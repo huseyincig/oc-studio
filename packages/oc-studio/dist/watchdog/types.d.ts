@@ -195,6 +195,10 @@ export interface PendingTool {
     distinctFromPrevious: boolean;
     /** Skill this call asked for; counted as loaded only once it succeeds. */
     skill?: string;
+    /** Assistant message of the step that made the call. */
+    step?: string;
+    /** Digest of the latest progress metadata; a repeat of it is not progress. */
+    progressHash?: string;
     /** Set by `tool.called`; an early `tool.progress` only leaves a placeholder. */
     called?: boolean;
     /** Output paths named by the call input; counted only if the call succeeds. */
@@ -204,6 +208,18 @@ export interface WatchdogState {
     childID: string;
     parentID: string;
     rootSessionID: string;
+    /** Active work from before a reconnect that no event has vouched for yet. */
+    unconfirmed?: {
+        since: number;
+        tools: Set<string>;
+        shells: Set<string>;
+        compacting: boolean;
+    };
+    /** Set while a failed lookup left the root provisional. */
+    rootRetry?: {
+        ancestor: string;
+        failedAt: number;
+    };
     agent: string;
     /** Bare `provider/model` from `session.created`; tells parallel council seats apart. */
     model?: string;

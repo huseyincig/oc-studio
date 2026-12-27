@@ -4,7 +4,7 @@ import { classifyFailure } from "../failure-classifier.js";
 import { appendSkillName } from "../skill-names.js";
 import { dispatchChildEvent } from "./dispatch.js";
 import { recoveryKey } from "./recovery.js";
-import { kickRootResolution, queuePendingLookupEvent, rememberMeta, resolveRootChainSync, scheduleMissingLookup, } from "./sessions.js";
+import { kickRootResolution, queuePendingLookupEvent, rememberMeta, resolveRootChainSync, retryRootResolution, scheduleMissingLookup, } from "./sessions.js";
 import { toolCallIdOf } from "./payload.js";
 import { bindChildByCall, maybePublishDetail, retireFallbackDetail } from "./telemetry.js";
 import { createState, finishWorker, resetTurn } from "./turns.js";
@@ -150,7 +150,13 @@ export function ingestEvent(rt, event) {
     }
     let state = rt.workers.get(sessionID);
     if (!state) {
-        const meta = rt.sessionMeta.get(sessionID);
+        let meta = rt.sessionMeta.get(sessionID);
+        // Only our own re-adoption after a reload names the parent here; it counts as a resume.
+        const adopter = type === "session.execution.started" ? nonEmpty(data.parentID) : undefined;
+        if (!meta && adopter) {
+            meta = { child: true, parentID: adopter, agent: nonEmpty(data.agent), ended: true };
+            rememberMeta(rt, sessionID, meta);
+        }
         if (meta && !meta.child)
             return;
         if (meta?.child && meta.ended && type !== "session.execution.started") {
@@ -177,6 +183,7 @@ export function ingestEvent(rt, event) {
         if (chain.unresolved)
             kickRootResolution(rt, sessionID, chain.unresolved);
     }
+    retryRootResolution(rt, state, now);
     if (type === "session.execution.started") {
         const eventAgent = nonEmpty(data.agent) ?? nonEmpty(data.agentID);
         const midTurnActivity = state.nudgeSentAt !== undefined ||

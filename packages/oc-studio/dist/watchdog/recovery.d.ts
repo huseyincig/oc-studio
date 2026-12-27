@@ -38,6 +38,8 @@ export declare class RecoveryLedger {
     snapshotStamps(): RecoveryStamps;
     /** Merges a persisted snapshot; malformed parts are skipped. */
     hydrateStamps(stamps: unknown): void;
+    /** Writes notes the host has not accepted yet; called on each tick. */
+    retry(): void;
     /** `preserveEntries` leaves notes in the host, for a reload that follows. */
     dispose(options?: {
         preserveEntries?: boolean;

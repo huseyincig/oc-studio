@@ -120,13 +120,13 @@ describe("Architect review fixes — asset total scope", () => {
 });
 
 describe("Architect review fixes — compare-curtain safe zones", () => {
-  it("uses canonical 9:16 brand-kit ratios for top, static bottom, caption band and right rail", () => {
+  it("uses canonical 9:16 brand-kit ratios for top, static bottom and right rail", () => {
     const ui = makeUi();
     const curtain = loadGui("modules/compare-curtain.js", { "@opencode/ui": ui });
     const svg = curtain.buildSafeZoneSvg("9:16", 1080, 1920);
     expect(attrsOf(svg, "rect", "top-13")).toMatchObject({ y: 0, height: 250 });
     expect(attrsOf(svg, "rect", "static-bottom-20")).toMatchObject({ y: 1540, height: 380 });
-    expect(attrsOf(svg, "rect", "caption-27")).toMatchObject({ y: 1400, height: 520 });
+    expect(svg).not.toContain("caption");
     expect(attrsOf(svg, "rect", "rail-13")).toMatchObject({ x: 940, width: 140 });
     expect(attrsOf(svg, "line", "static-bottom-20-line")).toMatchObject({ y1: 1540, y2: 1540 });
   });

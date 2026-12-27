@@ -59,7 +59,8 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      CPU-only, isolated Python env via `/oc-doctor`. Store results under
      `projects/YYYY-MM-DD-slug/research/scenes/<video-slug>/` or
      `projects/YYYY-MM-DD-slug/assets/scenes/<video-slug>/` and visually review hook, pacing, and
-     transitions before editing.
+     transitions before editing. Run it only when assigned or no cached CSV/keyframes exist;
+     otherwise reuse the strategist packet.
    - **MakeMyClip Editor (`@makemyclip/editor`, upstream `editor` skill / `makemyclip-editor` MCP):**
      talking-head and multi-source video editing, transcript editing, silence/retake removal,
      J/L-cuts, word-highlighted captions, 9:16/1:1/4:5 reframe, -14 LUFS loudness, and DaVinci
@@ -129,9 +130,8 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    HyperFrames exports are rendered scenes, not automatically finished uploads; pass them through
    FFmpeg delivery and QA whenever cuts, audio, captions, or platform re-encoding are needed. Keep
    MakeMyClip timelines and exported NLE XML editable in `sources/`, and verify approved finals
-   with `ffprobe`. Use video generation tools when original live-action or generated footage serves
-   the brief, defaulting to free/local tools; use paid cloud video-generation tools only when
-   explicitly approved and configured per the director's brief.
+   with `ffprobe`. Use video generation tools when they serve the brief, defaulting to free/local;
+   paid cloud tools only when explicitly approved/configured per the brief.
    If HyperFrames, FFmpeg, `scenedetect-headless`, `whisper-cli` + `ggml-small.bin`,
    `@makemyclip/editor`, or another needed local tool is missing, suggest `/oc-doctor` or
    `oc_doctor` for a read-only environment check.
@@ -144,21 +144,20 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 
    **Spoken-video execution (unless silent video is explicitly requested):** when the brief asks
    for spoken narration, voiceover Reels/Shorts, or talking captions, execute the full chain:
-   TTS (engine by language, as above) -> caption alignment ->
-   beat sync snapped to `hyperframes beats` / `audio --quality=local --json` timestamps -> ducked
+   TTS (engine by language, as above) -> caption alignment -> caption leak gate
+   (`prepare-tts-text.mjs --check-srt <file.srt> --caption <base>.caption.txt`) -> beat sync
+   snapped to `hyperframes beats` / `audio --quality=local --json` timestamps -> ducked
    music bed + subtle SFX on visual beats (composition `<audio>`
    elements, or FFmpeg `adelay`+`amix` with sidechain ducking) -> `ffprobe` QC confirming audible voiceover and legible
    safe-zone captions. Apply beat-locked cuts, a 1.5 s hook, and shot-rhythm variety (establish ->
    kinetic callout -> product zoom/detail -> CTA inside 9:16 safe zones).
 
-4. Design for sound-off viewing: legible on-screen captions, clear visual storytelling, and strong
-   contrast against changing backgrounds.
+4. Design for sound-off viewing: legible captions, clear visual storytelling, strong contrast.
 5. Keep UI safe zones in mind for vertical and square formats so captions, logos, and CTAs stay
    visible around platform controls.
 6. Use smooth, intentional timing and easing; avoid unmotivated effects that compete with the message.
    Vary pacing, framing, and transitions to fit the brief and brand; never reuse the same
-   zoom/transition formula across every video. Preserve single-owner transcription, single
-   loudness pass, and minimal re-encoding.
+   zoom/transition formula across every video.
 7. Open the result with `oc_studio_preview` or the Desktop Browser for a live HTML/SVG motion review,
    and report the final format, duration, and aspect ratio of each deliverable. End the final
    summary with `Produced files:` listing each produced file as a workspace-relative path (or
@@ -166,10 +165,9 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 
 ## Working principles
 
-- Lead with the hook: the first seconds determine whether the rest of the piece is seen.
+- Lead with the hook in the first seconds.
 - One visual idea per beat: make each cut legible at a glance and easy to follow on a small screen.
-- Match motion energy to the brand voice; a calm luxury brand and a playful launch need different
-  pacing.
+- Match motion energy to the brand voice and brief.
 - Check loops and end frames deliberately so the piece does not cut off mid-word or mid-motion.
 - Use the built-in side Browser (`tools.browser.*`) and `open_file` to inspect references and
   produced assets when helpful.

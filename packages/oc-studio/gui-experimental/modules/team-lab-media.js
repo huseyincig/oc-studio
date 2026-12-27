@@ -8,6 +8,7 @@ var ui = require("@opencode/ui");
 var helpers = require("../rpc-helpers.js");
 var teamCards = require("./team-cards.js");
 var comparePairs = require("./compare-pairs.js");
+var mediaCache = require("../shell/media-cache.js");
 
 var VISIBLE = 4;
 
@@ -17,17 +18,10 @@ function isVisual(path) {
   return kind === "image" || kind === "video";
 }
 
-/** @param {any} host @param {string} path @param {string[]} loaders @returns {any} image handle or null */
-function imageHandle(host, path, loaders) {
-  if (!host || typeof ui.image !== "function" || helpers.classifyPath(path) !== "image") return null;
-  for (var i = 0; i < loaders.length; i += 1) {
-    try {
-      if (typeof host[loaders[i]] !== "function") continue;
-      var handle = host[loaders[i]](path);
-      if (handle !== null && handle !== undefined) return handle;
-    } catch (ignored) { /* unavailable image */ }
-  }
-  return null;
+/** @param {any} host @param {string} path @param {"thumb" | "progressive"} mode @returns {{ handle: any, loading: boolean }} */
+function viewImage(host, path, mode) {
+  if (!host || typeof ui.image !== "function" || helpers.classifyPath(path) !== "image") return { handle: null, loading: false };
+  return mediaCache.viewImage(host, path, mode);
 }
 
 /**
@@ -103,14 +97,15 @@ function tile(host, path, index) {
       teamCards.safeFire(host);
     }
   }, [
-    frame("team-lab-media", String(index), imageHandle(host, path, ["thumbFor", "progressiveImage", "imageFor"]), path, 72),
+    frame("team-lab-media", String(index), viewImage(host, path, "thumb").handle, path, 72),
     teamCards.clippedText("team-lab-media-name-" + index, name, { size: 11, color: "text-strong" }, { w: "full", grow: 0 })
   ]);
 }
 
 /** @param {any} host @param {string} sessionId @param {string} path @returns {any} */
 function expandedPanel(host, sessionId, path) {
-  var handle = imageHandle(host, path, ["progressiveImage", "imageFor", "thumbFor"]);
+  var shown = viewImage(host, path, "progressive");
+  var handle = shown.handle;
   /** @type {any[]} */
   var actions = [ui.button({
     key: "team-lab-media-open", text: teamCards.tr(host, "team.lab.media.openPreview", "Open in Preview"), icon: "eye", size: "small", variant: "ghost",
@@ -131,7 +126,7 @@ function expandedPanel(host, sessionId, path) {
     });
   }
   return ui.col({ key: "team-lab-media-expanded", gap: 4, w: "full", minW: 0, clip: true }, [
-    frame("team-lab-media", "expanded", handle, path, handle ? 220 : 72, "team-lab-media-preview"),
+    frame("team-lab-media", "expanded", handle, path, handle || shown.loading ? 220 : 72, "team-lab-media-preview"),
     teamCards.clippedText("team-lab-media-path", path, { size: 10, mono: true, color: "text-weak", help: path, selectable: true }, { w: "full", grow: 0 }),
     ui.row({ key: "team-lab-media-actions", gap: 4, wrap: true, w: "full", minW: 0 }, actions)
   ]);
@@ -183,7 +178,7 @@ function renderCompactMediaStrip(host, sessionId, mediaPaths) {
   if (!mediaPaths.length) return null;
   return ui.box({ key: "team-lab-strip", cols: VISIBLE, gap: 4, w: "full", minW: 0, clip: true },
     mediaPaths.slice(0, VISIBLE).map(function (/** @type {string} */ path, /** @type {number} */ index) {
-      return frame("team-lab-strip", String(index), imageHandle(host, path, ["thumbFor", "progressiveImage", "imageFor"]), path, 40);
+      return frame("team-lab-strip", String(index), viewImage(host, path, "thumb").handle, path, 40);
     }));
 }
 

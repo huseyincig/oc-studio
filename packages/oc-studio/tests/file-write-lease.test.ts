@@ -75,7 +75,7 @@ describe("write target detection", () => {
 
   it.each([
     ["read", { path: "a" }],
-    ["shell", { command: "cp a b" }],
+    ["shell", { command: "ls a b" }],
     ["oc-gimp_doc_open", { path: "a.png" }],
     ["oc-inkscape_doc_open_in_inkscape", { path: "a.svg" }],
     ["oc-gimp_doc_save", { docId: "1" }],

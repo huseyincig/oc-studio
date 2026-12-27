@@ -44,7 +44,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    discovery matrix (public channel metadata, outlier multiples, no-download auto-captions; write
    `yt-dlp` `channel_meta.json` strictly into `projects/YYYY-MM-DD-slug/research/channel_meta.json`)
    and
-   central `whisper.cpp` (`whisper-cli` + `ggml-small.bin` via `MAKEMYCLIP_WHISPER_MODEL`) for
+   central `whisper.cpp` (`whisper-cli` + `ggml-small.bin` at the literal `whisper-model` path reported by `oc_doctor`) for
    authorized TR/DE/EN transcription. For visual shot breakdown of reference or client videos,
    run `oc-scene-analysis` (`scenedetect-headless`, CPU-only isolated Python env via `/oc-doctor`)
    only when the director assigns scene detection to you for that video, so `motion-designer`

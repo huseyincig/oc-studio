@@ -52,6 +52,7 @@ export function isUsageEvent(type: string): boolean {
     type === "session.step.first-token" ||
     type === "session.step.streamed" ||
     type === "session.step.ended" ||
+    type === "session.step.failed" ||
     type === "session.usage.updated"
   );
 }
@@ -103,6 +104,8 @@ export class UsageTelemetry {
 
   ingest(type: string, sessionID: string, data: Record<string, unknown>, at: number): void {
     if (!isUsageEvent(type)) return;
+    // A failed step counts only when the host billed it.
+    if (type === "session.step.failed" && !isRecord(data.tokens) && !amount(data.cost)) return;
     const entry = this.sessions.get(sessionID) ?? newEntry();
     this.sessions.delete(sessionID);
     this.sessions.set(sessionID, entry);

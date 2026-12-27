@@ -209,7 +209,9 @@ describe("OC-Studio modular Assets, Previewers, Compare and Team", () => {
     Object.assign(host.state, { sessionId: "s1", workspaceRoot: "/ws", assetView: "list",
       brandSummary: { brandName: "Acme", colors: ["#fff", "#000"], hasKit: true, hasVoice: true, kitPath: "brand/brand-kit.json", voicePath: "brand/brand-voice.md" },
       assets: [{ path: "designs/hero.xcf", kind: "master", assetRole: "master", companionPreview: "exports/hero.png", label: "Hero" }, { path: "assets/photo.png", kind: "image", label: "Photo" }] });
-    const tree = env.load("modules/assets-module.js").renderAssets({}, host, "s1", { width: 960, height: 500, isWide: true });
+    const renderList = () => env.load("modules/assets-module.js").renderAssets({}, host, "s1", { width: 960, height: 500, isWide: true });
+    renderList(); expect(loads).toEqual([]); await new Promise((done) => setTimeout(done, 0));
+    const tree = renderList();
     const rows = findAll(tree, (node: any) => node.kind === "frame" && node.props.onContextMenu);
     expect(rows).toHaveLength(2);
     expect(findNode(tree, (node: any) => node.kind === "virtualList")).toBeUndefined();
@@ -240,10 +242,12 @@ describe("OC-Studio modular Assets, Previewers, Compare and Team", () => {
       Menu: { OpenAsync: async (spec: any) => { menuSpec = spec; return "2"; } },
     });
     const { host } = env;
-    host.progressiveImage = (path: string) => { prog.push(path); return { id: "img", path }; }; host.imageFor = () => { throw new Error("fallback not expected"); };
+    env.services.Images.LoadWorkspace = (path: string) => { prog.push(path); return { id: "img", path }; };
     host.requestOpen = async (request: any) => { opens.push(request); return { ok: true, normalizedPath: request.path }; };
     Object.assign(host.state, { sessionId: "s1", videoId: "vid-1", videoSrc: "clips/demo.mp4" });
-    const media = env.load("modules/previewers-media.js"), imageTree = media.renderImagePreview({ path: "out/hero.png", kind: "image" }, host, {}, "s1");
+    const media = env.load("modules/previewers-media.js"), renderHero = () => media.renderImagePreview({ path: "out/hero.png", kind: "image" }, host, {}, "s1");
+    renderHero(); expect(prog).toEqual([]); await new Promise((done) => setTimeout(done, 0));
+    const imageTree = renderHero();
     expect(prog).toEqual(["out/hero.png"]); expect(findNode(imageTree, (node: any) => node.kind === "image").props.image).toMatchObject({ path: "out/hero.png" });
     const rejected = media.renderImagePreview({ path: "designs/hero.xcf", kind: "master" }, host, {}, "s1");
     expect(prog).toEqual(["out/hero.png"]); expect(findNode(rejected, (node: any) => node.props.key === "preview-image-missing")).toBeTruthy();

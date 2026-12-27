@@ -67,6 +67,8 @@ describe("GUI audit fixes — throttling, bounded previews, totals, and team vie
     const curtain = load("modules/compare-curtain.js");
     const curtainTree = curtain.renderCurtainCompare({}, curtainHost, "s1", { width: 500, height: 500 });
     const slider = findKey(curtainTree, "compare-curtain-slider");
+    await wait(0);
+    curtainFires = 0; // count slider redraws only, not the deferred image loads
     for (let i = 1; i <= 8; i += 1) slider.props.onChange({ numberValue: 10 * i });
     expect(curtainState.compareCurtainRatio).toBeCloseTo(0.8, 5);
     expect(curtainFires).toBe(1);

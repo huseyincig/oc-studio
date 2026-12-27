@@ -1,10 +1,12 @@
 /**
- * Admission control for heavy shell jobs and the single Krita bridge. Heavy
- * work is only ever delayed; a Krita call is refused, retryably, rather than
- * run on top of another one.
+ * Admission control for heavy shell jobs, static art jobs and the single Krita
+ * bridge. Heavy and static work is only ever delayed; a Krita call is refused,
+ * retryably, rather than run on top of another one.
  */
 import { isAutomationSessionID } from "./automation-session.js";
-import { classifyToolCall, shellCommandOf } from "./resource-gate-classify.js";
+import { forgetSeatSession } from "./creative-lab-seat.js";
+import { rollbackTrackedCall } from "./delegation-workers.js";
+import { classifyToolCall, runningChild, runningShell, shellCommandOf } from "./resource-gate-classify.js";
 import { createResourceSlots } from "./resource-gate-slots.js";
 export { MAX_QUEUED_JOBS } from "./resource-gate-slots.js";
 const MAX_ENDED_SHELLS = 256;
@@ -13,30 +15,26 @@ function isRecord(value) {
 }
 const text = (value) => (typeof value === "string" ? value : "");
 const callIDOf = (event) => text(event.id ?? event.callID);
-/** Present when a shell call returned while its process keeps running. */
-function runningShell(result) {
-    if (!isRecord(result))
-        return undefined;
-    const found = [result, result.output, result.metadata].filter(isRecord);
-    if (!found.some((part) => part.status === "running"))
-        return undefined;
-    const shellID = found.map((part) => text(part.shellID ?? part.shellId)).find(Boolean);
-    return shellID ? { shellID } : {};
+/** What tells parallel calls of one pool apart when they share a call ID. */
+function workOf(input) {
+    return shellCommandOf(input) ?? (isRecord(input) ? text(input.prompt) || undefined : undefined);
 }
 export function createResourceGate(options) {
     const slots = createResourceSlots(options);
-    const { active, evict, release, releaseWhere } = slots;
-    /** Recently ended shells; the value records whether a lease was released for it. */
+    const { active, evict, release, releaseWhere, renew } = slots;
+    /** Recently ended shells and child sessions; the value records whether a shell's lease was released. */
     const ended = new Map();
     let disposed = false;
+    const rememberEnded = (id, released) => {
+        ended.delete(id);
+        ended.set(id, released);
+        if (ended.size > MAX_ENDED_SHELLS)
+            ended.delete(ended.keys().next().value);
+    };
     const shellEnded = (shellID) => {
         if (!shellID)
             return;
-        const released = ended.get(shellID) === true || [...active].some((lease) => lease.shellID === shellID);
-        ended.delete(shellID);
-        ended.set(shellID, released);
-        if (ended.size > MAX_ENDED_SHELLS)
-            ended.delete(ended.keys().next().value);
+        rememberEnded(shellID, ended.get(shellID) === true || [...active].some((lease) => lease.shellID === shellID));
         releaseWhere((lease) => lease.shellID === shellID);
     };
     const handleJob = (info) => {
@@ -47,17 +45,26 @@ export function createResourceGate(options) {
         const unbound = [...active].find((lease) => lease.pool === "heavy" && !lease.shellID && lease.sessionID === sessionID && lease.command === info.command);
         const bound = [...active].some((lease) => lease.shellID === shellID);
         if (info.status === "running") {
-            if (!shellID || bound || !unbound)
+            if (!shellID)
                 return;
-            unbound.shellID = shellID;
-            if (ended.has(shellID))
-                release(unbound);
+            if (!bound && unbound) {
+                unbound.shellID = shellID;
+                if (ended.has(shellID))
+                    release(unbound);
+            }
+            renew((lease) => lease.shellID === shellID);
         }
         else {
             if (!bound && unbound?.background)
                 release(unbound);
             shellEnded(shellID);
         }
+    };
+    const releaseStaticChild = (childSessionID, before = Number.POSITIVE_INFINITY) => {
+        if (!childSessionID)
+            return;
+        rememberEnded(childSessionID, false);
+        releaseWhere((lease) => lease.childSessionID === childSessionID && lease.requestedAt <= before);
     };
     const handleEvent = (event) => {
         if (disposed || !isRecord(event) || !isRecord(event.data))
@@ -68,7 +75,17 @@ export function createResourceGate(options) {
         const sessionID = text(data.sessionID);
         const at = typeof event.created === "number" ? event.created : Number.POSITIVE_INFINITY;
         const own = (lease) => lease.sessionID === sessionID && lease.requestedAt <= at;
+        const childEnded = () => releaseStaticChild(sessionID, at);
         switch (type) {
+            case "session.tool.progress": {
+                const callID = text(data.id ?? data.callID);
+                if (sessionID)
+                    renew((lease) => (own(lease) && lease.callID === callID) || lease.childSessionID === sessionID);
+                return;
+            }
+            case "session.execution.started":
+                ended.delete(sessionID);
+                return;
             case "session.tool.success":
             case "session.tool.failed": {
                 const callID = text(data.id ?? data.callID);
@@ -82,15 +99,19 @@ export function createResourceGate(options) {
             case "session.execution.succeeded":
                 // Code Mode calls cannot outlive a finished execution either.
                 releaseWhere((lease) => own(lease) && !lease.background);
+                childEnded();
                 return;
             case "session.execution.failed":
             case "session.execution.interrupted":
                 evict(own);
                 releaseWhere((lease) => own(lease) && !lease.background);
+                childEnded();
                 return;
             case "session.deleted":
                 evict((lease) => lease.sessionID === sessionID);
                 releaseWhere((lease) => lease.sessionID === sessionID);
+                childEnded();
+                forgetSeatSession(sessionID);
                 return;
             case "experimental.job.updated":
                 handleJob(data.info);
@@ -102,10 +123,13 @@ export function createResourceGate(options) {
         }
     };
     const completed = (event) => {
-        const pool = classifyToolCall(event);
+        // A host may report either name for a delegation that was rewritten.
+        const pool = event.tool === "subagent" || event.tool === "oc_delegate" ? "static" : classifyToolCall(event);
         if (!pool)
             return;
-        const running = event.status === "error" ? undefined : runningShell(event.result);
+        const failed = event.status === "error";
+        const running = failed || pool === "static" ? undefined : runningShell(event.result);
+        const child = !failed && pool === "static" ? runningChild(event.result) : undefined;
         if (running?.shellID && ended.get(running.shellID))
             return;
         const candidates = [...active].filter((lease) => lease.pool === pool &&
@@ -114,12 +138,19 @@ export function createResourceGate(options) {
             lease.callID === callIDOf(event) &&
             lease.codemode === (event.codemode === true));
         // Parallel Code Mode calls can share a call ID; the command tells them apart.
-        const command = shellCommandOf(event.input);
+        const command = workOf(event.input);
         const lease = candidates.find((item) => running?.shellID && item.shellID === running.shellID) ??
             candidates.find((item) => item.command === command) ??
             candidates[0];
         if (!lease)
             return;
+        if (child) {
+            if (ended.has(child))
+                return release(lease);
+            lease.background = true;
+            lease.childSessionID = child;
+            return;
+        }
         if (!running)
             return release(lease);
         lease.background = true;
@@ -134,7 +165,8 @@ export function createResourceGate(options) {
         const running = new Set(shells.map((job) => job.shellID));
         // A lease that never learned its shell ID may be any of the listed shells.
         const gone = (lease) => (lease.shellID ? !running.has(lease.shellID) : shells.length === 0);
-        const stale = [...active].filter((lease) => lease.background && lease.sessionID === sessionID && gone(lease));
+        // Static leases end with their child session, not with a shell.
+        const stale = [...active].filter((lease) => lease.pool !== "static" && lease.background && lease.sessionID === sessionID && gone(lease));
         stale.forEach(release);
         return stale.length;
     };
@@ -158,14 +190,22 @@ export function createResourceGate(options) {
             const pool = classifyToolCall(event);
             if (!pool)
                 return;
-            const command = shellCommandOf(event.input);
+            const command = workOf(event.input);
+            const childSessionID = pool === "static" && isRecord(event.input) ? text(event.input.sessionID) : "";
+            if (childSessionID)
+                ended.delete(childSessionID);
             await slots.acquire({
                 pool,
                 sessionID: event.sessionID,
                 callID: callIDOf(event),
                 codemode: event.codemode === true,
                 ...(command !== undefined ? { command } : {}),
+                ...(childSessionID ? { childSessionID } : {}),
                 requestedAt: Date.now(),
+            }).catch((error) => {
+                if (pool === "static")
+                    rollbackTrackedCall(event);
+                throw error;
             });
         },
         wrapAfter: (baseHook) => async (event) => {
@@ -176,6 +216,8 @@ export function createResourceGate(options) {
         handleEvent,
         reconcileIdle,
         onReconnect: slots.onReconnect,
+        releaseStaticChild: (childSessionID) => releaseStaticChild(childSessionID),
+        renewStaticChild: (childSessionID) => renew((lease) => lease.childSessionID === childSessionID),
         snapshot: slots.snapshot,
         dispose,
     };

@@ -158,6 +158,16 @@ function moveWorkerRoot(rt, state, rootSessionID) {
     state.lastDetailEmitAt = Number.NEGATIVE_INFINITY;
     maybePublishDetail(rt, state, rt.now(), true);
 }
+/** Re-runs a root walk that stopped on a timeout or a transient lookup error. */
+export function retryRootResolution(rt, state, now) {
+    const retry = state.rootRetry;
+    if (!retry || now - retry.failedAt < WATCHDOG_LOOKUP_RETRY_MS)
+        return;
+    if (rt.rootResolutionInFlight.has(state.childID))
+        return;
+    state.rootRetry = undefined;
+    kickRootResolution(rt, state.childID, retry.ancestor);
+}
 export function kickRootResolution(rt, childSessionID, unresolvedAncestor) {
     if (rt.rootResolutionInFlight.has(childSessionID))
         return;
@@ -167,6 +177,7 @@ export function kickRootResolution(rt, childSessionID, unresolvedAncestor) {
             let current = unresolvedAncestor;
             let root = "";
             const seen = new Set();
+            let unresolved;
             for (let hops = 0; hops < MAX_PARENT_HOPS && current; hops += 1) {
                 if (current.startsWith("ses_aut_") || seen.has(current)) {
                     root = current;
@@ -186,7 +197,8 @@ export function kickRootResolution(rt, childSessionID, unresolvedAncestor) {
                 if (rt.disposed || !rt.config.enabled)
                     return;
                 if (!result.definitive) {
-                    root = current;
+                    // Provisional: the walk resumes from here later.
+                    unresolved = root = current;
                     break;
                 }
                 if (!result.parentID || result.parentID.startsWith("ses_aut_")) {
@@ -205,6 +217,8 @@ export function kickRootResolution(rt, childSessionID, unresolvedAncestor) {
             if (!root)
                 root = current;
             const state = rt.workers.get(childSessionID);
+            if (state && unresolved)
+                state.rootRetry = { ancestor: unresolved, failedAt: rt.now() };
             if (state && state.active && root && root !== state.rootSessionID) {
                 moveWorkerRoot(rt, state, root);
             }

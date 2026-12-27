@@ -53,7 +53,7 @@ export declare function createStudioRuntime(options: StudioRuntimeOptions): {
         };
         getSessionUsage: (sessionID: string) => import("./worker-watchdog.js").SessionUsage | undefined;
         getFallbackStatus: (sessionID: string) => FallbackStatus | undefined;
-        getContinuitySnapshot: (sessionID: string) => Promise<CampaignContinuityStatus | undefined>;
+        getContinuitySnapshot: (sessionID: string, resolvedDir?: string) => Promise<CampaignContinuityStatus | undefined>;
     };
     watchdogOptions: {
         onChildBoundByCall: (parentID: string, callID: string, childID: string) => void;

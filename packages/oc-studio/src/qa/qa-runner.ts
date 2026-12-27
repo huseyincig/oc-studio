@@ -15,6 +15,7 @@ import type { QaCheckInput, QaExpect, QaFileResult, QaFinding, QaResult } from "
 const PROBE_LIMITS = { timeoutMs: 30_000, maxBytes: 1024 * 1024 };
 const DECODE_LIMITS = { timeoutMs: 600_000, maxBytes: 2 * 1024 * 1024 };
 const TOTAL_TIMEOUT_MS = 600_000;
+const MIN_FILE_BUDGET_MS = 5_000;
 const MAX_HASH_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_IMAGE_PIXELS = 64_000_000;
 const UNSUPPORTED_DECODE = /skipping unsupported chunk|not implemented|unknown decoder|decoder .* not found|unsupported/i;
@@ -59,7 +60,7 @@ async function analyze(
   target: Target, file: QaFileResult, expected: QaExpect | undefined, deps: QaRunnerDeps, deadline: number,
 ): Promise<Checked> {
   const exec = deps.exec ?? runBounded;
-  const find = deps.find ?? ((name: string) => findOnPath(name, deps.signal ? { signal: deps.signal } : {}));
+  const find = deps.find!;
   const realPath = realpathSync(target.absPath);
   // image2 expands % anywhere in the path, including directory names.
   if (realPath.includes("%")) throw new Error(`Paths containing % are not accepted: ${target.path}`);
@@ -149,24 +150,32 @@ async function checkFile(
   if (!before) return failed("unreadable", "File could not be read.");
 
   let checked: Checked;
+  let decoded = false;
   if (before.sizeBytes === 0) checked = failed("empty-file", "File is empty.");
   else if (PLAYLIST_PATTERN.test(target.path)) checked = failed("playlist", "Playlist files are not accepted; check the media itself.");
   else if (file.kind === "other") {
     const note = warning(file.path, "hash-only", "Not a media file: only its hash was recorded, no technical analysis ran.");
     checked = { file, findings: [note], incomplete: true };
-  } else checked = await analyze(target, file, expected, deps, deadline);
+  } else {
+    decoded = true;
+    checked = await analyze(target, file, expected, deps, deadline);
+  }
 
-  const settled = statSync(target.absPath, { throwIfNoEntry: false });
-  const after = await hash();
+  // Without analysis there is nothing to bracket: one hash and an unchanged stat suffice.
+  const settled = decoded ? statSync(target.absPath, { throwIfNoEntry: false }) : stat;
+  const after = decoded ? await hash() : before;
   if (after && !(after instanceof QaOversizeError) && after.sha256 === before.sha256 && after.sizeBytes === before.sizeBytes) {
     Object.assign(file, before);
     const current = statSync(target.absPath, { throwIfNoEntry: false });
     if (settled && current && sameStat(settled, current)) deps.onProof?.(target.absPath, current, before.sha256);
-  } else {
+    else if (!decoded) changed();
+  } else changed();
+  return checked;
+
+  function changed(): void {
     checked.findings.push(warning(file.path, "changed-during-check", "File changed during the check; no proof was stored."));
     checked.incomplete = true;
   }
-  return checked;
 }
 
 export async function runQaCheck(input: QaCheckInput, deps: QaRunnerDeps): Promise<QaResult> {
@@ -176,13 +185,39 @@ export async function runQaCheck(input: QaCheckInput, deps: QaRunnerDeps): Promi
     return [target.path, target];
   }));
   const deadline = Date.now() + (deps.totalTimeoutMs ?? TOTAL_TIMEOUT_MS);
-  const checks: Checked[] = [];
-  for (const target of targets.values()) {
+  const find = deps.find ?? ((name: string) => findOnPath(name, deps.signal ? { signal: deps.signal } : {}));
+  const found = new Map<string, Promise<string | undefined>>();
+  const shared: QaRunnerDeps = {
+    ...deps,
+    find: (name) => found.get(name) ?? found.set(name, find(name)).get(name)!,
+  };
+  const slow = (target: Target): number => Number(["video", "audio"].includes(mediaKindOf(target.path)));
+  // Cheap files go first, so what they do not use is left for the decodes.
+  const queue = [...targets.values()].sort((a, b) => slow(a) - slow(b));
+  const results = new Map<Target, Checked>();
+  const capped: Target[] = [];
+  const outOfBudget = (check: Checked) => check.findings.find((entry) => entry.code === "time-budget");
+  for (const [index, target] of queue.entries()) {
     deps.signal?.throwIfAborted();
-    const check = await checkFile(target, input.expect, deps, deadline);
+    // An equal share of what is left, so one slow file cannot starve the rest.
+    const share = Math.max(MIN_FILE_BUDGET_MS, Math.floor((deadline - Date.now()) / (queue.length - index)));
+    const limit = Math.min(deadline, Date.now() + share);
+    const check = await checkFile(target, input.expect, shared, limit);
+    results.set(target, check);
+    if (limit < deadline && outOfBudget(check)) capped.push(target);
+  }
+  for (const target of capped) {
+    deps.signal?.throwIfAborted();
+    if (Date.now() < deadline) results.set(target, await checkFile(target, input.expect, shared, deadline));
+    else {
+      outOfBudget(results.get(target)!)!.message =
+        "This file outlasted its per-file time limit and the total time budget ran out before a retry.";
+    }
+  }
+  const checks = [...targets.values()].map((target) => results.get(target)!);
+  for (const check of checks) {
     check.file.status = check.findings.some((entry) => entry.severity === "blocker") ? "fail"
       : check.incomplete ? "incomplete" : "pass";
-    checks.push(check);
   }
   const files = checks.map((check) => check.file);
   const status = files.some((file) => file.status === "fail") ? "fail"

@@ -457,6 +457,7 @@ describe("GUI absolute-path, scope sanitization and mixed-version regressions", 
       progressiveImage: (path: string) => { images.push(path); return { id: "img", path }; } };
     const preview = loadGui("modules/preview-module.js", { "@opencode/ui": ui }, cache), ptree = preview.renderPreview({}, host, "s1");
     expect(findNode(ptree, (n: any) => n.props.key === "preview-path").props.text).toBe("projects/" + p1 + "/exports/hero.png");
+    await new Promise((done) => setTimeout(done, 0));
     expect(images).toEqual(["projects/" + p1 + "/exports/hero.png"]);
     const recent0 = findNode(ptree, (n: any) => n.kind === "button" && n.props.key === "preview-recent-0");
     expect(recent0.props.help).toBe("projects/" + p1 + "/exports/hero.png");
@@ -510,7 +511,7 @@ describe("GUI absolute-path, scope sanitization and mixed-version regressions", 
     expect(state.assets.map((a: any) => a.path)).toEqual(["projects/2026-12-25-alpha/exports/a.png"]);
     calls.length = 0; rpc.listAssets = async (input: any) => { calls.push(input); throw new Error("boom"); };
     await ctrl.refreshAssets("s1", { project: "2026-12-25-alpha" });
-    expect(calls).toHaveLength(1); expect(String(state.error)).toContain("boom");
+    expect(calls).toHaveLength(1); expect(String(state.assetsError)).toContain("boom"); expect(state.error).toBe("");
   });
   it("fetches other assets with one capped RPC call and falls back to document+web on old servers", async () => {
     const cache = new Map<string, unknown>(), refresh = loadGui("shell/studio-refresh.js", {}, cache), helpers = loadGui("rpc-helpers.js", {}, cache), state: any = helpers.createInitialState(), calls: any[] = [];

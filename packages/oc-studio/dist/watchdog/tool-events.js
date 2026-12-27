@@ -207,6 +207,7 @@ export function handleToolCalled(rt, state, data, now) {
         ...(skill ? { skill } : {}),
         ...(recorded ? { entry: recorded } : {}),
         ...(tool ? { tool } : {}),
+        ...(typeof data.assistantMessageID === "string" ? { step: data.assistantMessageID } : {}),
         inputHash,
         activeId: callId,
         distinctFromPrevious,
@@ -245,7 +246,13 @@ export function handleToolProgress(rt, state, data, now) {
     if (explicit)
         state.lastTool = explicit;
     state.phase = "tool";
-    touch(state, now, true);
+    // A frozen heartbeat shows the stream is alive, not that the call advances.
+    const pending = callId ? state.pendingTools.get(callId) : undefined;
+    const progressHash = toolInputHash("", data.metadata);
+    const changed = !pending || pending.progressHash !== progressHash;
+    if (pending)
+        pending.progressHash = progressHash;
+    touch(state, now, changed);
     maybePublishDetail(rt, state, now);
 }
 function takePendingTool(state, callId, preferredTool) {

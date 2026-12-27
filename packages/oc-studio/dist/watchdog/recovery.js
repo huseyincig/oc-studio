@@ -194,6 +194,13 @@ export class RecoveryLedger {
             }
         }
     }
+    /** Writes notes the host has not accepted yet; called on each tick. */
+    retry() {
+        for (const [rootSessionID, root] of this.roots) {
+            if (root.records.size && root.written !== root.version)
+                void this.flush(rootSessionID, root);
+        }
+    }
     /** `preserveEntries` leaves notes in the host, for a reload that follows. */
     dispose(options) {
         if (this.disposed)
@@ -215,6 +222,7 @@ export class RecoveryLedger {
                 records: new Map(),
                 interrupted: new Map(),
                 version: 0,
+                written: 0,
                 inFlight: false,
                 installed: false,
             };
@@ -232,8 +240,7 @@ export class RecoveryLedger {
     }
     put(rootSessionID, root, record) {
         if (!this.entryOf()?.put) {
-            logWarning(`instructions.entry.put unavailable; recovery guidance for ${record.childSessionID} not injected`);
-            return;
+            logWarning(`instructions.entry.put unavailable; recovery guidance for ${record.childSessionID} not yet injected`);
         }
         root.records.delete(record.childSessionID);
         root.records.set(record.childSessionID, record);
@@ -271,6 +278,7 @@ export class RecoveryLedger {
                 value: compose([...root.records.values()]),
             });
             root.installed = true;
+            root.written = version;
         }
         catch (error) {
             logWarning(`instructions.entry.put failed for ${rootSessionID}: ${errorText(error)}`);

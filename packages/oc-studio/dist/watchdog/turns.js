@@ -79,6 +79,7 @@ export function resetTurn(rt, state, now, agent) {
     state.activeToolIds.clear();
     state.activeShellIds.clear();
     state.compacting = false;
+    state.unconfirmed = undefined;
     state.reasoningTail = "";
     state.textTail = "";
     state.finalText = "";

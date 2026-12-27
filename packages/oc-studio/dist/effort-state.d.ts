@@ -37,7 +37,16 @@ export declare class EffortStateManager {
     private readonly workers;
     private readonly previews;
     private readonly workerActivity;
+    private readonly childSessions;
+    private readonly sessions;
+    private sequence;
     constructor(storage?: StorageLike | null, defaultMode?: EffortMode);
+    /** Restores the history and activity a previous instance stored for this session. */
+    hydrateActivity(sessionID: string): Promise<void>;
+    /** Writes what is still waiting to be persisted. */
+    flushActivity(): Promise<void>;
+    /** A finished child keeps its stored lock, but not its cached mode and previews. */
+    dropChildCache(sessionID: string): void;
     /** The configured fallback mode used when a session has no stored value. */
     getDefaultMode(): EffortMode;
     /** Best-effort read; undefined means it failed, not that the key is missing. */

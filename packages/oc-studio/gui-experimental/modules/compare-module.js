@@ -56,20 +56,11 @@ function companionFor(state, path, asset) {
   }
   return candidate && candidate !== target && !helpers.isMasterFile(candidate) ? candidate : "";
 }
-/** @param {any} host @param {string} path @returns {any} */
-function resolveImageHandle(host, path) {
-  try {
-    if (typeof host.progressiveImage === "function") {
-      var progressive = host.progressiveImage(path);
-      if (progressive !== null && progressive !== undefined) return progressive;
-    }
-    if (typeof host.imageFor === "function") {
-      var image = host.imageFor(path);
-      if (image !== null && image !== undefined) return image;
-    }
-    if (typeof host.svc === "function") return mediaCache.progressiveImage(host.svc, path, helpers.workspaceScopeKey(host.state));
-  } catch (ignored) { /* unavailable image */ }
-  return null;
+/** @param {string} slot @returns {any} */
+function loadingPane(slot) {
+  return ui.col({ key: "compare-loading-" + slot, h: 320, w: "full", minW: 0, align: "center", justify: "center" }, [
+    ui.icon("photo", { key: "compare-loading-icon-" + slot, size: 20, color: "text-weak" })
+  ]);
 }
 /** @param {any} host @param {string} slot @param {string} path @returns {any} */
 function paneMedia(host, slot, path) {
@@ -78,8 +69,9 @@ function paneMedia(host, slot, path) {
   if (helpers.isMasterFile(path)) {
     var companion = companionFor(state, path, asset);
     if (companion && pathKind(host, companion) === "image") {
-      var masterImage = resolveImageHandle(host, companion);
-      if (masterImage !== null && masterImage !== undefined) {
+      var master = mediaCache.viewImage(host, companion, "progressive"), masterImage = master.handle;
+      if (master.loading) return loadingPane(slot);
+      if (masterImage !== null) {
         return ui.col({ key: "compare-master-" + slot, gap: 4 }, [
           ui.image({ key: "compare-image-" + slot, image: masterImage, label: companion, fit: "contain", preview: true, w: "full", h: 320, radius: 8 }),
           ui.text(companion, { key: "compare-master-hint-" + slot, size: 11, mono: true, truncate: true, color: "text-weak" })
@@ -90,8 +82,9 @@ function paneMedia(host, slot, path) {
   }
   var kind = pathKind(host, path);
   if (kind === "image") {
-    var handle = resolveImageHandle(host, path);
-    if (handle !== null && handle !== undefined) {
+    var shown = mediaCache.viewImage(host, path, "progressive"), handle = shown.handle;
+    if (shown.loading) return loadingPane(slot);
+    if (handle !== null) {
       return ui.image({ key: "compare-image-" + slot, image: handle, label: path, fit: "contain", preview: true, w: "full", h: 320, radius: 8 });
     }
   }
@@ -156,6 +149,9 @@ function pane(host, slot, rawPath) {
     var pathText = ui.text(path, { key: "compare-path-" + slot, size: 12, mono: true, selectable: true, truncate: true, color: "text-weak", help: path });
     var line = media.pathLine(host, "compare-path-" + slot, pathText, path);
     children.push(line === pathText ? clippedLine("compare-path-" + slot, pathText) : line);
+  }
+  if (path && String(state.activeProject || "all") !== "all" && !projectScope.pathInScope(state, path)) {
+    children.push(ui.badge({ key: "compare-out-of-scope-badge-" + slot, text: safeT(host, "preview.outOfScope", undefined, "Preview is from another project"), variant: "warning", icon: "warning" }));
   }
   var meta = path ? metadataStrip(host, state, slot, path) : null;
   if (meta) children.push(meta);

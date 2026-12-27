@@ -510,6 +510,108 @@ describe("runtime resilience wiring", () => {
   });
 });
 
+describe("recovery and continuity maturity", () => {
+  const captureTicks = () => {
+    const ticks: Array<() => void> = [];
+    const realSetInterval = globalThis.setInterval;
+    vi.spyOn(globalThis, "setInterval").mockImplementation(((callback: () => void, ms?: number) => {
+      ticks.push(callback);
+      return realSetInterval(callback, ms);
+    }) as typeof setInterval);
+    return ticks;
+  };
+  const shiftClock = () => {
+    const clock = { offset: 0 };
+    const realNow = Date.now.bind(Date);
+    vi.spyOn(Date, "now").mockImplementation(() => realNow() + clock.offset);
+    return clock;
+  };
+
+  it("supervises a re-adopted worker that stays silent after a reload (H3)", async () => {
+    const env = createHost();
+    const ticks = captureTicks();
+    const clock = shiftClock();
+    const first = await env.setup();
+    await env.background(await env.before("c1", "copywriter"), "ses_child");
+    await env.emit("session.tool.progress", { sessionID: "root", id: "c1", metadata: { sessionID: "ses_child" } });
+    cleanups.splice(0);
+    await first();
+    env.clearQueue();
+    await env.setup();
+    clock.offset = 60 * 60_000;
+    for (const tick of ticks) tick();
+    await settle();
+    expect(env.host.promptCalls).toMatchObject([{ sessionID: "ses_child" }]);
+    expect((await env.state()).workerDetails).toHaveLength(1);
+  });
+
+  it("records a first-turn Director failure and keeps it across a reload (P4)", async () => {
+    const env = createHost();
+    const first = await env.setup();
+    await env.emit("session.execution.failed", { sessionID: "root", error: { status: 401 } });
+    expect((await env.state()).continuity?.directorFailure).toBeDefined();
+    cleanups.splice(0);
+    await first();
+    env.clearQueue();
+    await env.setup();
+    expect((await env.state()).continuity.directorFailure).toBeDefined();
+  });
+
+  it("does not record an unknown child's failure as a Director failure (P4)", async () => {
+    const env = createHost();
+    await env.setup();
+    env.sessions.set("ses_other", { id: "ses_other", parentID: "root" });
+    await env.emit("session.execution.failed", { sessionID: "ses_other", error: { status: 401 } });
+    expect((await env.state()).continuity?.directorFailure).toBeUndefined();
+  });
+
+  it("walks each parent chain once per getState poll (P6)", async () => {
+    const env = createHost();
+    await env.setup();
+    await env.background(await env.before("c1", "copywriter"), "ses_child");
+    await startChild(env, "ses_child", "copywriter");
+    await settle();
+    const get = vi.spyOn(env.ctx.session, "get");
+    expect((await env.state()).continuity).toBeDefined();
+    // One lookup for the root, plus one for the Director's session model.
+    expect(get.mock.calls.length).toBeLessThanOrEqual(1);
+    get.mockClear();
+    await env.state("ses_child");
+    expect(get.mock.calls.length).toBeLessThanOrEqual(2);
+  });
+
+  it("reports a switch as inactive once the primary's cooldown expired (Low-10)", async () => {
+    const env = createHost({ "creative-director": { model: "go/primary", fallback: { model: "other/backup" } } });
+    const clock = shiftClock();
+    await env.setup();
+    await env.sessionHooks.get("retry")!({
+      sessionID: "root", agent: "creative-director", model: { providerID: "go", id: "primary" },
+      error: { status: 429, message: "Too Many Requests" }, attempt: 1, decision: { retry: false },
+    });
+    expect((await env.state()).fallback.active).toBe(true);
+    clock.offset = 60 * 60_000;
+    const state = await env.state();
+    expect(state.fallback.active).toBe(false);
+    expect(violations(stateSchema, state)).toEqual([]);
+  });
+
+  it("notes produced files that brand-guardian has not checked yet (advisory)", async () => {
+    const env = createHost();
+    await env.setup();
+    for (const [callID, childID, agent] of [["c1", "ses_copy", "copywriter"], ["c2", "ses_qa", "brand-guardian"]]) {
+      await env.background(await env.before(callID!, agent!), childID!);
+      await startChild(env, childID!, agent!);
+      writeFileSync(join(env.host.workspaceDir, "assets", `${agent}.md`), "text", "utf8");
+      await env.emit("session.text.delta", { sessionID: childID!, delta: `Produced files:\n- assets/${agent}.md\n` });
+      await env.emit("session.execution.succeeded", { sessionID: childID! });
+    }
+    const notes = ((await env.state()).activity as State[]).filter((item) => item.status === "pending");
+    expect(notes).toMatchObject([{ kind: "qa", roleId: "copywriter" }]);
+    expect(env.host.promptCalls).toEqual([]);
+    expect(env.host.syntheticCalls).toEqual([]);
+  });
+});
+
 /** Violations of the closed output schema; the host mock does not validate it. */
 function violations(schema: any, value: any, path = "$"): string[] {
   if (schema.enum && !schema.enum.includes(value)) return [`${path}: ${value}`];

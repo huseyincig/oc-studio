@@ -11,6 +11,7 @@ const CLIP_HEAVY = new Set([
 ]);
 const CLIP_TIMELINE_HEAVY = new Set(["export", "short", "transcribe", "silence", "remove-retakes", "check"]);
 const CLIP_VALUE_FLAGS = ["-p", "--project", "-o", "--output"];
+const HYPERFRAMES_VALUE_FLAGS = ["--log-level", "--cwd", "--config"];
 /** Wrapper name to the options that consume the following word. */
 const WRAPPERS = {
     env: ["-u", "--unset", "-C", "--chdir"],
@@ -33,7 +34,7 @@ function skipOptions(words, from, takesValue) {
     return index;
 }
 /** The program in command position and its arguments, with wrappers removed. */
-function unwrap(words) {
+export function unwrap(words) {
     let index = 0;
     while (index < words.length) {
         const word = words[index];
@@ -83,7 +84,7 @@ function isHeavy(name, args) {
         case "clip":
             return isHeavyClip(args);
         case "hyperframes":
-            return operand === "render";
+            return args[skipOptions(args, 0, HYPERFRAMES_VALUE_FLAGS)] === "render";
         case "ffmpeg":
             return args.includes("-i") && !args.some((arg, at) => (arg === "-frames:v" || arg === "-vframes") && args[at + 1] === "1");
         case "realesrgan-ncnn-vulkan":
@@ -117,6 +118,27 @@ export function shellCommandOf(input) {
     const command = input?.command;
     return typeof command === "string" ? command : undefined;
 }
+const isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+/** The part of a tool result that says its work keeps running in the background. */
+function runningParts(result) {
+    if (!isRecord(result))
+        return [];
+    const found = [result, result.output, result.metadata].filter(isRecord);
+    return found.some((part) => part.status === "running") ? found : [];
+}
+const idIn = (parts, ...keys) => parts.flatMap((part) => keys.map((key) => part[key])).find((id) => typeof id === "string" && !!id);
+/** Present when a shell call returned while its process keeps running. */
+export function runningShell(result) {
+    const parts = runningParts(result);
+    if (parts.length === 0)
+        return undefined;
+    const shellID = idIn(parts, "shellID", "shellId");
+    return shellID ? { shellID } : {};
+}
+/** Child session of a `subagent` call that returned while the child keeps running. */
+export function runningChild(result) {
+    return idIn(runningParts(result), "sessionID");
+}
 /** Video and audio checks decode the whole file; still images are cheap. */
 function decodesTimedMedia(input) {
     const files = input?.files;
@@ -131,6 +153,9 @@ export function classifyToolCall(call) {
     }
     if (tool === "oc_qa_check")
         return decodesTimedMedia(call.input) ? "heavy" : null;
+    // Visual stills work runs in art-director children, so the static job limit is applied at their launch.
+    if (tool === "subagent")
+        return call.input?.agent === "art-director" ? "static" : null;
     if (KRITA_TOOL.test(tool))
         return "krita";
     const namespace = call.info?.options?.namespace;

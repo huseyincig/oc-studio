@@ -5,6 +5,7 @@ import { ProgressBoard } from "./watchdog/progress-report.js";
 import { RecoveryLedger } from "./watchdog/recovery.js";
 import { retireFallbackDetail } from "./watchdog/telemetry.js";
 import { runLivenessCheck } from "./watchdog/tick.js";
+import { markUnconfirmed } from "./watchdog/unconfirmed.js";
 import { UsageTelemetry } from "./watchdog/usage-telemetry.js";
 export { WATCHDOG_LOOKUP_RETRY_MS, WATCHDOG_LOOKUP_TIMEOUT_MS, WATCHDOG_RECOVERY_INSTRUCTION_KEY, WORKER_DETAIL_EMIT_INTERVAL_MS, } from "./watchdog/types.js";
 /**
@@ -146,8 +147,11 @@ export class WorkerWatchdog {
         if (!this.suspended)
             return;
         this.suspended = false;
-        for (const state of this.workers.values())
+        for (const state of this.workers.values()) {
+            // End events may have been lost, but the work may just as well still be running.
+            markUnconfirmed(state, now);
             this.restartQuietWindow(state, now);
+        }
     }
     /** Exempts a session from stall handling while it is queued at the resource gate. */
     setResourceWait(sessionID, waiting) {

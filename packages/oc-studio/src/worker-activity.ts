@@ -159,8 +159,19 @@ const ACTIVITY_KINDS: ReadonlySet<string> = new Set<ActivityKind>([
   "retry",
 ]);
 
-function nonEmpty(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
+const MAX_FIELD_CHARS = 200;
+const MAX_EXCERPT_CHARS = 2_000;
+
+/** Host and storage strings reach the GUI, so they are stripped of control characters and capped. */
+function nonEmpty(value: unknown, max = MAX_FIELD_CHARS, multiline = false): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const clean = value
+    .slice(0, max * 2)
+    .replace(/[\p{Cc}\p{Cf}]/gu, (char) =>
+      multiline && (char === "\n" || char === "\t") ? char : /\p{Cf}/u.test(char) ? "" : " ")
+    .trim()
+    .slice(0, max);
+  return clean.length > 0 ? clean : undefined;
 }
 
 function normalizeDuration(value: unknown): number | undefined {
@@ -212,7 +223,7 @@ function normalizeWorkerDetail(input: WorkerDetailInput): WorkerDetail | undefin
   const seatLens = nonEmpty(input.seatLens);
   const councilId = nonEmpty(input.councilId);
   const status = nonEmpty(input.status) ?? "running";
-  const resultExcerpt = status === "completed" ? nonEmpty(input.resultExcerpt) : undefined;
+  const resultExcerpt = status === "completed" ? nonEmpty(input.resultExcerpt, MAX_EXCERPT_CHARS, true) : undefined;
   const waits = status === "running" || status === "stalled";
   const retryUntil = waits ? normalizeCount(input.retryUntil) : undefined;
   return {
@@ -303,6 +314,40 @@ function capHistory(entries: WorkerDetail[]): WorkerDetail[] {
   });
 }
 
+/** The foreground receipt and the watchdog both report a produced file. */
+function sameExport(a: ActivityEntry, b: ActivityEntry): boolean {
+  return a.kind === "export" && !!a.path && b.kind === "export" && b.path === a.path && b.roleId === a.roleId;
+}
+
+/** The part of a session's records that outlives a reload. */
+export interface SessionRecords {
+  history: WorkerDetail[];
+  activity: ActivityEntry[];
+}
+
+/** Stored rows count as older; one still open there lost its worker, so it is closed. */
+export function mergeSessionRecords(current: SessionRecords, stored: unknown): SessionRecords {
+  const saved = (stored && typeof stored === "object" ? stored : {}) as Partial<Record<keyof SessionRecords, unknown>>;
+  // Cut before normalizing, so an oversized record is never materialized.
+  const rows = <T>(value: unknown, max: number): T[] => (Array.isArray(value) ? (value.slice(0, max) as T[]) : []);
+  const known = new Set(current.history.map((row) => row.id));
+  const maxHistory = MAX_WORKER_HISTORY_ENTRIES + MAX_EXTRA_SEAT_ENTRIES;
+  const history = rows<WorkerDetailInput>(saved.history, maxHistory).flatMap((row) => {
+    const detail = normalizeWorkerDetail(row);
+    if (!detail || known.has(detail.id)) return [];
+    const open = detail.status === "running" || detail.status === "stalled";
+    return [open ? normalizeWorkerDetail({ ...detail, status: "cancelled" })! : detail];
+  });
+  const activity = rows<ActivityEntryInput>(saved.activity, MAX_ACTIVITY_ENTRIES).flatMap((row) => {
+    const entry = normalizeActivity(row);
+    return entry && !current.activity.some((old) => old.id === entry.id || sameExport(entry, old)) ? [entry] : [];
+  });
+  return {
+    history: capHistory([...current.history, ...history]),
+    activity: [...current.activity, ...activity].slice(0, MAX_ACTIVITY_ENTRIES),
+  };
+}
+
 /**
  * Bounded per-session worker detail, history and activity tracking. Worker
  * details are keyed by worker id; activity and worker history are newest first
@@ -389,11 +434,7 @@ export class WorkerActivityTracker {
   record(sessionID: string, input: ActivityEntryInput): ActivityEntry[] {
     const entry = normalizeActivity(input);
     if (!entry) return this.getActivity(sessionID);
-    // The foreground receipt and the watchdog both report a produced file.
-    const repeated = (old: ActivityEntry): boolean =>
-      entry.kind === "export" && !!entry.path && old.kind === "export" &&
-      old.path === entry.path && old.roleId === entry.roleId;
-    const next = [entry, ...(this.activity.get(sessionID) ?? []).filter((old) => !repeated(old))].slice(
+    const next = [entry, ...(this.activity.get(sessionID) ?? []).filter((old) => !sameExport(entry, old))].slice(
       0,
       MAX_ACTIVITY_ENTRIES,
     );
@@ -403,6 +444,18 @@ export class WorkerActivityTracker {
 
   getActivity(sessionID: string): ActivityEntry[] {
     return [...(this.activity.get(sessionID) ?? [])];
+  }
+
+  records(sessionID: string): SessionRecords | undefined {
+    const history = this.getWorkerHistory(sessionID);
+    const activity = this.getActivity(sessionID);
+    return history.length || activity.length ? { history, activity } : undefined;
+  }
+
+  restore(sessionID: string, stored: unknown): void {
+    const merged = mergeSessionRecords(this.records(sessionID) ?? { history: [], activity: [] }, stored);
+    if (merged.history.length) this.history.set(sessionID, merged.history);
+    if (merged.activity.length) this.activity.set(sessionID, merged.activity);
   }
 
   clearDetails(sessionID: string): void {

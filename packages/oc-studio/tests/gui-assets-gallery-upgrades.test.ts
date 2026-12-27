@@ -59,7 +59,9 @@ function makeEnv(state: Record<string, unknown> = {}) {
   const ui = makeUi();
   const load = (name: string) => loadGui(name, ui, cache);
   const render = (width = 800) => load("modules/assets-module.js").renderAssets({}, host, "s1", { width, isWide: width >= 640, isCompact: width < 440 });
-  return { host, calls, load, render };
+  // Workspace thumbnails load after the first render.
+  const settled = async () => { render(); await new Promise((done) => setTimeout(done, 0)); return render(); };
+  return { host, calls, load, render, settled };
 }
 const asset = (path: string, extra: Record<string, unknown> = {}) => ({
   path, kind: /\.mp4$/.test(path) ? "video" : /\.md$/.test(path) ? "document" : "image", ...extra,
@@ -123,8 +125,8 @@ describe("QA verdict versus file integrity", () => {
     }
   });
 
-  it("pins the kind chip and Compare marks on the thumbnail", () => {
-    const tree = makeEnv({ assets: [asset("exports/a.png")], compareA: "exports/a.png" }).render();
+  it("pins the kind chip and Compare marks on the thumbnail", async () => {
+    const tree = await makeEnv({ assets: [asset("exports/a.png")], compareA: "exports/a.png" }).settled();
     expect(byKey(tree, "asset-kind-pin").props.pin).toEqual({ top: 6, left: 6 });
     expect(byKey(tree, "asset-compare-pin").props.pin).toEqual({ bottom: 6, right: 6 });
     expect(findAll(tree, (n) => n.props.key === "asset-a-badge")).toHaveLength(1);
@@ -194,7 +196,7 @@ describe("carousel series groups", () => {
 
   it.each(["grid", "cards", "list"])("renders a 2×2 collage with overflow in %s view and opens the first slide", async (assetView) => {
     const env = makeEnv({ assets: slides(7, () => passed), assetView });
-    const tree = env.render();
+    const tree = await env.settled();
     const collage = byKey(tree, "asset-series-collage");
     expect(byKey(collage, "asset-series-grid").props.cols).toBe(2);
     expect(images(collage).map((n) => n.props.image.path.slice(dir.length))).toEqual(["slide-01.png", "slide-02.png", "slide-03.png", "slide-04.png"]);
@@ -208,12 +210,12 @@ describe("carousel series groups", () => {
     expect(env.calls.opens.map((r) => r.path)).toEqual([`${dir}slide-01.png`, `${dir}slide-01.png`]);
   });
 
-  it("toggles between the grouped view and all files", () => {
+  it("toggles between the grouped view and all files", async () => {
     const env = makeEnv({ assets: slides(3), assetPage: 2 });
     const toggle = byKey(env.render(), "assets-series-toggle");
     expect(toggle.props).toMatchObject({ text: "Show all files", pressed: true });
     toggle.props.onPress();
-    const all = env.render();
+    const all = await env.settled();
     expect(env.host.state.assetPage).toBe(0);
     expect(byKey(all, "asset-series-collage")).toBeUndefined();
     expect(images(all)).toHaveLength(3);

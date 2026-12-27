@@ -1,7 +1,7 @@
 /** Connects the resilience, continuity, fallback, lease and telemetry modules to the live server. */
 import type { Plugin } from "@opencode/plugin";
 import { CampaignContinuity, verifyBackgroundClaimReceipt } from "./campaign-continuity.js";
-import type { CampaignWorker, FallbackState, SessionProbe } from "./campaign-continuity.js";
+import type { CampaignWorker, FallbackState } from "./campaign-continuity.js";
 import {
   MAX_FALLBACKS, detailLists, displayPath, restorableFallbacks, retiredFallback, text as cleanText,
 } from "./campaign-continuity-entry.js";
@@ -22,10 +22,11 @@ import type { ModelCooldownStore } from "./model-fallback.js";
 import { createResourceGate } from "./resource-gate.js";
 import type { CampaignContinuityStatus, FallbackStatus } from "./rpc-telemetry.js";
 import type { WorkerUpdatedEvent } from "./rpc-tool-surfaces.js";
-import { resolveSessionWorkspaceRoot } from "./session-workspace.js";
+import { resolveRootSessionId, resolveSessionWorkspaceRoot } from "./session-workspace.js";
 import { createShellEnvGuard } from "./shell-env-guard.js";
 import { parseModelRef } from "./variants.js";
 import type { ModelInfoLike } from "./variants.js";
+import { sessionProbe } from "./watchdog/session-probe.js";
 import type { WorkerCompletionInfo, WorkerInterruptionInfo, WorkerWatchdog } from "./worker-watchdog.js";
 
 const MAX_TRACKED_SESSIONS = 1_000;
@@ -66,34 +67,6 @@ function remember<V>(map: Map<string, V>, key: string, value: V): void {
   map.delete(key);
   map.set(key, value);
   if (map.size > MAX_TRACKED_SESSIONS) map.delete(map.keys().next().value!);
-}
-
-const isNotFound = (error: unknown): boolean =>
-  isRecord(error) && [error._tag, error.name].some((tag) => /(?:Session\.|Session)NotFoundError/.test(text(tag)));
-
-/** The host reports a running session through `time`, and a finished one through `outcome`. */
-function sessionProbe(ctx: Plugin.Context): SessionProbe {
-  return async (sessionID) => {
-    let raw: unknown;
-    try {
-      raw = await ctx.session.get({ sessionID } as Parameters<typeof ctx.session.get>[0]);
-    } catch (error) {
-      if (isNotFound(error)) return undefined;
-      throw error;
-    }
-    const info = isRecord(raw) && isRecord(raw.data) ? raw.data : raw;
-    if (!isRecord(info)) return undefined;
-    const time = isRecord(info.time) ? info.time : {};
-    const busy = Number(time.busy ?? Number.NaN);
-    const running = busy > 0 && !(Number(time.idle ?? Number.NaN) >= busy);
-    const outcome = text(info.outcome);
-    const status = outcome === "succeeded" ? "completed" : outcome || text(info.status);
-    return {
-      ...(running ? { active: true } : typeof info.active === "boolean" ? { active: info.active } : {}),
-      ...(running || !status ? {} : { status }),
-      ...(info.deleted === true ? { deleted: true } : {}),
-    };
-  };
 }
 
 export function createStudioRuntime(options: StudioRuntimeOptions) {
@@ -137,6 +110,10 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
     await continuity.reconcileActiveWorkers(probe, {
       onReadoptedWorker: (worker: CampaignWorker, root) => {
         adoptBackgroundWorker(effortState, root, worker);
+        gate.renewStaticChild(worker.childSessionID);
+        // A reloaded worker in a silent phase sends no event that would enroll it.
+        const data = { sessionID: worker.childSessionID, parentID: root, agent: worker.agent };
+        void watchdog?.handleEvent({ type: "session.execution.started", data });
         refresh(root);
       },
       onSettledWorker: (worker, outcome, root) => {
@@ -145,6 +122,7 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
         // Its terminal event was lost with the stream; supervision must not nudge a finished child.
         const type = outcome === "completed" ? "session.execution.succeeded" : "session.execution.interrupted";
         void watchdog?.handleEvent({ type, data: { sessionID: childID } });
+        gate.releaseStaticChild(childID);
         releaseBackgroundChild(effortState, childID, outcome, onWorkerChange);
         retireFallback(root, childID);
         children.delete(childID);
@@ -250,6 +228,14 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
       console.warn(`[oc-studio] ${label}`);
       effortState.recordActivity(root, { ...base, kind: "qa", label, status: "warning" });
     }
+    // Advisory only: nothing is delegated for it.
+    const reviewed = (await continuity.getRecord(root))?.verifiedDeliverables ?? [];
+    const unchecked = agent === "brand-guardian" ? [] : verifiedPaths.filter((item) => !reviewed.some((done) =>
+      done.agent === "brand-guardian" && done.path === item.path && done.sizeBytes === item.sizeBytes));
+    if (unchecked.length > 0) {
+      const label = `No brand-guardian QA yet for ${unchecked.length} file(s) from ${agent}`;
+      effortState.recordActivity(root, { ...base, kind: "qa", label, status: "pending" });
+    }
     await continuity.addVerifiedDeliverables(root, verifiedPaths.map((item) => ({ ...item, agent })));
     const project = verifiedPaths.map((item) => PROJECT_PATH.exec(item.path)?.[0]).find(Boolean);
     if (project) await continuity.setActiveProject(root, project);
@@ -292,8 +278,11 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
       void continuity.clearDirectorFailure(sessionID, began);
     } else if (status === "failed") {
       const failure = classifyFailure(isRecord(event.data) ? event.data.error : undefined);
-      void continuity.getRecord(sessionID).then((record) =>
-        record ? continuity.recordDirectorFailure(sessionID, failure) : undefined,
+      // An untracked child is not the Director; a turn started meanwhile supersedes the failure.
+      void resolveRootSessionId(ctx, sessionID).then((owner) =>
+        owner === sessionID && !startedAt.has(sessionID)
+          ? continuity.recordDirectorFailure(sessionID, failure)
+          : undefined,
       );
     }
     void syncStamps(sessionID);
@@ -358,17 +347,21 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
         return { sessionID: item.sessionID, agent: item.agent, ...shown, switchedAt: item.switchedAt };
       });
     return {
-      ...(entry ? stateOfFallback(entry, true) : { active: false }),
+      // Once the primary has cooled down, the next request goes back to it.
+      ...(entry ? stateOfFallback(entry, untilOf(entry) !== undefined) : { active: false }),
       ...(coolingModels.length ? { coolingModels } : {}),
       ...(switches.length ? { fallbacks: switches } : {}),
     };
   };
 
-  const getContinuitySnapshot = async (sessionID: string): Promise<CampaignContinuityStatus | undefined> => {
+  const getContinuitySnapshot = async (
+    sessionID: string,
+    resolvedDir?: string,
+  ): Promise<CampaignContinuityStatus | undefined> => {
     const snapshot = await continuity.getSnapshot(sessionID);
     if (!snapshot) return undefined;
     const councilId = (await continuity.getRecord(sessionID))?.councilId;
-    const workspaceDir = await resolveSessionWorkspaceRoot(ctx, sessionID, options.workspaceDir);
+    const workspaceDir = resolvedDir ?? (await resolveSessionWorkspaceRoot(ctx, sessionID, options.workspaceDir));
     const lists = detailLists(snapshot, (path) => displayPath(path, workspaceDir));
     return { ...snapshot, ...lists, ...(councilId ? { councilId } : {}) };
   };
@@ -485,6 +478,7 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
     async dispose(): Promise<void> {
       gate.dispose();
       lease.dispose();
+      await effortState.flushActivity();
       await continuity.dispose({ preserveEntries: true });
     },
   };

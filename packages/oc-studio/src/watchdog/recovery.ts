@@ -21,6 +21,8 @@ interface RootRecovery {
   /** Stamp of the first unresolved interrupt per recovery key; survives root turns. */
   interrupted: Map<string, number>;
   version: number;
+  /** Latest version the host accepted. */
+  written: number;
   inFlight: boolean;
   installed: boolean;
 }
@@ -223,6 +225,13 @@ export class RecoveryLedger {
     }
   }
 
+  /** Writes notes the host has not accepted yet; called on each tick. */
+  retry(): void {
+    for (const [rootSessionID, root] of this.roots) {
+      if (root.records.size && root.written !== root.version) void this.flush(rootSessionID, root);
+    }
+  }
+
   /** `preserveEntries` leaves notes in the host, for a reload that follows. */
   dispose(options?: { preserveEntries?: boolean }): void {
     if (this.disposed) return;
@@ -242,6 +251,7 @@ export class RecoveryLedger {
         records: new Map(),
         interrupted: new Map(),
         version: 0,
+        written: 0,
         inFlight: false,
         installed: false,
       };
@@ -262,9 +272,8 @@ export class RecoveryLedger {
   private put(rootSessionID: string, root: RootRecovery, record: WorkerRecoveryInstruction): void {
     if (!this.entryOf()?.put) {
       logWarning(
-        `instructions.entry.put unavailable; recovery guidance for ${record.childSessionID} not injected`,
+        `instructions.entry.put unavailable; recovery guidance for ${record.childSessionID} not yet injected`,
       );
-      return;
     }
     root.records.delete(record.childSessionID);
     root.records.set(record.childSessionID, record);
@@ -300,6 +309,7 @@ export class RecoveryLedger {
         value: compose([...root.records.values()]),
       });
       root.installed = true;
+      root.written = version;
     } catch (error) {
       logWarning(`instructions.entry.put failed for ${rootSessionID}: ${errorText(error)}`);
     }

@@ -114,8 +114,7 @@ function assetDir(asset) {
 /** @param {any} host @param {string} path @returns {any} */
 function thumbHandle(host, path) {
   if (!path) return null;
-  if (host && typeof host.thumbFor === "function") { try { var handle = host.thumbFor(path); if (handle !== null && handle !== undefined) return handle; } catch (ignored) { /* cache */ } }
-  try { return mediaCache.thumbFor(host && host.svc, path, helpers.workspaceScopeKey(host && host.state)); } catch (ignored) { return null; }
+  return mediaCache.viewImage(host, path, "thumb").handle;
 }
 /** @param {any} host @param {any} asset @returns {any} */
 function thumbnailNode(host, asset) {
@@ -416,9 +415,13 @@ function renderAssets(view, host, sessionId, layout) {
   /** @type {any[]} */
   var countChildren = [ui.badge({ key: "assets-count", text: label(host, countKey, count === 1 ? "1 asset" : count + " assets", { count: localFilter ? count : chrome.countLabel(state, count) }), variant: "subtle" })];
   if (state.assetsLoading) countChildren.push(ui.loader({ key: "assets-loading" }));
-  if (state.error) countChildren.push(btn("assets-retry", label(host, "status.retry", "Retry"), "", async function () { try { if (host && typeof host.refresh === "function") await host.refresh(sid); } catch (err) { logError(host, "refresh", err); } }));
+  var problem = state.error || state.assetsError;
+  if (problem) countChildren.push(btn("assets-retry", label(host, "status.retry", "Retry"), "", async function () {
+    if (!state.error) { await refreshAssets(host, sid); return; }
+    try { if (host && typeof host.refresh === "function") await host.refresh(sid); } catch (err) { logError(host, "refresh", err); }
+  }));
   rows.push(ui.row({ key: "assets-count-row", w: "full", minW: 0, gap: 6, align: "center" }, countChildren));
-  if (state.error) rows.push(ui.text(String(state.error), { key: "assets-error", size: 12 }));
+  if (problem) rows.push(ui.text(String(problem), { key: "assets-error", size: 12 }));
   var cardOps = {
     assetPath: assetPath,
     companionPathOf: companionPathOf,

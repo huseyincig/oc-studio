@@ -2,6 +2,7 @@ import { isEffortMode, isEffortTier } from "./config.js";
 import type { EffortMode, EffortTier } from "./config.js";
 import { clearCouncils, councilStorageKey, noteSeatRow } from "./creative-lab-council.js";
 import { clearDelegationWorkerTracking } from "./delegation-workers.js";
+import { ActivityStore, MAX_STATE_SESSIONS } from "./watchdog/activity-store.js";
 import { WorkerActivityTracker } from "./worker-activity.js";
 import type {
   ActivityEntry,
@@ -66,10 +67,41 @@ export class EffortStateManager {
   private readonly workers = new Map<string, Set<string>>();
   private readonly previews = new Map<string, RecentPreview[]>();
   private readonly workerActivity = new WorkerActivityTracker();
+  private readonly childSessions = new Set<string>();
+  private readonly sessions: ActivityStore;
+  private sequence = 0;
 
   constructor(storage?: StorageLike | null, defaultMode: EffortMode = "auto") {
     this.storage = storage ?? undefined;
     this.defaultMode = isEffortMode(defaultMode) ? defaultMode : "auto";
+    this.sessions = new ActivityStore(
+      this.storage,
+      this.workerActivity,
+      (id) => this.workers.has(id) || this.workerActivity.getDetails(id).length > 0,
+      (id) => {
+        this.modes.delete(id);
+        this.generations.delete(id);
+        this.previews.delete(id);
+        this.workerActivity.clearSession(id);
+      },
+    );
+  }
+
+  /** Restores the history and activity a previous instance stored for this session. */
+  hydrateActivity(sessionID: string): Promise<void> {
+    return this.sessions.hydrate(sessionID);
+  }
+
+  /** Writes what is still waiting to be persisted. */
+  flushActivity(): Promise<void> {
+    return this.sessions.flush();
+  }
+
+  /** A finished child keeps its stored lock, but not its cached mode and previews. */
+  dropChildCache(sessionID: string): void {
+    if (!this.childSessions.has(sessionID)) return;
+    this.modes.delete(sessionID);
+    this.previews.delete(sessionID);
   }
 
   /** The configured fallback mode used when a session has no stored value. */
@@ -116,13 +148,16 @@ export class EffortStateManager {
   }
 
   private bumpGeneration(sessionID: string): void {
-    this.generations.set(sessionID, this.generationOf(sessionID) + 1);
+    // Never reused, so a read started before the entry was deleted stays stale.
+    this.generations.set(sessionID, ++this.sequence);
   }
 
   async getExplicitEffort(sessionID: string): Promise<EffortMode | undefined> {
     const cached = this.modes.get(sessionID);
     if (cached !== undefined) return cached;
     if (!this.storage) return undefined;
+    if (!this.generations.has(sessionID)) this.bumpGeneration(sessionID);
+    this.sessions.touch(sessionID);
     const generation = this.generationOf(sessionID);
     try {
       const stored: unknown = await this.storage.get(effortStorageKey(sessionID));
@@ -230,6 +265,7 @@ export class EffortStateManager {
       this.workers.set(sessionID, set);
     }
     set.add(workerID);
+    this.sessions.touch(sessionID);
     return this.getActiveWorkers(sessionID);
   }
 
@@ -289,6 +325,13 @@ export class EffortStateManager {
     requireSessionID(sessionID, "upsertWorkerDetail");
     const details = this.workerActivity.upsertDetail(sessionID, detail);
     this.noteCouncilSeat(sessionID, detail.id);
+    if (detail.childSessionID) {
+      this.childSessions.add(detail.childSessionID);
+      if (this.childSessions.size > MAX_STATE_SESSIONS) {
+        this.childSessions.delete(this.childSessions.values().next().value!);
+      }
+    }
+    this.sessions.changed(sessionID);
     return details;
   }
 
@@ -301,6 +344,7 @@ export class EffortStateManager {
     requireSessionID(sessionID, "removeWorkerDetail");
     const details = this.workerActivity.removeDetail(sessionID, workerID, patch);
     this.noteCouncilSeat(sessionID, workerID);
+    this.sessions.changed(sessionID);
     return details;
   }
 
@@ -322,7 +366,9 @@ export class EffortStateManager {
   /** Records one bounded activity entry for a session (newest first). */
   recordActivity(sessionID: string, entry: ActivityEntryInput): ActivityEntry[] {
     requireSessionID(sessionID, "recordActivity");
-    return this.workerActivity.record(sessionID, entry);
+    const activity = this.workerActivity.record(sessionID, entry);
+    this.sessions.changed(sessionID);
+    return activity;
   }
 
   /** Returns a copy of the bounded activity feed, newest first. */
@@ -379,7 +425,10 @@ export class EffortStateManager {
     this.previews.delete(sessionID);
     this.workerActivity.clearSession(sessionID);
     clearDelegationWorkerTracking(this, sessionID);
+    this.childSessions.delete(sessionID);
+    const forgotten = this.sessions.forget(sessionID);
     const pendingCouncils = clearCouncils(this, sessionID);
+    this.generations.delete(sessionID);
     if (this.storage) {
       await pendingCouncils;
       for (const key of [effortStorageKey(sessionID), councilStorageKey(sessionID)]) {
@@ -390,6 +439,11 @@ export class EffortStateManager {
         }
       }
     }
+    await forgotten;
+    // A read that ran during the removal may have cached the old values again.
+    this.modes.delete(sessionID);
+    this.generations.delete(sessionID);
+    this.workerActivity.clearSession(sessionID);
   }
 
   /** Returns a snapshot of the session state for RPC handlers. */

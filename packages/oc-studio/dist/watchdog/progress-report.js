@@ -51,35 +51,37 @@ export class ProgressBoard {
         const entry = this.entry();
         const key = WATCHDOG_PROGRESS_INSTRUCTION_KEY;
         if (board.workers.size === 0) {
+            board.written = undefined;
             await entry?.remove?.({ sessionID, key });
             return;
         }
         const workers = [...board.workers].map(([childSessionID, status]) => ({ childSessionID, status }));
         const omitted = workers.length - MAX_LISTED_WORKERS;
-        await entry?.put?.({
-            sessionID,
-            key,
-            value: {
-                kind: "worker-progress",
-                note: NOTE,
-                workers: workers.slice(0, MAX_LISTED_WORKERS),
-                ...(omitted > 0 ? { omitted } : {}),
-            },
-        });
+        const value = {
+            kind: "worker-progress",
+            note: NOTE,
+            workers: workers.slice(0, MAX_LISTED_WORKERS),
+            ...(omitted > 0 ? { omitted } : {}),
+        };
+        const serialized = JSON.stringify(value);
+        if (!entry?.put || serialized === board.written)
+            return;
+        await entry.put({ sessionID, key, value });
+        board.written = serialized;
     }
 }
 /** Host-reported names reach the root's instructions, so keep them to one short plain line. */
 function label(value) {
     return value.replace(/\s+/g, " ").replace(/[\p{Cc}\p{Cf}]/gu, "").trim().slice(0, MAX_LABEL_CHARS);
 }
-function progressText(rt, state, now) {
-    const elapsedMin = Math.floor(Math.max(0, now - state.startedAt) / 60_000);
+/** No clocks or counters: the text changes only when the worker's situation does. */
+function progressText(rt, state) {
     const phase = rt.resourceWaiting.has(state.childID) ? "waiting for resource slot" : state.phase;
     const lastTool = state.lastTool ? ` (last: ${label(state.lastTool)})` : "";
     const skills = state.loadedSkills.slice(0, MAX_LISTED_SKILLS).map(label).join(", ");
     const hidden = state.loadedSkills.length - MAX_LISTED_SKILLS;
     const skillsPart = skills ? ` · skills: ${skills}${hidden > 0 ? ` +${hidden}` : ""}` : "";
-    return `[OC-Studio] ${label(state.agent)} still running (${elapsedMin} min) · phase: ${phase} · tools: ${state.toolCount}${lastTool}${skillsPart}.`;
+    return `[OC-Studio] ${label(state.agent)} still running · phase: ${phase}${lastTool}${skillsPart}.`;
 }
 export function reportProgress(rt, state, now) {
     const interval = rt.config.progressReportIntervalMs;
@@ -92,6 +94,6 @@ export function reportProgress(rt, state, now) {
     if (state.rootSessionID.startsWith("ses_aut_"))
         return;
     state.lastProgressReportAt = now;
-    rt.progress.report(state.rootSessionID, state.childID, progressText(rt, state, now));
+    rt.progress.report(state.rootSessionID, state.childID, progressText(rt, state));
 }
 //# sourceMappingURL=progress-report.js.map

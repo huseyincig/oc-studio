@@ -246,6 +246,9 @@ describe("OC-Studio visual upgrade", () => {
       ]
     });
     const assets = env.load("modules/assets-module.js"), render = (layout: any = { width: 960, height: 500, isWide: true }) => assets.renderAssets({}, host, "s1", layout);
+    render();
+    expect(loads).toEqual([]);
+    await new Promise((done) => setTimeout(done, 0));
     const tree = render();
     const toggle = findNode(tree, (n) => n.kind === "segmented" && n.props.key === "assets-view");
     expect(toggle.props).toMatchObject({ value: "grid", showLabels: true });

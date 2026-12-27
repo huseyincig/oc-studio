@@ -60,7 +60,9 @@ function setup(state: Record<string, any> = {}, extra: Record<string, any> = {})
   };
   const lab = load("modules/team-lab.js");
   const render = (width = 360) => lab.renderLab(host, "s1", { width, contentWidth: width });
-  return { host, load, render, calls };
+  // Host image loaders run after the first render.
+  const settled = async (width = 360) => { render(width); await new Promise((done) => setTimeout(done, 0)); return render(width); };
+  return { host, load, render, settled, calls };
 }
 
 const media = ["p/a.png", "p/b.png", "p/clip.mp4", "p/c.png", "p/d.png", "p/e.png"];
@@ -78,9 +80,9 @@ const seat = (id: string, extra: Record<string, unknown> = {}) => ({
 const running = (id: string) => seat(id, { status: "running", endedAt: "" });
 
 describe("Creative Lab visual mockup grid", () => {
-  it("shows four contain thumbnails on a surface-1 matte and a +N toggle", () => {
+  it("shows four contain thumbnails on a surface-1 matte and a +N toggle", async () => {
     const env = detailEnv();
-    let tree = env.render();
+    let tree = await env.settled();
     expect(matching(tree, /^team-lab-media-\d+$/)).toHaveLength(4);
     expect(images(tree).map((n) => n.props.fit)).toEqual(["contain", "contain", "contain"]);
     expect(byKey(tree, "team-lab-media-frame-0").props.fill).toBe("surface-1");
@@ -110,10 +112,10 @@ describe("Creative Lab visual mockup grid", () => {
     expect(byKey(tree, "team-lab-media-glyph-0").props.name).toBe("photo");
   });
 
-  it("expands a tile in place with a larger preview and direct actions", () => {
+  it("expands a tile in place with a larger preview and direct actions", async () => {
     const env = detailEnv();
     byKey(env.render(), "team-lab-media-1").props.onPress();
-    let tree = env.render();
+    let tree = await env.settled();
     expect(env.calls.open).toEqual([]);
     expect(byKey(tree, "team-lab-media-1").props.border).toBe("border-strong");
     expect(byKey(tree, "team-lab-media-preview").props).toMatchObject({ fit: "contain", image: { handle: "p/b.png" } });

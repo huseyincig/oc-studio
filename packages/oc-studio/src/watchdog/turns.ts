@@ -100,6 +100,7 @@ export function resetTurn(
   state.activeToolIds.clear();
   state.activeShellIds.clear();
   state.compacting = false;
+  state.unconfirmed = undefined;
   state.reasoningTail = "";
   state.textTail = "";
   state.finalText = "";

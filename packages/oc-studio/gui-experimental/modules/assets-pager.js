@@ -10,27 +10,24 @@ var teamCards = require("./team-cards.js");
 var PAGE_SIZES = { list: 30, grid: 24, cards: 12 };
 
 /**
- * Resolve the visible window. A stored page only applies to the filter set it
- * was chosen in; any other filter set drops it, so changing back starts over.
+ * Resolve the visible window without writing state. A stored page only applies
+ * to the filter set it was paged in; any other filter set shows the first page.
  * @param {any} state @param {"list" | "grid" | "cards"} view @param {string} query @param {any[]} list
  * @returns {{ key: string, page: number, pages: number, items: any[] }}
  */
 function pageWindow(state, view, query, list) {
   var key = JSON.stringify([view, state.assetKind || "all", state.assetFolder || "all", state.activeProject || "all", query || ""]);
-  if (state.assetPageKey !== key) {
-    state.assetPageKey = key;
-    state.assetPage = 0;
-  }
+  var stored = state.assetPageKey === key ? Math.floor(Number(state.assetPage) || 0) : 0;
   var size = PAGE_SIZES[view];
   var pages = Math.max(1, Math.ceil(list.length / size));
-  var page = Math.max(0, Math.min(pages - 1, Math.floor(Number(state.assetPage) || 0)));
+  var page = Math.max(0, Math.min(pages - 1, stored));
   return { key: key, page: page, pages: pages, items: list.slice(page * size, (page + 1) * size) };
 }
 
 /**
  * Prev / Page X of Y / Next, plus an honest note when the server returned only
  * part of the matching assets. Returns null when there is nothing to say.
- * @param {any} host @param {{ page: number, pages: number }} view @param {number} loaded @param {number} total
+ * @param {any} host @param {{ key: string, page: number, pages: number }} view @param {number} loaded @param {number} total
  * @param {(host: any, key: string, fallback: string, args?: any) => string} label
  * @param {any[]} [extra] @returns {any}
  */
@@ -43,6 +40,7 @@ function renderPager(host, view, loaded, total, label, extra) {
       key: key, text: text, icon: icon, size: "small", variant: "ghost",
       disabled: next < 0 || next >= view.pages,
       onPress: function () {
+        state.assetPageKey = view.key;
         state.assetPage = next;
         teamCards.safeFire(host);
       }

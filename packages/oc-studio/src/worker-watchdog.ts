@@ -8,6 +8,7 @@ import { RecoveryLedger } from "./watchdog/recovery.js";
 import type { RecoveryStamps } from "./watchdog/recovery.js";
 import { retireFallbackDetail } from "./watchdog/telemetry.js";
 import { runLivenessCheck } from "./watchdog/tick.js";
+import { markUnconfirmed } from "./watchdog/unconfirmed.js";
 import type {
   ChildCallBinding,
   SessionMeta,
@@ -182,7 +183,11 @@ export class WorkerWatchdog {
   resume(now: number = this.now()): void {
     if (!this.suspended) return;
     this.suspended = false;
-    for (const state of this.workers.values()) this.restartQuietWindow(state, now);
+    for (const state of this.workers.values()) {
+      // End events may have been lost, but the work may just as well still be running.
+      markUnconfirmed(state, now);
+      this.restartQuietWindow(state, now);
+    }
   }
 
   /** Exempts a session from stall handling while it is queued at the resource gate. */

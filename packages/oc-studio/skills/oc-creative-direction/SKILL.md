@@ -27,6 +27,11 @@ Rule: prefer live discovery (`hyperframes catalog --json`, `clip timeline preset
 `seslen-tts --sesler`, `oc_infographic { action: "templates" }`, Code Mode `search("<server>")`)
 over any static catalog copied into prose.
 
+**Full capability inventory:** before suggesting any external tool/plugin or answering what is
+missing/installable, read [`references/studio-capability-inventory.md`](references/studio-capability-inventory.md)
+(what OC-Studio ships/manages) together with live `oc_doctor` output (what this machine actually
+has) — never recommend a duplicate or conflicting tool.
+
 ## Workspace layout
 
 Organize work in three layers when a workspace serves multiple clients or campaigns:

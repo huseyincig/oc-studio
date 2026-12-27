@@ -20,6 +20,7 @@ export const SESSION_LIFECYCLE_EVENT_TYPES = [
     "session.step.first-token",
     "session.step.streamed",
     "session.step.ended",
+    "session.step.failed",
     "session.usage.updated",
     "session.tool.called",
     "session.tool.progress",
@@ -197,13 +198,10 @@ async function handleLifecycleEvent(event, options) {
         const keptRunningChildren = releaseIdleSessionWorkers(options.effortState, sid, status, (childID) => options.watchdog?.isChildActive?.(childID) === true);
         if (!keptRunningChildren)
             options.effortState.clearWorkers(sid, status);
+        options.effortState.dropChildCache?.(sid);
+        // Not awaited: a slow RPC must not delay the queued events that release leases.
         for (const sessionID of new Set([sid, ...parents])) {
-            try {
-                await options.emitState(sessionID);
-            }
-            catch {
-                // RPC refresh is best-effort and must not stop the lifecycle stream.
-            }
+            void options.emitState(sessionID)?.catch(() => undefined);
         }
     }
 }

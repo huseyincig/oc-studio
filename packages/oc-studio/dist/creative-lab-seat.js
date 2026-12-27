@@ -68,11 +68,29 @@ export function registerStudioAgents(editor, config, prompts, packageRoot, owned
     });
     ownedRoleIds.add(CREATIVE_LAB_SEAT_ID);
 }
+/** Re-inserts a looked up entry, so the cap drops the least recently used one. */
+function touchSeatSession(sessionID) {
+    if (!seatSessions.delete(sessionID))
+        return false;
+    seatSessions.add(sessionID);
+    return true;
+}
+function rememberRound(sessionID, round) {
+    seatRounds.delete(sessionID);
+    seatRounds.set(sessionID, round);
+    if (seatRounds.size > MAX_SEAT_SESSIONS)
+        seatRounds.delete(seatRounds.keys().next().value);
+    return round;
+}
+export function forgetSeatSession(sessionID) {
+    seatSessions.delete(sessionID);
+    seatRounds.delete(sessionID);
+}
 /** Leaves the seat only its read-only tools; returns false for every other agent. */
 export function filterSeatTools(event) {
     if (!isSeat(event?.agent))
         return false;
-    if (event.sessionID) {
+    if (event.sessionID && !touchSeatSession(event.sessionID)) {
         seatSessions.add(event.sessionID);
         if (seatSessions.size > MAX_SEAT_SESSIONS)
             seatSessions.delete(seatSessions.values().next().value);
@@ -87,7 +105,7 @@ export function filterSeatTools(event) {
 function isSeatCaller(event, effortState) {
     if (typeof event.agent === "string" && event.agent.trim())
         return isSeat(event.agent);
-    return (seatSessions.has(event.sessionID) ||
+    return (touchSeatSession(event.sessionID) ||
         isTrackedChildOf(effortState, event.sessionID, CREATIVE_LAB_SEAT_ID));
 }
 function seatRoundOf(sessionID, effortState) {
@@ -97,12 +115,12 @@ function seatRoundOf(sessionID, effortState) {
     const round = rows.find((row) => row.childSessionID === sessionID && row.seatRound)?.seatRound;
     if (round !== "ideation" && round !== "critique") {
         // A just launched seat is not bound to its child yet; this guess is never cached.
-        return seatRounds.get(sessionID) ?? pendingUnboundSeatRound(effortState, CREATIVE_LAB_SEAT_ID);
+        const cached = seatRounds.get(sessionID);
+        if (cached)
+            return rememberRound(sessionID, cached);
+        return pendingUnboundSeatRound(effortState, CREATIVE_LAB_SEAT_ID);
     }
-    seatRounds.set(sessionID, round);
-    if (seatRounds.size > MAX_SEAT_SESSIONS)
-        seatRounds.delete(seatRounds.keys().next().value);
-    return round;
+    return rememberRound(sessionID, round);
 }
 /** Every alternative of a brace pattern, or undefined when there are too many to check. */
 function expandBraces(value) {

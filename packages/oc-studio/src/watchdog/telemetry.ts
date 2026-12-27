@@ -210,11 +210,13 @@ function buildWorkerDetail(
         label: state.agent || "subagent",
         startedAt: iso(state.startedAt),
       };
+  // A placeholder name yields to the agent the host reported later.
+  const named = (value: string | undefined): string | undefined => (value === "subagent" ? undefined : value);
   const next: WorkerDetailInput = {
     ...base,
     id: workerKey,
-    roleId: base.roleId || state.agent || "subagent",
-    label: base.label || state.agent || "subagent",
+    roleId: named(base.roleId) || state.agent || "subagent",
+    label: named(base.label) || state.agent || "subagent",
     status: state.status,
     childSessionID: state.childID,
     startedAt: base.startedAt || iso(state.startedAt),

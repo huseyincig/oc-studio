@@ -118,6 +118,13 @@ export type ActivityEntryInput = Omit<ActivityEntry, "id" | "timestamp"> & {
 export declare const MAX_ACTIVITY_ENTRIES = 100;
 /** Maximum worker history records retained per session (newest first). */
 export declare const MAX_WORKER_HISTORY_ENTRIES = 30;
+/** The part of a session's records that outlives a reload. */
+export interface SessionRecords {
+    history: WorkerDetail[];
+    activity: ActivityEntry[];
+}
+/** Stored rows count as older; one still open there lost its worker, so it is closed. */
+export declare function mergeSessionRecords(current: SessionRecords, stored: unknown): SessionRecords;
 /**
  * Bounded per-session worker detail, history and activity tracking. Worker
  * details are keyed by worker id; activity and worker history are newest first
@@ -134,6 +141,8 @@ export declare class WorkerActivityTracker {
     getWorkerHistory(sessionID: string): WorkerDetail[];
     record(sessionID: string, input: ActivityEntryInput): ActivityEntry[];
     getActivity(sessionID: string): ActivityEntry[];
+    records(sessionID: string): SessionRecords | undefined;
+    restore(sessionID: string, stored: unknown): void;
     clearDetails(sessionID: string): void;
     clearSession(sessionID: string): void;
 }

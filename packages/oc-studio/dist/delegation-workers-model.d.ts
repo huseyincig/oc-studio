@@ -56,6 +56,7 @@ export interface PendingWorker {
     seatRound?: string;
     councilId?: string;
     taskSummary?: string;
+    promptPrint?: string;
 }
 export interface WorkerTracker {
     byCall: Map<string, PendingWorker>;
@@ -76,6 +77,8 @@ export declare function normalizeTrackingOptions(value: WorkerTrackingOptions | 
 export declare function normalizeReleaseOptions(value: WorkerReleaseOptions | WorkerChangeHandler | undefined): WorkerReleaseOptions;
 export declare function notifyWorker(sessionID: string, workerId: string, roleId: string, status: string, callback: WorkerChangeHandler | undefined): void;
 export declare function taskSummaryOf(input: unknown): string | undefined;
+/** Compact identity of a call's prompt, without the warning the runtime appends after tracking. */
+export declare function promptPrintOf(input: unknown): string | undefined;
 /** Builds a unique worker key so parallel same-role workers never collapse. */
 export declare function createWorkerKey(agent: string, childSessionID?: string, callID?: string): string;
 /** Records a new worker's call. A reused call ID never replaces the earlier entry. */

@@ -130,6 +130,7 @@ function createRefreshController(deps) {
     refreshQueuedSilent = true;
     refreshQueuedIncludeAssets = false;
     assetsQueuedSilent = true;
+    state.assetsError = "";
     cancelPendingWait();
     cancelExpiry();
   }
@@ -407,6 +408,7 @@ function createRefreshController(deps) {
               declaredTotal += rowsAvailable;
             }
           });
+          state.assetsError = "";
           if (root) state.workspaceRoot = root;
           var roots = [state.workspaceRoot, state.sessionDirectory];
           /** @type {any[]} */
@@ -432,8 +434,8 @@ function createRefreshController(deps) {
           // Assets-only refresh must not clear state.stale; only full getState success does.
         } catch (err) {
           if (!disposed && !signalAborted() && assetGen === generation && matchesIdentity(assetTarget) && seq === assetsRequested) {
-            state.error = errorText(err, t);
-            state.stale = true;
+            // Listing failures belong to the Assets tab; live Team state stays current.
+            state.assetsError = errorText(err, t);
           }
         } finally {
           if (!disposed && !signalAborted() && assetGen === generation && matchesIdentity(assetTarget) && seq === assetsRequested) {

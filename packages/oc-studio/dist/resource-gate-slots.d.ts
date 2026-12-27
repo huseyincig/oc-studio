@@ -13,6 +13,8 @@ export interface Lease {
     /** Outlives its turn; only the shell ending (or the TTL) releases it. */
     background?: boolean;
     shellID?: string;
+    /** The delegated session a static lease is waiting on. */
+    childSessionID?: string;
     timer?: ReturnType<typeof setTimeout>;
     expiresAt?: number;
     waiting?: boolean;
@@ -34,6 +36,8 @@ export declare function createResourceSlots(options: ResourceSlotOptions): {
     /** Evict before releasing, so a freed slot cannot go to a dead waiter. */
     evict(matches: (lease: Lease) => boolean): void;
     releaseWhere(matches: (lease: Lease) => boolean): void;
+    /** Restarts the TTL of leases the host just showed to be still running. */
+    renew(matches: (lease: Lease) => boolean): void;
     /** A background shell may have exited unheard, so its slot gets only a short grace. */
     onReconnect(): void;
     snapshot(): ResourceGateSnapshot;

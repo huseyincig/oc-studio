@@ -175,6 +175,15 @@ function moveWorkerRoot(rt: WatchdogRuntime, state: WatchdogState, rootSessionID
   maybePublishDetail(rt, state, rt.now(), true);
 }
 
+/** Re-runs a root walk that stopped on a timeout or a transient lookup error. */
+export function retryRootResolution(rt: WatchdogRuntime, state: WatchdogState, now: number): void {
+  const retry = state.rootRetry;
+  if (!retry || now - retry.failedAt < WATCHDOG_LOOKUP_RETRY_MS) return;
+  if (rt.rootResolutionInFlight.has(state.childID)) return;
+  state.rootRetry = undefined;
+  kickRootResolution(rt, state.childID, retry.ancestor);
+}
+
 export function kickRootResolution(
   rt: WatchdogRuntime,
   childSessionID: string,
@@ -187,6 +196,7 @@ export function kickRootResolution(
       let current = unresolvedAncestor;
       let root = "";
       const seen = new Set<string>();
+      let unresolved: string | undefined;
       for (let hops = 0; hops < MAX_PARENT_HOPS && current; hops += 1) {
         if (current.startsWith("ses_aut_") || seen.has(current)) {
           root = current;
@@ -205,7 +215,8 @@ export function kickRootResolution(
         const result = await lookupSession(rt, current);
         if (rt.disposed || !rt.config.enabled) return;
         if (!result.definitive) {
-          root = current;
+          // Provisional: the walk resumes from here later.
+          unresolved = root = current;
           break;
         }
         if (!result.parentID || result.parentID.startsWith("ses_aut_")) {
@@ -223,6 +234,7 @@ export function kickRootResolution(
       }
       if (!root) root = current;
       const state = rt.workers.get(childSessionID);
+      if (state && unresolved) state.rootRetry = { ancestor: unresolved, failedAt: rt.now() };
       if (state && state.active && root && root !== state.rootSessionID) {
         moveWorkerRoot(rt, state, root);
       }

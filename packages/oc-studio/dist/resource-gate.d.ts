@@ -15,6 +15,9 @@ export interface ResourceGate {
         shellID?: string;
     }>): number;
     onReconnect(): void;
+    /** For a background child whose end or progress was learned outside the event stream. */
+    releaseStaticChild(childSessionID: string): void;
+    renewStaticChild(childSessionID: string): void;
     snapshot(): ResourceGateSnapshot;
     dispose(): void;
 }

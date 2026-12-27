@@ -28,7 +28,7 @@ import {
 } from "./delegation-workers.js";
 import { classifyFailure } from "./failure-classifier.js";
 import type { FailureClass } from "./failure-classifier.js";
-import { applyReuseDecision, consumeSteeredAfterCall, executePendingSteer, prepareReuseGate, queueSteer } from "./session-reuse-gate.js";
+import { applyReuseDecision, consumeSteeredAfterCall, executePendingSteer, prepareReuseGate, queueSteer, sessionAgentOf } from "./session-reuse-gate.js";
 import type { SteerCallContext } from "./session-reuse-gate.js";
 import { OC_DOCTOR_APPLY_TOOL_NAME } from "./doctor/doctor-tools.js";
 import { OC_CLIENT_INIT_TOOL_NAME } from "./client-workspace-tool.js";
@@ -154,8 +154,7 @@ export function registerDelegationTool(
     execute: async (input: unknown, context?: SteerCallContext): Promise<DelegatedToolResult> => {
       const steered = await executePendingSteer(options?.effortState, options?.ctx, input, context, options?.onSteered);
       if (steered) return steered;
-      const agent =
-        isRecord(input) && typeof input.agent === "string" ? input.agent : "unknown";
+      const agent = isRecord(input) && typeof input.agent === "string" ? input.agent : "unknown";
       throw new Error(
         `oc_delegate for agent "${agent}" was not rewritten to the subagent tool: ` +
           `the execute.before delegation hook is not active. ` +
@@ -289,15 +288,15 @@ export function createBeforeExecuteHook(
       }
     }
     if (event.tool !== DELEGATE_TOOL_NAME && event.tool !== SUBAGENT_TOOL_NAME) return;
-    const callerAgent = typeof event.agent === "string" ? event.agent.trim() : "";
     const directorId = directorIdOf(config);
     // Before the non-studio early return: no caller may launch a seat natively.
     if (event.tool === SUBAGENT_TOOL_NAME && isRecord(event.input)) assertNotDirectSeatCall(event.input.agent);
-    if (callerAgent.length > 0 && callerAgent !== directorId) {
-      const studioRole = Object.hasOwn(config?.roles ?? {}, callerAgent);
-      if (event.tool === SUBAGENT_TOOL_NAME && !studioRole) return;
+    // An unnamed caller is looked up; `oc_delegate` fails closed when the host cannot name it either.
+    const callerAgent = (effectiveRole ?? stringValue(event.agent)) || (await sessionAgentOf(ctx, event.sessionID));
+    if (callerAgent !== directorId && (callerAgent || event.tool === DELEGATE_TOOL_NAME)) {
+      if (event.tool === SUBAGENT_TOOL_NAME && !Object.hasOwn(config?.roles ?? {}, callerAgent)) return;
       throw new Error(
-        `${event.tool} is restricted to the configured director agent "${directorId}" (got "${callerAgent}").`,
+        `${event.tool} is restricted to the configured director agent "${directorId}" (got "${callerAgent || "unknown"}").`,
       );
     }
     if (!isRecord(event.input)) return;
@@ -337,11 +336,11 @@ export function createBeforeExecuteHook(
         );
       }
       const requestedChild = stringValue(input.sessionID);
-      const gate = await reuseGate(requestedChild, agent, sessionID);
       // Primes the synchronous `workerLine` below; a failed probe only drops the advice.
       if (agent === "motion-designer" || agent === "art-director") {
         await options.hardware?.limits().catch(() => undefined);
       }
+      const gate = await reuseGate(requestedChild, agent, sessionID);
       // No await from here to tracking: parallel calls must see each other.
       const decision = gate?.();
       const prompt = stringValue(input.prompt) ?? "";

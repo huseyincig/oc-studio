@@ -28,6 +28,7 @@ import {
 import { phaseAfterWork, touch } from "./turns.js";
 import { MAX_TOOL_NAMES, RETRY_GRACE_MAX_MS, TAIL_MAX_CHARS } from "./types.js";
 import type { WatchdogRuntime, WatchdogState } from "./types.js";
+import { settleUnconfirmed } from "./unconfirmed.js";
 import { iso, isRecord, nonEmpty, safeCall } from "./util.js";
 
 function recordTimeline(
@@ -70,6 +71,7 @@ export function dispatchChildEvent(
   data: Record<string, unknown>,
   now: number,
 ): void {
+  settleUnconfirmed(state, type, data);
   switch (type) {
     case "session.reasoning.started": {
       state.phase = "thinking";
@@ -153,7 +155,13 @@ export function dispatchChildEvent(
       const changed =
         !!served && (served.model !== state.served?.model || served.variant !== state.served?.variant);
       if (served) state.served = served;
-      maybePublishDetail(rt, state, now, changed);
+      const agent = state.agent === "subagent" ? nonEmpty(data.agent) : undefined;
+      if (agent) {
+        state.agent = agent;
+        const meta = rt.sessionMeta.get(state.childID);
+        if (meta) meta.agent = agent;
+      }
+      maybePublishDetail(rt, state, now, changed || !!agent);
       return;
     }
     case "session.skill.activated": {

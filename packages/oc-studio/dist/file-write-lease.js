@@ -6,10 +6,18 @@
 import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 import { isAutomationSessionID } from "./automation-session.js";
 import { canonicalizeWithExistingParents } from "./path-containment.js";
+import { runningShell, shellCommandOf, unwrap } from "./resource-gate-classify.js";
+import { simpleCommands } from "./resource-gate-tokenize.js";
 import { MAX_ACTIVE_WRITES } from "./rpc-resource-gate.js";
 const GRACE_MS = 5_000;
 const TTL_MS = 120_000;
+/** A render can run for hours without a job update; its shell ending releases it sooner. */
+const SHELL_TTL_MS = 2 * 60 * 60_000;
 const MAX_LEASES = 256;
+const MAX_ENDED_SHELLS = 256;
+const SHELL_TOOLS = new Set(["shell", "bash"]);
+const REDIRECT = /^(?:\d*>{1,2}|&>{1,2}|<{1,3})(.*)$/;
+const FFMPEG_SWITCHES = new Set(["-y", "-n", "-shortest", "-hide_banner", "-nostdin", "-nostats"]);
 const HOST_PATH_TOOLS = new Set(["write", "edit"]);
 const PATCH_TOOLS = new Set(["patch", "apply_patch"]);
 const MEDIA_TOOL = /^(?:mcp_+)?oc[-_](?:inkscape|gimp|krita)(?:_+|[.:/])([a-z_]+)$/;
@@ -38,11 +46,95 @@ const text = (value) => (typeof value === "string" ? value : "");
 function mediaOperation(tool, namespace) {
     return MEDIA_TOOL.exec(tool)?.[1] ?? (namespace && MEDIA_NAMESPACE.test(namespace) ? tool : undefined);
 }
+function withoutRedirects(words) {
+    const kept = [];
+    const written = [];
+    for (let at = 0; at < words.length; at += 1) {
+        const redirect = REDIRECT.exec(words[at]);
+        if (!redirect) {
+            kept.push(words[at]);
+            continue;
+        }
+        const target = redirect[1] || words[(at += 1)] || "";
+        if (!redirect[0].startsWith("<") && !target.startsWith("&") && isFile(target))
+            written.push(target);
+    }
+    return { kept, written };
+}
+/** A word that names one concrete file, not a sink, stream or unexpanded value. */
+function isFile(word) {
+    return !!word && !/^[-~]/.test(word) && !/[$`*?]|:\/\/|^pipe:/.test(word) && !/^(?:\/dev\/null|nul)$/i.test(word);
+}
+function ffmpegOutput(args) {
+    let at = args.length - 1;
+    while (at >= 0 && FFMPEG_SWITCHES.has(args[at]))
+        at -= 1;
+    const last = args[at] ?? "";
+    const informational = args.some((arg) => arg === "-h" || arg === "--help" || arg === "-version");
+    return at > 0 && args[at - 1] !== "-i" && !informational && isFile(last) ? [last] : [];
+}
+function copyDestinations(args) {
+    const operands = [];
+    let directory;
+    for (let at = 0; at < args.length; at += 1) {
+        const arg = args[at];
+        if (arg === "-t" || arg === "--target-directory")
+            directory = args[(at += 1)];
+        else if (arg.startsWith("--target-directory="))
+            directory = arg.slice(arg.indexOf("=") + 1);
+        else if (!arg.startsWith("-"))
+            operands.push(arg);
+    }
+    if (directory === undefined) {
+        if (operands.length < 2)
+            return [];
+        const last = operands.pop();
+        if (operands.length === 1 && !/[\\/]$/.test(last))
+            return isFile(last) ? [last] : [];
+        directory = last;
+    }
+    if (!isFile(directory))
+        return [];
+    const into = directory.replace(/[\\/]+$/, "");
+    // Only a source's name reaches the destination, so `~/a.png` still counts.
+    return operands.map((source) => basename(source)).filter(isFile).map((name) => `${into}/${name}`);
+}
+/** A `(` outside quotes: the tokenizer drops it, so where a `cd` inside it ends is unknown. */
+function hasSubshell(command) {
+    return command.replace(/\\.|'[^']*'|"(?:\\.|[^"\\])*"/gs, "").includes("(");
+}
+/** Redirects and `ffmpeg`/`cp`/`mv` outputs, following literal `cd`s; anything else is left alone. */
+function shellTargets(input) {
+    const targets = [];
+    let directory = text(input.workdir);
+    const under = (path, base) => (base && !isAbsolute(path) ? `${base}/${path}` : path);
+    const command = shellCommandOf(input) ?? "";
+    const subshell = hasSubshell(command);
+    for (const words of simpleCommands(command)) {
+        const { kept, written } = withoutRedirects(words);
+        const { name, args } = unwrap(kept);
+        const found = name === "ffmpeg" ? ffmpegOutput(args) : name === "cp" || name === "mv" ? copyDestinations(args) : [];
+        for (const path of [...written, ...found]) {
+            // After an unreadable `cd`, a relative path could be anywhere.
+            if (directory !== undefined)
+                targets.push(under(path, directory));
+            else if (isAbsolute(path))
+                targets.push(path);
+        }
+        if (name === "cd") {
+            const next = args[0] ?? "";
+            directory = !subshell && directory !== undefined && isFile(next) ? under(next, directory) : undefined;
+        }
+    }
+    return [...new Set(targets)];
+}
 /** The files a tool call is about to write, as given; empty when it names none. */
 export function writeTargetsOf(call) {
     const { tool, input } = call;
     if (!isRecord(input))
         return [];
+    if (SHELL_TOOLS.has(tool))
+        return shellTargets(input);
     const paths = [text(input.path), text(input.filePath)];
     if (HOST_PATH_TOOLS.has(tool))
         return paths.filter(Boolean).slice(0, 1);
@@ -65,12 +157,14 @@ export function writeTargetsOf(call) {
     return [...new Set(targets.filter(Boolean))];
 }
 export function createFileWriteLease(options) {
-    const { workspaceDir, ttlMs = TTL_MS, maxLeases = MAX_LEASES } = options;
+    const { workspaceDir, maxLeases = MAX_LEASES } = options;
     const graceMs = options.graceMs ?? GRACE_MS;
     const platform = options.platform ?? process.platform;
     const foldCase = platform === "win32" || platform === "darwin";
     const held = new Set();
     const waiters = new Set();
+    /** Recently ended shells, for one that exits before its call's `execute.after`. */
+    const endedShells = new Set();
     let disposed = false;
     const directoryOf = async (sessionID) => {
         try {
@@ -134,13 +228,47 @@ export function createFileWriteLease(options) {
             if (matches(lease))
                 release(lease);
     };
+    const expireLater = (lease) => {
+        clearTimeout(lease.timer);
+        const ttlMs = options.ttlMs ?? (lease.command === undefined ? TTL_MS : SHELL_TTL_MS);
+        lease.timer = setTimeout(() => release(lease), ttlMs);
+        lease.timer.unref?.();
+    };
+    const renew = (matches) => {
+        for (const lease of held)
+            if (matches(lease))
+                expireLater(lease);
+    };
+    const shellEnded = (shellID) => {
+        if (!shellID)
+            return;
+        endedShells.add(shellID);
+        if (endedShells.size > MAX_ENDED_SHELLS)
+            endedShells.delete(endedShells.values().next().value);
+        releaseWhere((lease) => lease.shellID === shellID);
+    };
+    const handleJob = (info) => {
+        if (!isRecord(info) || info.kind !== "shell")
+            return;
+        const shellID = text(info.shellID);
+        if (info.status !== "running")
+            return shellEnded(shellID);
+        if (!shellID)
+            return;
+        if (![...held].some((lease) => lease.shellID === shellID)) {
+            const unbound = [...held].find((lease) => !lease.shellID && lease.sessionID === info.sessionID && lease.command === info.command);
+            if (unbound)
+                unbound.shellID = shellID;
+        }
+        renew((lease) => lease.shellID === shellID);
+    };
     /** All paths are taken together, so a waiting call never holds one of them. */
     const take = (call) => {
         // A full table stops tracking new writes instead of delaying them.
         if (held.size >= maxLeases)
             return;
-        const lease = { ...call, timer: setTimeout(() => release(lease), ttlMs) };
-        lease.timer.unref?.();
+        const lease = { ...call };
+        expireLater(lease);
         held.add(lease);
         changed();
     };
@@ -185,6 +313,10 @@ export function createFileWriteLease(options) {
         if (disposed || !isRecord(event) || !isRecord(event.data))
             return;
         const { type, data } = event;
+        if (type === "experimental.job.updated")
+            return handleJob(data.info);
+        if (type === "shell.exited" || type === "shell.deleted")
+            return shellEnded(text(data.id));
         const sessionID = text(data.sessionID);
         if (!sessionID)
             return;
@@ -192,17 +324,21 @@ export function createFileWriteLease(options) {
         const own = (call) => call.sessionID === sessionID && call.requestedAt <= at;
         let ended;
         switch (type) {
+            case "session.tool.progress": {
+                const callID = text(data.id ?? data.callID);
+                return renew((call) => own(call) && call.callID === callID);
+            }
             case "session.tool.success":
             case "session.tool.failed": {
                 const callID = text(data.id ?? data.callID);
                 // Code Mode's inner calls outlive the outer call's event.
-                ended = (call) => own(call) && !call.codemode && call.callID === callID;
+                ended = (call) => own(call) && !call.background && !call.codemode && call.callID === callID;
                 break;
             }
             case "session.execution.succeeded":
             case "session.execution.failed":
             case "session.execution.interrupted":
-                ended = own;
+                ended = (call) => own(call) && !call.background;
                 break;
             case "session.deleted":
                 ended = (call) => call.sessionID === sessionID;
@@ -229,6 +365,7 @@ export function createFileWriteLease(options) {
             const directory = options.resolveWorkspaceDir ? await directoryOf(event.sessionID) : workspaceDir;
             if (disposed)
                 return;
+            const command = SHELL_TOOLS.has(event.tool) ? shellCommandOf(event.input) : undefined;
             const resolved = targets.map((target) => resolveTarget(directory, target));
             await acquire({
                 sessionID: event.sessionID,
@@ -240,15 +377,24 @@ export function createFileWriteLease(options) {
                 displayPaths: resolved.map((entry) => entry.display),
                 shownPaths: resolved.map((entry) => entry.shown),
                 requestedAt,
+                ...(command !== undefined ? { command } : {}),
             });
         },
         wrapAfter: (baseHook) => async (event) => {
             const callID = text(event.id ?? event.callID);
-            const matches = [...held].filter((lease) => lease.sessionID === event.sessionID && lease.callID === callID);
+            const matches = [...held].filter((lease) => !lease.background && lease.sessionID === event.sessionID && lease.callID === callID);
             if (matches.length > 0) {
                 // Parallel Code Mode calls can share a call ID; the paths tell them apart.
                 const targets = writeTargetsOf({ ...event, input: event.input }).join("\0");
-                release(matches.find((lease) => lease.targets === targets) ?? matches[0]);
+                const lease = matches.find((item) => item.targets === targets) ?? matches[0];
+                const running = event.status !== "error" && SHELL_TOOLS.has(event.tool) ? runningShell(event.result) : undefined;
+                if (!running || (running.shellID && endedShells.has(running.shellID)))
+                    release(lease);
+                else {
+                    lease.background = true;
+                    if (running.shellID)
+                        lease.shellID ??= running.shellID;
+                }
             }
             await baseHook(event);
         },

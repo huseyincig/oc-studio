@@ -1,5 +1,11 @@
-import { MAX_FINISHED_CHILDREN, attachTargetOf, callIDOf, childSessionIDOf, createWorkerKey, detailOf, normalizeReleaseOptions, normalizeTrackingOptions, notifyWorker, pruneCalls, registerWorker, removeEntry, roleOf, safeCall, soleWorker, taskSummaryOf, trackerFor, trackers, } from "./delegation-workers-model.js";
+import { MAX_FINISHED_CHILDREN, attachTargetOf, callIDOf, childSessionIDOf, createWorkerKey, detailOf, normalizeReleaseOptions, normalizeTrackingOptions, notifyWorker, promptPrintOf, pruneCalls, registerWorker, removeEntry, roleOf, safeCall, soleWorker, taskSummaryOf, trackerFor, trackers, } from "./delegation-workers-model.js";
 export { createWorkerKey };
+/** How to untrack a call refused after tracking, which gets no `execute.after`. */
+const rollbacks = new WeakMap();
+export function rollbackTrackedCall(event) {
+    rollbacks.get(event)?.();
+    rollbacks.delete(event);
+}
 /** Records an active delegated worker and remembers its call for `execute.after`. */
 export function trackDelegatedWorker(effortState, event, agent, childSessionID, optionsOrCallback) {
     const sessionID = typeof event.sessionID === "string" ? event.sessionID : "";
@@ -50,7 +56,14 @@ export function trackDelegatedWorker(effortState, event, agent, childSessionID, 
     const taskSummary = taskSummaryOf(event.input);
     if (taskSummary)
         entry.taskSummary = taskSummary;
+    const promptPrint = promptPrintOf(event.input);
+    if (promptPrint)
+        entry.promptPrint = promptPrint;
     registerWorker(tracker, entry, callID);
+    rollbacks.set(event, () => {
+        const refused = { status: "failed", errorSummary: "Refused before launch" };
+        releaseDelegatedWorker(effortState, event, { ...refused, ...(onWorkerChange ? { onWorkerChange } : {}) });
+    });
     // A reused call ID got a unique key, which needs its own slot.
     if (entry.workerKey !== workerKey) {
         workerKey = entry.workerKey;
@@ -112,13 +125,9 @@ export function activeWorkerCount(effortState, agent) {
     }
     return workers.size;
 }
-/** True while a pending delegated call is bound to this child session. */
+/** True while a pending call or a supervised worker detail binds this child session. */
 export function isChildTracked(effortState, childSessionID) {
-    for (const list of trackers.get(effortState)?.bySession.values() ?? []) {
-        if (list.some((entry) => entry.childSessionID === childSessionID))
-            return true;
-    }
-    return false;
+    return delegatingSessionOf(effortState, childSessionID) !== undefined;
 }
 /** True when a pending call or a supervised worker detail binds this child session to `agent`. */
 export function isTrackedChildOf(effortState, childSessionID, agent) {

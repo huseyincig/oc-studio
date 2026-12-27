@@ -92,9 +92,9 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 6. Classify each finding by severity:
    - Blocker: wrong claim, clipped essential text, broken codec, `pix_fmt`, aspect ratio, audio
      track, or clipped captions, missing disclosure, or clear brand violation.
-   - Improvement: weak hierarchy, inconsistent spacing, mismatched tone, visual monotony,
-     cookie-cutter template reuse, or unmotivated gratuitous effects that ignore the approved
-     concept — flag and require a fix, not a passive note.
+   - Improvement: weak hierarchy, inconsistent spacing, mismatched tone, or other brief/brand
+     issues — require a fix before delivery. Craft/anti-slop advisories (visual monotony,
+     cookie-cutter reuse, unmotivated effects) are Improvement/Note only; never block alone.
    - Note: optional polish with no delivery risk.
 7. Return a concise review with the asset name, exact location of the issue, why it matters, and a
    concrete suggested fix. Confirm what passed as well as what needs revision. State `Visual check:

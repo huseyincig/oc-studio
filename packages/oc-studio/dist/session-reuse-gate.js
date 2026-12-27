@@ -50,11 +50,17 @@ function withTrackedFacts(input, found, active) {
     // Without a parent the record cannot place a running child in a conversation.
     if (active && !hasParent)
         delete facts.childRootID;
-    const launchedHere = !!callerSessionID && delegatingSessionOf(effortState, childID) === callerSessionID;
-    if (launchedHere && (!hasParent || !facts.childRootID || !facts.callerRootID)) {
+    const launcher = delegatingSessionOf(effortState, childID);
+    const incomplete = !facts.childRootID || !facts.callerRootID;
+    if (callerSessionID && launcher === callerSessionID && (!hasParent || incomplete)) {
         const root = (hasParent ? (facts.childRootID ?? facts.callerRootID) : undefined) ?? callerSessionID;
         facts.childRootID = root;
         facts.callerRootID = root;
+    }
+    else if (callerSessionID && launcher && launcher !== callerSessionID && incomplete) {
+        // Another conversation launched this child and the host cannot say otherwise.
+        facts.childRootID = launcher;
+        facts.callerRootID = callerSessionID;
     }
     return { ...facts, ...(trackedAgent ? { trackedAgent } : {}) };
 }
@@ -75,6 +81,8 @@ export function applyReuseDecision(decision, input, effortState, sessionID, agen
     }));
 }
 const MAX_PENDING_STEERS = 128;
+/** Generous, since a permission prompt can hold a call between acceptance and delivery. */
+const STEER_STALE_MS = 30 * 60_000;
 const steers = new WeakMap();
 /** The child is part of the key because Code Mode calls can share one call ID. */
 function steerKey(sessionID, callID, childID) {
@@ -87,24 +95,64 @@ function takeSteer(pending, key) {
         pending.delete(key);
     return steer;
 }
-function trimSteers({ pending, afterSteer }) {
+function dropMark({ afterSteer, seenAt }, key) {
+    const count = afterSteer.get(key) ?? 0;
+    if (count > 1)
+        afterSteer.set(key, count - 1);
+    else {
+        afterSteer.delete(key);
+        seenAt.delete(key);
+    }
+}
+function forgetKey({ pending, afterSteer, seenAt }, key) {
+    pending.delete(key);
+    afterSteer.delete(key);
+    seenAt.delete(key);
+}
+/** Forgets steers whose tool or `execute.after` never came. */
+function sweepSteers(registry) {
+    const cutoff = Date.now() - STEER_STALE_MS;
+    for (const [key, queue] of registry.pending) {
+        while (queue.length > 0 && (queue[0].queuedAt ?? 0) < cutoff) {
+            queue.shift();
+            dropMark(registry, key);
+        }
+        if (queue.length === 0)
+            registry.pending.delete(key);
+    }
+    for (const [key, at] of registry.seenAt)
+        if (at < cutoff)
+            forgetKey(registry, key);
+}
+function trimSteers(registry) {
+    const { pending, afterSteer } = registry;
     let total = 0;
     for (const queue of pending.values())
         total += queue.length;
-    for (; total > MAX_PENDING_STEERS; total -= 1)
-        takeSteer(pending, pending.keys().next().value);
-    while (afterSteer.size > MAX_PENDING_STEERS)
-        afterSteer.delete(afterSteer.keys().next().value);
+    for (; total > MAX_PENDING_STEERS; total -= 1) {
+        const key = pending.keys().next().value;
+        takeSteer(pending, key);
+        dropMark(registry, key);
+    }
+    // Delivered calls still awaiting `execute.after` go before any undelivered one.
+    for (const key of afterSteer.keys()) {
+        if (afterSteer.size <= MAX_PENDING_STEERS)
+            break;
+        if (!pending.has(key))
+            forgetKey(registry, key);
+    }
 }
 export function registerPendingSteer(effortState, event, entry) {
     let registry = steers.get(effortState);
     if (!registry) {
-        registry = { pending: new Map(), afterSteer: new Map() };
+        registry = { pending: new Map(), afterSteer: new Map(), seenAt: new Map() };
         steers.set(effortState, registry);
     }
+    sweepSteers(registry);
     const key = steerKey(entry.sessionID, event.id ?? event.callID, entry.childID);
-    registry.pending.set(key, [...(registry.pending.get(key) ?? []), entry]);
+    registry.pending.set(key, [...(registry.pending.get(key) ?? []), { ...entry, queuedAt: Date.now() }]);
     registry.afterSteer.set(key, (registry.afterSteer.get(key) ?? 0) + 1);
+    registry.seenAt.set(key, Date.now());
     trimSteers(registry);
 }
 /** Queues a steer for the tool to deliver, or refuses when the host cannot steer. */
@@ -140,6 +188,7 @@ export async function executePendingSteer(effortState, ctx, input, context, onSt
     if (!registry || !childID)
         return undefined;
     const key = steerKey(context?.sessionID, context?.id ?? context?.callID, childID);
+    sweepSteers(registry);
     const steer = takeSteer(registry.pending, key);
     if (!steer)
         return undefined;
@@ -192,10 +241,7 @@ export function consumeSteeredAfterCall(effortState, event) {
     const count = registry.afterSteer.get(key);
     if (!count)
         return marked;
-    if (count > 1)
-        registry.afterSteer.set(key, count - 1);
-    else
-        registry.afterSteer.delete(key);
+    dropMark(registry, key);
     // Drops the steer of a call that ended without ever delivering it.
     if ((registry.pending.get(key)?.length ?? 0) >= count)
         takeSteer(registry.pending, key);
@@ -207,6 +253,39 @@ export function consumeSteeredAfterCall(effortState, event) {
  */
 export async function prepareReuseGate(input) {
     const { ctx, effortState, childID, requestedAgent } = input;
+    const { lookup, done } = hostLookup(ctx);
+    let facts;
+    try {
+        facts = await lookupFacts(input, lookup);
+    }
+    finally {
+        done();
+    }
+    return () => {
+        const state = input.getChildReuseState?.(childID);
+        const active = state?.active === true || isChildTracked(effortState, childID);
+        return assessSessionReuse({
+            ...withTrackedFacts(input, facts, active),
+            ...state,
+            childID,
+            requestedAgent,
+            active,
+        });
+    };
+}
+/** The agent the host records for a session, or "" when it cannot say. */
+export async function sessionAgentOf(ctx, sessionID) {
+    const { lookup, done } = hostLookup(ctx);
+    try {
+        const record = sessionID ? await lookup(sessionID) : undefined;
+        return text(record?.agent) ?? text(record?.agentID) ?? "";
+    }
+    finally {
+        done();
+    }
+}
+/** Session records under one shared deadline; call `done` when finished. */
+function hostLookup(ctx) {
     let timer;
     const deadline = new Promise((resolve) => {
         timer = setTimeout(() => resolve(undefined), LOOKUP_DEADLINE_MS);
@@ -226,23 +305,6 @@ export async function prepareReuseGate(input) {
             return undefined;
         }
     };
-    let facts;
-    try {
-        facts = await lookupFacts(input, lookup);
-    }
-    finally {
-        clearTimeout(timer);
-    }
-    return () => {
-        const state = input.getChildReuseState?.(childID);
-        const active = state?.active === true || isChildTracked(effortState, childID);
-        return assessSessionReuse({
-            ...withTrackedFacts(input, facts, active),
-            ...state,
-            childID,
-            requestedAgent,
-            active,
-        });
-    };
+    return { lookup, done: () => clearTimeout(timer) };
 }
 //# sourceMappingURL=session-reuse-gate.js.map

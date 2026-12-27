@@ -1,4 +1,4 @@
-export type ResourcePool = "heavy" | "krita";
+export type ResourcePool = "heavy" | "krita" | "static";
 export interface ClassifiableCall {
     tool: string;
     input?: unknown;
@@ -8,9 +8,20 @@ export interface ClassifiableCall {
         };
     };
 }
+/** The program in command position and its arguments, with wrappers removed. */
+export declare function unwrap(words: string[]): {
+    name: string;
+    args: string[];
+};
 /** True when a command position in `command` starts a CPU/GPU heavy job. */
 export declare function classifyShellCommand(command: string, depth?: number): boolean;
 export declare function shellCommandOf(input: unknown): string | undefined;
+/** Present when a shell call returned while its process keeps running. */
+export declare function runningShell(result: unknown): {
+    shellID?: string;
+} | undefined;
+/** Child session of a `subagent` call that returned while the child keeps running. */
+export declare function runningChild(result: unknown): string | undefined;
 /** The pool a tool call must wait for; `null` runs immediately. Code Mode's outer `execute` is never gated. */
 export declare function classifyToolCall(call: ClassifiableCall): ResourcePool | null;
 //# sourceMappingURL=resource-gate-classify.d.ts.map

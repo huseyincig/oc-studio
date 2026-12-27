@@ -1,5 +1,5 @@
 /** Types, tracker storage and pure helpers behind delegated worker tracking. */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { WorkerUpdatedEvent } from "./rpc-tool-surfaces.js";
 import type { ActivityEntryInput, WorkerDetailInput, WorkerDetailPatch } from "./worker-activity.js";
 
@@ -64,6 +64,7 @@ export interface PendingWorker {
   seatRound?: string;
   councilId?: string;
   taskSummary?: string;
+  promptPrint?: string;
 }
 
 export interface WorkerTracker {
@@ -165,6 +166,14 @@ export function taskSummaryOf(input: unknown): string | undefined {
   return undefined;
 }
 
+/** Compact identity of a call's prompt, without the warning the runtime appends after tracking. */
+export function promptPrintOf(input: unknown): string | undefined {
+  const prompt = (input as { prompt?: unknown } | null | undefined)?.prompt;
+  if (typeof prompt !== "string") return undefined;
+  const own = prompt.split("\n\n[oc-studio] Warning:")[0]!.trim();
+  return own ? createHash("sha1").update(own).digest("base64url") : undefined;
+}
+
 /** Builds a unique worker key so parallel same-role workers never collapse. */
 export function createWorkerKey(agent: string, childSessionID?: string, callID?: string): string {
   const child = typeof childSessionID === "string" ? childSessionID.trim() : "";
@@ -204,7 +213,10 @@ export function soleWorker(candidates: PendingWorker[], input: unknown): Pending
   if (candidates.length <= 1) return candidates[0];
   const summary = taskSummaryOf(input);
   const same = summary ? candidates.filter((item) => item.taskSummary === summary) : [];
-  return same.length === 1 ? same[0] : undefined;
+  if (same.length === 1) return same[0];
+  const print = promptPrintOf(input);
+  const exact = print ? (same.length ? same : candidates).filter((item) => item.promptPrint === print) : [];
+  return exact.length === 1 ? exact[0] : undefined;
 }
 
 /** The worker a background launch belongs to; one bound to another child is never taken over. */

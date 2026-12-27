@@ -2,7 +2,7 @@
 import { mediaKindOf } from "./qa/qa-media.js";
 import { simpleCommands } from "./resource-gate-tokenize.js";
 
-export type ResourcePool = "heavy" | "krita";
+export type ResourcePool = "heavy" | "krita" | "static";
 
 export interface ClassifiableCall {
   tool: string;
@@ -20,6 +20,7 @@ const CLIP_HEAVY = new Set([
 ]);
 const CLIP_TIMELINE_HEAVY = new Set(["export", "short", "transcribe", "silence", "remove-retakes", "check"]);
 const CLIP_VALUE_FLAGS = ["-p", "--project", "-o", "--output"];
+const HYPERFRAMES_VALUE_FLAGS = ["--log-level", "--cwd", "--config"];
 
 /** Wrapper name to the options that consume the following word. */
 const WRAPPERS: Record<string, readonly string[]> = {
@@ -45,7 +46,7 @@ function skipOptions(words: string[], from: number, takesValue: readonly string[
 }
 
 /** The program in command position and its arguments, with wrappers removed. */
-function unwrap(words: string[]): { name: string; args: string[] } {
+export function unwrap(words: string[]): { name: string; args: string[] } {
   let index = 0;
   while (index < words.length) {
     const word = words[index]!;
@@ -93,7 +94,7 @@ function isHeavy(name: string, args: string[]): boolean {
     case "clip":
       return isHeavyClip(args);
     case "hyperframes":
-      return operand === "render";
+      return args[skipOptions(args, 0, HYPERFRAMES_VALUE_FLAGS)] === "render";
     case "ffmpeg":
       return args.includes("-i") && !args.some((arg, at) => (arg === "-frames:v" || arg === "-vframes") && args[at + 1] === "1");
     case "realesrgan-ncnn-vulkan":
@@ -130,6 +131,32 @@ export function shellCommandOf(input: unknown): string | undefined {
   return typeof command === "string" ? command : undefined;
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The part of a tool result that says its work keeps running in the background. */
+function runningParts(result: unknown): Record<string, unknown>[] {
+  if (!isRecord(result)) return [];
+  const found = [result, result.output, result.metadata].filter(isRecord);
+  return found.some((part) => part.status === "running") ? found : [];
+}
+
+const idIn = (parts: Record<string, unknown>[], ...keys: string[]): string | undefined =>
+  parts.flatMap((part) => keys.map((key) => part[key])).find((id): id is string => typeof id === "string" && !!id);
+
+/** Present when a shell call returned while its process keeps running. */
+export function runningShell(result: unknown): { shellID?: string } | undefined {
+  const parts = runningParts(result);
+  if (parts.length === 0) return undefined;
+  const shellID = idIn(parts, "shellID", "shellId");
+  return shellID ? { shellID } : {};
+}
+
+/** Child session of a `subagent` call that returned while the child keeps running. */
+export function runningChild(result: unknown): string | undefined {
+  return idIn(runningParts(result), "sessionID");
+}
+
 /** Video and audio checks decode the whole file; still images are cheap. */
 function decodesTimedMedia(input: unknown): boolean {
   const files = (input as { files?: unknown } | null | undefined)?.files;
@@ -145,6 +172,8 @@ export function classifyToolCall(call: ClassifiableCall): ResourcePool | null {
     return command !== undefined && classifyShellCommand(command) ? "heavy" : null;
   }
   if (tool === "oc_qa_check") return decodesTimedMedia(call.input) ? "heavy" : null;
+  // Visual stills work runs in art-director children, so the static job limit is applied at their launch.
+  if (tool === "subagent") return (call.input as { agent?: unknown } | null)?.agent === "art-director" ? "static" : null;
   if (KRITA_TOOL.test(tool)) return "krita";
   const namespace = call.info?.options?.namespace;
   return /^doc_[a-z_]+$/.test(tool) && (namespace === "oc-krita" || namespace === "oc_krita") ? "krita" : null;
