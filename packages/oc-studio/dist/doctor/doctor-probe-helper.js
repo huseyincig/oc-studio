@@ -81,6 +81,49 @@ export function managedNpmBinDir(deps) {
         return prefix;
     return pathApiFor(deps.platform, prefix).join(prefix, "bin");
 }
+const apiFor = (deps, path) => deps.platform === "win32"
+    ? (isWindowsRootedPath(path) ? win32 : posix)
+    : pathApiFor(deps.platform, path);
+export const uvBinaryName = (platform) => platform === "win32" ? "uv.exe" : "uv";
+/** Managed uv install directory; defined here so PATH lookups need no import cycle. */
+export function uvInstallDir(deps) {
+    const prefix = managedNpmPrefixDir(deps);
+    const api = apiFor(deps, prefix);
+    return api.join(api.dirname(prefix), "tools", "uv");
+}
+/**
+ * `UV_BIN`, honoured only when planners can find it through their search path too: present, named like uv,
+ * and absolute (a relative value would resolve against the client workspace).
+ */
+export function uvOverride(deps) {
+    const value = getEnvValue(deps.env, "UV_BIN")?.trim();
+    if (!value)
+        return undefined;
+    const api = apiFor(deps, value);
+    const name = api.basename(value);
+    if (!api.isAbsolute(value) || (deps.platform === "win32" ? name.toLowerCase() : name) !== uvBinaryName(deps.platform)) {
+        return undefined;
+    }
+    try {
+        return deps.existsSync(value) ? value : undefined;
+    }
+    catch {
+        return undefined;
+    }
+}
+/** Where uv's own installers put it, plus an explicit override. Appended so other lookups keep precedence. */
+function uvDirs(deps) {
+    const home = (deps.platform === "win32" && getEnvValue(deps.env, "USERPROFILE")?.trim()) || deps.homeDir;
+    const api = apiFor(deps, home);
+    const local = deps.platform === "win32" ? windowsLocations(deps).localAppData : undefined;
+    const override = uvOverride(deps);
+    return [
+        ...(deps.platform === "win32" ? [api.join(home, ".local", "bin")] : ["/usr/bin"]),
+        api.join(home, ".cargo", "bin"),
+        ...(local ? [apiFor(deps, local).join(local, "uv", "bin")] : []),
+        ...(override ? [apiFor(deps, override).dirname(override)] : []),
+    ];
+}
 export function extraPathDirs(deps) {
     const managedBin = managedNpmBinDir(deps);
     if (deps.platform === "win32") {
@@ -89,6 +132,8 @@ export function extraPathDirs(deps) {
             ...(loc.winGetLinks ? [loc.winGetLinks] : []),
             ...(loc.appData ? [win32.join(loc.appData, "npm")] : []),
             managedBin,
+            uvInstallDir(deps),
+            ...uvDirs(deps),
         ];
     }
     const api = pathApiFor(deps.platform, deps.homeDir);
@@ -97,6 +142,8 @@ export function extraPathDirs(deps) {
         "/usr/local/bin",
         api.join(deps.homeDir, ".local", "bin"),
         managedBin,
+        uvInstallDir(deps),
+        ...uvDirs(deps),
     ];
 }
 export function flatpakWrappers(deps, appId) {

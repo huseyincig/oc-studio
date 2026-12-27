@@ -170,8 +170,12 @@ for merged names or dropped/mangled versions (heard as `ve iki`). Inflected Turk
 without an apostrophe need their own map entry; an entry for the bare stem does not cover them.
 Test any respelling on the target voice and speed before saving it to a project or brand map.
 
-**Resource & hardware note:** `seslen-tts` downloads ~330 MB of voice weights plus a ~360 MB
-optional `--denetim` recognizer on first run. On compact or low-RAM machines (for example <=4 GB
+**Resource & hardware note:** `oc_doctor_apply` with `targets: ["seslen-tts"]` installs the
+managed venv and pre-warms the ~330 MB Turkish voice weights (download-only, without loading
+ONNX into RAM); if the package is already installed, the same target pre-warms the weights
+alone. Once cached, offline synthesis without network checks can set `HF_HUB_OFFLINE=1` (or
+`SESLEN_TTS_MODEL=<cached-dir>`). The optional `--denetim` recognizer (~360 MB, opt-in) still
+downloads on first use. On compact or low-RAM machines (for example <=4 GB
 RAM or tight free memory), pass `--denetimsiz`, run one synthesis at a time, and fall back to
 `edge-tts` (when online synthesis is permitted) or `ema-lightning` (weights ~34 MB; full runtime
 footprint per §1) if RAM is insufficient.

@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import { runCapture } from "./doctor-proc.js";
 /** Every concrete target accepted by `oc_doctor_apply` (plus `"all"` at the tool boundary). */
 export const DOCTOR_TARGET_IDS = [
+    // First, so a batch installs it before the Python tools that can use it.
+    "uv",
     "inkscape",
     "gimp",
     "krita",
@@ -32,7 +34,7 @@ export const DOCTOR_TARGET_IDS = [
     "repo-update",
 ];
 /** Opt-in tools: a missing one is reported `ok` + `fixable` and is installed only when named. */
-export const DOCTOR_OPTIONAL_TARGETS = ["tesseract", "ema-lightning", "seslen-tts", "cmudict", "antv-infographic"];
+export const DOCTOR_OPTIONAL_TARGETS = ["uv", "tesseract", "ema-lightning", "seslen-tts", "cmudict", "antv-infographic"];
 /** Targets expanded from `"all"`: every actionable target except the explicit-only ones. */
 export const DOCTOR_ALL_TARGETS = DOCTOR_TARGET_IDS.filter((id) => id !== "repo-update" && id !== "oc-studio-models" && id !== "studio-isolation" &&
     !DOCTOR_OPTIONAL_TARGETS.includes(id));
@@ -94,6 +96,7 @@ export function createDoctorDeps(overrides = {}) {
         readDir: overrides.readDir ?? readDirSafe,
         mtimeMs: overrides.mtimeMs ?? mtimeSafe,
         fetchImpl,
+        ...(overrides.arch ? { arch: overrides.arch } : {}),
         ...(overrides.signal ? { signal: overrides.signal } : {}),
         ...(overrides.mcpList ? { mcpList: overrides.mcpList } : {}),
         ...(overrides.listModels ? { listModels: overrides.listModels } : {}),
@@ -110,6 +113,7 @@ export function createDoctorDeps(overrides = {}) {
 /** Returns the canonical label for a target, used in reports, prompts, and messages. */
 export function doctorTargetTitle(target) {
     const titles = {
+        uv: "uv (Python Manager)",
         inkscape: "Inkscape",
         gimp: "GIMP 3",
         krita: "Krita 5+",

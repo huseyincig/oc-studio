@@ -385,7 +385,7 @@ describe("/oc-doctor production language question", () => {
     const second = buildDoctorCommandText(await runDoctor(fx.deps));
     expect(second).not.toContain("Production languages (multi-select");
     expect(second).toContain("Production languages are saved; do not raise them again.");
-    expect(second).toContain("languagePlan.recommendedTargets: seslen-tts, cmudict, whisper-cpp, whisper-model");
+    expect(second).toContain("languagePlan.recommendedTargets: uv, seslen-tts, cmudict, whisper-cpp, whisper-model");
     expect(second.match(/\bask\b/gi)).toHaveLength(1);
   });
 });

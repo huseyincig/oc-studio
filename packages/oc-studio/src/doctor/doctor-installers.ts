@@ -15,7 +15,9 @@ import { scrubInstallerEnv } from "./doctor-proc.js";
 import { applyModelsWithReload } from "./doctor-models-apply.js";
 import { completeWindowsTesseract, inspectTesseract } from "./doctor-optional-tools.js";
 import { runDoctor } from "./doctor-probes-env.js";
-import { linkSeslenTts } from "./doctor-seslen-tts.js";
+import { isSeslenPrewarmPending } from "./doctor-seslen-cache.js";
+import { linkSeslenTts, noteSeslenPrewarmFailure, planSeslenTtsPrewarm, seslenFailureManual, seslenTtsCliPath } from "./doctor-seslen-tts.js";
+import { applyUvInstall, shouldAutoInjectUv, softenAutoUvFailure } from "./doctor-uv.js";
 import { applyWhisperCppInstall, applyWhisperModelInstall, linkManagedMakeMyClip } from "./doctor-video-install.js";
 import { probeHyperframes } from "./doctor-probes-apps.js";
 import { isMakeMyClipInstalled, probeMakeMyClip } from "./doctor-video-tools.js";
@@ -289,6 +291,7 @@ async function applyInstallTarget(
   executedOnce: Set<string>,
   overwriteModels: boolean,
 ): Promise<DoctorApplyAction> {
+  if (target === "uv") return applyUvInstall(deps, signal);
   if (target === "repo-update") return applyRepoUpdate(deps, signal);
   if (target === "opencode-config") return applyOpencodeConfig(deps, scope);
   if (target === "studio-isolation") return applyStudioIsolation(deps);
@@ -308,7 +311,11 @@ async function applyInstallTarget(
     const gate = nodeGateFailure(before, target);
     if (gate) return gate;
   }
-  const plan: DoctorInstallPlan = await planInstallTarget(target, deps);
+  const seslen = before.items.find((item) => item.target === "seslen-tts");
+  const prewarm = target === "seslen-tts" && isSeslenPrewarmPending(seslen) && seslen?.path === seslenTtsCliPath(deps);
+  const plan: DoctorInstallPlan = prewarm
+    ? { target, kind: "command", ...planSeslenTtsPrewarm(deps) }
+    : await planInstallTarget(target, deps);
   if (plan.steps.length === 0) {
     if (target === "makemyclip-skills" && plan.kind === "internal") {
       return { target, status: "already_ok", message: plan.manualCommand };
@@ -350,14 +357,19 @@ async function applyInstallTarget(
   if (outcome.status === "aborted") {
     return { target, status: "skipped", message: "Aborted before running installer.", errorCode: "aborted" };
   }
-  if (outcome.status === "failed") return planFailureAction(target, outcome, plan.manualCommand);
-  if (target === "makemyclip") linkManagedMakeMyClip(deps); else if (target === "seslen-tts") linkSeslenTts(deps);
+  // Before the failure return: a failed weight download still leaves a usable CLI.
+  if (target === "seslen-tts") linkSeslenTts(deps);
+  if (outcome.status === "failed") {
+    const manual = seslenFailureManual(deps, outcome.command.args, plan.manualCommand);
+    return noteSeslenPrewarmFailure(planFailureAction(target, outcome, manual), outcome.command.args);
+  }
+  if (target === "makemyclip") linkManagedMakeMyClip(deps);
   const shadowed = await shadowedUpgradeFailure(deps, target);
   if (shadowed) return shadowed;
   return {
     target,
     status: "installed",
-    message: target === "antv-infographic"
+    message: prewarm ? "Pre-warmed the Seslen TTS voice weights." : target === "antv-infographic"
       ? `Installed ${doctorTargetTitle(target)}; oc_infographic can render now.`
       : `Installed ${doctorTargetTitle(target)}. Open a new session or restart OpenCode if the CLI is not yet on PATH.`,
   };
@@ -411,10 +423,13 @@ export async function applyDoctor(
   const makeMyClipInBatch = selected.has("makemyclip") &&
     !(beforeMakeMyClip && isMakeMyClipInstalled(beforeMakeMyClip)) && !unsupportedSkip("makemyclip");
   if (makeMyClipInBatch) selected.add("opencode-config");
+  const autoUv = shouldAutoInjectUv(selected, before, explicitTargets);
+  if (autoUv) selected.add("uv");
   const requested = DOCTOR_TARGET_IDS.filter((target) => selected.has(target));
   const actions: DoctorApplyAction[] = [];
   const executedOnce = new Set<string>();
-  const skippedUnsupported = new Set<DoctorTargetId>();
+  /** Skips that neither fail the run nor count as remaining. */
+  const tolerated = new Set<DoctorTargetId>();
   for (const target of requested) {
     if (signal?.aborted) {
       actions.push({ target, status: "skipped", message: "Aborted before action.", errorCode: "aborted" });
@@ -422,7 +437,7 @@ export async function applyDoctor(
     }
     const unsupported = unsupportedSkip(target);
     if (unsupported) {
-      skippedUnsupported.add(target);
+      tolerated.add(target);
       actions.push({
         target, status: "skipped",
         message: unsupported.hint ?? unsupported.summary,
@@ -431,7 +446,7 @@ export async function applyDoctor(
       continue;
     }
     const current = before.items.find((item) => item.target === target);
-    const selfChecksOk = target === "repo-update" || target === "oc-studio-models" || target === "studio-isolation";
+    const selfChecksOk = target === "repo-update" || target === "oc-studio-models" || target === "studio-isolation" || (target === "uv" && !current?.path);
     const forceOpencodeAfterMakeMyClip = makeMyClipInBatch && target === "opencode-config";
     const optionalPending = DOCTOR_OPTIONAL_TARGETS.includes(target) && current?.fixable === true;
     if (!selfChecksOk && !optionalPending && !forceOpencodeAfterMakeMyClip && (current?.status === "ok" || (current?.status === "warning" && !current.fixable))) {
@@ -443,6 +458,11 @@ export async function applyDoctor(
       actions.push(await applyInstallTarget(activeDeps, target, before, scope, signal, executedOnce, overwrite));
     } catch (error) {
       actions.push(failedAction(target, `Unexpected error: ${error instanceof Error ? error.message : String(error)}`, "unknown"));
+    }
+    if (autoUv && target === "uv") {
+      const action = await softenAutoUvFailure(activeDeps, actions.pop()!);
+      if (action.status === "skipped" && action.errorCode !== "aborted") tolerated.add(target);
+      actions.push(action);
     }
   }
   const after = await runDoctor(activeDeps, { scope });
@@ -463,7 +483,7 @@ export async function applyDoctor(
     .filter((action) => action.restartRequired === true && action.status !== "failed")
     .map((action) => action.target));
   const remaining = requested.filter((target) => {
-    if (skippedUnsupported.has(target)) return false;
+    if (tolerated.has(target)) return false;
     const now = itemFor(after, target);
     if (!now) return false;
     if (isActionable(now) || pendingOptional(now)) return true;
@@ -474,6 +494,6 @@ export async function applyDoctor(
     return prior === "ok" && isActionable(itemFor(after, target));
   });
   const ok = actions.every((action) => action.status !== "failed" &&
-    (action.status !== "skipped" || skippedUnsupported.has(action.target))) && remaining.length === 0;
+    (action.status !== "skipped" || tolerated.has(action.target))) && remaining.length === 0;
   return { ok, scope, requested, actions, before, after, diff: { fixed, remaining, regressed } };
 }

@@ -1,5 +1,5 @@
-import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join, posix } from "node:path";
+import { chmodSync, lstatSync, mkdirSync, readlinkSync, realpathSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { dirname, join, posix, sep } from "node:path";
 import { gunzipSync } from "node:zlib";
 export const MAX_TAR_ENTRIES = 512;
 export const MAX_TAR_BYTES = 150 * 1024 * 1024;
@@ -115,6 +115,55 @@ function validateSymlinkTarget(segments, rawTarget) {
     }
     return rawTarget;
 }
+/**
+ * Resolves a link target the way the kernel would (`..` applies after following links), continuing
+ * lexically past the first missing component, and returns undefined once any step leaves `root`.
+ */
+function resolveInside(root, from, target, depth = 0) {
+    if (depth > 40)
+        return undefined;
+    let current = from;
+    for (const part of target.split("/")) {
+        if (part === "" || part === ".")
+            continue;
+        if (part === "..") {
+            current = dirname(current);
+        }
+        else {
+            const next = join(current, part);
+            let linkTarget;
+            try {
+                if (lstatSync(next).isSymbolicLink())
+                    linkTarget = readlinkSync(next);
+            }
+            catch { /* missing: nothing to follow */ }
+            if (linkTarget === undefined) {
+                current = next;
+            }
+            else {
+                const followed = posix.isAbsolute(linkTarget) ? undefined : resolveInside(root, current, linkTarget, depth + 1);
+                if (followed === undefined)
+                    return undefined;
+                current = followed;
+            }
+        }
+        if (current !== root && !current.startsWith(`${root}${sep}`))
+            return undefined;
+    }
+    return current;
+}
+/** Links that look contained on their own can escape through each other, so check after all exist. */
+function assertSymlinksContained(stageDir, symlinks) {
+    if (symlinks.length === 0)
+        return;
+    const root = realpathSync(stageDir);
+    const escaping = symlinks.find((link) => resolveInside(root, realpathSync(join(root, ...link.segments.slice(0, -1))), link.target) === undefined);
+    if (!escaping)
+        return;
+    for (const link of symlinks)
+        unlinkSync(join(stageDir, ...link.segments));
+    throw new TarArchiveError(`Rejected escaping tar symlink "${escaping.segments.join("/")}" -> "${escaping.target}".`);
+}
 /** Safely extracts a gzip-compressed USTAR/PAX tar archive into an existing staging directory. */
 export function extractSafeTarGz(archive, stageDir) {
     let tar;
@@ -217,5 +266,6 @@ export function extractSafeTarGz(archive, stageDir) {
             throw new TarArchiveError(`Unable to create tar symlink "${link.segments.join("/")}": ${detail}`);
         }
     }
+    assertSymlinksContained(stageDir, symlinks);
 }
 //# sourceMappingURL=doctor-tar.js.map

@@ -20,6 +20,7 @@ import { makeMyClipSkillRootDir, probeOpenCodeConfig } from "./doctor-opencode-c
 import type { MakeMyClipPatchOptions } from "./doctor-config-patch.js";
 import { probeRepoUpdate } from "./doctor-repo-probe.js";
 import { probeSeslenTts } from "./doctor-seslen-tts.js";
+import { probeUv } from "./doctor-uv.js";
 import { DOCTOR_SCOPES } from "./doctor-types.js";
 import {
   isMakeMyClipInstalled, probeMakeMyClip, probeMakeMyClipSkills, probeScenedetect, probeWhisperCpp, probeWhisperModel,
@@ -361,6 +362,7 @@ export async function runDoctor(
   const items: DoctorItem[] = [
     ...(isolation ? [isolation] : []),
     ...apps,
+    await probeUv(deps),
     await probeKritaBridge(deps),
     await probeScenedetect(deps),
     await probeEdgeTts(deps),

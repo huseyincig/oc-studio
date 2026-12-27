@@ -553,6 +553,9 @@ describe("upstream drift script", () => {
       "api.github.com/repos/ggml-org/whisper.cpp/releases": json([release(upstream["whisper-cpp"].version, whisper)]),
       "api.github.com/repos/xinntao/Real-ESRGAN/releases": json([release(`v${upstream.realesrgan.version}`, esrgan)]),
       "api.github.com/repos/tesseract-ocr/tessdata_fast/releases": json([release(upstream.tessdata.version, "x")]),
+      "api.github.com/repos/astral-sh/uv/releases": json([
+        release(upstream.uv.version, assetName(m.uv.assets["linux-x64"].url)),
+      ]),
       ...overrides,
     };
     const seen: Array<{ url: string; authorization: string | null; signal: boolean }> = [];
@@ -583,7 +586,7 @@ describe("upstream drift script", () => {
     const { results, byId, seen } = await check();
     expect(results.map((entry: { id: string }) => entry.id).sort()).toEqual([
       "antv-infographic", "ema-lightning", "hyperframes", "makemyclip",
-      "opencode", "realesrgan", "seslen-tts", "tessdata", "whisper-cpp",
+      "opencode", "realesrgan", "seslen-tts", "tessdata", "uv", "whisper-cpp",
     ]);
     expect(results.every((entry: { status: string }) => entry.status === "current")).toBe(true);
     expect(byId("hyperframes").engines).toBe(">=22.19");
@@ -762,7 +765,7 @@ describe("upstream drift script", () => {
       active -= 1;
       return new Response("", { status: 503 });
     }) as typeof fetch;
-    expect(await script.checkDrift(many(12), { fetchImpl, env: {} })).toHaveLength(21);
+    expect(await script.checkDrift(many(12), { fetchImpl, env: {} })).toHaveLength(22);
     expect(peak).toBe(4);
     await expect(script.checkDrift(many(43), { fetchImpl, env: {} }))
       .rejects.toThrow("upstream-manifest-invalid: components");

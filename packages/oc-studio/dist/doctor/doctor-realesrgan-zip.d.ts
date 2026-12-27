@@ -14,6 +14,7 @@ export interface DownloadRealesrganOptions {
 }
 /** Downloads an archive over allowlisted HTTPS redirects with a strict byte cap. */
 export declare function downloadRealesrganZip(fetchImpl: typeof fetch, url: string, options: DownloadRealesrganOptions): Promise<Buffer>;
+export declare function assertNoSymlinkAncestors(targetPath: string, label?: string): void;
 export interface SafeZipExtractOptions {
     stagePrefix?: string;
     backupPrefix?: string;

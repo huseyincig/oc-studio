@@ -8,6 +8,8 @@ import type { HardwareReport } from "./hardware-profile.js";
 
 /** Every concrete target accepted by `oc_doctor_apply` (plus `"all"` at the tool boundary). */
 export const DOCTOR_TARGET_IDS = [
+  // First, so a batch installs it before the Python tools that can use it.
+  "uv",
   "inkscape",
   "gimp",
   "krita",
@@ -38,7 +40,7 @@ export const DOCTOR_TARGET_IDS = [
 export type DoctorTargetId = (typeof DOCTOR_TARGET_IDS)[number];
 
 /** Opt-in tools: a missing one is reported `ok` + `fixable` and is installed only when named. */
-export const DOCTOR_OPTIONAL_TARGETS: readonly DoctorTargetId[] = ["tesseract", "ema-lightning", "seslen-tts", "cmudict", "antv-infographic"];
+export const DOCTOR_OPTIONAL_TARGETS: readonly DoctorTargetId[] = ["uv", "tesseract", "ema-lightning", "seslen-tts", "cmudict", "antv-infographic"];
 
 /** Targets expanded from `"all"`: every actionable target except the explicit-only ones. */
 export const DOCTOR_ALL_TARGETS: readonly DoctorTargetId[] = DOCTOR_TARGET_IDS.filter(
@@ -73,6 +75,7 @@ export type DoctorErrorCode =
   | "config-io-error"
   | "timeout"
   | "not-found"
+  | "unsupported"
   | "command-failed"
   | "unknown";
 
@@ -210,6 +213,8 @@ export type DoctorExec = (
 /** Injectable environment for deterministic probes, patch planning, and installs. */
 export interface DoctorDeps {
   platform: NodeJS.Platform;
+  /** Overrides `process.arch` when picking a release asset. */
+  arch?: string;
   env: NodeJS.ProcessEnv;
   homeDir: string;
   workspaceDir: string;
@@ -292,6 +297,7 @@ export function createDoctorDeps(overrides: Partial<DoctorDeps> = {}): DoctorDep
     readDir: overrides.readDir ?? readDirSafe,
     mtimeMs: overrides.mtimeMs ?? mtimeSafe,
     fetchImpl,
+    ...(overrides.arch ? { arch: overrides.arch } : {}),
     ...(overrides.signal ? { signal: overrides.signal } : {}),
     ...(overrides.mcpList ? { mcpList: overrides.mcpList } : {}),
     ...(overrides.listModels ? { listModels: overrides.listModels } : {}),
@@ -309,6 +315,7 @@ export function createDoctorDeps(overrides: Partial<DoctorDeps> = {}): DoctorDep
 /** Returns the canonical label for a target, used in reports, prompts, and messages. */
 export function doctorTargetTitle(target: DoctorTargetId): string {
   const titles: Record<DoctorTargetId, string> = {
+    uv: "uv (Python Manager)",
     inkscape: "Inkscape",
     gimp: "GIMP 3",
     krita: "Krita 5+",

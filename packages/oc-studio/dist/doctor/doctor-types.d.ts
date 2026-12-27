@@ -1,7 +1,7 @@
 import type { HardwareConfig } from "../hardware-config.js";
 import type { HardwareReport } from "./hardware-profile.js";
 /** Every concrete target accepted by `oc_doctor_apply` (plus `"all"` at the tool boundary). */
-export declare const DOCTOR_TARGET_IDS: readonly ["inkscape", "gimp", "krita", "krita-bridge", "ffmpeg", "hyperframes", "hyperframes-skills", "yt-dlp", "realesrgan", "rembg", "edge-tts", "tesseract", "ema-lightning", "seslen-tts", "cmudict", "antv-infographic", "scenedetect", "makemyclip", "makemyclip-skills", "whisper-cpp", "whisper-model", "opencode-config", "oc-studio-models", "studio-isolation", "repo-update"];
+export declare const DOCTOR_TARGET_IDS: readonly ["uv", "inkscape", "gimp", "krita", "krita-bridge", "ffmpeg", "hyperframes", "hyperframes-skills", "yt-dlp", "realesrgan", "rembg", "edge-tts", "tesseract", "ema-lightning", "seslen-tts", "cmudict", "antv-infographic", "scenedetect", "makemyclip", "makemyclip-skills", "whisper-cpp", "whisper-model", "opencode-config", "oc-studio-models", "studio-isolation", "repo-update"];
 export type DoctorTargetId = (typeof DOCTOR_TARGET_IDS)[number];
 /** Opt-in tools: a missing one is reported `ok` + `fixable` and is installed only when named. */
 export declare const DOCTOR_OPTIONAL_TARGETS: readonly DoctorTargetId[];
@@ -11,7 +11,7 @@ export declare const DOCTOR_ALL_TARGETS: readonly DoctorTargetId[];
 export declare const DOCTOR_SCOPES: readonly ["all", "project", "global"];
 export type DoctorScope = (typeof DOCTOR_SCOPES)[number];
 export type DoctorStatus = "ok" | "missing" | "outdated" | "unsupported" | "warning" | "error" | "skipped";
-export type DoctorErrorCode = "confirmation-required" | "invalid-targets" | "invalid-scope" | "aborted" | "permission-denied" | "node-too-old" | "git-dirty" | "not-a-checkout" | "source-missing" | "config-invalid" | "config-io-error" | "timeout" | "not-found" | "command-failed" | "unknown";
+export type DoctorErrorCode = "confirmation-required" | "invalid-targets" | "invalid-scope" | "aborted" | "permission-denied" | "node-too-old" | "git-dirty" | "not-a-checkout" | "source-missing" | "config-invalid" | "config-io-error" | "timeout" | "not-found" | "unsupported" | "command-failed" | "unknown";
 export interface DoctorItem {
     id: string;
     target?: DoctorTargetId;
@@ -125,6 +125,8 @@ export type DoctorExec = (file: string, args: string[], options?: DoctorExecOpti
 /** Injectable environment for deterministic probes, patch planning, and installs. */
 export interface DoctorDeps {
     platform: NodeJS.Platform;
+    /** Overrides `process.arch` when picking a release asset. */
+    arch?: string;
     env: NodeJS.ProcessEnv;
     homeDir: string;
     workspaceDir: string;

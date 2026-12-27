@@ -7,7 +7,8 @@ import type { DoctorInstallStep } from "./doctor-install-catalog.js";
 import { basePathApi, findVenvPython, inDataDir, optionalItem, run } from "./doctor-optional-tools.js";
 import { extraPathDirs } from "./doctor-probe-helper.js";
 import { findOnPath, getEnvValue } from "./doctor-proc.js";
-import type { DoctorDeps, DoctorItem } from "./doctor-types.js";
+import { findSeslenVoiceCache, SESLEN_VOICE_CACHED, SESLEN_VOICE_MISSING } from "./doctor-seslen-cache.js";
+import type { DoctorApplyAction, DoctorDeps, DoctorItem } from "./doctor-types.js";
 import { installSpec, isOlderVersion, newerThanTestedNote, upstream } from "./upstream-manifest.js";
 
 const PACKAGE = installSpec("seslen-tts");
@@ -21,8 +22,24 @@ const PROBE_SCRIPT = [
   "    version(name)",
   'print(version("seslen-tts"))',
 ].join("\n");
+// Downloads only: constructing a model class would load about 1.45 GiB into memory.
+// The environment is cleaned in-script because a step env cannot reliably unset inherited keys.
+const PREWARM_SCRIPT = [
+  "import os, re, sys",
+  'os.environ.pop("SESLEN_TTS_INDIRME", None)',
+  'os.environ.pop("HF_HUB_OFFLINE", None)',
+  'repo = os.environ.get("SESLEN_TTS_HF")',
+  'if repo is not None and (not re.fullmatch(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+", repo) or {".", ".."} & set(repo.split("/"))):',
+  '    sys.exit("invalid SESLEN_TTS_HF repository id")',
+  "from seslen_tts.model import DOSYALAR, model_klasoru",
+  "folder = model_klasoru()",
+  "missing = [name for name in DOSYALAR if not os.path.isfile(os.path.join(folder, name))]",
+  "if missing:",
+  '    sys.exit("missing voice files: " + ", ".join(missing))',
+  "print(folder)",
+].join("\n");
 const LICENSE_NOTE =
-  "Voice weights are CC BY-SA 4.0 (attribution/share-alike) and are downloaded on the first synthesis.";
+  "Voice weights are CC BY-SA 4.0 (attribution/share-alike); oc_doctor_apply pre-warms them, otherwise they download on the first synthesis.";
 const HINT = 'with oc_doctor_apply targets: ["seslen-tts"]';
 
 export const seslenTtsVenvDir = (deps: DoctorDeps): string => inDataDir(deps, "venvs", "seslen-tts");
@@ -57,8 +74,10 @@ async function findUserTool(deps: DoctorDeps, name: string): Promise<string | un
 }
 
 export async function probeSeslenTts(deps: DoctorDeps): Promise<DoctorItem> {
+  const { cached } = findSeslenVoiceCache(deps);
+  const detail = cached ? SESLEN_VOICE_CACHED : SESLEN_VOICE_MISSING;
   const item = (fixable: boolean, summary: string, extra: Partial<DoctorItem> = {}): DoctorItem =>
-    optionalItem("seslen-tts", { ...extra, fixable, summary: `${summary} ${LICENSE_NOTE}` });
+    optionalItem("seslen-tts", { ...extra, detail, fixable, summary: `${summary} ${LICENSE_NOTE}` });
   const python = seslenTtsVenvPython(deps);
   if (!exists(deps, python)) {
     const unmanaged = await findUserTool(deps, "seslen-tts");
@@ -74,19 +93,48 @@ export async function probeSeslenTts(deps: DoctorDeps): Promise<DoctorItem> {
   const tested = upstream["seslen-tts"].version;
   const older = isOlderVersion(version, tested);
   const note = newerThanTestedNote(version, tested);
-  return item(
-    older,
-    older
-      ? `Seslen TTS ${version} is older than the tested ${tested}; upgrade ${HINT}.`
-      : `Seslen TTS ${version} (offline Turkish TTS) is installed${note ? ` (${note})` : ""}.`,
-    { version, path: cli },
-  );
+  const suffix = note ? ` (${note})` : "";
+  const summary = older
+    ? `Seslen TTS ${version} is older than the tested ${tested}; upgrade ${HINT}.`
+    : cached
+      ? `Seslen TTS ${version} (offline Turkish TTS) is installed (voice weights cached)${suffix}.`
+      : `Seslen TTS ${version} (offline Turkish TTS) is installed${suffix}; voice weights (~330 MB) are not cached yet — pre-warm ${HINT}.`;
+  return item(older || !cached, summary, { version, path: cli });
+}
+
+/** The single download-only step that fetches the voice weights into the cache. */
+export function planSeslenTtsPrewarm(deps: DoctorDeps): { steps: DoctorInstallStep[]; manualCommand: string } {
+  const python = seslenTtsVenvPython(deps);
+  return {
+    steps: [{
+      file: python, args: ["-I", "-c", PREWARM_SCRIPT], cwd: tmpdir(), timeoutMs: 1_800_000,
+      env: { HF_HUB_DISABLE_SYMLINKS_WARNING: "1" },
+    }],
+    manualCommand: `"${python}" -I -c "from seslen_tts.model import model_klasoru; print(model_klasoru())"`,
+  };
+}
+
+/** After venv and pip succeeded, only the pre-warm command is worth re-running by hand. */
+export function seslenFailureManual(deps: DoctorDeps, failedArgs: readonly string[], fallback: string): string {
+  return failedArgs.at(-1) === PREWARM_SCRIPT ? planSeslenTtsPrewarm(deps).manualCommand : fallback;
+}
+
+/** Explains that a failed weight download leaves a usable package behind. */
+export function noteSeslenPrewarmFailure(action: DoctorApplyAction, failedArgs: readonly string[]): DoctorApplyAction {
+  if (failedArgs.at(-1) !== PREWARM_SCRIPT) return action;
+  return {
+    ...action,
+    message: `Seslen TTS is installed, but the voice weights were not downloaded; they download on the first synthesis or the next oc_doctor_apply. ${action.message}`,
+  };
 }
 
 /** Plans the isolated venv; uv brings its own Python 3.12, otherwise a system Python is used. */
 export async function planSeslenTtsInstall(
   deps: DoctorDeps,
+  options: { prewarmOnly?: boolean } = {},
 ): Promise<{ steps: DoctorInstallStep[]; manualCommand: string }> {
+  if (options.prewarmOnly) return planSeslenTtsPrewarm(deps);
+  const warm = findSeslenVoiceCache(deps).cached ? [] : planSeslenTtsPrewarm(deps).steps;
   const venvDir = seslenTtsVenvDir(deps);
   const venvPython = seslenTtsVenvPython(deps);
   const cwd = tmpdir();
@@ -97,7 +145,7 @@ export async function planSeslenTtsInstall(
   const uv = await findUserTool(deps, "uv");
   if (uv) {
     return {
-      steps: [{ file: uv, args: [...uvArgs, venvDir], timeoutMs: 600_000, cwd }, pipStep],
+      steps: [{ file: uv, args: [...uvArgs, venvDir], timeoutMs: 600_000, cwd }, pipStep, ...warm],
       manualCommand: `uv ${uvArgs.join(" ")} "${venvDir}" && ${manualPip}`,
     };
   }
@@ -107,7 +155,7 @@ export async function planSeslenTtsInstall(
     return { steps: [], manualCommand: `Install uv or Python 3.11-3.14, then run: ${manualCommand}` };
   }
   const venvArgs = [...python.prefix, "-I", "-m", "venv", "--clear", venvDir];
-  return { steps: [{ file: python.file, args: venvArgs, timeoutMs: 120_000, cwd }, pipStep], manualCommand };
+  return { steps: [{ file: python.file, args: venvArgs, timeoutMs: 120_000, cwd }, pipStep, ...warm], manualCommand };
 }
 
 /** Best-effort links the managed `seslen-tts` CLI into `~/.local/bin` on POSIX. */

@@ -227,13 +227,49 @@ describe("buildLanguageInstallPlan", () => {
     expect(plan.upfrontDownloads.find((entry) => entry.target === "cmudict")!.approxMB).toBe(4);
   });
 
-  it("separates Seslen first-use downloads from upfront installs", () => {
-    const plan = buildLanguageInstallPlan(["tr"], undefined, []);
-    const firstUse = plan.firstUseDownloads.filter((entry) => entry.target === "seslen-tts");
-    expect(firstUse.map((entry) => entry.approxMB)).toEqual([330, 360]);
-    expect(firstUse.every((entry) => entry.label.includes("unless already cached"))).toBe(true);
-    expect(plan.upfrontDownloads.find((entry) => entry.target === "seslen-tts")!.approxMB).toBeNull();
+  const seslen = (version: string | undefined, cached: boolean): DoctorItem => ({
+    ...item("seslen-tts", cached && version !== undefined),
+    ...(version ? { version } : {}),
+    detail: cached ? "voice-weights: cached" : "voice-weights: missing",
+  });
+  const seslenMB = (entries: ReadonlyArray<{ target: string; approxMB: number | null }>) =>
+    entries.filter((entry) => entry.target === "seslen-tts").map((entry) => entry.approxMB);
+
+  it("discloses uncached voice weights upfront, once, with uv first", () => {
+    const plan = buildLanguageInstallPlan(["tr"], undefined, [item("uv", false), seslen(undefined, false)]);
+    expect(plan.recommendedTargets.slice(0, 2)).toEqual(["uv", "seslen-tts"]);
+    expect(plan.upfrontDownloads[0]).toEqual({ target: "uv", label: "uv Python environment manager", approxMB: 30 });
+    expect(plan.upfrontDownloads[1]).toEqual({
+      target: "seslen-tts", label: "Seslen TTS packages and voice weights", approxMB: 330,
+    });
+    expect(seslenMB(plan.firstUseDownloads)).toEqual([360]);
+    expect(plan.firstUseDownloads.every((entry) => entry.label.includes("unless already cached"))).toBe(true);
     expect(plan.notes.join("\n")).toContain("1.45 GiB");
+  });
+
+  it("pre-warms an installed Seslen without asking for uv", () => {
+    const installed = seslen(upstream["seslen-tts"].version, false);
+    const plan = buildLanguageInstallPlan(["tr"], undefined, [item("uv", false), installed]);
+    expect(plan.recommendedTargets).not.toContain("uv");
+    expect(plan.upfrontDownloads[0]).toEqual({
+      target: "seslen-tts", label: "Seslen TTS voice weights pre-warm", approxMB: 330,
+    });
+    expect(seslenMB(plan.firstUseDownloads)).toEqual([360]);
+  });
+
+  it("omits cached voice weights from both lists", () => {
+    for (const version of [upstream["seslen-tts"].version, undefined]) {
+      const plan = buildLanguageInstallPlan(["tr"], undefined, [seslen(version, true)]);
+      expect(seslenMB(plan.upfrontDownloads)).toEqual(version ? [] : [null]);
+      expect(seslenMB(plan.firstUseDownloads)).toEqual([360]);
+    }
+  });
+
+  it("adds uv only for a Python voiceover tool and only when it is missing", () => {
+    expect(buildLanguageInstallPlan(["en"], undefined, [item("uv", false)]).recommendedTargets[0]).toBe("uv");
+    expect(buildLanguageInstallPlan(["en"], undefined, [item("uv", true)]).recommendedTargets).not.toContain("uv");
+    const done = [item("uv", false), item("edge-tts", true)];
+    expect(buildLanguageInstallPlan(["en"], undefined, done).recommendedTargets).not.toContain("uv");
   });
 
   it("hints EMA Lightning only for Turkish on low memory hosts", () => {

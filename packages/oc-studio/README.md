@@ -257,8 +257,8 @@ capabilities:
   `oc_doctor_apply` is available in primary sessions (including `build` and `creative-director`)
   and blocked only for delegated non-director studio subagents (both context-hook hiding and
   execution-time refusal). Explicit-only targets (`repo-update`, `oc-studio-models`,
-  `studio-isolation`, and the optional `tesseract`, `ema-lightning`, `seslen-tts`, `cmudict`,
-  `antv-infographic`) are never included in `"all"` except that `"all"` sent together with
+  `studio-isolation`, and the optional `uv`, `tesseract`, `ema-lightning`, `seslen-tts`,
+  `cmudict`, `antv-infographic`) are never included in `"all"` except that `"all"` sent together with
   `productionLanguages` also installs the language-recommended tools in the same approval.
 - `tools.browser.*`: the built-in side Browser for client and competitor websites, public social
   research, and live HTML, SVG, or HyperFrames previews.
@@ -359,19 +359,24 @@ language-dependent tools: `targets: ["recommended"]` (which requires languages) 
 `cmudict`, and Tesseract language packs in one confirmation, without a second prompt. It is an
 optimization, never a restriction: later work in another language reuses installed engines
 (including the single shared central `ggml-small.bin`) and prepares only what is missing. Install
-plans list upfront downloads separately from first-use weights (for example Seslen
-voice/recognizer models fetched on first run, unless already cached).
+plans list upfront downloads separately from first-use weights (for example the `seslen-tts`
+target pre-warms its ~330 MB Turkish voice weights at install, while the optional `--denetim`
+recognizer downloads on first use, unless already cached).
 
 Doctor-managed local CLI targets also include `yt-dlp` (public metadata and authorized client pulls),
 `realesrgan` (`realesrgan-ncnn-vulkan` upscaling), `rembg` (isolated CPU/ONNX background removal via
 `uv tool` / `pipx` / managed venv, never global system or app-embedded Python),
 `scenedetect-headless` (CPU-only PySceneDetect in an isolated Python environment), central
 `whisper.cpp` (`whisper-cli` + single `ggml-small.bin`), and `@makemyclip/editor` (Node >= 24).
-`edge-tts` is the doctor-managed online TTS CLI. The five optional explicit-only targets
-`tesseract`, `ema-lightning`, `seslen-tts` (primary Turkish TTS), `cmudict` (CMUdict English
-pronunciation dictionary for Turkish TTS), and `antv-infographic` are installed only when
-selected by name (or via `"recommended"` / `"all"` with `productionLanguages` for the
-language-recommended subset), never via plain `"all"`. The explicit-only `studio-isolation`
+`edge-tts` is the doctor-managed online TTS CLI. `uv` (optional fast isolated Python
+manager) is one of the six optional explicit-only targets (`uv`, `tesseract`, `ema-lightning`,
+`seslen-tts` (primary Turkish TTS), `cmudict` (CMUdict English pronunciation dictionary for
+Turkish TTS), and `antv-infographic`); the other five are installed only when selected by
+name (or via `"recommended"` / `"all"` with `productionLanguages` for the language-recommended
+subset), never via plain `"all"`. When `uv` is missing, `oc_doctor_apply` automatically
+installs it first in the same batch as a prerequisite for Python-backed targets (`seslen-tts`,
+`edge-tts`, `rembg`, `scenedetect`, and Linux `yt-dlp`), falling back to `pipx` / system Python
+if the `uv` install is unavailable. The explicit-only `studio-isolation`
 target (project `skill.use` / `mcp.use` policies; see Studio isolation below) is likewise never
 included in `"all"`. If a local image CLI is missing, fall back to GIMP 3 masks and
 LoHalo/NoHalo scaling; if `scenedetect` is

@@ -25,6 +25,14 @@ export declare function windowsLocations(deps: DoctorDeps): WindowsLocations;
 export declare function managedNpmPrefixDir(deps: DoctorDeps): string;
 /** Returns the managed npm global bin directory (`prefix/bin` on POSIX, the prefix root on Windows). */
 export declare function managedNpmBinDir(deps: DoctorDeps): string;
+export declare const uvBinaryName: (platform: NodeJS.Platform) => string;
+/** Managed uv install directory; defined here so PATH lookups need no import cycle. */
+export declare function uvInstallDir(deps: DoctorDeps): string;
+/**
+ * `UV_BIN`, honoured only when planners can find it through their search path too: present, named like uv,
+ * and absolute (a relative value would resolve against the client workspace).
+ */
+export declare function uvOverride(deps: DoctorDeps): string | undefined;
 export declare function extraPathDirs(deps: DoctorDeps): string[];
 export declare function flatpakWrappers(deps: DoctorDeps, appId: string): string[];
 /** Each installer's spelling of "never build these packages from source". */

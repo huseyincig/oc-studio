@@ -1,5 +1,6 @@
 /** Pure planner: which tools the chosen production languages and hardware call for. */
 import { tesseractLangsFor } from "../language-config.js";
+import { isSeslenPrewarmPending, SESLEN_VOICE_CACHED } from "./doctor-seslen-cache.js";
 import { upstream } from "./upstream-manifest.js";
 const LOW_MEMORY_MIB = 4608;
 const OCR_LANGUAGES = ["tr", "en", "de"];
@@ -15,8 +16,18 @@ export function languageChoiceLines(report) {
         ? ["production language choice needed (Turkish, English, German, another language, or not sure yet): save the user's answer as productionLanguages with oc_doctor_apply."]
         : [];
 }
-function upfrontFor(target, ocrLanguages) {
+function seslenUpfront(item) {
+    if (item?.detail === SESLEN_VOICE_CACHED)
+        return estimate("seslen-tts", "Seslen TTS Python packages");
+    const label = isSeslenPrewarmPending(item)
+        ? "Seslen TTS voice weights pre-warm"
+        : "Seslen TTS packages and voice weights";
+    return estimate("seslen-tts", label, 330);
+}
+function upfrontFor(target, ocrLanguages, seslen) {
     switch (target) {
+        case "uv":
+            return estimate(target, "uv Python environment manager", 30);
         case "tesseract":
             return estimate(target, `Tesseract OCR language packs (${ocrLanguages.join(", ")})`);
         case "whisper-model":
@@ -24,7 +35,7 @@ function upfrontFor(target, ocrLanguages) {
         case "cmudict":
             return estimate(target, "CMUdict pronunciation dictionary", manifestMB(target));
         case "seslen-tts":
-            return estimate(target, "Seslen TTS Python packages");
+            return seslenUpfront(seslen);
         case "edge-tts":
             return estimate(target, "Edge TTS Python package");
         default:
@@ -59,13 +70,23 @@ export function buildLanguageInstallPlan(languages, hardware, items) {
     if (items.some((item) => item.target === "tesseract" && item.path !== undefined && item.fixable)) {
         recommendedTargets.push("tesseract");
     }
+    const seslen = items.find((item) => item.target === "seslen-tts");
+    // uv only helps a fresh Python install; a weight pre-warm reuses the existing venv.
+    const usesUv = recommendedTargets.includes("edge-tts") ||
+        (recommendedTargets.includes("seslen-tts") && !isSeslenPrewarmPending(seslen));
+    if (usesUv && items.some((item) => item.target === "uv" && item.status === "ok" && item.fixable)) {
+        recommendedTargets.unshift("uv");
+    }
     const ocrLanguages = tesseractLangsFor(languages);
-    const upfrontDownloads = recommendedTargets.map((target) => upfrontFor(target, ocrLanguages));
+    const upfrontDownloads = recommendedTargets.map((target) => upfrontFor(target, ocrLanguages, seslen));
     const firstUseDownloads = [];
     const notes = [];
-    // Voice weights arrive on first use, so they are disclosed even once the packages are installed.
     if (turkish) {
-        firstUseDownloads.push(estimate("seslen-tts", `Seslen voice weights (${CACHED})`, 330), estimate("seslen-tts", `Optional --denetim speech recognizer (${CACHED})`, 360));
+        // A recommended install pre-warms the weights, so they are only first-use when nothing will fetch them.
+        if (!recommendedTargets.includes("seslen-tts") && seslen?.detail !== SESLEN_VOICE_CACHED) {
+            firstUseDownloads.push(estimate("seslen-tts", `Seslen voice weights (${CACHED})`, 330));
+        }
+        firstUseDownloads.push(estimate("seslen-tts", `Optional --denetim speech recognizer (${CACHED})`, 360));
     }
     if (turkish)
         notes.push("Turkish offline voiceover: Seslen TTS uses about 1.45 GiB of RAM (RSS).");

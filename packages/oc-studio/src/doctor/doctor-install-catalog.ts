@@ -372,6 +372,9 @@ export async function planInstallTarget(
       manualCommand: `Download ggml-small.bin from ${WHISPER_SMALL_MODEL_URL} to the central Whisper.cpp cache (SHA-256 ${WHISPER_SMALL_MODEL_SHA256}).`,
     };
   }
+  if (target === "uv") {
+    return { target, kind: "internal", steps: [], manualCommand: "Install uv: https://docs.astral.sh/uv/getting-started/installation/" };
+  }
   if (target === "repo-update") {
     const api = pathApiFor(deps.platform, deps.packageRoot);
     const cwd = api.resolve(deps.packageRoot, "..", "..");

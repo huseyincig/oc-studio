@@ -249,13 +249,13 @@ function canonicalizeDarwinSystemRoot(targetPath: string): string {
   return targetPath;
 }
 
-function assertNoSymlinkAncestors(targetPath: string): void {
+export function assertNoSymlinkAncestors(targetPath: string, label = "Real-ESRGAN install"): void {
   const absolute = canonicalizeDarwinSystemRoot(resolve(targetPath));
   const root = parse(absolute).root;
   const inspect = (candidate: string): void => {
     try {
       if (lstatSync(candidate).isSymbolicLink()) {
-        archiveFailure("invalid-archive", `Refusing symlinked Real-ESRGAN install path: ${candidate}.`);
+        archiveFailure("invalid-archive", `Refusing symlinked ${label} path: ${candidate}.`);
       }
     } catch (error) {
       if (error instanceof RealesrganArchiveError) throw error;

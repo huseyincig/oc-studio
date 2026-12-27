@@ -246,10 +246,10 @@ describe("oc_doctor_apply orchestration", () => {
         fetchImpl: (async () => new Response("{}")) as typeof fetch,
       });
       const result = await applyDoctor(deps, { confirm: true, targets: ["yt-dlp"] });
-      expect(result.actions[0]).toMatchObject({ target: "yt-dlp", status: "installed" });
+      expect(result.actions.find((action) => action.target === "yt-dlp")).toMatchObject({ status: "installed" });
       expect(result.ok).toBe(true);
       expect(calls.some((call) => call[0] === join(fx.binDir, "sudo"))).toBe(true);
-      const toolCalls = calls.filter((call) => call[0] === toolPath);
+      const toolCalls = calls.filter((call) => call[0] === toolPath && call[1] !== "--version");
       expect(toolCalls).toHaveLength(1);
       expect(toolCalls[0]).toContain("yt-dlp");
     }

@@ -364,7 +364,7 @@ export function registerDoctorTools(editor, options) {
     const registered = [];
     registerOne(editor, {
         name: OC_DOCTOR_TOOL_NAME,
-        description: "Read-only environment doctor for oc-studio. Checks Inkscape, GIMP 3, Krita 5+, the Krita bridge, FFmpeg/ffprobe, Node.js, HyperFrames CLI and skills, PySceneDetect (scenedetect-headless), MakeMyClip Editor CLI/MCP and upstream skill, the CMUdict pronunciation dictionary, Whisper.cpp (whisper-cli) and its multilingual model (ggml-small.bin), Edge TTS (multilingual voiceover & captions), yt-dlp, Real-ESRGAN NCNN Vulkan, rembg, OpenCode MCP/config, optional role model presets, optional Tesseract OCR, EMA Lightning and Seslen Turkish TTS, AntV Infographic, and checkout freshness (local git checkouts only). Reports missing or outdated items with target ids; never installs or edits files. Before the first video encode or upscale, call once with section: \"hardware\" for verified FFmpeg encoder arguments and tile size/concurrency limits.",
+        description: "Read-only environment doctor for oc-studio. Checks Inkscape, GIMP 3, Krita 5+, the Krita bridge, FFmpeg/ffprobe, Node.js, HyperFrames CLI and skills, PySceneDetect (scenedetect-headless), MakeMyClip Editor CLI/MCP and upstream skill, the CMUdict pronunciation dictionary, Whisper.cpp (whisper-cli) and its multilingual model (ggml-small.bin), Edge TTS (multilingual voiceover & captions), yt-dlp, Real-ESRGAN NCNN Vulkan, rembg, OpenCode MCP/config, optional role model presets, optional uv (Python manager), optional Tesseract OCR, EMA Lightning and Seslen Turkish TTS, AntV Infographic, and checkout freshness (local git checkouts only). Reports missing or outdated items with target ids; never installs or edits files. Before the first video encode or upscale, call once with section: \"hardware\" for verified FFmpeg encoder arguments and tile size/concurrency limits.",
         input: OC_DOCTOR_INPUT_SCHEMA,
         output: OC_DOCTOR_OUTPUT_SCHEMA,
         options: { codemode: { pinned: true, idempotent: true } },
@@ -377,7 +377,7 @@ export function registerDoctorTools(editor, options) {
     }, registered);
     registerOne(editor, {
         name: OC_DOCTOR_APPLY_TOOL_NAME,
-        description: `Install or fix selected oc-studio environment targets silently after explicit user approval, and/or save the production languages. Requires confirm: true plus targets (target ids or "all"; "all" excludes explicit-only ${EXPLICIT_ONLY_TEXT}) and/or productionLanguages (saved before any install). Runs targets sequentially, then re-probes and returns before/after diff.`,
+        description: `Install or fix selected oc-studio environment targets silently after explicit user approval, and/or save the production languages. Requires confirm: true plus targets (target ids or "all"; "all" excludes explicit-only ${EXPLICIT_ONLY_TEXT}) and/or productionLanguages (saved before any install). uv is optional, but uv is also added automatically when it is missing and a Python-backed target (seslen-tts, edge-tts, rembg, scenedetect, Linux yt-dlp) is being installed. Runs targets sequentially, then re-probes and returns before/after diff.`,
         input: OC_DOCTOR_APPLY_INPUT_SCHEMA,
         output: OC_DOCTOR_APPLY_OUTPUT_SCHEMA,
         options: { codemode: false },

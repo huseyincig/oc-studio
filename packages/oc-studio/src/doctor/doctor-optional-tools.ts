@@ -137,7 +137,7 @@ export async function inspectTesseract(deps: DoctorDeps): Promise<TesseractState
 
 /** Optional items stay `ok` so they never fail the report; `fixable` marks them installable. */
 export function optionalItem(
-  target: "tesseract" | "ema-lightning" | "seslen-tts" | "cmudict" | "antv-infographic",
+  target: "uv" | "tesseract" | "ema-lightning" | "seslen-tts" | "cmudict" | "antv-infographic",
   fields: Pick<DoctorItem, "summary" | "fixable"> & Partial<DoctorItem>,
 ): DoctorItem {
   return { id: target, target, title: doctorTargetTitle(target), status: "ok", ...fields };
