@@ -195,7 +195,8 @@ var COLUMNS = [
 /** @param {string} key @param {string} model @param {any} modelProps @param {(column: any) => string} value @param {any} textProps @returns {any[]} */
 function rowCells(key, model, modelProps, value, textProps) {
   return [ui.box({ key: key + "-model-box", grow: 1, shrink: true, minW: 0, clip: true }, [
-    ui.text(model, Object.assign({ key: key + "-model", wrap: true, w: "full", minW: 0 }, modelProps))
+    // No `w: "full"`: in a Rune row it takes the whole width and pushes the other cells off.
+    ui.text(model, Object.assign({ key: key + "-model", truncate: true }, modelProps))
   ])].concat(COLUMNS.map(function (column) {
     var text = value(column);
     return ui.box({ key: key + "-" + column.id + "-box", grow: 0, shrink: false, w: column.w, minW: 0, clip: true }, [

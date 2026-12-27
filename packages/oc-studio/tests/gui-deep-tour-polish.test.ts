@@ -108,7 +108,7 @@ describe("2. per-model telemetry names", () => {
   it("strips the provider, marks the root row and keeps the full id in help", () => {
     const { tree } = open(900);
     const rows = [byKey(tree(), "team-models-row-0"), byKey(tree(), "team-models-row-1")];
-    expect(byKey(rows[0], "team-models-row-0-model").props).toMatchObject({ text: "muse-ember-1.1", wrap: true });
+    expect(byKey(rows[0], "team-models-row-0-model").props).toMatchObject({ text: "muse-ember-1.1", truncate: true });
     expect(byKey(rows[1], "team-models-row-1-model").props.text).toBe("muse-ember-1.1 · This session");
     expect(rows[0].props.help).toBe(MODEL);
     expect(rows[1].props.help).toBe(MODEL + " · This session");
@@ -117,6 +117,25 @@ describe("2. per-model telemetry names", () => {
       const cell = byKey(rows[0], `team-models-row-0-${column}-box`).props;
       expect(cell.grow).toBe(0);
       expect(cell.w).toBeLessThanOrEqual(80);
+    }
+  });
+
+  // In Rune a `w: "full"` text in a row cell takes the whole row and pushes its siblings off screen.
+  it("keeps the model cell from pushing the numeric columns off the row", () => {
+    const tree = open(900).tree();
+    for (const row of ["team-models-head", "team-models-row-0"]) {
+      const model = byKey(tree, row + "-model").props;
+      expect(model.truncate).toBe(true);
+      expect(model).not.toHaveProperty("w");
+      expect(model).not.toHaveProperty("wrap");
+      expect(byKey(tree, row + "-model-box").props).toMatchObject({ grow: 1, shrink: true, minW: 0, clip: true });
+      for (const column of ["runs", "input", "output", "ttft", "tps", "status"]) {
+        const cell = byKey(tree, `${row}-${column}-box`).props;
+        expect(cell.shrink).toBe(false);
+        expect(typeof cell.w).toBe("number");
+        expect(byKey(tree, `${row}-${column}`).props.truncate).toBe(true);
+        expect(byKey(tree, `${row}-${column}`).props).not.toHaveProperty("w");
+      }
     }
   });
 
