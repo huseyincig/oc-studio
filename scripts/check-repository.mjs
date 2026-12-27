@@ -34,7 +34,6 @@ const PATH_RULES = [
   ["system file", /(?:^|\/)(?:\.DS_Store|Thumbs\.db)$/i],
   ["environment file", /(?:^|\/)\.env(?!\.example$)(?:\.[^/]*)?$/i],
   ["private artifact", /(?:^|\/)\.agentworks\//i],
-  ["local agent config", /(?:^|\/)\.agents\//i],
   ["local temp directory", /(?:^|\/)\.temp\//i],
   ["local test archive", /(?:^|\/)\.tests\//i],
   ["archive", /\.(?:tgz|tar\.gz|zip)$/i],
@@ -96,7 +95,7 @@ function isTerminologyTarget(file) {
 }
 
 function isLocalLeakTarget(file) {
-  if (file === "AGENTS.md") return true;
+  if (file === "AGENTS.md" || file.startsWith(".agents/")) return true;
   if (/\.test\./i.test(file) || file.startsWith("packages/oc-studio/tests/")) return false;
   return isTerminologyTarget(file);
 }
@@ -108,9 +107,10 @@ export function checkRepository(root = ROOT) {
     .filter((file) => isTerminologyTarget(file) && isRegularFile(join(root, file)))
     .map(readEntry)
     .filter(({ text }) => !text.includes("\0"));
+  const extraLeakPaths = files.filter((file) => (file === "AGENTS.md" || file.startsWith(".agents/")) && isRegularFile(join(root, file)));
   const leakEntries = [
     ...entries.filter(({ path }) => isLocalLeakTarget(path)),
-    ...(files.includes("AGENTS.md") && isRegularFile(join(root, "AGENTS.md")) ? [readEntry("AGENTS.md")] : []),
+    ...extraLeakPaths.map(readEntry).filter(({ text }) => !text.includes("\0")),
   ];
   const errors = [...checkPaths(files), ...checkTerminology(entries), ...checkLocalLeaks(leakEntries)];
 

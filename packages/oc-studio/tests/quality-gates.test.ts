@@ -217,11 +217,11 @@ describe("repository gate", () => {
     expect(repo.checkPaths(["tests/test-index.md", "packages/oc-studio/tests/quality-gates.test.ts"])).toEqual([]);
   });
 
-  it("rejects local .agents/ and .temp/ directories", () => {
-    expect(repo.checkPaths([".agents/rules/GEMINI.md", ".temp/rapor/notes.md"])).toEqual([
-      ".agents/rules/GEMINI.md: local agent config must not be tracked",
+  it("rejects local .temp/ directories while allowing tracked .agents/ rules", () => {
+    expect(repo.checkPaths([".temp/rapor/notes.md"])).toEqual([
       ".temp/rapor/notes.md: local temp directory must not be tracked",
     ]);
+    expect(repo.checkPaths([".agents/rules/GEMINI.md"])).toEqual([]);
   });
 
   it("rejects personal machine paths and .temp references while allowing standard system/placeholder paths", () => {

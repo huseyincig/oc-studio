@@ -49,7 +49,7 @@ OC-Studio is a native OpenCode V2 multi-agent media production studio shipped as
   - **Forbidden Turkish root (`y-r-a-t*`):** Never use any Turkish word built on that root anywhere in code, comments, locales, prompts, skills, docs or user replies. Use **Kreatif**, **üretim**, **tasarım**, **özgün**, **oluşturma** instead.
   - The primary director role in Turkish UI/text is **Kreatif Direktör**.
   - `gui-experimental/locales/en.json` and `locales/tr.json` must always have identical key sets.
-- **Repository hygiene:** Never leave `.bak*`, stray temp files, nested `AGENTS.md` files, `.agents/`, `.temp/`, `.tests/`, or private artifacts in the Git tree. Never put local machine paths, VM addresses, or external inspiration/reference repo comments in tracked source or docs; cite only actively used dependencies (`upstream-manifest.json`) and legally required license attributions.
+- **Repository hygiene:** Never leave `.bak*`, stray temp files, nested `AGENTS.md` files, `.temp/`, `.tests/`, or private artifacts in the Git tree. Never put local machine paths, VM addresses, or external inspiration/reference repo comments in tracked source or docs; cite only actively used dependencies (`upstream-manifest.json`) and legally required license attributions.
 
 ## Runtime contracts
 
