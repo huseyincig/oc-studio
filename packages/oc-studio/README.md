@@ -3,13 +3,13 @@
 Pure OpenCode V2 AI creative agency orchestration plugin, Rune Desktop Studio, and bundled local
 media MCP servers.
 
-Current npm release: **`0.2.1`** (`oc-studio@0.2.1`, npm-only — no GitHub Release). Release history is
+Current npm release: **`0.2.2`** (`oc-studio@0.2.2`, npm-only — no GitHub Release). Release history is
 kept in the root [CHANGELOG.md](https://github.com/huseyincig/oc-studio/blob/main/CHANGELOG.md).
 
 ## Quick start (single npm package)
 
 Install from npm with `opencode plugin add oc-studio`, or add bare `"oc-studio"` (latest) or pinned
-`"oc-studio@0.2.1"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
+`"oc-studio@0.2.2"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
 **Node.js `>=20` on `PATH` is a runtime prerequisite** for npm installs (not only for building).
 
 Add the plugin to a project's `.opencode/opencode.json` or global
@@ -606,7 +606,7 @@ The `gui-experimental` surface provides the Studio experience for reviewing crea
 
 Studio capabilities are declared in `gui-experimental/plugin.toml` (which publishes the
 `oc-studio.studio.v1` cross-plugin contract, with fallback `oc-studio.studio`; EN/TR locale
-parity is **610 keys**), and the Studio's types are checked with `npm run typecheck:gui` from
+parity is **615 keys**), and the Studio's types are checked with `npm run typecheck:gui` from
 the repository root. The **Live Editors** strip (`tools-bar.js`) shows HyperFrames/MakeMyClip
 editor state with distinct semantic status dots, borders, and responsive short labels across
 all 5 states (`running` green, `available` blue/`accent`, `stopped` / `noComposition` neutral

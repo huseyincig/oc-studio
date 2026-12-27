@@ -80,12 +80,12 @@ describe("prompt budget gate", () => {
 
 describe("package gate", () => {
   const manifest = {
-    version: "0.2.1",
+    version: "0.2.2",
     publishConfig: { access: "public" },
     exports: { ".": { types: "./dist/index.d.ts", default: "./dist/index.js" } },
     files: ["dist"],
   };
-  const toml = 'contract = "1.23"\nentry = "init.js"\nversion = "0.2.1"\n[[stores]]\nname = "x"\n';
+  const toml = 'contract = "1.23"\nentry = "init.js"\nversion = "0.2.2"\n[[stores]]\nname = "x"\n';
   const valid: Record<string, string> = {
     "package.json": JSON.stringify(manifest),
     "CHANGELOG.md": "",

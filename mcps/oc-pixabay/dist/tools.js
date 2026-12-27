@@ -371,7 +371,7 @@ export function createPixabayTools(runtime) {
                 runtime.cache.purgeExpired();
                 runtime.client.refreshConfig();
                 return textResult({
-                    server: { name: "oc-pixabay", version: "0.2.1" },
+                    server: { name: "oc-pixabay", version: "0.2.2" },
                     api_key: maskedKey(runtime.config.apiKey),
                     using_demo_key: runtime.config.usingDemoKey,
                     data_dir: runtime.config.dataDir,

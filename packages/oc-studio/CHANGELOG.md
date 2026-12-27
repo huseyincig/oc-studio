@@ -4,6 +4,30 @@ All notable changes to **OC-Studio** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-12-27
+
+Fifth npm release of OC-Studio as a single package (`oc-studio@0.2.2`, npm-only; no GitHub Release): a native OpenCode V2 multi-agent media production studio verified on OpenCode `v2.6.7` with Rune Desktop GUI contract `1.23`, with **3,809 passed / 3 skipped / 0 failed automated tests across 178 files in 5 workspaces** (`oc-studio` 135 files / 3,306 passed; `oc-gimp` 10 files / 137 passed, 1 skipped; `oc-inkscape` 14 files / 182 passed, 1 skipped; `oc-krita` 15 files / 142 passed, 1 skipped; `oc-pixabay` 4 files / 42 passed) and **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`), with EN/TR locale parity at **615 keys**. This release is verified by automated tests plus live 3-OS verification on OpenCode `v2.6.7` across Ubuntu 26.04.1 LTS, macOS 15.7.9, and Windows 11 Pro: `oc_doctor` with sanitized `capabilityInventoryPath` (0 disk-hunt calls across 3/3 OSes), real GIMP 3.2.2/3.2.8 `knockout_color` execution on 3/3 OSes, and live natural-prompt multi-agent production runs across all 3 OSes (Ubuntu: A4 corporate PDF portfolio, dynamic 9:16 video at `-14.03 LUFS`, and controlled cancellation clearing `activeWorkers`; macOS: reference analysis without copying reference colors, SHA-256 shared-asset copy with single-session refinement, and 2 consecutive mid-run live steers with 0 duplicate workers; Windows: brand-safe ad with closed-loop QA reuse, and a PySceneDetect + MakeMyClip 9:16 Reels edit at `8.00s` `1080×1920`). The cited live 3-OS runs were executed on pre-release commit `db6cb03` (same runtime code; followed only by the `.tests/` repo guard `1937aa7` and `0.2.2` version/doc alignment). Honest `NOT_RUN`: interactive pixel-level live Rune Desktop window/click inspection across remote SSH OS VMs, live provider quota/auth fault injection, live connection-loss reconnect, file-write lease conflict, compaction continuity, MCP disconnect, live Krita bridge production runs, paid cloud TTS/media APIs, and commercial-use clearance of third-party stock assets.
+
+### Added
+
+- Central `studio-capability-inventory.md` capability reference (`8af2bf8`): one authoritative studio capability inventory for doctor, roles, and GUI surfaces.
+- Declarative SHA-256-pinned `uv 0.14.0` doctor installer in `upstream-manifest.json`, plus download-only `seslen-tts` voice cache pre-warm at install time (`41d87f2`).
+- Sourced `platform-creative-evidence.md` reference and 7 selectable Creative Lab ideation methods in `creative-methods.md` (`7b57e2c`, `424525c`), with craft/QA alignments, softened 0–3s hook wording to defaults, and guidance to avoid heavy `brief.md` scaffolding on simple one-off tasks.
+
+### Changed
+
+- Live Desktop UX, model telemetry parity, and worker progress (`7fa39ab`): the Model Usage card aggregates all models by default with a per-model click toggle; the Creative Director is included in the Worker Status ring and table; Live Editor embeds are preserved across transient empty refresh URLs; browser tabs open in new OpenCode tabs; and worker progress is reported in structured reports with canonicalized skill names.
+- Orchestration maturity (`8af2bf8`): reconnect-safe watchdog and file-write leases, and pure-render sidebar hardening for the Rune Desktop Studio.
+- `oc-local-image-prep` now documents managed isolated `rembg` venv paths, and `oc-creative-lab` keeps single-model fallback guidance role-agnostic (`db6cb03`).
+- Repository hygiene (`1937aa7`): the local `.tests/` validation archive is excluded from Git and repository checks and is not shipped in the package.
+
+### Fixed
+
+- `oc-gimp` (`db6cb03`): GIMP 3 `sample_threshold` is normalized from `0..255` to `[0, 1]`, maskless `knockout_color` now applies `add_alpha` correctly, and the schema documents the threshold scale; verified by real GIMP 3.2.2/3.2.8 `knockout_color` execution on all 3 OSes.
+- Live `activeWorkers` vs `workerDetails` RPC sync, plus late-agent and adopted-worker watchdog key tracking (`db6cb03`), so controlled cancellation clears stale active workers instead of leaving ghost workers in the sidebar.
+- `oc_doctor` and `/oc-doctor` surface the sanitized `capabilityInventoryPath` directly (`db6cb03`), eliminating disk hunts for the capability inventory on all 3 OSes (0 disk-hunt calls in live verification).
+- `workspace-assets.ts` excludes the internal `.hyperframes` directory via `SKIP_DIRS` (`db6cb03`), keeping editor internals out of exported workspace assets.
+
 ## [0.2.1] - 2026-12-27
 
 Fourth npm release of OC-Studio as a single package (`oc-studio@0.2.1`, npm-only; no GitHub Release): a native OpenCode V2 multi-agent media production studio verified on OpenCode `v2.6.7` with Rune Desktop GUI contract `1.23`, with **3,479 passed / 3 skipped / 0 failed automated tests across 164 files in 5 workspaces** (`oc-studio` 121 files / 2,984 passed; `oc-gimp` 10 files / 129 passed, 1 skipped; `oc-inkscape` 14 files / 182 passed, 1 skipped; `oc-krita` 15 files / 142 passed, 1 skipped; `oc-pixabay` 4 files / 42 passed) and **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`), with EN/TR locale parity at **610 keys**. This release is verified by automated tests plus cross-OS verification on Linux/Ubuntu, macOS, and Windows, plus live natural-prompt OpenCode `v2.6.7` runs on Ubuntu (MakeMyClip 9:16 Reels cut-master + single-pass Whisper alignment, 3-slide Inkscape carousel via Code Mode `search("oc-inkscape")` + `oc_fonts` + `oc_qa_check` + `brand-guardian`, and live mid-run `delivery: "steer"` to an active `art-director` with zero duplicate workers). Honest `NOT_RUN`: interactive pixel-level live Desktop window screenshot inspection across remote OS VMs, paid cloud TTS/media APIs, and commercial-use clearance of third-party stock assets.
@@ -154,6 +178,7 @@ First npm release of OC-Studio as a single package (`oc-studio@0.1.0`, npm-only;
 - Fail-closed classification: authentication, quota, payment and permission errors never trigger model fallback, silent downgrade or unapproved installs; doctor installs require explicit `confirm: true`.
 
 [Unreleased]: https://github.com/huseyincig/oc-studio/commits/main
+[0.2.2]: https://www.npmjs.com/package/oc-studio/v/0.2.2
 [0.2.1]: https://www.npmjs.com/package/oc-studio/v/0.2.1
 [0.2.0]: https://www.npmjs.com/package/oc-studio/v/0.2.0
 [0.1.1]: https://www.npmjs.com/package/oc-studio/v/0.1.1
