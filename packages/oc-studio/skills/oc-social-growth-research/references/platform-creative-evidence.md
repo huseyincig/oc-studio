@@ -143,5 +143,6 @@ the format calls for it.
 - Adapting across platforms means reframing the message and visual mechanism, not merely cropping
   aspect ratios.
 - Target only platforms requested by the user or the brief.
-- Never invent predicted metrics. Record intentional deviations from these `(d)` defaults in
-  `brief.md` with their reason.
+- Never invent predicted metrics. When a campaign uses `brief.md`, note intentional deviations from
+  these `(d)` defaults there with their reason (never scaffold a `brief.md` for simple one-off
+  tasks).

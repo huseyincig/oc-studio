@@ -49,8 +49,8 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      `search("<server>")` — e.g. `search("makemyclip-editor")`, `search("oc-krita")`,
      `search("oc-pixabay")` — and call them inside `execute` (or direct `<server>_<tool>` calls
      when Code Mode is off).
-   - **`oc-social-growth-research`:** use its Reels/Shorts beat pacing (0-3 s hook, 3-10 s stakes,
-     10-35 s value beats, 2-4 s resets as arc-led defaults, 35-50 s proof, final single CTA or loop)
+   - **`oc-social-growth-research`:** use its Reels/Shorts beat pacing as arc-led defaults (0-3 s
+     hook, 3-10 s stakes, 10-35 s value, 2-4 s resets, 35-50 s proof, final single CTA or loop)
      and, for authorized client long-form footage, the `yt-dlp` -> central `whisper.cpp`
      (`whisper-cli` + `ggml-small.bin`) -> MakeMyClip / FFmpeg / HyperFrames 9:16 repurposing chain
      with self-contained clips (20-55 s Reels/Shorts default; brief/arc may override).

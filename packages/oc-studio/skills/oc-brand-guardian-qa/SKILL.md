@@ -66,11 +66,11 @@ GUI preview is unavailable, fall back to `open_file`, the side Browser (`tools.b
    of third-party clips lacking new value, fabricated reviews/screenshots/press logos, fake
    OS/platform dialogs or news mastheads, and recognizable copied compositions — even when stock
    assets are licensed.
-8. **Short-form hook separation:** for Reels/Shorts, confirm the 0-3 s spoken hook and the <= 6 word
-   on-screen punch are distinct starting defaults (follow brief/arc overrides when justified), and
-   that value beats reset visually around every 2-4 s as a starting default. Verify visual action,
-   spoken hook, and on-screen punch do distinct jobs — the headline must not merely caption the
-   image; verbatim accessible subtitles are not duplication.
+8. **Short-form hook separation:** for Reels/Shorts, confirm the opening spoken hook (0-3 s
+   default, when spoken narration is used) and the <= 6 word on-screen punch (starting default) are
+   distinct — follow brief/arc overrides when justified — and treat 2-4 s visual resets as a
+   starting default. Verify visual action, spoken hook, and on-screen punch do distinct jobs — the
+   headline must not merely caption the image; verbatim accessible subtitles are not duplication.
 9. **Natural copy hygiene:** check lines in the target language/script for AI-slop phrasing,
    preserved UTF-8 characters and diacritics (for example German `äöüÄÖÜßẞ`, Turkish
    `çğıöşüÇĞİÖŞÜ`), and consistent register (for example `Sie`/`du` or `siz`/`sen`).

@@ -191,7 +191,7 @@ Pass downstream work a compact evidence packet rather than raw dumps:
 
 ## 3. Short-Form Reels and YouTube Shorts Architecture (9:16, 20-55 s)
 
-Framing: the numeric ranges in §§3–5 and the Quality checklist (`20-55 s`, `0-3 s`, `<= 6 words`, `2-4 s`, `6-10 slides`, `3-7/<=25 words`, `<= 55-60 chars`, `<= 4 words`) are **studio starting defaults `(d)`** for IG Reels / Shorts / organic carousels — NOT universal platform mandates. When a brief targets another platform or a paid format, load `references/platform-creative-evidence.md` on demand, classify each platform/format claim `(a)`–`(d)` there, and record intentional deviations in `brief.md`.
+Framing: the numeric ranges in §§3–5 and the Quality checklist (`20-55 s`, `0-3 s`, `<= 6 words`, `2-4 s`, `6-10 slides`, `3-7/<=25 words`, `<= 55-60 chars`, `<= 4 words`) are **studio starting defaults `(d)`** for IG Reels / Shorts / organic carousels — NOT universal platform mandates. When a brief targets another platform or a paid format, load `references/platform-creative-evidence.md` on demand, classify each platform/format claim `(a)`–`(d)` there, and note intentional deviations in `brief.md` when the campaign uses one (do not scaffold a `brief.md` for simple one-off tasks).
 
 Target `1080x1920`, 30 or 60 fps. For **Burned-In Video Captions (`ASS`/`SRT` on `1080x1920`)**,
 clear the top ~150 px, bottom 260-320 px, right action rail ~180-240 px, and keep left >= 96 px.
@@ -201,10 +201,11 @@ This video-caption standard is distinct from **Static 9:16 Story / Reels Cover G
 
 ### Separate the two hooks
 
-- **Spoken Hook (0-3 s audio):** the first sentence the viewer hears. Written for the ear, with
-  natural contractions, rhythm, and register.
-- **On-Screen Hook (cover / overlay, <= 6 words):** written for the eye at thumbnail size. It
-  frames or sharpens the spoken line — **never duplicate it verbatim**.
+- **Spoken Hook (0-3 s default audio window; brief or arc may override):** the first sentence the
+  viewer hears (when the piece has spoken narration). Written for the ear, with natural
+  contractions, rhythm, and register.
+- **On-Screen Hook (cover / overlay, <= 6 words default):** written for the eye at thumbnail size.
+  It frames or sharpens the spoken line — **never duplicate it verbatim**.
 
 Example structure (illustrative): spoken "Most people clean this the wrong way and ruin the
 finish." / on-screen "Stop ruining the finish."
@@ -241,9 +242,10 @@ Keep audio mastered to -14 LUFS integrated and <= -1.0 dBTP final true peak; see
 The table is one common arc, not a universal formula. Choose the storytelling arc that fits the
 brief and the source — story-led, demonstration, contrast, proof-first, or visual-hook — and let
 the beats follow that arc: some shorts open on proof or pure visual surprise and land value/CTA
-differently. Keep the 0-3 s spoken/on-screen hook separation either way; the beat timings above
-and the 2-4 s visual resets are `(d)` starting defaults that yield to the chosen narrative arc,
-with the reason noted in `brief.md`.
+differently. Keep spoken/on-screen hook separation either way when both tracks appear; the 0-3 s
+opening window, beat timings above, and 2-4 s visual resets are `(d)` starting defaults that yield
+to the chosen narrative arc (note the reason in `brief.md` when a campaign brief exists; skip extra
+brief paperwork on simple one-off tasks).
 
 ## 4. Carousel Architecture (1080x1350)
 
