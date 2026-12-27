@@ -130,7 +130,9 @@ Map dependencies before starting:
   cross-deliverable coherence check (palette, type, message, CTA).
 
 For every handoff, pass a self-contained package: objective, audience, key message, tone, exact
-format and dimensions, supplied assets, references, and the deliverable expected back. Avoid
+format and dimensions, supplied assets, references, and the deliverable expected back — preserving
+the creative mechanism, target platform context, sourced insight/evidence, and any intentional
+deviation from `oc-social-growth-research` format defaults noted in the brief. Avoid
 handing off vague instructions that require the recipient to reconstruct the brief.
 
 ## Production combinations (17 natural intents)

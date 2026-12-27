@@ -18,7 +18,9 @@ One carousel makes one argument. When the angle is open, brief 2-3 options:
 
 For each angle give the **literal slide-1 hook**, **why it earns attention**, and its **explicit
 weakness** (for example: needs a source, narrow audience, ages fast). Recommend one. If the request
-already fixes the angle, proceed without a separate briefing.
+already fixes the angle, proceed without a separate briefing. Choose the sequence logic first
+(`problem→proof`, `value/checklist stack`, `process/demo walkthrough`, `proof-led case`) and let the
+argument determine slide count — 3 slides if 3 suffice, never pad to 8 — then fill §2 archetypes.
 
 ## 2. Slide archetypes
 
@@ -54,7 +56,7 @@ Use only the archetypes the argument needs.
 | Preset | Ratio | Size (px) |
 | --- | --- | --- |
 | Instagram / Meta feed | 4:5 | `1080×1350` |
-| LinkedIn document | 4:5 | `1080×1350` |
+| LinkedIn document (outcome + proof; one `(d)` option: `problem → proof → mechanism → next step`) | 4:5 | `1080×1350` |
 | Square feed | 1:1 | `1080×1080` |
 | Story | 9:16 | `1080×1920` |
 | TikTok photo | 9:16 | `1080×1920` |

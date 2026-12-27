@@ -50,10 +50,10 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      `search("oc-pixabay")` — and call them inside `execute` (or direct `<server>_<tool>` calls
      when Code Mode is off).
    - **`oc-social-growth-research`:** use its Reels/Shorts beat pacing (0-3 s hook, 3-10 s stakes,
-     10-35 s value beats with a visual reset every 2-4 s, 35-50 s proof, final single CTA or loop)
+     10-35 s value beats, 2-4 s resets as arc-led defaults, 35-50 s proof, final single CTA or loop)
      and, for authorized client long-form footage, the `yt-dlp` -> central `whisper.cpp`
      (`whisper-cli` + `ggml-small.bin`) -> MakeMyClip / FFmpeg / HyperFrames 9:16 repurposing chain
-     with self-contained 20-55 s clips.
+     with self-contained clips (20-55 s Reels/Shorts default; brief/arc may override).
    - **`oc-scene-analysis` (PySceneDetect, `scenedetect-headless`):** pre-edit scene and shot
      boundary detection plus representative keyframes for client footage or competitor references;
      CPU-only, isolated Python env via `/oc-doctor`. Store results under
@@ -149,7 +149,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    snapped to `hyperframes beats` / `audio --quality=local --json` timestamps -> ducked
    music bed + subtle SFX on visual beats (composition `<audio>`
    elements, or FFmpeg `adelay`+`amix` with sidechain ducking) -> `ffprobe` QC confirming audible voiceover and legible
-   safe-zone captions. Apply beat-locked cuts, a 1.5 s hook, and shot-rhythm variety (establish ->
+   safe-zone captions. Apply beat-locked cuts, a planned opening hook (1.5 s default), and shot-rhythm variety (establish ->
    kinetic callout -> product zoom/detail -> CTA inside 9:16 safe zones).
 
 4. Design for sound-off viewing: legible captions, clear visual storytelling, strong contrast.

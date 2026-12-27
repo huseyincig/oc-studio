@@ -30,6 +30,10 @@ Platform specs change; confirm the current placement spec and file-weight limit 
 Small display sizes (`320×50`, `728×90`) hold one short line, the mark, and one action. Recompose for
 each size instead of scaling a master down.
 
+- **Pinterest:** author the 2:3 pin (`1000×1500`) as a standalone saveable piece, never a crop of 4:5.
+- **X:** build a single-thought card — one claim, question, or verified visual per card.
+- **LinkedIn:** lead with business outcome plus proof (one `(d)` option: `problem → proof → mechanism → next step`; argument decides), with distinctive brand craft over generic corporate templates.
+
 ## 2. Poster composition archetypes
 
 | Archetype | Structure | Fits |
@@ -39,6 +43,25 @@ each size instead of scaling a master down.
 | Layered editorial | Oversized headline partly behind a cutout subject, small metadata blocks | Culture, fashion, stories |
 | Split / diagonal | Two fields divided by `clip-path: polygon(0 0, 62% 0, 46% 100%, 0 100%)` | Contrast, before/after |
 | Two-column grid | Visual column plus text column on a shared baseline | Information-dense pieces |
+
+**Mechanism → Composition**
+
+| Mechanism | Composition |
+| --- | --- |
+| Founder / Origin note | Portrait or workshop visual, first-person note block, signature/detail |
+| Us-vs-Them / With-Without | Split fields on one spine, matched criteria on both sides |
+| Problem/Solution & FAQ objection card | Problem headline, solution visual, one objection answered in a card |
+| Before/After & stages progression | Paired before/after frames or stepped stages left → right with labels |
+| Stat callout | One hero number, short meaning line, source line |
+| Feature spotlight with leader lines | Product hero with callouts connected by leader lines to labels |
+| Tile grid / B2B portfolio brochure panels | Aligned tiles or panels (services, work, proof) on a shared grid |
+| Guarantee/Notice card | Bold notice card; ugly/post-it treatment only for genuine sale windows |
+| Exaggerated visual metaphor | One oversized metaphor visual carrying the single message |
+
+Cycle mechanisms by concept job instead of forcing one template.
+Skip press-logo walls and generic testimonial stacks without rights or verbatim proof; borrowed
+news/meme/UI aesthetics must never mimic real mastheads, fake OS/platform dialogs, or fabricated
+screenshots.
 
 **Type scale, four tiers** at 1080 px width (multiply by `width / 1080` for other canvases):
 

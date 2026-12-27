@@ -84,6 +84,10 @@ Describe the audience in terms of behavior and motivation, not just demographics
 Distill these into two to four insights that directly suggest a creative angle. An insight is useful
 when it points to something a campaign can say or show differently.
 
+Capture real audience questions, objections, decision moments, and desire-vs-barrier contradictions
+as sourced brief inputs for §5 (for example under Audience and insight): record the wording, source,
+and date observed, and never fabricate questions, objections, or testimonials to fill the brief.
+
 ## 5. Write the creative brief
 
 Keep the brief short enough to be read before starting work, and save it at
@@ -130,6 +134,9 @@ Keep one row per claim that could enter copy or justify a concept:
   observed); do not polish a quote into a cleaner claim than the speaker made.
 - **Grounding per concept:** every campaign concept in the brief or recommendation names the
   evidence-table row or rows it rests on. A concept with no grounding row is a hypothesis; say so.
+- **Platform/format claims:** any platform or format claim cited in the brief carries its `(a)`–`(d)`
+  classification from `oc-social-growth-research/references/platform-creative-evidence.md` inside
+  the evidence-table row for that claim.
 - Label each conclusion as observed fact, interpretation, or recommendation.
 - Do not present a competitor pattern as proof of audience preference without supporting evidence.
 - Flag any claim that requires client confirmation before it enters published copy.

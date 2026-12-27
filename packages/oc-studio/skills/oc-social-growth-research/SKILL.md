@@ -191,6 +191,8 @@ Pass downstream work a compact evidence packet rather than raw dumps:
 
 ## 3. Short-Form Reels and YouTube Shorts Architecture (9:16, 20-55 s)
 
+Framing: the numeric ranges in §§3–5 and the Quality checklist (`20-55 s`, `0-3 s`, `<= 6 words`, `2-4 s`, `6-10 slides`, `3-7/<=25 words`, `<= 55-60 chars`, `<= 4 words`) are **studio starting defaults `(d)`** for IG Reels / Shorts / organic carousels — NOT universal platform mandates. When a brief targets another platform or a paid format, load `references/platform-creative-evidence.md` on demand, classify each platform/format claim `(a)`–`(d)` there, and record intentional deviations in `brief.md`.
+
 Target `1080x1920`, 30 or 60 fps. For **Burned-In Video Captions (`ASS`/`SRT` on `1080x1920`)**,
 clear the top ~150 px, bottom 260-320 px, right action rail ~180-240 px, and keep left >= 96 px.
 This video-caption standard is distinct from **Static 9:16 Story / Reels Cover Graphics**
@@ -207,6 +209,10 @@ This video-caption standard is distinct from **Static 9:16 Story / Reels Cover G
 Example structure (illustrative): spoken "Most people clean this the wrong way and ruin the
 finish." / on-screen "Stop ruining the finish."
 
+Verbatim accessible captions ≠ short on-screen punch headlines: burned-in captions/subtitles must
+match the spoken words in full, and that matching is accessibility, not headline duplication. The
+no-verbatim-duplication rule above applies only between the spoken hook and the on-screen hook.
+
 ### Hook archetypes
 
 | Archetype | Pattern | Good for |
@@ -221,7 +227,7 @@ finish." / on-screen "Stop ruining the finish."
 
 ### Beat structure
 
-| Time | Beat | Requirement |
+| Time | Beat | Starting default |
 | --- | --- | --- |
 | 0-3 s | Hook | Spoken hook + separate <= 6 word on-screen hook; visual surprise in frame 1 |
 | 3-10 s | Stakes | Why the problem costs time, money, comfort, or status |
@@ -235,10 +241,11 @@ Keep audio mastered to -14 LUFS integrated and <= -1.0 dBTP final true peak; see
 The table is one common arc, not a universal formula. Choose the storytelling arc that fits the
 brief and the source — story-led, demonstration, contrast, proof-first, or visual-hook — and let
 the beats follow that arc: some shorts open on proof or pure visual surprise and land value/CTA
-differently. Keep the 0-3 s spoken/on-screen hook separation and the 2-4 s visual resets either
-way.
+differently. Keep the 0-3 s spoken/on-screen hook separation either way; the beat timings above
+and the 2-4 s visual resets are `(d)` starting defaults that yield to the chosen narrative arc,
+with the reason noted in `brief.md`.
 
-## 4. 6-10 Slide Carousel Architecture (1080x1350)
+## 4. Carousel Architecture (1080x1350)
 
 Design for feed occupation and the tap decision, not for a slide deck read on a monitor.
 
@@ -250,7 +257,7 @@ evidence and resolution), `Hack List` (independent saveable tactics, one per sli
 the fixed cover-stake-value-recap shape below is only the layout for arcs that need it, not a
 template every carousel must repeat.
 
-| Slide | Role | Copy constraints |
+| Slide | Role | Starting defaults (arc decides) |
 | --- | --- | --- |
 | 1 | Cover | <= 6 words, legible at grid thumbnail size, plus a 1-line promise beneath |
 | 2 | The Stake | Acts as a **second cover** when re-served by the feed; zero throat-clearing, no "In this post..." |
@@ -259,17 +266,21 @@ template every carousel must repeat.
 | Final | Single CTA | One action, matched to the campaign objective and any required disclosure |
 
 For a 6-slide set: 1 Cover, 2 Stake, 3-5 Value, 6 CTA (fold the recap into slide 5 when space is
-tight). For a 10-slide set: 1 Cover, 2 Stake, 3-8 Value, 9 Recap, 10 CTA. Verify slides 1, 2, and the
+tight). For a 10-slide set: 1 Cover, 2 Stake, 3-8 Value, 9 Recap, 10 CTA. These counts are `(d)`
+starting-default examples only: 3 slides suffice if 3 slides carry the argument, and the slide
+count follows the arc rather than a platform mandate. Verify slides 1, 2, and the
 final slide at thumbnail size in the Desktop Browser before export.
 
 ## 5. YouTube Long-Form Packaging & Client Video Repurposing
 
 ### Paired title and thumbnail
 
-- **Title:** <= 55-60 characters, front-loaded with the concrete promise or tension; check it does
-  not truncate on mobile search results.
-- **Thumbnail (`1280x720`):** <= 4 complementary words, **1 focal point**, high-contrast and
-  mobile-legible. The thumbnail completes the title rather than repeating it verbatim.
+- **Title:** studio starting default `(d)` of <= 55-60 characters, front-loaded with the concrete
+  promise or tension; check it does not truncate on mobile search results.
+- **Thumbnail (`1280x720`):** studio starting default `(d)` of <= 4 complementary words, **1 focal
+  point**, high-contrast and mobile-legible. The thumbnail completes the title rather than repeating
+  it verbatim. YouTube guidance is signals-based `(c)` (see `references/platform-creative-evidence.md`
+  §2), not a character or word mandate, so these counts yield to the brief.
 - Validate the pair together at phone size: a strong thumbnail with a vague title (or vice versa)
   loses the click.
 
@@ -313,7 +324,8 @@ final slide at thumbnail size in the Desktop Browser before export.
      (`.srt` / `.vtt` / `.json3`) or manual timecode cueing, state which caption source was used,
      and do not claim word-level transcription ran. If `scenedetect` is missing,
      `oc-scene-analysis` provides a labeled FFmpeg `select='gt(scene,0.3)'` keyframe fallback.
-3. **Select self-contained clips:** choose 20-55 s segments with a complete thought and their own
+3. **Select self-contained clips:** choose 20-55 s segments (the `(d)` starting default for
+   Reels/Shorts, unless the brief or arc specifies otherwise) with a complete thought and their own
    opening hook. Reject clips with dangling back-references ("as I said earlier", "this one here")
    or an unresolved setup. For talking-head clips, MakeMyClip Editor (upstream `editor` skill /
    `makemyclip-editor` MCP) can perform transcript editing, silence/retake removal, J/L-cuts,
@@ -388,11 +400,15 @@ language can overflow a card or overrun its beat in another.
   safe zones; campaign studies stay in `projects/YYYY-MM-DD-slug/`.
 - Shared library assets are copied into the active campaign `assets/` with attribution, never linked
   or duplicated into a second stock archive.
-- Spoken and on-screen hooks are distinct, with the on-screen hook at <= 6 words.
+- Spoken and on-screen hooks are distinct, with the on-screen hook at the `(d)` starting default
+  of <= 6 words unless the brief or arc overrides it.
 - Carousel argument arc is chosen before slide shapes; covers, recap where the arc needs it, and
-  single CTA follow the 6-10 slide structure, with per-language length and timing re-fit applied.
-- YouTube title + thumbnail pair is complementary and mobile-legible.
-- Repurposed clips are self-contained, 20-55 s, 9:16, captioned, and mastered to -14 LUFS /
+  single CTA follow the arc-led structure (`6-10` slides is a `(d)` starting default; 3 slides
+  suffice if they carry the argument), with per-language length and timing re-fit applied.
+- YouTube title + thumbnail pair is complementary and mobile-legible; title <= 55-60 characters and
+  thumbnail <= 4 words are `(d)` starting defaults the brief may override.
+- Repurposed clips are self-contained, at the `(d)` starting default of 20-55 s for Reels/Shorts
+  unless the brief or arc specifies otherwise, 9:16, captioned, and mastered to -14 LUFS /
   <= -1.0 dBTP; transcription runs once with the single central `whisper.cpp` model (no second
   Whisper pass in MakeMyClip) and any shot breakdown is stored in
   `research/scenes/<video-slug>/` or `assets/scenes/<video-slug>/`.

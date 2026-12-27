@@ -77,4 +77,37 @@ describe("studio capability inventory drift guard", () => {
     expect(inventory).not.toMatch(/npx\s+[a-z0-9@/_-]+@latest/i);
     expect(inventory).not.toMatch(/yarat[a-zçğıöşü]*/i);
   });
+
+  it("keeps on-demand platform-creative-evidence and creative-methods references linked and clean", () => {
+    const platformRef = readFileSync(
+      resolve(PACKAGE_ROOT, "skills/oc-social-growth-research/references/platform-creative-evidence.md"),
+      "utf8",
+    );
+    const methodsRef = readFileSync(
+      resolve(PACKAGE_ROOT, "skills/oc-creative-ideation/references/creative-methods.md"),
+      "utf8",
+    );
+    const growthSkill = readFileSync(
+      resolve(PACKAGE_ROOT, "skills/oc-social-growth-research/SKILL.md"),
+      "utf8",
+    );
+    const ideationSkill = readFileSync(
+      resolve(PACKAGE_ROOT, "skills/oc-creative-ideation/SKILL.md"),
+      "utf8",
+    );
+    const labSkill = readFileSync(resolve(PACKAGE_ROOT, "skills/oc-creative-lab/SKILL.md"), "utf8");
+    const qaSkill = readFileSync(resolve(PACKAGE_ROOT, "skills/oc-brand-guardian-qa/SKILL.md"), "utf8");
+
+    expect(growthSkill).toContain("references/platform-creative-evidence.md");
+    expect(ideationSkill).toContain("references/creative-methods.md");
+    expect(platformRef).toContain("(a)");
+    expect(platformRef).toContain("(b)");
+    expect(platformRef).toContain("(c)");
+    expect(platformRef).toContain("(d)");
+    expect(platformRef).not.toContain("business.x.com/en/basics");
+    expect(platformRef).not.toMatch(/yarat[a-zçğıöşü]*/i);
+    expect(methodsRef).not.toMatch(/yarat[a-zçğıöşü]*/i);
+    expect(labSkill).toMatch(/proven simple/i);
+    expect(qaSkill).toMatch(/predicted performance/i);
+  });
 });

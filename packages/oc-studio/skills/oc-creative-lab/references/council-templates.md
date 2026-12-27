@@ -22,10 +22,10 @@ Shared brief sent with every ideation call:
 
 ```markdown
 Compact brief: <one paragraph: objective, audience, channels, mandatory claims, format>
+Optional chair inputs (brief text only; do not re-mine): Insight: <viewer tension/decision moment> | Format/Platform: <target + (a)-(d) grounding> | Unknowns: <facts to verify>
 Hard Gates (pass/fail): brief fidelity | brand safety & licensing | local <= 4 GB VRAM producibility
-Soft Criteria: originality | format-appropriate opening | audience resonance |
-  visual/verbal clarity | local effort
-Cliché Anti-Goals (forbidden): <3-5 first obvious category clichés, named explicitly>
+Soft Criteria: originality | format-appropriate opening | audience resonance | visual/verbal clarity | local effort
+Cliché Anti-Goals (mechanism-only ban; proven formats allowed with ownable execution): <3-5 first obvious category clichés, named explicitly>
 Lens (temporary emphasis): <assigned lens>
 Do not read concepts.md, peer drafts, or rankings. Return only your cards.
 ```
@@ -43,7 +43,6 @@ Do not read concepts.md, peer drafts, or rankings. Return only your cards.
 ```
 
 Return only the cards. No ranking, no favourite, no reference to other seats.
-
 ## 2. Anonymized critique packet (fresh critique seat)
 
 ```text
@@ -95,13 +94,13 @@ Submitters, models, lenses, and raw transcripts are withheld.
 Brief: <compact brief link or summary> | Council mode: <Fast / Full> | Rounds used: <1 / 2>
 Distinct bare models: <n> (<2 = labelled single-model divergent path, not a multi-model council)
 
-## Pareto Frontier (3-5 non-dominated concepts)
+## Pareto Frontier (aim for 3-5; fewer is valid — never pad with a dominated concept)
 | Label | Concept | Distinct mechanism | Why non-dominated | Hard Gates | Soft bands |
 | --- | --- | --- | --- | --- | --- |
 | Boldest Original | <Concept A> | <mechanism> | <edge> | pass | <bands> |
 | Highest Shareability | <Concept B> | <mechanism> | <edge> | pass | <bands> |
 | Fastest Clean Local Execution | <Concept C> | <mechanism> | <edge> | pass | <bands> |
-| Hybrid | <blend of A + C> | <mechanism> | <edge> | pass | <bands> |
+| Hybrid (optional — only if critique proposed this blend) | <blend of A + C> | <mechanism> | <edge> | pass | <bands> |
 
 ## Recommendation / Hybrid
 <Chosen direction and why; note any user selection or blend.>
@@ -130,6 +129,7 @@ Echo collapse: <n> same-family echoes collapsed into <m> roots (<pct>% echo).
 # Storyboard — <chosen concept>
 
 Source: `concepts.md` -> <Concept label> | Format: <static / carousel / short-form video / intro / series>
+Mechanism carried through: <one-sentence engine from chosen concept>
 
 ## Beat-by-beat short-form video (when video is the chosen format)
 | Beat | Owner | Time | Range | Spoken | On-screen | Action / Demo | Captions/Safe-Zones | Sound Design | Local Tool Route | Source master | Derivative |

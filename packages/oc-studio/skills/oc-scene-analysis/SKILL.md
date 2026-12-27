@@ -101,8 +101,9 @@ scenedetect -i projects/YYYY-MM-DD-slug/assets/raw/broadcast.mp4 \
 Inspect the extracted keyframes and the `list-scenes` CSV before any editing starts:
 
 - **Opening hook:** does frame 1 carry a visual surprise, clear subject, or readable on-screen hook?
-- **Shot rhythm:** note the average time between visual resets (for short-form social, typically
-  2-4 s) and flag long static stretches.
+- **Shot rhythm:** note the average time between visual resets (for short-form social, a `(d)`
+  starting default of 2-4 s unless the brief or arc specifies a slower or faster rhythm) and flag
+  long static stretches relative to that intended rhythm.
 - **Transitions and boundaries:** check hard cuts, fades, wipes, and accidental black frames; verify
   that cut points do not land mid-word or mid-action.
 - **Structure:** map hook, stakes, demonstration, proof, and close onto scene timestamps.

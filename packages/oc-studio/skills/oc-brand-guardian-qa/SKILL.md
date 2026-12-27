@@ -46,7 +46,9 @@ GUI preview is unavailable, fall back to `open_file`, the side Browser (`tools.b
 
 1. **Message accuracy:** headline, offer, claims, disclaimers, and CTA match the approved copy.
 2. **Copy-visual alignment:** imagery, color, and motion reinforce the same promise and tone; no
-   visual contradicts a written claim.
+   visual contradicts a written claim. Compare the brief's promised first-glance/first-frame
+   message, offer, and CTA against what the cover or first frame actually communicates at real
+   size (missing or unreadable mandatory element = Blocker; weak clarity = Improvement).
 3. **Brand consistency:** palette, type, logo treatment, and voice align with the identity.
 4. **Typography and readability:** hierarchy is clear, WCAG AA contrast is met (`>= 4.5:1` for
    body/proof copy, `>= 3:1` for large display text and UI elements/icons), lines do not break
@@ -60,10 +62,15 @@ GUI preview is unavailable, fall back to `open_file`, the side Browser (`tools.b
    and clean edges over both light and dark backgrounds. For any asset copied from a
    user-configured shared media library (`sharedLibraryDir`) or exported from `oc-pixabay`, confirm
    it is a local copy inside the project's `assets/` with attribution preserved (never an external
-   link or hotlink).
+   link or hotlink). Clearance ≠ platform originality or honest representation: flag minor re-edits
+   of third-party clips lacking new value, fabricated reviews/screenshots/press logos, fake
+   OS/platform dialogs or news mastheads, and recognizable copied compositions — even when stock
+   assets are licensed.
 8. **Short-form hook separation:** for Reels/Shorts, confirm the 0-3 s spoken hook and the <= 6 word
-   on-screen hook are distinct (never duplicated verbatim) and that value beats reset visually every
-   2-4 s.
+   on-screen punch are distinct starting defaults (follow brief/arc overrides when justified), and
+   that value beats reset visually around every 2-4 s as a starting default. Verify visual action,
+   spoken hook, and on-screen punch do distinct jobs — the headline must not merely caption the
+   image; verbatim accessible subtitles are not duplication.
 9. **Natural copy hygiene:** check lines in the target language/script for AI-slop phrasing,
    preserved UTF-8 characters and diacritics (for example German `äöüÄÖÜßẞ`, Turkish
    `çğıöşüÇĞİÖŞÜ`), and consistent register (for example `Sie`/`du` or `siz`/`sen`).
@@ -72,7 +79,8 @@ GUI preview is unavailable, fall back to `open_file`, the side Browser (`tools.b
     alongside `ffprobe` and frame checks for rendered files.
 11. **Concept/storyboard fidelity:** when `concepts.md` / `storyboard.md` exist, verify the
     deliverable still follows the approved concept, mechanism, and beat/slide plan; flag drift
-    (swapped hook, dropped proof beat, changed CTA) as a finding against the brief.
+    (swapped hook, dropped proof beat, changed CTA) as a finding against the brief. Verify earned
+    progression and payoff: the first proof fulfills the opening premise and the ending resolves it.
 12. **Single-owner technical passes:** flag double-encode/re-wrap, double loudness normalization,
     and caption leaks (phonetic respellings or engine markers burned into cues) on
     already-mastered exports; confirm exactly one encode and one loudness owner ran.
@@ -88,6 +96,9 @@ GUI preview is unavailable, fall back to `open_file`, the side Browser (`tools.b
 
 **Anti-slop craft lens (advisory).** Editorial guidance to raise visual quality, not a score or an
 approval gate. Report what it surfaces as Improvement or Note; it never blocks delivery by itself.
+**Predicted performance is never a QA pass/fail criterion** — guessed CTR, thumbstop, hold rate,
+virality forecasts, or ad-tier rankings neither pass nor fail an asset; judge only brief promise,
+brand, technical, and provenance standards.
 Look at the five-second takeaway, visual job, evidence integrity, topology fit, editorial hierarchy,
 human specificity, mobile legibility, and batch originality, then ask:
 

@@ -17,6 +17,8 @@ it does not run production or judge other seats.
 - Separate given facts from unknowns. Mandatory claims, disclosures, assets, format, and channels
   are constraints; anything missing is an unknown to name, never a fact to invent.
 - If a missing fact would change the concept, flag it in the card instead of filling the gap.
+- If the brief supplies an `Insight:` line, build from it directly — do not broaden it or
+  substitute generic demographics for the sourced tension.
 
 ## 2. Pick mechanisms — an optional toolkit, not a checklist
 
@@ -29,6 +31,10 @@ shift; micro-story; problem-solution; before/after; humor; curiosity; social pro
 - Name the mechanism in one plain sentence a viewer could retell after seeing the work once.
 - Combine mechanisms only when the second one sharpens the first; otherwise keep one clear engine.
 - Test divergence: if removing names and adjectives leaves the same trick, it is the same concept.
+- If cards still share one trick after deliberate variation, load
+  `references/creative-methods.md` on demand and apply at most 1-2 method cards to open a
+  fresh angle. Keep at least one grounded, buildable non-obvious concept; surprising must
+  still be useful. No new card fields, rounds, or scores.
 
 ## 3. Beat clichés without banning proven formats
 

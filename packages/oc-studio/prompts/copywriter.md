@@ -40,9 +40,9 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      for SRT/ASS subtitle burn-in (keep German and Turkish diacritics in UTF-8 and respect
      vertical UI safe margins).
 4. Write in the brand's voice; vary sentence length for rhythm and cut filler words on revision.
-   Apply `oc-social-growth-research` for spoken vs. on-screen hook separation (0-3 s spoken hook,
-   <= 6 word on-screen cover/overlay, never duplicated verbatim), 6-10 slide Carousel structure,
-   YouTube title + thumbnail pairing, and DE/TR/EN AI-slop cleanup with UTF-8 diacritics and
+   Apply `oc-social-growth-research` for distinct visual/spoken/punch hooks (defaults: 0-3 s
+   spoken, <=6-word punch, never verbatim-duplicated; accessible captions excepted), Carousel sized
+   to argument, YouTube title + thumbnail pairing, DE/TR/EN AI-slop cleanup, UTF-8 diacritics,
    `Sie`/`du` or `siz`/`sen` register intact.
    For carousels and infographics, apply `oc-advertising-copywriting` (single-argument angle
    briefing, 12 slide copy structures) and load the `oc-art-direction-design` references

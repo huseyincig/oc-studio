@@ -30,16 +30,24 @@ outside the workspace and do not duplicate `oc-pixabay`'s central deduplicated s
 
 Translate the script or objective into a timed sequence before producing frames:
 
-- **1.5 s hook:** present the promise, tension, or visual surprise immediately; make frame 1 work
-  as a thumbnail and keep the <= 6-word on-screen hook distinct from the spoken hook.
+- **1.5 s visual hook (a starting default within the 0–3 s spoken-hook window; brief or arc may override):** present the promise, tension, or visual surprise immediately; make frame 1 work
+  as a thumbnail and keep the <= 6-word on-screen hook (a starting default) distinct from the
+  spoken hook.
+- **Promise → first proof/payoff:** name the frame-1 promise and the first beat that pays it
+  (result, demo, stat, or mechanism); a result/proof-first frame 1 is allowed when the proof reads
+  alone. Assign this span to the §6 sole owner.
 - **Shot rhythm variety (establish -> kinetic callout -> product zoom/detail -> CTA):** alternate
   wide establishing frames, bold kinetic text, tight product detail, and a held closing call to
-  action so a visual reset lands every 2-4 s.
+  action. Treat 2–4 s resets as a starting default: hold longer whenever narrative function
+  requires it (proof comprehension, emotional turn, demo step, stillness before climax); no cut
+  interval is pass/fail.
 - **Development:** show the value proposition or demonstration in one clear idea per beat.
 - **Proof:** add a concrete detail, comparison, or result that supports the claim.
 - **Close:** land the call to action inside 9:16 safe zones and hold long enough to be read.
 
-Assign an approximate duration to each beat and note which words must appear on screen.
+Assign an approximate duration to each beat and note which words must appear on screen. Note the
+intended emotional shift (`open → turn → close`) on story-led beats, and keep verbatim accessible
+captions distinct from punch headlines.
 
 ## 2. Design for the viewing environment
 
@@ -345,7 +353,7 @@ Check every rendered or live preview before delivery:
   `projects/YYYY-MM-DD-slug/deliverables/` for approved finals (legacy top-level paths accepted),
   with HyperFrames projects, MakeMyClip timelines, and NLE XML in `sources/`.
 - Exact aspect ratio, resolution, and duration match the brief.
-- Opening 1.5 s hook, captions, proof, and closing CTA all appear and are legible.
+- Opening hook (at planned timing), captions, proof, and closing CTA all appear and are legible.
 - Safe zones are clear of platform UI and edge cropping.
 - Spoken deliverables contain an audible voiceover over a ducked bed, with captions carrying the
   message when muted; audio does not conflict with the visual beats.
@@ -364,7 +372,7 @@ previous cut so reviewers can judge pacing and legibility directly.
 
 ## Quality checklist
 
-- 1.5 s hook lands immediately; shot rhythm varies across establish -> kinetic callout -> product
+- Opening hook lands at the planned timing; shot rhythm varies across establish -> kinetic callout -> product
   zoom/detail -> CTA with a clear closing action.
 - Cuts and kinetic transitions snap to local `beats`/`downbeats`/`onsets` JSON timestamps
   (`--quality=local`, no cloud upload, no Librosa).

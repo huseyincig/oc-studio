@@ -29,10 +29,20 @@ channels and formats, approved assets, deadlines, and exact workspace paths. Add
 
 - **Hard Gates (pass/fail):** brief fidelity; brand safety and licensing; realistic producibility
   with free local tools on <= 4 GB VRAM hardware (no paid cloud generation).
-- **Cliché Anti-Goals:** name the 3-5 first obvious category clichés up front. A concept built on
-  one is invalid, not merely lower-scored.
+- **Cliché Anti-Goals (mechanism-only ban):** name the 3-5 first obvious category clichés up
+  front. A concept whose only engine is a named category cliché (or brief-forbidden/fabricated
+  proof) is invalid, not merely lower-scored. A proven simple format (before/after,
+  problem-solution, product demo, comparison) is not automatically invalid when execution adds
+  a specific, ownable, brand-true detail — judge the execution, not the format label
+  (aligning with `oc-creative-ideation`).
 - **Soft Criteria:** originality, format-appropriate opening strength (see seat skill; never a
   universal duration rule), audience resonance, visual/verbal clarity, local production effort.
+- **Chair-supplied handoff (optional):** the chair may add concise sourced lines to the shared
+  blind brief — `Insight:` (viewer tension / decision moment), `Format/Platform:` (with (a)-(d)
+  grounding if relevant), and `Unknowns:` — so seats build from the same grounded tension.
+  Seats consume these as brief text only: they never expand seat skill scope and never leak
+  production or research skills into seats. Never include a researcher's favourite idea or
+  another seat's draft in the blind brief.
 
 Rules: no favourite idea, no peer drafts, no rankings, and no `concepts.md` in blind ideation.
 
@@ -91,8 +101,9 @@ or a clear Pareto frontier has emerged. Do not run a third round to chase consen
 
 ## 7. Synthesis into `concepts.md`, then `storyboard.md`
 
-Write `projects/YYYY-MM-DD-slug/concepts.md` with a Pareto frontier of 3-5 non-dominated concepts:
-recommendation/hybrid and why it is non-dominated, comparison matrix (hard gates + soft bands),
+Write `projects/YYYY-MM-DD-slug/concepts.md` with a Pareto frontier: aim for 3-5 surviving mechanisms; list fewer rather than
+padding with a dominated concept. Include a Hybrid row only when critique proposed
+that specific blend. Record recommendation/hybrid and why it is non-dominated, comparison matrix (hard gates + soft bands),
 strongest rejected concept and why, preserved minority dissent, open questions, participating
 seat labels/lenses/bare models, distinct-model count, and collapsed echo count. When concepts get
 visual mockups, name alternatives with matching clean stems (`concept-a.*`, `concept-b.*`) so
@@ -116,7 +127,9 @@ council syntheses remain visible in Creative Lab history.
 **Pause for user selection (or blend)** unless the user asked to proceed straight through. Then
 expand the chosen concept into `projects/YYYY-MM-DD-slug/storyboard.md` — beat-by-beat for video,
 slide-by-slide for a carousel, or part-by-part for a series, always with a format-appropriate
-opening — and hand off to production without duplicating production steps. Give every
+opening — and hand off to production without duplicating production steps. Carry the chosen
+concept's core mechanism, its opening promise -> proof/payoff function, and its concrete
+visual/audio intent intact into `storyboard.md` for specialist execution. Give every
 storyboard beat/row an `Owner` (specialist function — e.g. coordinator, researcher, visual
 specialist, video specialist, reviewer) so the approved concept transfers into concrete
 scene/design/edit instructions without losing its mechanism or visual intent; `Owner` names a

@@ -36,7 +36,11 @@ Generate two or three distinct angles before committing to lines:
 - **Contrast-led:** show what changes when the offer is used.
 
 Choose the angle that best fits the audience's decision stage and the brand's voice. Keep other
-angles as labeled alternates rather than mixing them in one piece.
+angles as labeled alternates rather than mixing them in one piece. Root problem-led and FAQ angles in
+a sourced audience objection or pain phrase from the brief or evidence packet (verbatim where
+supplied), varying `segment × motivation` cells rather than rewording one cell; scarcity,
+guarantees, comparisons, and social-proof mechanisms must be real and sourced in the brief or
+packet, or dropped.
 
 ### Decompose-and-lock + 3-question gate (headlines and hooks)
 
@@ -65,6 +69,11 @@ Most short-form copy works as a four-part arc:
 3. **Proof:** give a concrete reason to believe (specific detail, demonstration, or evidence).
 4. **Call to action:** name the next step plainly and match it to the destination.
 
+The first proof or payoff beat must directly extend and pay off the opening premise (cause →
+mechanism, claim → evidence), never pivot to a generic brand intro; rewrite that bridge whenever
+the hook is swapped. Story-led pieces may instead run `tension/struggle → decisive choice →
+transformation/payoff` alongside this direct-response arc.
+
 Cut any sentence that does not advance one of these parts. One idea per piece beats a crowded list
 of offers.
 
@@ -73,9 +82,12 @@ of offers.
 - **Short post:** sharp first line, concise benefit, one clear CTA.
 - **Carousel:** a slide-by-slide arc with a teaser, progressive value across slides, and a closing
   CTA; each slide should make sense on its own while rewarding the sequence.
-- **Ad copy:** headline, primary text, description, and CTA aligned with the landing page promise.
-- **Short video script:** timestamped beats with spoken lines, on-screen text, and brief visual cues
-  for the production team; design the first seconds to work without sound.
+- **Ad copy:** headline, primary text, description, and CTA aligned with the landing page promise;
+  for static ads the headline must add to the visual rather than captioning it.
+- **Short video script:** timestamped beats authored as three distinct, non-duplicating jobs —
+  visual action, spoken line, and on-screen punch text — with brief visual cues for the production
+  team; design the first seconds to work without sound. Verbatim accessible subtitles are
+  accessibility, not headline duplication.
 - **Tagline:** compact, repeatable, and free of category filler; test it without the logo.
 
 ### Carousel slide copy structures
@@ -103,7 +115,8 @@ Pick only what the argument needs; judge length on the laid-out slide.
 - Vary sentence length to create rhythm; read the copy aloud to catch awkward phrasing.
 - Check reading effort against the placement: a feed hook is not a product page.
 - Verify every factual, numeric, or comparative claim; mark anything needing client confirmation.
-- Keep terminology, capitalization, and CTA phrasing consistent across the set.
+- Keep terminology, capitalization, and CTA phrasing consistent across the set; keep brief-supplied
+  product names and CTAs character-for-character unless CTA variants were requested.
 - Provide variants only when the choice is meaningful, and state which one you recommend. For
   single-variable testing, assign stable IDs such as `V1-hook-a` / `V1-hook-b` (pattern
   `V<n>-<variable>-<a|b>`), change only the named variable, and hold format, offer, CTA, tone, and
@@ -133,6 +146,8 @@ Drafted copy often carries recognizable machine-shaped tells; rewrite them into 
 - **Colon reveal:** a setup ending in a colon that manufactures suspense for an ordinary payoff.
 - **Stock phrases:** category filler and generic intensifiers that any brand could say.
 - **Em dashes in short copy:** em-dash chains in hooks and headlines in place of direct punctuation.
+- **Generic hooks:** reflex `"POV:"` / `"Stop scrolling"` openings (hyper-specific POV exempt).
+- **Generic CTAs:** `"get started today"` / `"join thousands"` — name the action and what they get.
 
 ### Declined-claim unlock path
 
@@ -149,9 +164,11 @@ not hold).
 
 Tag each piece with its awareness stage: `problem-aware`, `solution-aware`, or `product-aware`, and
 write to that stage instead of arguing further back than the audience already is. State a falsifiable
-variant hypothesis only when the brief itself names a metric: name the metric, the control or sibling
-variant, and the expected direction, so the result can prove the hypothesis wrong. Never invent ad
-metrics, benchmarks, or ad-buying APIs to complete a hypothesis the brief did not supply.
+variant hypothesis only when the brief itself names a metric: name the audience segment, the
+audience motivation tested, the metric, the control or sibling variant, and the expected direction
+— plus magnitude only when the brief supplies a baseline — so the result can prove the hypothesis
+wrong. Never invent ad metrics, benchmarks, or ad-buying APIs to complete a hypothesis the brief
+did not supply.
 
 ## 6. Deliver copy-ready output
 
