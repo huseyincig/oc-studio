@@ -22,5 +22,6 @@ Thumbs.db
 .env.*
 !.env.example
 .opencode/
+.agents/
 .temp/
 .tests/
