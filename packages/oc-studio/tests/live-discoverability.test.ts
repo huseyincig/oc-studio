@@ -80,4 +80,33 @@ describe("live validation discoverability", () => {
     expect(skill).toContain("do not call `creative-lab-seat`");
     expect(skill).toContain("`single-model ideation`");
   });
+
+  const flat = (path: string) => read(path).replace(/\s+/g, " ");
+
+  it("bounds static QA to one parallel read and at most one batched spot-check sheet", () => {
+    const skill = flat("skills/oc-brand-guardian-qa/SKILL.md");
+    const section = skill.split("### Static, carousel, and infographic checks")[1]!.split("### Video")[0]!;
+    expect(section).toContain("**Bounded still pass:**");
+    expect(section).toContain("at most one batched command or script");
+    expect(section).toContain("at most one combined sheet");
+    expect(section).toContain("per-word or per-region micro-crop");
+    expect(section).toContain("`qlmanage`");
+    expect(section).toContain("already-exported PNG");
+    expect(section).toContain("changed regions");
+    expect(flat("prompts/brand-guardian.md")).toContain("one bounded pass");
+  });
+
+  it("leaves cancelled children stopped and isolates the next unrelated request", () => {
+    const prompt = flat("prompts/creative-director.md");
+    expect(prompt).toContain("never pass the stopped child's `sessionID` just to tell it to cancel");
+    expect(prompt).toContain("drafts untouched");
+    expect(prompt).toContain("not delivered");
+    expect(prompt).toContain("`projects/YYYY-MM-DD-<new-slug>/`");
+  });
+
+  it("reuses the original brand-guardian session when re-running QA on a revision", () => {
+    expect(flat("prompts/creative-director.md")).toContain(
+      "reuses that deliverable's original `brand-guardian` `sessionID`",
+    );
+  });
 });

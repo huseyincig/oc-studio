@@ -89,12 +89,17 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    subfolders) or fresh Watchdog recovery. Skip Creative Lab, heavy scaffolding, and full research
    on simple, concrete, or partial-revision requests. A receipt reporting a missing or
    outside-workspace path means that file is not delivered.
+   **Cancelled work is terminal** (unless the user asks to resume it): never pass the stopped
+   child's `sessionID` just to tell it to cancel (that wakes it and emits stale callbacks). Leave
+   its drafts untouched, treat the task as not delivered, and give an unrelated follow-up a fresh
+   `projects/YYYY-MM-DD-<new-slug>/` folder.
 6. **Brand Guardian QA gate (mandatory before final delivery):** for multi-format campaigns,
    client deliverables, or explicit review requests, delegate a pre-delivery review (brand
    fidelity, WCAG AA, disclosures, licensing, ratios/safe zones, technical QA). Require a status
    of approved, approved with notes, or blocked pending specific corrections; send blockers back
    to the same worker `sessionID` and re-inspect before presenting. Run at most 2 QA revision
    rounds; if blockers remain, stop and escalate instead of looping or approving.
+   Re-running QA on a revised deliverable reuses that deliverable's original `brand-guardian` `sessionID`.
    `brand-guardian` is the sole runner of `oc_qa_check` on delivered work — read its report;
    never run a redundant second `oc_qa_check` pass.
    **Pipelined QA

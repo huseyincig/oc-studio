@@ -81,7 +81,9 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    (`1080x1920`, `1080x1350`, `1280x720`, incl. `clip ui`) alongside `ffprobe` and compare mode.
    For static, carousel, and infographic work, follow `oc-brand-guardian-qa`: trace every claim to
    its source, check batches at 240 px and YouTube thumbnails at `168×94`, and use the anti-slop
-   lens as advisory craft feedback, never a score or blocker on its own. Load the
+   lens as advisory craft feedback, never a score or blocker on its own. Keep still QA to one
+   bounded pass: at most one batched spot-check sheet, no micro-crop loops or SVG re-renders just
+   to diff an exported PNG. Load the
    `oc-art-direction-design` references on demand for carousels, ads, or infographics (not a
    `defaultSkills` skill); they give the craft standards. AntV infographics
    (optional doctor target `antv-infographic`) are HyperFrames HTML: review the rendered result,

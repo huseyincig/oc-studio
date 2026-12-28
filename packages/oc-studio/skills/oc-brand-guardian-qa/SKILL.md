@@ -93,6 +93,13 @@ GUI preview is unavailable, fall back to `open_file`, the side Browser (`tools.b
   downscaled to `168×94`.
 - **Infographic output:** AntV (`oc_infographic`) results are HyperFrames HTML; review them rendered
   in HyperFrames or a browser, not in Inkscape.
+- **Bounded still pass:** read the full-resolution deliverable PNG in parallel with `oc_qa_check`, the
+  brief, and the source SVG. When a thumbnail or contrast spot-check is needed, run at most one batched
+  command or script that writes at most one combined sheet (combining thumbnails, contrast samples,
+  and glyph or safe-zone crops; report any essential check that stays unresolved instead of approving
+  it). Never loop over per-word or per-region micro-crop passes, and never re-render an SVG through a
+  browser, `qlmanage`, or `rsvg` solely to diff an already-exported PNG. Keep re-checks focused on
+  changed regions and anything the fix could have shifted.
 
 **Anti-slop craft lens (advisory).** Editorial guidance to raise visual quality, not a score or an
 approval gate. Report what it surfaces as Improvement or Note; it never blocks delivery by itself.
