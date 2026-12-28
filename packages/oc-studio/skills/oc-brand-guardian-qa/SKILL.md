@@ -116,7 +116,8 @@ inspected, unless one named defect needs a single batched source comparison.
   changed regions and anything the fix could have shifted.
 
 **Anti-slop craft lens (advisory).** Editorial guidance to raise visual quality, not a score or an
-approval gate. Report what it surfaces as Improvement or Note; it never blocks delivery by itself.
+approval gate. Report monotony and optional decoration as Improvement or Note; a concrete failure it
+surfaces is judged by the **Craft/Meaning Blocker** rule in §3.
 **Predicted performance is never a QA pass/fail criterion** — guessed CTR, thumbstop, hold rate,
 virality forecasts, or ad-tier rankings neither pass nor fail an asset; judge only brief promise,
 brand, technical, and provenance standards.
@@ -243,14 +244,18 @@ waiver authority.
 Save machine-readable results under `projects/YYYY-MM-DD-slug/qa/` so OC-Studio Preview can
 summarize them beside the project's work (keep each under 64 KB), recording only checks actually
 run. Where `oc_qa_check` is available, run it first, then add your own reviewer verdict
-(`pass`/`status`) after visual and content review. Technical status alone is not approval.
-Preserve the generated `fileHashes` and `technical` fields; keep `checked` as a list of path
-strings:
+(`status`) after visual and content review. Technical status alone is not approval.
+Preserve the generated `fileHashes`, `technical`, and `baseline` fields; keep `checked` as a list of
+path strings:
 
-- `qa-report.json`: `pass` (boolean), `status`, `checked` (list of path strings), `fileHashes`,
+- `qa-report.json`: `status`, `notes`, `checks`, `checked` (list of path strings), `fileHashes`,
   `technical`, `findings` (`message`, `severity`, `asset`, `location`, `fix`, `owner`, `master`).
   `owner` names who must fix the finding; `master` is the originating source master (design source,
   composition, timeline, script, or audio stem) the fix must change — never the final export.
+- Reviewer fields: `status` is `"pass" | "fail" | "incomplete"` (approval with remarks is `"pass"`
+  plus a `notes` string array; open blockers are `"fail"`). `checks` records `visual` and
+  `listening`, each `"run" | "not_run" | "not_applicable"`; images and video with `visual`
+  `"not_run"` cannot pass. `files[]` entries use the same fields.
 - `ocr-report.json`: `text` (detected), `expected`, and `verified` (visual confirmation).
 - `diff-report.json`: `pass` only when judged, compared files, timestamps, and `warnings`.
 
@@ -269,6 +274,21 @@ consolidated audit.
 - **Improvement:** weak hierarchy, inconsistent spacing, off-brand accent, or uneven treatment
   across a set. Fix before final presentation when time allows.
 - **Note:** optional polish that does not affect understanding or delivery.
+
+**Craft/Meaning Blocker.** A craft finding is a Blocker when any of these holds:
+
+- a viewer would misidentify a required subject;
+- a required product, count, or action is wrong (a triple-patty stock photo for a double-burger
+  brief, the wrong exercise pose);
+- unintended broken anatomy, floating or disconnected props, or physics errors are evident at
+  delivery size;
+- a generic app icon or crude geometric shapes substitute for the hero subject the brief demands.
+
+Every such finding must cite both the brief requirement and concrete visible evidence (path +
+frame/page + observation). Never block deliberate minimalism, flat color, few elements, a purposeful
+still hold or fixed camera (a chess board, a clean product cutout, a technical repair), or personal
+aesthetic taste. Per output type, see
+[`references/craft-blockers.md`](references/craft-blockers.md).
 
 State the standard applied for each judgment so the team can distinguish objective defects from
 preferences.
@@ -292,8 +312,10 @@ Record `owner` and `master` on every structured finding so the routing survives 
 the fix, re-export and recheck only the derivatives that master feeds.
 
 When revisions return, re-check the reported findings first, then scan for regressions introduced by
-the fix (shifted safe zones, new type overflow, changed contrast). Record the final status clearly:
-approved, approved with notes, or blocked pending specific corrections.
+the fix (shifted safe zones, new type overflow, changed contrast). Record the final `status`
+(`"pass" | "fail" | "incomplete"`, optional `notes`). Continue while each re-check closes a blocker
+or materially changes the defect; if the same blocker returns without progress, change the approach
+once; if it returns again, stop and escalate with open findings.
 
 ## Quality checklist
 

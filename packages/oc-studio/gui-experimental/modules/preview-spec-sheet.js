@@ -53,6 +53,7 @@ function qaText(host, asset) {
     var names = qa.files.map(function (/** @type {any} */ file) { return file.path; });
     if (qaStatus.coversPath(names, path, paths[i], paths)) status = qaStatus.proofStatus(qa, path, paths[i]);
   }
+  if (status !== "stale" && asset && asset.qa && asset.qa.verdictIssue) return tr(host, "assets.qaUnclear", "QA unclear");
   if (status === "verified") return tr(host, "preview.analysis.verified", "Hashes match");
   if (status === "stale") return tr(host, "preview.analysis.stale", "Outdated");
   return status ? tr(host, "preview.analysis.unverified", "Not verified") : "";

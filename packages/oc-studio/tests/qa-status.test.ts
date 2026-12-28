@@ -62,12 +62,49 @@ describe("annotateQaStatus", () => {
     put(HERO, "one");
     report({ pass: true, checked: ["exports/hero.png"] });
     expect(await annotate()).toEqual({
-      hashStatus: "unverified", stale: false, files: [{ path: "exports/hero.png", hashStatus: "unchecked" }],
+      hashStatus: "unverified", stale: false, verdict: "pass",
+      files: [{ path: "exports/hero.png", hashStatus: "unchecked", verdict: "pass" }],
     });
     report({ checked: [HERO, "exports/other.png"], fileHashes: [proof(HERO, "one")] });
     expect((await annotate()).hashStatus).toBe("unverified");
     report({ checked: [], fileHashes: [proof(HERO, "one")] });
     expect((await annotate()).hashStatus).toBe("unverified");
+  });
+
+  it("is stale when a recorded baseline changed, without listing it as a checked file", async () => {
+    put(HERO, "one");
+    put("projects/p1/brief.md", "v2");
+    const { path, sha256 } = proof("projects/p1/brief.md", "v1");
+    report({ checked: [HERO], fileHashes: [proof(HERO, "one")], baseline: [{ path, sha256 }] });
+    expect(await annotate()).toEqual({
+      hashStatus: "stale", stale: true, outdated: true, files: [{ path: HERO, hashStatus: "match" }],
+    });
+    put(path, "v1");
+    expect((await annotate()).hashStatus).toBe("verified");
+  });
+
+  it("marks baseline edits outdated, apart from a sibling's staleness", async () => {
+    const other = "projects/p1/exports/other.png";
+    const brief = proof("projects/p1/brief.md", "v1");
+    put(HERO, "one");
+    put(other, "changed");
+    put(brief.path, "v1");
+    report({
+      checked: [HERO, other], fileHashes: [proof(HERO, "one"), proof(other, "two")],
+      baseline: [{ path: brief.path, sha256: brief.sha256 }],
+    });
+    const rows = async () => (await annotateQaStatus(root, [{ path: REPORT }, { path: HERO }, { path: other }]))
+      .map((row) => row.qa as { stale: boolean; outdated?: boolean });
+
+    const sibling = await rows();
+    expect(sibling.map((qa) => qa.stale)).toEqual([true, false, true]);
+    for (const qa of sibling) expect(qa).not.toHaveProperty("outdated");
+
+    for (const edit of [() => put(brief.path, "v2"), () => rmSync(join(root, brief.path))]) {
+      edit();
+      const edited = await rows();
+      expect(edited.map((qa) => [qa.stale, qa.outdated])).toEqual(Array(3).fill([true, true]));
+    }
   });
 
   it("never follows symlinks or escapes to verify", async () => {

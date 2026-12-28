@@ -3,6 +3,8 @@ export interface ChildReuseState {
     interrupted: boolean;
     deleted: boolean;
     active: boolean;
+    /** Skills the child has activated; absent when that history is unknown. */
+    loadedSkills?: readonly string[];
 }
 export type ReuseBlock = "child-deleted" | "child-interrupted" | "agent-mismatch" | "root-mismatch";
 export interface ReuseFacts extends Partial<ChildReuseState> {

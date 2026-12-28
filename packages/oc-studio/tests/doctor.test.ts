@@ -42,6 +42,19 @@ import {
 
 afterEach(cleanupTempDirs);
 
+const SKILL_REFERENCES: Record<string, string[]> = {
+  hyperframes: ["look", "film", "motion", "review"],
+  "media-use": ["grading", "media-treatment-recipes", "mixing"],
+};
+
+function writeSkill(root: string, name: string): void {
+  mkdirSync(join(root, name, "references"), { recursive: true });
+  writeFileSync(join(root, name, "SKILL.md"), `# ${name}\n`);
+  for (const reference of SKILL_REFERENCES[name] ?? []) {
+    writeFileSync(join(root, name, "references", `${reference}.md`), `# ${reference}\n`);
+  }
+}
+
 describe("doctor subprocess safety", () => {
   it("scrubs secret env vars, caps tails, supports timeout/abort, and validates Windows shims", async () => {
     const scrubbed = scrubSecretEnv({
@@ -271,8 +284,7 @@ describe("application probes", () => {
 
     const fx = makeRepoFixture();
     for (const name of ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use", "reverse-any-video", "style-sampling"]) {
-      mkdirSync(join(fx.homeDir, ".agents", "skills", name), { recursive: true });
-      writeFileSync(join(fx.homeDir, ".agents", "skills", name, "SKILL.md"), `# ${name}\n`);
+      writeSkill(join(fx.homeDir, ".agents", "skills"), name);
     }
     const found = await probeHyperframesSkills(fx.deps);
     expect(found.status).toBe("ok");
@@ -303,8 +315,7 @@ describe("application probes", () => {
     const fx = makeRepoFixture();
     const external = join(fx.root, "external-skills");
     for (const name of ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use"]) {
-      mkdirSync(join(external, name), { recursive: true });
-      writeFileSync(join(external, name, "SKILL.md"), `# ${name}\n`);
+      writeSkill(external, name);
     }
     mkdirSync(join(fx.workspaceDir, ".opencode"), { recursive: true });
     symlinkSync(external, join(fx.workspaceDir, ".opencode", "skills"), "dir");
@@ -322,6 +333,10 @@ describe("application probes", () => {
       mkdirSync(join(external, "skills", name), { recursive: true });
     }
     symlinkSync(external, join(fx.homeDir, ".agents"), "dir");
+    expect((await probeHyperframesSkills(fx.deps)).status).toBe("warning");
+    for (const name of ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use"]) {
+      writeSkill(join(external, "skills"), name);
+    }
     expect((await probeHyperframesSkills(fx.deps)).status).toBe("ok");
   });
 });

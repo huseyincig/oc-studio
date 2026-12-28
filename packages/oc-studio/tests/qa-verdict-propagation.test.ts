@@ -58,12 +58,17 @@ describe("QA verdict propagation", () => {
     expect(qa.get(REPORT)).toMatchObject({ hashStatus: "verified", verdict: status });
   });
 
-  it("never invents a verdict from matching hashes, a technical check or unknown values", async () => {
-    report({ technical: { status: "pass", files: { [HERO]: "pass" } }, pass: true, status: "approved" });
+  it.each([
+    [{}, undefined],
+    [{ status: "looks good" }, "unrecognized"],
+  ])("never invents a verdict from matching hashes, a technical check or unknown values %j", async (reviewer, issue) => {
+    report({ technical: { status: "pass", files: { [HERO]: "pass" } }, ...reviewer });
     const qa = await annotate();
     expect(qa.get(HERO)).toMatchObject({ hashStatus: "verified" });
-    expect(qa.get(HERO)).not.toHaveProperty("verdict");
-    expect(qa.get(REPORT)).not.toHaveProperty("verdict");
+    for (const path of [HERO, REPORT]) {
+      expect(qa.get(path)).not.toHaveProperty("verdict");
+      expect(qa.get(path)!.verdictIssue).toBe(issue);
+    }
   });
 
   it("prefers the per-file status over the report status", async () => {

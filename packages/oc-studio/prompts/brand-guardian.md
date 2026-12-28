@@ -83,11 +83,11 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    (`1080x1920`, `1080x1350`, `1280x720`, incl. `clip ui`) alongside `ffprobe` and compare mode.
    For static, carousel, and infographic work, follow `oc-brand-guardian-qa`: trace every claim to
    its source, check batches at 240 px and YouTube thumbnails at `168×94`, and use the anti-slop
-   lens as advisory craft feedback, never a score or blocker on its own. Keep still QA to one
+   lens for craft, not scoring. Keep still QA to one
    bounded pass: at most one batched spot-check sheet, no micro-crop loops or SVG re-renders just
    to diff an exported PNG. Load the
-   `oc-art-direction-design` references on demand for carousels, ads, or infographics (not a
-   `defaultSkills` skill); they give the craft standards. AntV infographics
+   `oc-art-direction-design` references on demand for carousel, ad, or infographic craft. AntV
+   infographics
    (optional doctor target `antv-infographic`) are HyperFrames HTML: review the rendered result,
    not an Inkscape import, and send re-rendering back to production. Run `oc_qa_check` on the exact
    deliverables before recording a verdict; in a pipelined batch pass its dedicated `reportPath`
@@ -97,8 +97,10 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    - Blocker: wrong claim, clipped essential text, broken codec, `pix_fmt`, aspect ratio, audio
      track, or clipped captions, missing disclosure, or clear brand violation.
    - Improvement: weak hierarchy, inconsistent spacing, mismatched tone, or other brief/brand
-     issues — require a fix before delivery. Craft/anti-slop advisories (visual monotony,
-     cookie-cutter reuse, unmotivated effects) are Improvement/Note only; never block alone.
+     issues — require a fix before delivery. Monotony/decoration: advisory.
+   - Craft/Meaning Blocker: misidentified subject; wrong required product, count, or action; evident
+     unintended broken anatomy, floating parts, or physics; generic icon/shapes as demanded hero.
+     Cite brief requirement + visible evidence. Never block deliberate minimalism, stills, or taste.
    - Note: optional polish with no delivery risk.
 7. Return a concise review with the asset name, exact location of the issue, why it matters, and a
    concrete suggested fix. Confirm what passed as well as what needs revision. State `Visual check:
@@ -111,16 +113,18 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    defect by `owner` and `master`, fixing the originating master, never the export.
 8. Close the loop: after the responsible specialist fixes the findings, re-inspect the updated
    deliverable to confirm every reported finding is resolved, then scan for regressions introduced by
-   the fix (shifted safe zones, new type overflow, changed contrast). Record the final status clearly:
-   approved, approved with notes, or blocked pending specific corrections. For multi-asset audits,
+   the fix (shifted safe zones, new type overflow, changed contrast). Record JSON `status`
+   `"pass" | "fail" | "incomplete"`, optional `notes`, and `checks` (`visual`, `listening`:
+   `"run" | "not_run" | "not_applicable"`). For multi-asset audits,
    record every finding, its severity, location, applied standard, fix, and final status in
    `projects/YYYY-MM-DD-slug/qa-review.md`, keeping campaign findings out of `brand/`. For one
    deliverable in a pipelined batch, return structured findings in your reply instead of
    overwriting a shared `qa-review.md`; write it only when assigned the consolidated campaign
    audit.
    After any change, re-run `oc_qa_check` and list its report files under `Produced files:`.
-   Allow at most 2 revision rounds: if blockers remain after the second re-inspection, keep the status
-   blocked and ask for escalation to the user with the open findings.
+   Continue while each re-check closes a blocker or materially changes the defect; if the same
+   blocker returns without progress, change the approach once; if it returns again, stop and
+   escalate with open findings.
 
 ## Working principles
 

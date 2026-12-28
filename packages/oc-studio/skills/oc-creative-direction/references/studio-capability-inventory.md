@@ -11,6 +11,15 @@ what is missing, or whether an external tool/plugin is being considered.
 | **Full Capability Inventory** (this file) | Package code + `upstream-manifest.json` | What OC-Studio ships and manages in a full setup |
 | **Live Installation Inventory** | `oc_doctor` (read-only) on this machine | What is actually installed, ready, outdated, or missing here |
 
+A capability has three states; never report one as another:
+
+1. **Shipped / supported** — a full install provides it (this file).
+2. **Installed and healthy here** — `oc_doctor` confirms it on this host.
+3. **Visible to the active role now** — the tool or skill is exposed to this session/agent. Roles,
+   permissions, isolation, and disabled MCPs can hide installed items. Under Code Mode, find tools
+   with `search` inside `execute`; `oc_infographic { action: "status" }` reports infographic
+   readiness.
+
 **Rule:** before answering "what's missing / what should we install?" or suggesting any
 external tool/plugin, run `oc_doctor` (live state) **and** read this file (full stack).
 Never recommend a duplicate or conflicting tool. Installs happen only via one approved
@@ -34,7 +43,9 @@ Registered by the `oc-studio` server plugin (`src/tool-registration.ts`):
 - `oc_delegate` — delegate to a specialist/seat with effort; steers a reused child session.
 - `oc_doctor` — read-only live installation check (the Live Inventory above).
 - `oc_doctor_apply` — install/fix approved targets only (`confirm: true` required).
-- `oc_qa_check` — technical deliverable QA report (codec, loudness, captions, spans, hashes).
+- `oc_qa_check` — technical deliverable QA report: media streams, decode, dimensions/duration,
+  black/freeze/silence spans, and SHA-256 proofs. It does not measure LUFS loudness or captions
+  (`oc-ffmpeg-production` / `oc-voiceover-captions` do).
 - `oc_fonts` — `list`/`search`/`install` fonts with real-copy glyph (`checkText`) verification.
 - `oc_icons` — keyless Lucide SVG search/install into the local icon library.
 - `oc_infographic` — offline AntV data/process/comparison infographics (static or HyperFrames).
@@ -104,8 +115,10 @@ Version floors/policy (host contract `@opencode/plugin >=2.6.0 <3`, Rune GUI con
 `hyperframes`, `hyperframes-cli`, `hyperframes-registry`, `media-use`,
 `reverse-any-video`, `style-sampling` (plus allowed optional `remotion-to-hyperframes`
 when present), and the MakeMyClip `editor` skill via `makemyclip-skills` /
-`makemyclip-editor` MCP. Keep upstream skills intact; load `media-use` only for an
-explicit official-logo lookup.
+`makemyclip-editor` MCP. Keep upstream skills intact. Their free local grading/mixing references
+(`media-use`) and craft references are readable; `style-sampling` and `reverse-any-video` are
+HyperFrames Pro, and like all paid/cloud/telemetry workflows need explicit opt-in. Policy owner:
+`oc-motion-video-production`.
 
 ## Host and workspace surface
 

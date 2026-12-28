@@ -1,25 +1,43 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultConfig } from "../src/config.js";
+import type { OcStudioConfig } from "../src/config.js";
 import { createBeforeExecuteHook, OC_DELEGATE_INPUT_SCHEMA } from "../src/delegation.js";
-import type { BeforeExecuteEventLike } from "../src/delegation.js";
+import type { BeforeExecuteEventLike, BeforeExecuteHookOptions } from "../src/delegation.js";
 import { EffortStateManager } from "../src/effort-state.js";
+import type { ChildReuseState } from "../src/session-reuse-fitness.js";
+import { executePendingSteer } from "../src/session-reuse-gate.js";
+import { WorkerWatchdog } from "../src/worker-watchdog.js";
 
 const PROMPT = "Write hero copy.";
+const CORE = "oc-advertising-copywriting";
 const header = (names: string) => `[Task skills] Call the skill tool first for: ${names}.\n\n${PROMPT}`;
 
-async function delegate(input: Record<string, unknown>, ctx: Parameters<typeof createBeforeExecuteHook>[0]["ctx"] = {}) {
+interface Setup {
+  ctx?: BeforeExecuteHookOptions["ctx"];
+  config?: OcStudioConfig;
+  state?: Partial<ChildReuseState>;
+  tool?: "oc_delegate" | "subagent";
+  /** `null` leaves the caller unnamed. */
+  caller?: string | null;
+  catalog?: Array<{ providerID: string; id: string }>;
+}
+
+async function delegate(input: Record<string, unknown>, setup: Setup = {}) {
   const effortState = new EffortStateManager();
   const hook = createBeforeExecuteHook({
-    ctx,
-    config: createDefaultConfig(),
+    ctx: setup.ctx ?? {},
+    config: setup.config ?? createDefaultConfig(),
     effortState,
-    getModelCatalog: async () => [],
+    getModelCatalog: async () => setup.catalog ?? [],
     getCouncilModels: () => ["a/x", "b/y"],
+    ...(setup.state
+      ? { getChildReuseState: () => ({ interrupted: false, deleted: false, active: false, ...setup.state }) }
+      : {}),
   });
   const event: BeforeExecuteEventLike = {
-    tool: "oc_delegate",
+    tool: setup.tool ?? "oc_delegate",
     sessionID: "s1",
-    agent: "creative-director",
+    ...(setup.caller === null ? {} : { agent: setup.caller ?? "creative-director" }),
     id: "call-1",
     input: { agent: "copywriter", description: "Copy", prompt: PROMPT, ...input },
   };
@@ -30,12 +48,28 @@ async function delegate(input: Record<string, unknown>, ctx: Parameters<typeof c
   return { event, effortState, error, rewritten: event.input as Record<string, unknown> };
 }
 
+const promptOf = async (input: Record<string, unknown>, setup?: Setup) => (await delegate(input, setup)).rewritten.prompt;
+
 async function expectRejected(input: Record<string, unknown>, message: RegExp) {
   const { event, effortState, error } = await delegate(input);
   expect(error?.message).toMatch(message);
   expect(event.tool).toBe("oc_delegate");
   expect(effortState.getActiveWorkers("s1")).toEqual([]);
 }
+
+function withRole(roleId: string, defaultSkills: string[] | undefined): OcStudioConfig {
+  const config = createDefaultConfig();
+  config.roles[roleId] = { ...config.roles[roleId]!, defaultSkills };
+  return config;
+}
+
+const childCtx = (agent: string): BeforeExecuteHookOptions["ctx"] => ({
+  session: {
+    get: async ({ sessionID }) =>
+      sessionID === "child-1" ? { id: "child-1", parentID: "s1", agent } : { id: sessionID },
+    prompt: async () => undefined,
+  },
+});
 
 describe("oc_delegate skills", () => {
   it("declares an optional bounded string array", () => {
@@ -49,25 +83,18 @@ describe("oc_delegate skills", () => {
   });
 
   it("prefixes a fresh assignment with the skill and never forwards the field", async () => {
-    const { rewritten } = await delegate({ skills: ["oc-advertising-copywriting"] });
-    expect(rewritten.prompt).toBe(header("oc-advertising-copywriting"));
+    const { rewritten } = await delegate({ skills: [CORE] });
+    expect(rewritten.prompt).toBe(header(CORE));
     expect(rewritten).not.toHaveProperty("skills");
   });
 
   it("accepts five skills, including dots, underscores and 64 characters", async () => {
     const names = ["a", "B.2", "c_3", "d-4", "e".repeat(64)];
-    const { rewritten } = await delegate({ skills: names });
-    expect(rewritten.prompt).toBe(header(names.join(", ")));
+    expect(await promptOf({ skills: names })).toBe(header([CORE, ...names].join(", ")));
   });
 
   it("trims and deduplicates while preserving order", async () => {
-    const { rewritten } = await delegate({ skills: [" b ", "a", "b", "a"] });
-    expect(rewritten.prompt).toBe(header("b, a"));
-  });
-
-  it.each([undefined, null, []])("leaves the prompt alone for %o", async (skills) => {
-    const { rewritten } = await delegate({ skills });
-    expect(rewritten.prompt).toBe(PROMPT);
+    expect(await promptOf({ skills: [" b ", "a", "b", "a"] })).toBe(header(`${CORE}, b, a`));
   });
 
   it("rejects more than five skills", async () => {
@@ -107,23 +134,15 @@ describe("oc_delegate skills", () => {
 
   it("accepts colon-namespaced ids up to 128 characters", async () => {
     const names = ["context7:context7-mcp", "superpowers:systematic-debugging", "a:b:c", "e".repeat(128)];
-    const { rewritten } = await delegate({ skills: names });
-    expect(rewritten.prompt).toBe(header(names.join(", ")));
+    expect(await promptOf({ skills: names })).toBe(header([CORE, ...names].join(", ")));
   });
 
   it("keeps the skills when the reuse gate replaces the child with a fresh one", async () => {
-    const ctx = { session: { get: async () => ({ id: "child-1", parentID: "s1", agent: "art-director" }) } };
-    const { rewritten } = await delegate({ skills: ["oc-a"], sessionID: "child-1" }, ctx);
+    const { rewritten } = await delegate({ skills: ["oc-a"], sessionID: "child-1" }, { ctx: childCtx("art-director") });
     expect(rewritten).not.toHaveProperty("sessionID");
-    expect(rewritten.prompt).toMatch(/^\[Task skills\] Call the skill tool first for: oc-a\.\n\n/);
+    expect(rewritten.prompt).toMatch(new RegExp(`^\\[Task skills\\] Call the skill tool first for: ${CORE}, oc-a\\.\\n\\n`));
     expect(rewritten.prompt).toContain(PROMPT);
     expect(String(rewritten.prompt).match(/\[Task skills\]/g)).toHaveLength(1);
-  });
-
-  it("does not repeat the line on a sessionID revision turn", async () => {
-    const { rewritten } = await delegate({ skills: ["oc-a"], sessionID: "child-1" });
-    expect(rewritten.sessionID).toBe("child-1");
-    expect(rewritten.prompt).toBe(PROMPT);
   });
 
   it("rejects skills for a council seat", async () => {
@@ -132,5 +151,204 @@ describe("oc_delegate skills", () => {
       { ...seat, skills: ["oc-a"] },
       /skills is not valid for creative-lab-seat; council seats load only their round skill\./,
     );
+  });
+
+  it("adds no task-skill line to a council seat", async () => {
+    const catalog = [{ providerID: "a", id: "x" }, { providerID: "b", id: "y" }];
+    const { rewritten, error } = await delegate(
+      { agent: "creative-lab-seat", seatRound: "ideation", seatModel: "a/x" },
+      { catalog },
+    );
+    expect(error).toBeUndefined();
+    expect(rewritten.prompt).not.toContain("[Task skills]");
+  });
+});
+
+describe("core discipline skill", () => {
+  it.each([
+    ["brand-strategist", "oc-brand-strategy-research"],
+    ["copywriter", CORE],
+    ["art-director", "oc-art-direction-design"],
+    ["motion-designer", "oc-motion-video-production"],
+    ["brand-guardian", "oc-brand-guardian-qa"],
+  ])("is added to a fresh %s assignment", async (agent, core) => {
+    for (const skills of [undefined, null, []]) {
+      expect(await promptOf({ agent, skills })).toBe(header(core));
+    }
+  });
+
+  it("comes first, before the explicit skills", async () => {
+    expect(await promptOf({ agent: "art-director", skills: ["oc-inkscape-core"] })).toBe(
+      header("oc-art-direction-design, oc-inkscape-core"),
+    );
+  });
+
+  it("deduplicates by canonical id", async () => {
+    expect(await promptOf({ agent: "art-director", skills: ["oc-art-direction-design", "oc-inkscape-core"] })).toBe(
+      header("oc-art-direction-design, oc-inkscape-core"),
+    );
+    expect(await promptOf({ agent: "art-director", skills: ["studio:OC-Art-Direction-Design", "oc-a", "OC-A"] })).toBe(
+      header("oc-art-direction-design, oc-a"),
+    );
+  });
+
+  it("does not count against the five explicit skills", async () => {
+    const names = ["a", "b", "c", "d", "e"];
+    expect(await promptOf({ skills: names })).toBe(header([CORE, ...names].join(", ")));
+    await expectRejected({ skills: [...names, "f"] }, /at most 5/);
+  });
+
+  it.each([[[]], [["oc-social-growth-research"]]])("is dropped when the user's defaultSkills are %o", async (skills) => {
+    const config = withRole("art-director", skills);
+    expect(await promptOf({ agent: "art-director" }, { config })).toBe(PROMPT);
+    expect(await promptOf({ agent: "art-director", skills: ["oc-a"] }, { config })).toBe(header("oc-a"));
+  });
+
+  it("stays while the user's list keeps it, however it is written", async () => {
+    const config = withRole("art-director", ["studio:OC-Art-Direction-Design"]);
+    expect(await promptOf({ agent: "art-director" }, { config })).toBe(header("oc-art-direction-design"));
+  });
+
+  it("falls back to the built-in defaults when the role sets none", async () => {
+    const config = withRole("art-director", undefined);
+    expect(await promptOf({ agent: "art-director" }, { config })).toBe(header("oc-art-direction-design"));
+  });
+
+  it("is never implied for a custom role", async () => {
+    const config = createDefaultConfig();
+    config.roles.illustrator = { mode: "subagent", defaultSkills: ["oc-art-direction-design"] };
+    expect(await promptOf({ agent: "illustrator" }, { config })).toBe(PROMPT);
+  });
+});
+
+describe("core discipline skill on a reused child", () => {
+  const reuse = (skills: string[] | undefined, loadedSkills: string[] | undefined) =>
+    promptOf(
+      { sessionID: "child-1", skills },
+      { ctx: childCtx("copywriter"), state: loadedSkills ? { loadedSkills } : {} },
+    );
+
+  it("adds nothing when the scope is unchanged", async () => {
+    expect(await reuse(undefined, [CORE])).toBe(PROMPT);
+    expect(await reuse(["oc-a"], ["studio:OC-Advertising-Copywriting", "oc-a"])).toBe(PROMPT);
+  });
+
+  it("adds only the skills the child has not loaded", async () => {
+    expect(await reuse(["oc-a", "oc-b"], [CORE, "oc-a"])).toBe(header("oc-b"));
+    expect(await reuse(["oc-a"], [])).toBe(header(`${CORE}, oc-a`));
+  });
+
+  it("adds nothing when the loaded skills are unknown", async () => {
+    expect(await reuse(["oc-a"], undefined)).toBe(PROMPT);
+    expect(await promptOf({ sessionID: "child-1", skills: ["oc-a"] })).toBe(PROMPT);
+  });
+});
+
+describe("skills on an active steer", () => {
+  async function steerText(skills: string[] | undefined, loadedSkills?: string[]) {
+    const sent: string[] = [];
+    const ctx = childCtx("copywriter");
+    ctx.session!.prompt = async (message) => void sent.push(message.text);
+    const effortState = new EffortStateManager();
+    const hook = createBeforeExecuteHook({
+      ctx,
+      config: createDefaultConfig(),
+      effortState,
+      getChildReuseState: () => ({
+        interrupted: false, deleted: false, active: true, ...(loadedSkills ? { loadedSkills } : {}),
+      }),
+    });
+    const event: BeforeExecuteEventLike = {
+      tool: "oc_delegate", sessionID: "s1", agent: "creative-director", id: "call-1",
+      input: { agent: "copywriter", description: "Copy", prompt: PROMPT, sessionID: "child-1", skills },
+    };
+    await hook(event);
+    await executePendingSteer(effortState, ctx, event.input, { sessionID: "s1", id: "call-1" });
+    return sent[0];
+  }
+
+  it("never adds the core skill", async () => {
+    expect(await steerText(undefined)).toBe(PROMPT);
+    expect(await steerText(undefined, [])).toBe(PROMPT);
+  });
+
+  it("sends only the explicit skills the child has not loaded", async () => {
+    expect(await steerText(["oc-a", "oc-b"], ["oc-a"])).toBe(header("oc-b"));
+    expect(await steerText(["oc-a"], ["oc-a"])).toBe(PROMPT);
+    expect(await steerText(["oc-a"])).toBe(header("oc-a"));
+  });
+});
+
+describe("core discipline skill on a direct subagent call", () => {
+  const native: Setup = { tool: "subagent" };
+
+  it("is added for a fresh call by the director", async () => {
+    expect(await promptOf({ agent: "art-director" }, native)).toBe(header("oc-art-direction-design"));
+  });
+
+  it("accepts a director the host names only through the session record", async () => {
+    const ctx = { session: { get: async () => ({ id: "s1", agent: "creative-director" }) } };
+    expect(await promptOf({}, { ...native, ctx, caller: null })).toBe(header(CORE));
+  });
+
+  it.each([["build"], ["plan"], [null]])("leaves the call of caller %o byte-identical", async (caller) => {
+    const { rewritten, error } = await delegate({}, { ...native, caller });
+    expect(error).toBeUndefined();
+    expect(rewritten).toEqual({ agent: "copywriter", description: "Copy", prompt: PROMPT });
+  });
+
+  it("respects the opt-out and custom targets", async () => {
+    expect(await promptOf({}, { ...native, config: withRole("copywriter", []) })).toBe(PROMPT);
+    expect(await promptOf({ agent: "explore" }, native)).toBe(PROMPT);
+  });
+
+  it("is not repeated on a reused child", async () => {
+    expect(await promptOf({ sessionID: "child-1" }, { ...native, ctx: childCtx("copywriter") })).toBe(PROMPT);
+  });
+
+  it("is added when the reuse gate replaces the child", async () => {
+    const prompt = await promptOf({ sessionID: "child-1" }, { ...native, ctx: childCtx("art-director") });
+    expect(prompt).toMatch(new RegExp(`^\\[Task skills\\] Call the skill tool first for: ${CORE}\\.\\n\\n\\[OC-Studio\\] `));
+  });
+
+  it("is not added to an active steer", async () => {
+    const { rewritten } = await delegate(
+      { sessionID: "child-1" },
+      { ...native, ctx: childCtx("copywriter"), state: { active: true } },
+    );
+    expect(rewritten.prompt).toBe(PROMPT);
+  });
+});
+
+describe("watchdog loaded skills for reuse", () => {
+  function watch() {
+    const watchdog = new WorkerWatchdog({ ctx: { session: { get: async () => ({}) } }, effortState: new EffortStateManager() });
+    const emit = (type: string, data: Record<string, unknown> = {}) =>
+      watchdog.handleEvent({ type, data: { sessionID: "ses_a", ...data } });
+    const loaded = () => watchdog.getChildReuseState("ses_a").loadedSkills;
+    return { watchdog, emit, loaded };
+  }
+
+  it("reports them while running and after the turn ended", async () => {
+    const { watchdog, emit, loaded } = watch();
+    await emit("session.created", { parentID: "ses_root", agent: "copywriter" });
+    await emit("session.execution.started");
+    expect(loaded()).toEqual([]);
+    await emit("session.skill.activated", { id: "oc-a" });
+    expect(loaded()).toEqual(["oc-a"]);
+    await emit("session.execution.succeeded");
+    expect(loaded()).toEqual(["oc-a"]);
+    watchdog.dispose();
+    expect(loaded()).toBeUndefined();
+  });
+
+  it("is unknown for a child it never saw or only adopted later", async () => {
+    const { watchdog, emit, loaded } = watch();
+    expect(loaded()).toBeUndefined();
+    await emit("session.execution.started", { parentID: "ses_root", agent: "copywriter" });
+    expect(loaded()).toBeUndefined();
+    await emit("session.skill.activated", { id: "oc-a" });
+    expect(loaded()).toEqual(["oc-a"]);
+    watchdog.dispose();
   });
 });

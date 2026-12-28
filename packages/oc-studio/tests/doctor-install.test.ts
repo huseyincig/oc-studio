@@ -16,6 +16,20 @@ import { cleanupTempDirs, execFail, execResult, failExec, makeRepoFixture } from
 
 afterEach(cleanupTempDirs);
 
+const SKILL_REFERENCES: Record<string, string[]> = {
+  hyperframes: ["look", "film", "motion", "review"],
+  "media-use": ["grading", "media-treatment-recipes", "mixing"],
+  editor: ["effects", "captions", "presets", "delivery"],
+};
+
+function writeSkill(root: string, name: string): void {
+  mkdirSync(join(root, name, "references"), { recursive: true });
+  writeFileSync(join(root, name, "SKILL.md"), `# ${name}\n`);
+  for (const reference of SKILL_REFERENCES[name] ?? []) {
+    writeFileSync(join(root, name, "references", `${reference}.md`), `# ${reference}\n`);
+  }
+}
+
 function setupApplyWorld(options: { nodeVersion?: string } = {}): {
   fx: ReturnType<typeof makeRepoFixture>;
   deps: DoctorDeps;
@@ -30,12 +44,9 @@ function setupApplyWorld(options: { nodeVersion?: string } = {}): {
   writeFileSync(join(bridge.pluginDir, "bridge_server.py"), "# server\n");
   mkdirSync(dirname(bridge.kritaRcPath), { recursive: true });
   writeFileSync(bridge.kritaRcPath, "[python]\nenable_oc_krita_bridge=true\n");
-  for (const name of ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use", "reverse-any-video", "style-sampling"]) {
-    mkdirSync(join(fx.homeDir, ".agents", "skills", name), { recursive: true });
-    writeFileSync(join(fx.homeDir, ".agents", "skills", name, "SKILL.md"), `# ${name}\n`);
+  for (const name of ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use", "reverse-any-video", "style-sampling", "editor"]) {
+    writeSkill(join(fx.homeDir, ".agents", "skills"), name);
   }
-  mkdirSync(join(fx.homeDir, ".agents", "skills", "editor"), { recursive: true });
-  writeFileSync(join(fx.homeDir, ".agents", "skills", "editor", "SKILL.md"), "# MakeMyClip\n");
   for (const name of [
     "inkscape",
     "gimp",
@@ -485,8 +496,7 @@ describe("oc_doctor_apply orchestration", () => {
     const agentsSkills = join(fx.homeDir, ".agents", "skills");
     const allowedSkill = join(agentsSkills, "hyperframes");
     const keepSkill = join(agentsSkills, "keep-me");
-    mkdirSync(allowedSkill, { recursive: true });
-    writeFileSync(join(allowedSkill, "SKILL.md"), "# HyperFrames\n");
+    writeSkill(agentsSkills, "hyperframes");
     mkdirSync(keepSkill, { recursive: true });
     writeFileSync(join(keepSkill, "SKILL.md"), "# Keep\n");
 
@@ -506,9 +516,7 @@ describe("oc_doctor_apply orchestration", () => {
             "reverse-any-video",
             "style-sampling",
           ]) {
-            const skillDir = join(agentsSkills, name);
-            mkdirSync(skillDir, { recursive: true });
-            writeFileSync(join(skillDir, "SKILL.md"), `# ${name}\n`);
+            writeSkill(agentsSkills, name);
           }
           return execResult(file, args, { stdout: "skills updated" });
         }

@@ -29,6 +29,10 @@ export const OC_QA_CHECK_INPUT_SCHEMA = object({
       width: { type: "integer", minimum: 1 }, height: { type: "integer", minimum: 1 },
       minDurationSec: { type: "number", minimum: 0 }, maxDurationSec: { type: "number", minimum: 0 },
       audio: boolean,
+      fps: { type: "number", exclusiveMinimum: 0 },
+      codec: { type: "string", minLength: 1 },
+      pixFmt: { type: "string", minLength: 1 },
+      alpha: { ...boolean, description: "Images: require or forbid non-opaque pixels." },
     }),
     description: "Delivery requirements; a mismatch is a blocker.",
   },
@@ -43,7 +47,7 @@ export const OC_QA_CHECK_OUTPUT_SCHEMA = object({
       path: string, kind: { type: "string", enum: ["video", "audio", "image", "other"] }, missing: boolean,
       status: { type: "string", enum: ["pass", "fail", "incomplete"] },
       sha256: string, sizeBytes: number, width: number, height: number, durationSec: number,
-      hasVideo: boolean, hasAudio: boolean,
+      hasVideo: boolean, hasAudio: boolean, fps: number, codec: string, pixFmt: string, hasAlpha: boolean,
     }, ["path", "kind"]),
   },
   findings: {
@@ -71,14 +75,20 @@ const invalid = (message: string): never => {
   throw new Error(`oc_qa_check ${message}`);
 };
 
+const isSize = (entry: unknown): boolean => Number.isInteger(entry) && (entry as number) > 0;
+const isDuration = (entry: unknown): boolean => typeof entry === "number" && Number.isFinite(entry) && entry >= 0;
+const isFlag = (entry: unknown): boolean => typeof entry === "boolean";
+const isName = (entry: unknown): boolean => typeof entry === "string" && entry.trim() !== "";
+
+const EXPECT_CHECKS: Record<keyof QaExpect, (entry: unknown) => boolean> = {
+  width: isSize, height: isSize, minDurationSec: isDuration, maxDurationSec: isDuration, audio: isFlag,
+  fps: (entry) => isDuration(entry) && entry !== 0, codec: isName, pixFmt: isName, alpha: isFlag,
+};
+
 function parseExpect(value: unknown): QaExpect {
   if (!isRecord(value)) return invalid("expect must be an object.");
   for (const [key, entry] of Object.entries(value)) {
-    const size = key === "width" || key === "height";
-    const duration = key === "minDurationSec" || key === "maxDurationSec";
-    const valid = size ? Number.isInteger(entry) && (entry as number) > 0
-      : duration ? typeof entry === "number" && Number.isFinite(entry) && entry >= 0
-        : key === "audio" && typeof entry === "boolean";
+    const valid = Object.hasOwn(EXPECT_CHECKS, key) && EXPECT_CHECKS[key as keyof QaExpect](entry);
     if (!valid) invalid(`expect.${key} is not a supported value.`);
   }
   return value as QaExpect;
@@ -112,7 +122,7 @@ export function registerQaTool(editor: unknown, deps: QaToolDeps): void {
   (editor as { add(tool: Record<string, unknown>): void }).add({
     name: OC_QA_CHECK_TOOL_NAME,
     description:
-      "Run technical QA on finished workspace files (streams, black/frozen/silent ranges, expected size and duration) and record SHA-256 proofs in qa-report.json. It does not judge content or set pass/status.",
+      "Run technical QA on finished workspace files (streams, black/frozen/silent ranges, expected size, duration, frame rate, codec, pixel format and transparency; PDF/SVG/KRA/XCF structure only) and record SHA-256 proofs in qa-report.json. It does not judge content or set pass/status.",
     input: OC_QA_CHECK_INPUT_SCHEMA,
     output: OC_QA_CHECK_OUTPUT_SCHEMA,
     // Direct-only: Code Mode would bypass the context hook's role restriction.
@@ -145,7 +155,9 @@ export function registerQaTool(editor: unknown, deps: QaToolDeps): void {
         ...(result.findings.length > MAX_CONTENT_FINDINGS ? [`- +${result.findings.length - MAX_CONTENT_FINDINGS} more in the report.`] : []),
         ...(demotedVerdict ? ["The recorded verdict no longer applies; it moved to previousVerdict. Review again."] : []),
       ].join("\n");
-      return { content, output: { ...result, reportPath, demotedVerdict } };
+      // Full spans live in the report; returning them would flood the model context.
+      const findings = result.findings.map(({ spans: _spans, ...entry }) => entry);
+      return { content, output: { ...result, findings, reportPath, demotedVerdict } };
     },
   });
 }

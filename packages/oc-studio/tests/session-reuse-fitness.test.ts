@@ -210,7 +210,9 @@ describe("delegation session reuse", () => {
       const event = call(tool, "c1");
       await hook(event);
       expect(inputOf(event)).not.toHaveProperty("sessionID");
-      expect(inputOf(event).prompt).toMatch(/^\[OC-Studio\] .*\n\nTighten the hook\.$/);
+      expect(inputOf(event).prompt).toMatch(
+        /^\[Task skills\] Call the skill tool first for: oc-advertising-copywriting\.\n\n\[OC-Studio\] .*\n\nTighten the hook\.$/,
+      );
       expect(effortState.getWorkerDetails("s1")[0]?.childSessionID).toBeUndefined();
       expect(
         effortState.getActivity("s1").find((entry) => entry.status === "rotated"),

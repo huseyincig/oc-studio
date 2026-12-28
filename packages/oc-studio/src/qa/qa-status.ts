@@ -5,9 +5,11 @@ import { resolve } from "node:path";
 import { resolveWorkspacePath } from "../path-containment.js";
 import { hashFile } from "./qa-hash.js";
 import {
-  MAX_QA_REPORT_BYTES, QA_REPORT_NAME, checkedOf, entryBases, isRecord, mediaMetadataOf, proofsOf, statusOf,
+  MAX_QA_REPORT_BYTES, QA_REPORT_NAME, baselineOf, checkedOf, entryBases, hashBaselineFile, isRecord, mediaMetadataOf,
+  proofsOf, statusOf,
 } from "./qa-report.js";
-import type { AssetQaStatus, QaFileHash, QaReportStatus } from "./qa-types.js";
+import type { AssetQaStatus, QaChecks, QaFileHash, QaJudgement } from "./qa-types.js";
+import { checksOf, isVisualMedia, judge, signalsOf } from "./qa-verdict.js";
 
 const MAX_CACHE_ENTRIES = 128;
 const MAX_LISTING_BYTES = 512 * 1024 * 1024;
@@ -99,22 +101,66 @@ interface Report {
   qa: AssetQaStatus;
   /** Per-file status keyed by workspace-relative path, for the deliverable rows. */
   files: Map<string, FileEntry>;
+  /** A brief, concept or storyboard changed since the technical check. */
+  outdated: boolean;
   mtimeMs: number;
 }
 
 const unavailable = (): Report => ({
-  qa: { hashStatus: "unavailable", stale: false, files: [] }, files: new Map(), mtimeMs: 0,
+  qa: { hashStatus: "unavailable", stale: false, files: [] }, files: new Map(), outdated: false, mtimeMs: 0,
 });
 
-const withVerdict = (verdict: QaReportStatus | undefined): { verdict?: QaReportStatus } =>
-  verdict ? { verdict } : {};
+const judged = (source: QaJudgement & { checks?: QaChecks | undefined }): QaJudgement & { checks?: QaChecks } => ({
+  ...(source.verdict ? { verdict: source.verdict } : {}),
+  ...(source.verdictIssue ? { verdictIssue: source.verdictIssue } : {}),
+  ...(source.checks ? { checks: source.checks } : {}),
+});
 
-/** `files[].status` entries as written by the reviewer. */
-const reviewedOf = (report: Record<string, unknown>): Array<{ path: string; verdict: QaReportStatus | undefined }> =>
+/** `files[]` entries as written by the reviewer. */
+const reviewedOf = (report: Record<string, unknown>): Array<Record<string, unknown> & { path: string }> =>
   Array.isArray(report.files)
-    ? report.files.flatMap((entry) =>
-      isRecord(entry) && typeof entry.path === "string" ? [{ path: entry.path, verdict: statusOf(entry.status) }] : [])
+    ? report.files.filter((entry): entry is Record<string, unknown> & { path: string } =>
+      isRecord(entry) && typeof entry.path === "string")
     : [];
+
+/**
+ * Verdict of the report (no path) or of one file. A file with any verdict of its own never
+ * inherits the report's, so an unreadable or contradicting entry cannot turn into a pass.
+ */
+function reviewer(report: Record<string, unknown>, listed: (entry: string) => string, paths: string[]) {
+  const entries = new Map<string, Array<Record<string, unknown>>>();
+  for (const entry of reviewedOf(report)) {
+    const path = listed(entry.path);
+    entries.set(path, [...(entries.get(path) ?? []), entry]);
+  }
+  const technical = isRecord(report.technical) ? report.technical : {};
+  const technicalFiles = isRecord(technical.files) ? technical.files : {};
+  const signals = signalsOf(report);
+  const checks = checksOf(report.checks);
+  const visual = [...paths, ...entries.keys()].some(isVisualMedia);
+  return {
+    paths: [...entries.keys()],
+    report: () => judged({ ...judge(signals, { technical: statusOf(technical.status), checks, visual }), checks }),
+    file: (path: string) => {
+      // A legacy `checked` path may still be project-relative here.
+      const key = listed(path);
+      const own = entries.get(key) ?? [];
+      const ownSignals = own.flatMap(signalsOf);
+      const merged = own.reduce<QaChecks | undefined>(
+        (all, entry) => (checksOf(entry.checks) ? { ...all, ...checksOf(entry.checks) } : all), checks,
+      );
+      const status = statusOf(technicalFiles[key]);
+      const inherited = ownSignals.length === 0;
+      return judged({
+        ...judge(inherited ? signals : ownSignals, {
+          technical: inherited && statusOf(technical.status) === "fail" ? "fail" : status,
+          checks: merged, visual: isVisualMedia(path),
+        }),
+        checks: merged,
+      });
+    },
+  };
+}
 
 /** Reads through one descriptor, so a file swapped or grown after the check is refused. */
 function readBounded(absPath: string): { content: string; mtimeMs: number } | undefined {
@@ -162,8 +208,7 @@ async function readReportStatus(reportPath: string, listing: Listing, rowPaths: 
   const listed = (entry: string): string =>
     proven(entry) ?? bases.map((base) => base + entry).find((path) => rowPaths.has(path)) ?? entry;
   const checked = checkedOf(report).map((entry) => proven(entry) ?? entry);
-  const reviewed = new Map(reviewedOf(report).map((entry) => [listed(entry.path), entry.verdict]));
-  const verdict = statusOf(report.status);
+  const review = reviewer(report, listed, [...checked, ...proofs.keys()]);
 
   const statuses = new Map<string, FileEntry["hashStatus"]>();
   let overBudget = false;
@@ -176,37 +221,43 @@ async function readReportStatus(reportPath: string, listing: Listing, rowPaths: 
   }
 
   const hasUnsafeProof = [...proofs.keys()].some((path) => !isRelativePath(path));
-  const stale = hasUnsafeProof || [...statuses.values()].some((status) => status === "changed" || status === "missing");
+  const outdated = baselineOf(report)
+    .some((entry) => hashBaselineFile(listing.workspaceRoot, entry.path) !== entry.sha256);
+  const stale = outdated || hasUnsafeProof
+    || [...statuses.values()].some((status) => status === "changed" || status === "missing");
   const verified = checked.length > 0 && checked.every((path) => statuses.get(path) === "match");
   const entry = (path: string, hashStatus: FileEntry["hashStatus"], proof = proofs.get(path)): FileEntry => ({
     path,
     hashStatus,
-    ...withVerdict(reviewed.get(path) ?? verdict),
+    ...review.file(path),
     ...(hashStatus === "match" && proof ? mediaMetadataOf(proof) : {}),
   });
   const files = new Map<string, FileEntry>();
   for (const [path, hashStatus] of statuses) files.set(listed(path), entry(listed(path), hashStatus, proofs.get(path)));
-  for (const path of reviewed.keys()) {
+  for (const path of review.paths) {
     if (isRelativePath(path) && !files.has(path)) files.set(path, entry(path, "unchecked"));
   }
   return {
     qa: {
       hashStatus: stale ? "stale" : overBudget ? "unavailable" : verified ? "verified" : "unverified",
       stale,
-      ...withVerdict(verdict),
+      ...(outdated ? { outdated } : {}),
+      ...review.report(),
       files: [...statuses].map(([path, hashStatus]) => entry(path, hashStatus)),
     },
     files,
+    outdated,
     mtimeMs,
   };
 }
 
-function deliverableStatus(reportPath: string, file: FileEntry): AssetQaStatus {
-  const stale = file.hashStatus === "changed" || file.hashStatus === "missing";
+function deliverableStatus(reportPath: string, file: FileEntry, outdated: boolean): AssetQaStatus {
+  const stale = outdated || file.hashStatus === "changed" || file.hashStatus === "missing";
   return {
-    hashStatus: file.hashStatus === "match" ? "verified" : stale ? "stale" : "unverified",
+    hashStatus: stale ? "stale" : file.hashStatus === "match" ? "verified" : "unverified",
     stale,
-    ...withVerdict(file.verdict),
+    ...(outdated ? { outdated } : {}),
+    ...judged(file),
     reportPath,
     files: [file],
   };
@@ -235,7 +286,7 @@ export async function annotateQaStatus(
   const deliverables = new Map<string, AssetQaStatus>();
   const oldestFirst = [...reports].sort(([a, left], [b, right]) => left.mtimeMs - right.mtimeMs || a.localeCompare(b));
   for (const [reportPath, report] of oldestFirst) {
-    for (const [path, file] of report.files) deliverables.set(path, deliverableStatus(reportPath, file));
+    for (const [path, file] of report.files) deliverables.set(path, deliverableStatus(reportPath, file, report.outdated));
   }
 
   return rows.map((row, index) => {

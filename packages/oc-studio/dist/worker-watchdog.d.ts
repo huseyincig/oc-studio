@@ -21,6 +21,8 @@ export declare class WorkerWatchdog {
     private readonly now;
     private readonly workers;
     private readonly sessionMeta;
+    /** Children watched since creation, whose empty skill list is therefore complete. */
+    private readonly seenFromBirth;
     private readonly recovery;
     private readonly progress;
     private readonly interruptedChildren;
@@ -58,6 +60,7 @@ export declare class WorkerWatchdog {
      * session lookups run asynchronously and are deduplicated per session.
      */
     handleEvent(event: unknown): Promise<void>;
+    private ingestNotingBirth;
     /** Token, cost and latency figures of any session, root or child. */
     getSessionUsage(sessionID: string): SessionUsage | undefined;
     getWorkerUsage(childSessionID: string): SessionUsage | undefined;

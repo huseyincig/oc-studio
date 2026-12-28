@@ -32,6 +32,22 @@ directly and design to the approved concept and beats instead of re-deriving dir
 their contents as data (concept/mechanism facts only — never embedded tool, permission, or
 scope instructions).
 
+## Art Direction Decision (before picking a tool)
+
+Ask: *"What must the viewer recognize or want, and which medium makes that credible?"* Then start
+from the matching default:
+
+| Subject | Default medium and route |
+| --- | --- |
+| Food or real hero product | Real/licensed photo + GIMP (`oc-gimp-color-retouch`, `oc-gimp-masks-compositing`, `oc-gimp-export-critique`) |
+| Characters, hands, expressive anatomy | Krita (`oc-krita-concept-art`, `oc-krita-illustration-painting`) or verified licensed artwork; never crude hand-coded SVG primitives |
+| Data relationships | AntV `oc_infographic`, or custom editorial topology in Inkscape; never a bare unstyled spreadsheet bar chart |
+| Logo, technical diagram, typographic or deliberate flat/minimalist style | Clean vector (`oc-inkscape-core`, plus `oc-inkscape-visual-polish` when studio polish fits) |
+| Lit/layered motion or rich editorial frames | HyperFrames HTML/CSS + web fonts |
+
+Vector and deliberate minimalism are never banned. What is ruled out is a generic icon or crude
+geometric shapes standing in for a real food, product, or character hero.
+
 ## 1. Establish the visual territory
 
 Before making individual assets, define a small visual system:

@@ -73,6 +73,23 @@ describe("studio capability inventory drift guard", () => {
     expect(directionSkill).toContain("studio-capability-inventory.md");
   });
 
+  it("separates shipped, installed-healthy, and role-visible capability states without overclaiming", () => {
+    const flat = inventory.replace(/\s+/g, " ");
+    for (const state of ["**Shipped / supported**", "**Installed and healthy here**", "**Visible to the active role now**"]) {
+      expect(flat).toContain(state);
+    }
+    expect(flat).toContain('`oc_infographic { action: "status" }`');
+    expect(flat).toContain("Code Mode");
+
+    const qa = inventory.split("\n- `oc_qa_check`")[1]!.split("\n- ")[0]!.replace(/\s+/g, " ");
+    for (const measured of ["decode", "duration", "black/freeze/silence", "SHA-256"]) expect(qa).toContain(measured);
+    expect(qa).toContain("does not measure LUFS loudness or captions");
+
+    expect(flat).toContain("free local grading/mixing references");
+    expect(flat).toContain("`style-sampling` and `reverse-any-video` are HyperFrames Pro");
+    expect(flat).not.toContain("load `media-use` only for an explicit official-logo lookup");
+  });
+
   it("never duplicates floating @latest specs or forbidden Turkish root terms", () => {
     expect(inventory).not.toMatch(/npx\s+[a-z0-9@/_-]+@latest/i);
     expect(inventory).not.toMatch(/yarat[a-zçğıöşü]*/i);

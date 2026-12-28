@@ -11,7 +11,7 @@ const DEBT: Record<string, number> = {
   "mcps/oc-krita/src/krita-runner.ts": 508,
   "packages/oc-studio/src/doctor/doctor-krita-bridge.ts": 590,
   "packages/oc-studio/src/doctor/doctor-local-tools.ts": 648,
-  "packages/oc-studio/src/doctor/doctor-video-tools.ts": 551,
+  "packages/oc-studio/src/doctor/doctor-video-tools.ts": 533,
   "packages/oc-studio/src/fonts/fonts-install.ts": 732,
   "packages/oc-studio/src/index.ts": 604,
   "packages/oc-studio/src/rpc-tool-surfaces.ts": 533,

@@ -38,6 +38,11 @@ function stemOf(path) {
 function listedPaths(state) {
   return (state.assets || []).map(function (/** @type {any} */ item) { return projectScope.relativizePath(state, helpers.assetPathOf(item)); });
 }
+/** @param {any} state @param {string} path @returns {any} the selected asset's own QA annotation */
+function ownQa(state, path) {
+  var own = path ? (state.assets || []).filter(function (/** @type {any} */ item) { return projectScope.relativizePath(state, helpers.assetPathOf(item)) === path; })[0] : null;
+  return own ? own.qa : null;
+}
 /** File-specific reports win; otherwise only generically named ones from the same project apply. @param {any} state @param {string} path @param {string} kind @returns {any[]} */
 function candidatesFor(state, path, kind) {
   var scope = projectScope.normalizeScope(state.activeProject);
@@ -86,8 +91,8 @@ function list(value) {
 }
 /** @param {number} value @param {number} digits @returns {string} */
 function round(value, digits) { return String(Number(value.toFixed(digits))); }
-/** @param {any} host @param {string} category @param {any} data @param {string} proof see qaStatus.proofStatus @returns {any} badges and lines, or null when the shape is unknown */
-function describe(host, category, data, proof) {
+/** @param {any} host @param {string} category @param {any} data @param {string} proof see qaStatus.proofStatus @param {any} review see qaStatus.reviewOf, null outside QA reports @returns {any} badges and lines, or null when the shape is unknown */
+function describe(host, category, data, proof, review) {
   /** @type {any[]} */
   var badges = [];
   /** @type {string[]} */
@@ -122,10 +127,18 @@ function describe(host, category, data, proof) {
     var groups = [data.findings, data.issues, data.warnings];
     var word = (str(data.verdict) || str(data.status)).toLowerCase();
     var pass = typeof data.pass === "boolean" ? data.pass : typeof data.passed === "boolean" ? data.passed : /^pass(ed)?$/.test(word) ? true : /^fail(ed)?$/.test(word) ? false : null;
+    // A QA report is read with the server's vocabulary, so Preview and Assets agree.
+    if (review) pass = review.verdict === "pass" ? true : review.verdict === "fail" ? false : null;
+    var unjudged = review ? !review.verdict && !review.verdictIssue : pass === null;
     // A verdict about bytes that have since changed, or were never hashed, is not shown as proven.
     var proven = proof === "stale" || proof === "unverified" ? "subtle" : "success";
     if (pass === false) add(tr(host, "preview.analysis.fail", "Fail"), "warning");
     else if (pass && proof !== "stale") add(tr(host, "preview.analysis.pass", "Pass"), proven);
+    if (review && review.verdictIssue) add(tr(host, "assets.qaUnclear", "QA unclear"), "warning");
+    if (review && review.verdict === "incomplete") add(tr(host, "assets.qaIncomplete", "QA Incomplete"), "warning");
+    var checks = (review && review.checks) || {};
+    if (checks.visual === "not_run") add(tr(host, "preview.analysis.visualNotRun", "Visual: not run"), "warning");
+    if (checks.listening === "not_run") add(tr(host, "preview.analysis.listeningNotRun", "Listening: not run"), "warning");
     if (proof === "stale") add(tr(host, "preview.analysis.stale", "Outdated"), "warning");
     else if (proof === "unverified") add(tr(host, "preview.analysis.unverified", "Not verified"));
     else if (proof === "verified") add(tr(host, "preview.analysis.verified", "Hashes match"));
@@ -136,7 +149,7 @@ function describe(host, category, data, proof) {
     var problems = (list(data.findings) || []).length + (list(data.issues) || []).length;
     if (problems) add(tr(host, "preview.analysis.findings", problems + " findings", { count: problems }), "warning");
     if ((list(data.warnings) || []).length) count(data.warnings, "preview.analysis.warnings", "{{count}} warnings");
-    else if (!problems && pass === null && groups.some(Array.isArray)) add(tr(host, "preview.analysis.noFindings", "No findings"));
+    else if (!problems && unjudged && groups.some(Array.isArray)) add(tr(host, "preview.analysis.noFindings", "No findings"));
     var ssim = num(data.ssim && typeof data.ssim === "object" ? (data.ssim.all !== undefined ? data.ssim.all : data.ssim.mean) : data.ssim);
     if (ssim !== null) add("SSIM " + round(ssim, 3));
     groups.forEach(function (group) {
@@ -174,7 +187,7 @@ function read(host, sessionId, entry) {
   if (holder && parsed.has(holder)) return { data: parsed.get(holder) };
   var data = null;
   try { data = JSON.parse(str(holder ? holder.text : record).replace(/^\uFEFF/, "")); } catch (ignored) { data = null; }
-  if (data && typeof data === "object" && data.analysis && typeof data.analysis === "object") data = data.analysis;
+  if (entry.category !== "qa" && data && typeof data === "object" && data.analysis && typeof data.analysis === "object") data = data.analysis;
   if (!data || typeof data !== "object" || Array.isArray(data)) data = null;
   if (holder) parsed.set(holder, data);
   return { data: data };
@@ -225,7 +238,8 @@ function renderAnalysis(host, sessionId, path) {
       var checked = matches[i].wide && path && result.data && Array.isArray(result.data.checked) ? result.data.checked : null;
       if (checked && !qaStatus.coversPath(checked, path, matches[i].path, listedPaths(host.state))) continue;
       var proof = category === "qa" ? qaStatus.proofStatus(matches[i].qa, path, matches[i].path) : "";
-      var summary = result.tooLarge ? { badges: proof === "stale" ? [{ text: tr(host, "preview.analysis.stale", "Outdated"), variant: "warning" }] : [], lines: [tr(host, "preview.analysis.tooLarge", "Report is too large to summarize here.")], more: 0 } : result.data ? describe(host, category, result.data, proof) : null;
+      var review = category === "qa" && result.data ? qaStatus.reviewOf(result.data, matches[i].qa, ownQa(host.state, path), path, matches[i].path) : null;
+      var summary = result.tooLarge ? { badges: proof === "stale" ? [{ text: tr(host, "preview.analysis.stale", "Outdated"), variant: "warning" }] : [], lines: [tr(host, "preview.analysis.tooLarge", "Report is too large to summarize here.")], more: 0 } : result.data ? describe(host, category, result.data, proof, review) : null;
       if (summary) { summary.stale = proof === "stale"; sections.push(section(host, sessionId, matches[i], summary)); return; }
     }
   });

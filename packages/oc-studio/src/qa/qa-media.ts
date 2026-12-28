@@ -1,5 +1,5 @@
 /** ffprobe/ffmpeg argument building and output parsing for QA checks. */
-import type { QaExpect, QaFileResult, QaFinding, QaMediaKind } from "./qa-types.js";
+import type { QaExpect, QaFileResult, QaFinding, QaMediaKind, QaSpan } from "./qa-types.js";
 
 const KINDS: Record<string, QaMediaKind> = {
   mp4: "video", webm: "video", mov: "video", mkv: "video", avi: "video", m4v: "video", mpg: "video", mpeg: "video",
@@ -43,7 +43,26 @@ export const imageDecodeArgs = (absPath: string, animated = false): string[] => 
   ...inputArgs(absPath), ...(animated ? [] : ["-frames:v", "1"]), "-sn", "-dn", "-f", "null", "-",
 ];
 
-type StreamInfo = Pick<QaFileResult, "width" | "height" | "durationSec" | "fps" | "codec" | "hasVideo" | "hasAudio">;
+/** Formats that can carry transparency; a palette can too, so pal8 is verified by decoding. */
+export const ALPHA_PIX_FMT = /^(?:rgba|bgra|argb|abgr|ya(?:8|16)|yuva|gbra|ayuv|vuya|pal8)/i;
+
+/**
+ * Logs a bounding box only for frames holding a non-opaque pixel. The mask is binarized so the
+ * threshold holds whether or not the gray range is scaled.
+ */
+export const alphaArgs = (absPath: string, animated: boolean): string[] => [
+  "-hide_banner", "-nostdin", "-nostats", "-xerror", "-v", "info", ...inputArgs(absPath),
+  ...(animated ? [] : ["-frames:v", "1"]),
+  "-map", "0:V:0", "-vf", "format=rgba,alphaextract,lut=c0='if(lt(val,255),255,0)',bbox=min_val=128",
+  "-f", "null", "-",
+];
+
+export const hasTransparency = (stderr: string): boolean =>
+  /^\[[^\]]*bbox[^\]]*\] .*\bx1:\d+/m.test(stderr.replace(/\r/g, "\n"));
+
+type StreamInfo = Pick<
+  QaFileResult, "width" | "height" | "durationSec" | "fps" | "codec" | "pixFmt" | "hasVideo" | "hasAudio"
+>;
 
 const positive = (value: unknown): number | undefined => {
   const parsed = Number(value);
@@ -71,6 +90,16 @@ const codecLabel = (value: unknown): string | undefined => {
   const name = typeof value === "string" ? value.toLowerCase() : "";
   if (!name) return undefined;
   return CODEC_LABELS.get(name) ?? (name.startsWith("pcm_") ? "PCM" : name.toUpperCase());
+};
+
+const CODEC_ALIASES = new Map(Object.entries({
+  avc: "h264", avc1: "h264", x264: "h264", libx264: "h264", hevc: "h265", hvc1: "h265", hev1: "h265", x265: "h265",
+  libx265: "h265", mp4a: "aac", vp09: "vp9", av01: "av1", jpg: "mjpeg", jpeg: "mjpeg",
+}));
+
+const codecKey = (value: string): string => {
+  const name = value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return CODEC_ALIASES.get(name) ?? (name.startsWith("pcm") ? "pcm" : name);
 };
 
 const probeData = (stdout: string): { data: any; streams: any[]; video: any } => {
@@ -106,7 +135,9 @@ export function parseProbe(stdout: string): StreamInfo | undefined {
   const still = STILL_FORMAT.test(String(data.format?.format_name ?? ""));
   const fps = still ? undefined : frameRate(video?.avg_frame_rate) ?? frameRate(video?.r_frame_rate);
   const codec = codecLabel(video?.codec_name ?? audio?.codec_name);
+  const pixFmt = typeof video?.pix_fmt === "string" ? video.pix_fmt : "";
   return {
+    ...(pixFmt ? { pixFmt } : {}),
     hasVideo: Boolean(video),
     hasAudio: Boolean(audio),
     ...(width ? { width } : {}),
@@ -133,18 +164,22 @@ const DETECTIONS = [
 ];
 const SPAN_FIELD = /(?:black|freeze|silence)_(start|end|duration):\s*(-?[\d.]+)/g;
 
-type Span = Partial<Record<"start" | "end" | "duration", string>>;
+const seconds = (value: number): string => `${value.toFixed(2)}s`;
 
-const formatSpan = ({ start, end, duration }: Span): string =>
-  `${start}${end ? `-${end}` : ""}${duration ? ` (${duration})` : ""}`;
+const formatSpan = ({ startSec, endSec, durationSec }: QaSpan): string =>
+  `${seconds(startSec)}${endSec !== undefined ? `-${seconds(endSec)}` : ""}`
+  + `${durationSec !== undefined ? ` (${seconds(durationSec)})` : ""}`;
 
 /** ffmpeg logs a span over one line or several; each `start` opens the next one. */
-function detectionSpans(lines: string): Span[] {
-  const spans: Span[] = [];
+function detectionSpans(lines: string): QaSpan[] {
+  const spans: QaSpan[] = [];
   for (const [, field, value] of lines.matchAll(SPAN_FIELD)) {
-    if (field === "start") spans.push({});
-    const span = spans.at(-1);
-    if (span) span[field as keyof Span] = `${Math.max(0, Number(value)).toFixed(2)}s`;
+    const at = Math.round(Math.max(0, Number(value)) * 1000) / 1000;
+    if (field === "start") spans.push({ startSec: at });
+    else {
+      const span = spans.at(-1);
+      if (span) span[field === "end" ? "endSec" : "durationSec"] = at;
+    }
   }
   return spans;
 }
@@ -155,7 +190,8 @@ export function detectionFindings(asset: string, stderr: string): QaFinding[] {
     const spans = detectionSpans((log.match(line) ?? []).join("\n"));
     if (spans.length === 0) return [];
     const omitted = spans.length > 5 ? `, +${spans.length - 5} more` : "";
-    return [warning(asset, code, `${label} detected (${spans.length}x).`, `${spans.slice(0, 5).map(formatSpan).join(", ")}${omitted}`)];
+    const location = `${spans.slice(0, 5).map(formatSpan).join(", ")}${omitted}`;
+    return [{ ...warning(asset, code, `${label} detected (${spans.length}x).`, location), spans }];
   });
 }
 
@@ -167,13 +203,21 @@ export function expectationFindings(file: QaFileResult, expected: QaExpect = {})
   if (kind === "audio" ? !file.hasAudio : !file.hasVideo) {
     block("missing-stream", `No ${kind === "audio" ? "audio" : "picture"} stream found.`);
   }
+  const mismatch = (code: string, wanted: string | number, got: string | number | undefined): void =>
+    block(code, `Expected ${code} ${wanted}, got ${got ?? "unknown"}.`);
+  const { codec, pixFmt, fps } = expected;
+  if (codec !== undefined && codecKey(file.codec ?? "") !== codecKey(codec)) mismatch("codec", codec, file.codec);
   if (kind !== "audio") {
     for (const side of ["width", "height"] as const) {
       const wanted = expected[side];
-      if (wanted !== undefined && file[side] !== wanted) block(side, `Expected ${side} ${wanted}, got ${file[side] ?? "unknown"}.`);
+      if (wanted !== undefined && file[side] !== wanted) mismatch(side, wanted, file[side]);
     }
+    if (pixFmt !== undefined && file.pixFmt?.toLowerCase() !== pixFmt.toLowerCase()) mismatch("pixFmt", pixFmt, file.pixFmt);
   }
   if (kind === "image") return found;
+  // The tolerance lets NTSC rates (29.97, 23.976) meet their nominal values.
+  if (kind !== "audio" && fps !== undefined
+    && !(file.fps !== undefined && Math.abs(file.fps - fps) <= Math.max(0.15, fps * 0.01))) mismatch("fps", fps, file.fps);
   const { minDurationSec: min, maxDurationSec: max, audio } = expected;
   const duration = file.durationSec;
   const got = duration === undefined ? "unknown" : `${duration.toFixed(2)} s`;

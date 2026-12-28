@@ -231,6 +231,7 @@ function proofOf(host, path) {
   var assets = host.state.assets || [];
   var own = assets.filter(function (/** @type {any} */ asset) { return asset && asset.path === path && asset.qa; })[0];
   if (own && (own.qa.stale || own.qa.hashStatus === "stale")) return { hashStatus: "stale", verdict: "" };
+  if (own && own.qa.verdictIssue) return { hashStatus: own.qa.hashStatus === "verified" ? "verified" : "", verdict: "unclear" };
   if (own && own.qa.hashStatus === "verified") return { hashStatus: "verified", verdict: own.qa.verdict || "" };
   var proof = { hashStatus: "", verdict: "" };
   assets.forEach(function (/** @type {any} */ asset) {
@@ -239,8 +240,8 @@ function proofOf(host, path) {
     var root = (/^projects\/[^/]+\//.exec(qa.reportPath || asset.path || "") || [""])[0];
     var file = qa.files.filter(function (/** @type {any} */ entry) { return entry.path === path || root + entry.path === path; })[0];
     if (!file) return;
-    if (file.hashStatus === "changed" || file.hashStatus === "missing" || qa.stale) proof = { hashStatus: "stale", verdict: "" };
-    else if (file.hashStatus === "match") proof = { hashStatus: "verified", verdict: file.verdict || qa.verdict || "" };
+    if (file.hashStatus === "changed" || file.hashStatus === "missing" || qa.outdated) proof = { hashStatus: "stale", verdict: "" };
+    else if (file.hashStatus === "match") proof = { hashStatus: "verified", verdict: file.verdictIssue ? "unclear" : file.verdict || qa.verdict || "" };
   });
   return proof;
 }
@@ -249,6 +250,7 @@ function proofOf(host, path) {
 function proofLabel(host, path) {
   var proof = proofOf(host, path);
   if (proof.hashStatus === "stale") return tr(host, "assets.qaStale", "Stale");
+  if (proof.verdict === "unclear") return tr(host, "assets.qaUnclear", "QA unclear");
   if (proof.hashStatus !== "verified") return tr(host, "assets.qaDelivered", "Delivered");
   var verdict = VERDICTS[proof.verdict];
   return tr(host, "assets.qaIntegrity", "Integrity ✓") + (verdict ? " · " + tr(host, verdict[0], verdict[1]) : "");
@@ -371,4 +373,4 @@ function continuityBar(host) {
   return teamCards.card("team-continuity-card", children, { gap: 4, border: failure ? "status-danger" : "border-weak" });
 }
 
-module.exports = { usageCard: usageCard, fallbackNotice: fallbackNotice, continuityBar: continuityBar, proofOf: proofOf };
+module.exports = { usageCard: usageCard, fallbackNotice: fallbackNotice, continuityBar: continuityBar, proofOf: proofOf, proofLabel: proofLabel };

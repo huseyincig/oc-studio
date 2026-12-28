@@ -69,7 +69,6 @@ function companionValue(value) {
 
 // The server caps poster JPEGs at 48 KiB; base64 adds a third.
 var POSTER_MAX = 70000;
-var QA_VERDICTS = ["pass", "fail", "incomplete"];
 var ACTIVE_WRITES_MAX = 8;
 
 /** Copy positive ffprobe measurements and a non-empty codec. @param {any} target @param {any} source @param {string[]} keys */
@@ -80,9 +79,9 @@ function copyMedia(target, source, keys) {
   });
 }
 
-/** Keep the reviewer's verdict, report path and matched stream info. @param {any} qa normalized @param {any} raw @returns {any} */
+/** Keep the reviewer's judgement, report path and matched stream info. @param {any} qa normalized @param {any} raw @returns {any} */
 function withVerdict(qa, raw) {
-  if (QA_VERDICTS.indexOf(raw.verdict) >= 0) qa.verdict = raw.verdict;
+  qaStatus.judged(qa, raw);
   var report = typeof raw.reportPath === "string" ? raw.reportPath.replace(/\\/g, "/") : "";
   if (report && report.split("/").indexOf("..") < 0) qa.reportPath = report;
   (Array.isArray(raw.files) ? raw.files : []).forEach(function (/** @type {any} */ file) {
@@ -90,7 +89,7 @@ function withVerdict(qa, raw) {
     var path = String(file.path || "").replace(/\\/g, "/");
     qa.files.forEach(function (/** @type {any} */ entry) {
       if (entry.path !== path) return;
-      if (QA_VERDICTS.indexOf(file.verdict) >= 0) entry.verdict = file.verdict;
+      qaStatus.judged(entry, file);
       if (entry.hashStatus === "match") copyMedia(entry, file, ["fps", "codec"]);
     });
   });

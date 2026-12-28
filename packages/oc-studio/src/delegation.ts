@@ -44,6 +44,7 @@ import { attachClaimReceipt, isUnfinished, resultTextOf } from "./delegation-rec
 import { resultExcerptOf } from "./result-excerpt.js";
 import { DEFAULT_ROLES } from "./default-roles.js";
 import { assertSkillScope } from "./skill-scope.js";
+import { readTaskSkills, taskSkillLine } from "./delegation-skills.js";
 
 export { findModelInfo, resolveModelRefParts } from "./delegation-models.js";
 export type { ModelRefParts } from "./delegation-models.js";
@@ -75,28 +76,6 @@ export const OC_DELEGATE_INPUT_SCHEMA = {
 } as const;
 
 type ConfigLike = OcStudioConfig | LoadedConfig;
-
-const SKILL_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*(?::[A-Za-z0-9][A-Za-z0-9._-]*)*$/;
-const MAX_SKILL_NAME = 128;
-const MAX_TASK_SKILLS = OC_DELEGATE_INPUT_SCHEMA.properties.skills.maxItems;
-
-/** Names are interpolated into the child prompt, so anything but a plain skill id is rejected. */
-function readTaskSkills(value: unknown): string[] {
-  if (value === undefined || value === null) return [];
-  if (!Array.isArray(value) || value.length > MAX_TASK_SKILLS) {
-    throw new Error(`skills must be an array of at most ${MAX_TASK_SKILLS} skill names.`);
-  }
-  const names = value.map((entry: unknown, index) => {
-    const name = typeof entry === "string" ? entry.trim() : "";
-    if (name.length > MAX_SKILL_NAME || !SKILL_NAME.test(name)) {
-      throw new Error(
-        `Invalid skill name at skills[${index}]: use at most ${MAX_SKILL_NAME} letters, digits, ".", "_" or "-", optionally ":"-namespaced; each part starts with a letter or digit.`,
-      );
-    }
-    return name;
-  });
-  return [...new Set(names)];
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -307,7 +286,7 @@ export function createBeforeExecuteHook(
       const agent = stringValue(input.agent);
       if (!agent) return;
       const seat = readSeatRequest(input);
-      const skills = readTaskSkills(input.skills);
+      const skills = readTaskSkills(input.skills, OC_DELEGATE_INPUT_SCHEMA.properties.skills.maxItems);
       const role = config?.roles?.[agent];
       const sessionState = await readSessionState(effortState, sessionID);
       const tier = effectiveTierForDelegate(
@@ -345,10 +324,14 @@ export function createBeforeExecuteHook(
       const decision = gate?.();
       const prompt = stringValue(input.prompt) ?? "";
       const childPrompt = seat ? seatPrompt(seat, prompt) : prompt;
-      const skillLine = skills.length > 0 ? `[Task skills] Call the skill tool first for: ${skills.join(", ")}.\n\n` : "";
+      const loaded = requestedChild ? options.getChildReuseState?.(requestedChild)?.loadedSkills : undefined;
+      const skillRequest = { config, agent, explicit: skills, loaded };
       // A steer keeps `oc_delegate`: its execute delivers into the running child and no worker starts.
       if (decision?.action === "block") throw new Error(decision.message);
-      if (decision?.action === "steer") return queueSteer(options, event, decision, { agent, sessionID, prompt, text: `${skillLine}${prompt}` });
+      if (decision?.action === "steer") {
+        const text = `${taskSkillLine({ ...skillRequest, session: "steer" })}${prompt}`;
+        return queueSteer(options, event, decision, { agent, sessionID, prompt, text });
+      }
       if (seat) assertIdeationModelFree(seat, effortState, sessionID, resolvedModelRef);
       event.tool = SUBAGENT_TOOL_NAME;
       const rewritten: Record<string, unknown> = {
@@ -366,8 +349,11 @@ export function createBeforeExecuteHook(
         const hardwareLine = options.hardware?.workerLine(agent, active);
         if (hardwareLine) rewritten.prompt = `${hardwareLine}\n\n${String(rewritten.prompt)}`;
       }
-      // Revision turns already loaded them; repeating the line would churn the child's context.
-      if (!childSessionID) rewritten.prompt = `${skillLine}${String(rewritten.prompt)}`;
+      // Seats load only their round skill.
+      if (!seat) {
+        const skillLine = taskSkillLine({ ...skillRequest, session: childSessionID ? "reuse" : "fresh" });
+        rewritten.prompt = `${skillLine}${String(rewritten.prompt)}`;
+      }
       trackDelegatedWorker(effortState, event, agent, childSessionID, {
         ...(options.onWorkerChange ? { onWorkerChange: options.onWorkerChange } : {}),
         ...modelMetadata(resolvedModelRef, base, pinWins ? undefined : tier, parentIdOf(input)),
@@ -417,6 +403,10 @@ export function createBeforeExecuteHook(
       return;
     }
     if (decision) applyReuseDecision(decision, input, effortState, sessionID, role);
+    // Only a positively identified director's fresh launch; an unnamed caller is not one.
+    if (callerAgent === directorId && !stringValue(input.sessionID) && typeof input.prompt === "string") {
+      input.prompt = `${taskSkillLine({ config, agent, explicit: [], session: "fresh" })}${input.prompt}`;
+    }
     trackDelegatedWorker(effortState, event, role, stringValue(input.sessionID), {
       ...(options.onWorkerChange ? { onWorkerChange: options.onWorkerChange } : {}),
       ...modelMetadata(modelRef, base, modelRef ? effort : undefined, parentIdOf(input)),

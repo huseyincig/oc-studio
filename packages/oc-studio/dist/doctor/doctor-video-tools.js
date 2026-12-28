@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { findOnPath, getEnvValue, scrubInstallerEnv } from "./doctor-proc.js";
 import { doctorTargetTitle } from "./doctor-types.js";
 import { isOlderVersion, newerThanTestedNote, shortVersion, upstream } from "./upstream-manifest.js";
+import { brokenSkillSummary, judgeSkillCopies, scanSkillRoots, WORKSPACE_OVERRIDE_NOTE } from "./upstream-skill-readiness.js";
 export { managedNpmPrefixDir };
 const WHISPER_CPP_ASSETS = upstream["whisper-cpp"].assets;
 const WHISPER_MODEL_ASSET = upstream["whisper-model"].assets["ggml-small"];
@@ -61,16 +62,6 @@ function probeEnv(deps) {
 function exists(deps, candidate) {
     try {
         return deps.existsSync(candidate);
-    }
-    catch {
-        return false;
-    }
-}
-function existsRegularFile(deps, candidate) {
-    if (!exists(deps, candidate))
-        return false;
-    try {
-        return statSync(candidate).isFile();
     }
     catch {
         return false;
@@ -506,54 +497,39 @@ async function npmGlobalNodeModulesRoots(deps) {
     }
     return roots;
 }
-/** Finds the bundled @makemyclip/editor/skills directory in a global npm package. */
+async function bundledMakeMyClipSkills(deps) {
+    const roots = (await npmGlobalNodeModulesRoots(deps))
+        .map((root) => basePathApi(deps.platform, root).join(root, "@makemyclip", "editor", "skills"));
+    return scanSkillRoots(deps, ["editor"], roots);
+}
+/** Finds a complete bundled skills directory, unless a broken global copy still needs a reinstall. */
 export async function findBundledMakeMyClipSkillsDir(deps) {
-    const roots = await npmGlobalNodeModulesRoots(deps);
-    for (const root of roots) {
-        const api = basePathApi(deps.platform, root);
-        const pkg = api.join(root, "@makemyclip", "editor");
-        const skillsDir = api.join(pkg, "skills");
-        if (existsRegularFile(deps, api.join(skillsDir, "editor", "SKILL.md")))
-            return skillsDir;
-    }
-    return undefined;
+    if (scanSkillRoots(deps, ["editor"]).some((copy) => copy.scope === "global" && copy.brokenPath))
+        return undefined;
+    const healthy = (await bundledMakeMyClipSkills(deps)).find((copy) => !copy.brokenPath);
+    return healthy && basePathApi(deps.platform, healthy.dir).dirname(healthy.dir);
 }
-export function makeMyClipSkillCandidates(deps, roots) {
-    const candidates = [];
-    for (const root of roots) {
-        const api = basePathApi(deps.platform, root);
-        candidates.push(api.join(root, "@makemyclip", "editor", "skills", "editor", "SKILL.md"));
-    }
-    const xdg = getEnvValue(deps.env, "XDG_CONFIG_HOME")?.trim();
-    const homeApi = basePathApi(deps.platform, deps.homeDir);
-    candidates.push(homeApi.join(deps.homeDir, ".agents", "skills", "editor", "SKILL.md"));
-    candidates.push(homeApi.join(deps.homeDir, ".config", "opencode", "skills", "editor", "SKILL.md"));
-    if (xdg)
-        candidates.push(basePathApi(deps.platform, xdg).join(xdg, "opencode", "skills", "editor", "SKILL.md"));
-    candidates.push(basePathApi(deps.platform, deps.workspaceDir).join(deps.workspaceDir, ".opencode", "skills", "editor", "SKILL.md"));
-    return candidates;
-}
-/** Probes installed upstream MakeMyClip editor skill locations. */
+/** Probes installed upstream MakeMyClip editor skill locations; the npm package copy also counts. */
 export async function probeMakeMyClipSkills(deps) {
     const title = doctorTargetTitle("makemyclip-skills");
-    const roots = await npmGlobalNodeModulesRoots(deps);
-    const matches = [];
-    const seen = new Set();
-    for (const candidate of makeMyClipSkillCandidates(deps, roots)) {
-        const key = deps.platform === "win32" || isWindowsRootedPath(candidate) ? candidate.toLowerCase() : candidate;
-        if (seen.has(key))
-            continue;
-        seen.add(key);
-        if (existsRegularFile(deps, candidate))
-            matches.push(candidate);
+    const { healthy, broken, fixable } = judgeSkillCopies(scanSkillRoots(deps, ["editor"]), await bundledMakeMyClipSkills(deps));
+    const skillFile = (dir) => basePathApi(deps.platform, dir).join(dir, "SKILL.md");
+    const detail = healthy.map((copy) => skillFile(copy.dir)).join("; ");
+    if (broken) {
+        return {
+            id: "makemyclip-skills", target: "makemyclip-skills", title, status: "warning", fixable,
+            summary: `MakeMyClip upstream skill is broken: ${brokenSkillSummary(broken.brokenPath)}`,
+            path: skillFile(broken.dir), ...(detail ? { detail } : {}),
+            hint: fixable ? `Reinstall with oc_doctor_apply (targets: ["makemyclip-skills"]). ${WORKSPACE_OVERRIDE_NOTE}` : WORKSPACE_OVERRIDE_NOTE,
+        };
     }
-    if (matches.length === 0) {
+    if (healthy.length === 0) {
         return missingItem("makemyclip-skills", "makemyclip-skills", title, "MakeMyClip upstream skill (editor/SKILL.md) was not found.", "Install the MakeMyClip upstream skill with oc_doctor_apply (npx --yes skills add MakeMyClip/editor --global --agent opencode --yes).");
     }
     return {
         id: "makemyclip-skills", target: "makemyclip-skills", title, status: "ok", fixable: false,
-        summary: "MakeMyClip upstream skill is installed.", path: matches[0],
-        ...(matches.length > 1 ? { detail: matches.join("; ") } : {}),
+        summary: "MakeMyClip upstream skill is installed.", path: skillFile(healthy[0].dir),
+        ...(healthy.length > 1 ? { detail } : {}),
     };
 }
 //# sourceMappingURL=doctor-video-tools.js.map

@@ -6,9 +6,10 @@ import { resolveWorkspacePath } from "../path-containment.js";
 import { runBounded } from "./qa-exec.js";
 import type { QaExecOptions, QaExecResult } from "./qa-exec.js";
 import { QaOversizeError, hashFile } from "./qa-hash.js";
+import { checkContainer, isContainer } from "./qa-container.js";
 import {
-  PLAYLIST_PATTERN, blocker, decodeArgs, detectionFindings, expectationFindings,
-  imageDecodeArgs, isAnimatedImage, mediaKindOf, parseProbe, probeArgs, warning,
+  ALPHA_PIX_FMT, PLAYLIST_PATTERN, alphaArgs, blocker, decodeArgs, detectionFindings, expectationFindings,
+  hasTransparency, imageDecodeArgs, isAnimatedImage, mediaKindOf, parseProbe, probeArgs, warning,
 } from "./qa-media.js";
 import type { QaCheckInput, QaExpect, QaFileResult, QaFinding, QaResult } from "./qa-types.js";
 
@@ -115,7 +116,31 @@ async function analyze(
     const message = `ffmpeg could not decode this ${image ? "image" : "file"}.`;
     return done([...findings, blocker(file.path, "decode-failed", message)]);
   }
-  return done(image ? findings : [...findings, ...detectionFindings(file.path, decode.stderr)]);
+  const wanted = expected?.alpha;
+  if (wanted === undefined || file.kind === "audio" || !info.hasVideo) {
+    return done(image ? findings : [...findings, ...detectionFindings(file.path, decode.stderr)]);
+  }
+  if (!image) {
+    findings.push(...detectionFindings(file.path, decode.stderr));
+    return skipped("alpha-unverified", "Transparency is only verified for images.");
+  }
+  const alphaCapable = ALPHA_PIX_FMT.test(info.pixFmt ?? "");
+  if (!alphaCapable && /\.avif$/i.test(file.path)) {
+    return skipped("alpha-unverified", "AVIF auxiliary alpha streams are not verified by primary-stream inspection.");
+  }
+  let transparent = false;
+  if (alphaCapable) {
+    const mask = await run("ffmpeg", alphaArgs(realPath, isAnimatedImage(probe.stdout)), PROBE_LIMITS);
+    if ("file" in mask) return { ...mask, findings: [...findings, ...mask.findings] };
+    if (!mask.ok) return skipped("alpha-unverified", "ffmpeg could not inspect the alpha channel.");
+    transparent = hasTransparency(mask.stderr);
+  }
+  file.hasAlpha = transparent;
+  if (transparent !== wanted) {
+    const message = wanted ? "Expected transparency, but every pixel is opaque." : "Expected no transparency.";
+    findings.push(blocker(file.path, "alpha", message));
+  }
+  return done(findings);
 }
 
 const sameStat = (a: Stats, b: Stats): boolean =>
@@ -153,7 +178,10 @@ async function checkFile(
   let decoded = false;
   if (before.sizeBytes === 0) checked = failed("empty-file", "File is empty.");
   else if (PLAYLIST_PATTERN.test(target.path)) checked = failed("playlist", "Playlist files are not accepted; check the media itself.");
-  else if (file.kind === "other") {
+  else if (isContainer(target.path)) {
+    decoded = true;
+    checked = { file, ...checkContainer(target.absPath, file.path) };
+  } else if (file.kind === "other") {
     const note = warning(file.path, "hash-only", "Not a media file: only its hash was recorded, no technical analysis ran.");
     checked = { file, findings: [note], incomplete: true };
   } else {

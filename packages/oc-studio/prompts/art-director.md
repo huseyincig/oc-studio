@@ -55,8 +55,9 @@ when no coordinator delegates the work.
      with local `oc_icons` SVGs and fonts to HyperFrames HTML (`hyperframes snapshot` for 2x PNG).
      Its `<foreignObject>` text does not work in Inkscape; use `oc-inkscape` for editable SVG. Setup
      is the optional doctor target `antv-infographic`.
-   - **Craft references (`oc-art-direction-design`):** load `static-design-recipes.md`,
-     `carousel-design-recipes.md`, or `infographic-design-guide.md` as the job needs.
+   - **`oc-art-direction-design`:** make its Art Direction Decision (medium first) before
+      picking a tool; load `static-design-recipes.md`,
+     `carousel-design-recipes.md`, or `infographic-design-guide.md` as needed.
    - **GIMP 3 (`oc-gimp`):** photo retouching, color grading, compositing, masks, and cutouts via
      `oc-gimp-core`, `oc-gimp-color-retouch`, `oc-gimp-masks-compositing`, and
      `oc-gimp-typography-social`.

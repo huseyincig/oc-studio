@@ -1,9 +1,20 @@
+import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { writeFileAtomicSync } from "../doctor/doctor-config-patch.js";
+import { resolveWorkspacePath } from "../path-containment.js";
 import { workspaceTarget } from "./qa-runner.js";
 export const QA_REPORT_NAME = "qa-report.json";
 export const MAX_QA_REPORT_BYTES = 64 * 1024;
+/** Spans stop short of the cap so a reviewer can still add a verdict to the report. */
+const SPAN_BUDGET_BYTES = MAX_QA_REPORT_BYTES - 8 * 1024;
+/** Project documents a review is judged against; `decisions.md` records outcomes and is not one. */
+const BASELINE_NAMES = ["brief.md", "concepts.md", "storyboard.md"];
+const MAX_BASELINE_BYTES = 1024 * 1024;
+const MAX_BASELINE_ENTRIES = 48;
+/** Any of these marks a report a reviewer has judged. */
+const REVIEWER_KEYS = ["pass", "status", "verdict", "checks"];
+const FILE_REVIEWER_KEYS = [...REVIEWER_KEYS, "notes"];
 export const isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 export const checkedOf = (report) => Array.isArray(report.checked) ? report.checked.filter((entry) => typeof entry === "string") : [];
 export const proofsOf = (report) => Array.isArray(report.fileHashes)
@@ -26,20 +37,48 @@ const STATUSES = ["pass", "fail", "incomplete"];
 export const statusOf = (value) => STATUSES.includes(value) ? value : undefined;
 /** Folders a legacy report entry may be relative to: workspace, project or report folder. */
 export const entryBases = (reportPath) => ["", /^projects\/[^/]+\//.exec(reportPath)?.[0] ?? "", reportPath.slice(0, reportPath.lastIndexOf("/") + 1)];
-/** Removes `files[].status` verdicts given for bytes that changed or no longer pass. */
-function demoteFileVerdicts(files, stale) {
+export const baselineOf = (report) => Array.isArray(report.baseline)
+    ? report.baseline.filter((entry) => isRecord(entry) && typeof entry.path === "string" && typeof entry.sha256 === "string"
+        && BASELINE_NAMES.includes(basename(entry.path))).slice(0, MAX_BASELINE_ENTRIES)
+    : [];
+/** Hash of a small, contained, regular baseline document, or undefined. */
+export function hashBaselineFile(workspaceRoot, path) {
+    try {
+        const absPath = resolveWorkspacePath(workspaceRoot, path);
+        const stat = absPath === undefined ? undefined : lstatSync(absPath);
+        if (absPath === undefined || !stat?.isFile() || stat.size > MAX_BASELINE_BYTES)
+            return undefined;
+        return createHash("sha256").update(readFileSync(absPath)).digest("hex");
+    }
+    catch {
+        return undefined;
+    }
+}
+/** Current baseline of every project this report has checked. */
+function currentBaseline(workspaceRoot, paths) {
+    const projects = new Set(paths.flatMap((path) => /^projects\/[^/]+\//.exec(path)?.[0] ?? []));
+    return [...projects].sort().flatMap((project) => BASELINE_NAMES.flatMap((name) => {
+        const sha256 = hashBaselineFile(workspaceRoot, project + name);
+        return sha256 ? [{ path: project + name, sha256 }] : [];
+    })).slice(0, MAX_BASELINE_ENTRIES);
+}
+/** Removes `files[]` verdicts given for bytes or a brief that changed, or that no longer pass. */
+function demoteFileVerdicts(files, isStale) {
     const demoted = [];
     if (!Array.isArray(files))
         return { files, demoted };
     const kept = files.map((entry) => {
-        if (!isRecord(entry) || typeof entry.path !== "string" || !("status" in entry))
+        if (!isRecord(entry) || typeof entry.path !== "string")
             return entry;
-        const { status, ...rest } = entry;
-        const path = entry.path;
-        // Entries may be project- or folder-relative, so a suffix match errs towards demoting.
-        if (!stale.some((checked) => checked === path || checked.endsWith(`/${path}`)))
+        if (!REVIEWER_KEYS.some((key) => key in entry) || !isStale(entry.path))
             return entry;
-        demoted.push({ path, status });
+        const rest = { ...entry };
+        const verdict = { path: entry.path };
+        for (const key of FILE_REVIEWER_KEYS.filter((name) => name in rest)) {
+            verdict[key] = rest[key];
+            delete rest[key];
+        }
+        demoted.push(verdict);
         return rest;
     });
     return { files: kept, demoted };
@@ -55,8 +94,16 @@ function mergeTechnical(previous, result, now) {
     return { status, checkedAt: now, files: Object.fromEntries(files) };
 }
 /** Merges a technical check into a report without ever writing a reviewer verdict. */
-export function mergeQaReport(existing, result, now) {
+export function mergeQaReport(existing, result, now, 
+/** The documents as they are now; omit to leave the stored baseline alone. */
+baseline) {
     const merged = isRecord(existing) ? { ...existing } : {};
+    const baselineChanged = baseline !== undefined && baselineOf(merged)
+        .some((old) => !baseline.some((entry) => entry.path === old.path && entry.sha256 === old.sha256));
+    if (baseline?.length)
+        merged.baseline = baseline;
+    else if (baseline)
+        delete merged.baseline;
     const proofs = new Map(proofsOf(merged).map((proof) => [proof.path, proof]));
     let proofChanged = false;
     const staleFiles = [];
@@ -85,24 +132,58 @@ export function mergeQaReport(existing, result, now) {
     ];
     // A verdict given for other, unprovable or technically failing bytes must not look current.
     const invalidated = result.files.some((file) => !file.sha256 || (file.status ?? result.status) !== "pass");
-    const demotedReport = (proofChanged || invalidated) && ("pass" in merged || "status" in merged);
-    const perFile = demoteFileVerdicts(merged.files, staleFiles);
+    const demotedReport = (proofChanged || invalidated || baselineChanged) && REVIEWER_KEYS.some((key) => key in merged);
+    // Entries may be project- or folder-relative, so a suffix match errs towards demoting.
+    const perFile = demoteFileVerdicts(merged.files, (path) => baselineChanged || staleFiles.some((checked) => checked === path || checked.endsWith(`/${path}`)));
     const demotedVerdict = demotedReport || perFile.demoted.length > 0;
     if (demotedVerdict) {
-        merged.previousVerdict = {
-            ...(demotedReport && "pass" in merged ? { pass: merged.pass } : {}),
-            ...(demotedReport && "status" in merged ? { status: merged.status } : {}),
-            ...(perFile.demoted.length > 0 ? { files: perFile.demoted } : {}),
-            demotedAt: now,
-        };
+        const previous = {};
         if (demotedReport) {
-            delete merged.pass;
-            delete merged.status;
+            for (const key of FILE_REVIEWER_KEYS.filter((name) => name in merged)) {
+                previous[key] = merged[key];
+                delete merged[key];
+            }
         }
-        if (perFile.demoted.length > 0)
+        if (perFile.demoted.length > 0) {
+            previous.files = perFile.demoted;
             merged.files = perFile.files;
+        }
+        merged.previousVerdict = { ...previous, demotedAt: now };
     }
     return { merged, demotedVerdict };
+}
+const spansIn = (finding) => isRecord(finding) && finding.source === "oc_qa_check" && Array.isArray(finding.spans) ? finding.spans : [];
+const serialize = (report) => `${JSON.stringify(report, null, 2)}\n`;
+/** Keeps at most `limit` spans per finding and counts the ones dropped, now or earlier. */
+function limitSpans(report, limit) {
+    const findings = report.findings.map((finding) => {
+        const spans = spansIn(finding);
+        if (spans.length <= limit)
+            return finding;
+        const { spans: _all, spansOmitted, ...rest } = finding;
+        return {
+            ...rest,
+            ...(limit > 0 ? { spans: spans.slice(0, limit) } : {}),
+            spansOmitted: (Number(spansOmitted) || 0) + spans.length - limit,
+        };
+    });
+    return { ...report, findings };
+}
+/** Serializes a report, giving every finding the same largest span allowance that fits. */
+function serializeWithinBudget(report) {
+    const full = serialize(report);
+    if (Buffer.byteLength(full) <= SPAN_BUDGET_BYTES || !Array.isArray(report.findings))
+        return full;
+    let low = 0;
+    let high = report.findings.reduce((most, finding) => Math.max(most, spansIn(finding).length), 0);
+    while (low < high) {
+        const middle = Math.ceil((low + high) / 2);
+        if (Buffer.byteLength(serialize(limitSpans(report, middle))) <= SPAN_BUDGET_BYTES)
+            low = middle;
+        else
+            high = middle - 1;
+    }
+    return serialize(limitSpans(report, low));
 }
 /** Returns the workspace-relative report path for the checked (workspace-relative) files. */
 export function resolveQaReportPath(workspaceRoot, files, reportPath) {
@@ -151,8 +232,13 @@ const queues = new Map();
 export function writeQaReport(workspaceRoot, reportPath, result, now) {
     const absPath = join(resolve(workspaceRoot), reportPath);
     const write = () => {
-        const { merged, demotedVerdict } = mergeQaReport(readReport(workspaceRoot, reportPath), result, now);
-        const content = `${JSON.stringify(merged, null, 2)}\n`;
+        const existing = readReport(workspaceRoot, reportPath);
+        const baseline = currentBaseline(workspaceRoot, [
+            reportPath, ...result.files.map((file) => file.path),
+            ...(isRecord(existing) ? baselineOf(existing).map((entry) => entry.path) : []),
+        ]);
+        const { merged, demotedVerdict } = mergeQaReport(existing, result, now, baseline);
+        const content = serializeWithinBudget(merged);
         if (Buffer.byteLength(content) > MAX_QA_REPORT_BYTES) {
             throw new Error(`${reportPath} would exceed 64 KB; it was not changed. Use another reportPath folder or trim it.`);
         }

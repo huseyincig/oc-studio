@@ -4,6 +4,11 @@ export interface QaExpect {
     minDurationSec?: number;
     maxDurationSec?: number;
     audio?: boolean;
+    fps?: number;
+    codec?: string;
+    pixFmt?: string;
+    /** Require (or forbid) at least one decoded pixel that is not fully opaque. */
+    alpha?: boolean;
 }
 export interface QaCheckInput {
     files: string[];
@@ -17,6 +22,15 @@ export interface QaFinding {
     message: string;
     asset: string;
     location?: string;
+    /** Every detected range; stored in the report only, never returned by the tool. */
+    spans?: QaSpan[];
+    /** Ranges dropped to keep the report within its size cap. */
+    spansOmitted?: number;
+}
+export interface QaSpan {
+    startSec: number;
+    endSec?: number;
+    durationSec?: number;
 }
 export type QaMediaKind = "video" | "audio" | "image" | "other";
 export interface QaFileResult {
@@ -36,6 +50,9 @@ export interface QaFileResult {
     codec?: string;
     hasVideo?: boolean;
     hasAudio?: boolean;
+    pixFmt?: string;
+    /** Set only when `expect.alpha` was checked. */
+    hasAlpha?: boolean;
 }
 export type QaReportStatus = "pass" | "fail" | "incomplete";
 export interface QaResult {
@@ -50,16 +67,33 @@ export interface QaFileHash extends QaMediaMetadata {
     sizeBytes: number;
     checkedAt: string;
 }
-export interface AssetQaStatus {
-    hashStatus: "verified" | "stale" | "unverified" | "unavailable";
-    stale: boolean;
+/** Which review modalities the reviewer says were exercised. */
+export interface QaChecks {
+    visual?: "run" | "not_run" | "not_applicable";
+    listening?: "run" | "not_run" | "not_applicable";
+}
+export interface QaJudgement {
     /** Reviewer verdict written in the report; never derived from `hashStatus`. */
     verdict?: QaReportStatus;
+    /** Why a reviewer wrote a verdict that is not shown. */
+    verdictIssue?: "conflict" | "unrecognized";
+}
+/** A brief, concept or storyboard the review was made against. */
+export interface QaBaselineEntry {
+    path: string;
+    sha256: string;
+}
+export interface AssetQaStatus extends QaJudgement {
+    hashStatus: "verified" | "stale" | "unverified" | "unavailable";
+    stale: boolean;
+    /** The brief, concept or storyboard changed; `stale` alone can also mean a media file did. */
+    outdated?: true;
+    checks?: QaChecks;
     reportPath?: string;
-    files: Array<QaMediaMetadata & {
+    files: Array<QaMediaMetadata & QaJudgement & {
         path: string;
         hashStatus: "match" | "changed" | "missing" | "unchecked";
-        verdict?: QaReportStatus;
+        checks?: QaChecks;
     }>;
 }
 //# sourceMappingURL=qa-types.d.ts.map

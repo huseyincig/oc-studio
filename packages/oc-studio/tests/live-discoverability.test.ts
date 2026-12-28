@@ -58,6 +58,37 @@ describe("live validation discoverability", () => {
     expect(text).toContain("capabilityInventoryPath: /pkg [marker]/inventory.md");
   });
 
+  it("keeps the upstream local-vs-paid policy in one skill that the role prompts point to", () => {
+    const skill = read("skills/oc-motion-video-production/SKILL.md");
+    expect(skill.match(/^### Upstream skills: local reading vs paid workflows$/gm)).toHaveLength(1);
+    expect(skill).not.toContain("**Upstream HyperFrames core skills:**");
+    expect(skill).not.toContain("**Local-only and zero-telemetry guard:**");
+    const section = skill.split("### Upstream skills: local reading vs paid workflows")[1]!.split("\n## ")[0]!;
+    // Header, separator, and six need -> reference rows.
+    expect(section.split("\n").filter((line) => line.startsWith("|"))).toHaveLength(8);
+    const policy = section.replace(/\s+/g, " ");
+    for (const reference of [
+      "references/{look,film,motion,story,review}.md",
+      "references/captions.md",
+      "references/types/{character,data,vertical}.md",
+      "references/{grading,media-treatment-recipes,media-treatments,mixing}.md",
+      "references/{effects,captions,presets,delivery}.md",
+    ]) expect(policy).toContain(reference);
+    for (const excluded of [
+      "style-sampling", "reverse-any-video", "HeyGen", "media-use generate", "hyperframes events",
+      "hyperframes feedback", "hyperframes auth login", "--quality best", "snapshot --describe",
+    ]) expect(policy).toContain(excluded);
+    expect(policy).toContain("never cloud or billing approval");
+
+    for (const path of ["prompts/creative-director.md", "prompts/motion-designer.md"]) {
+      const prompt = flat(path);
+      expect(prompt, path).toContain("`oc-motion-video-production`");
+      expect(prompt, path).toContain("load `hyperframes` (not just `hyperframes-registry`)");
+      expect(prompt, path).toContain("`media-use` grading/mixing references");
+      expect(prompt, path).not.toContain("do not load `media-use`");
+    }
+  });
+
   it("says where the managed rembg binary lives when it is not on PATH", () => {
     const skill = read("skills/oc-local-image-prep/SKILL.md");
     expect(skill).toContain("~/.local/share/oc-studio/venvs/rembg/bin/rembg");
@@ -185,6 +216,70 @@ describe("live validation discoverability", () => {
     expect(section).toContain("page size, bleed, and fonts once");
     expect(section).toContain("producer export receipts or existing PDF/Inkscape metadata");
     expect(section).toContain("essential unknowns as unverified (blocking approval)");
+  });
+
+  it("asks every reviewer surface for the canonical QA status vocabulary", () => {
+    for (const path of ["prompts/creative-director.md", "prompts/brand-guardian.md", "skills/oc-brand-guardian-qa/SKILL.md"]) {
+      const text = flat(path);
+      expect(text, path).toContain('`"pass" | "fail" | "incomplete"`');
+      expect(text, path).toContain("`notes`");
+      expect(text, path).not.toMatch(/approved with notes|blocked pending/i);
+    }
+    for (const path of ["prompts/brand-guardian.md", "skills/oc-brand-guardian-qa/SKILL.md"]) {
+      expect(flat(path), path).toContain("`checks`");
+      expect(flat(path), path).toContain('`"run" | "not_run" | "not_applicable"`');
+    }
+    expect(flat("skills/oc-brand-guardian-qa/SKILL.md")).not.toContain("`pass` (boolean), `status`");
+  });
+
+  it("blocks concrete craft and meaning failures without blocking deliberate minimalism", () => {
+    const prompt = flat("prompts/brand-guardian.md");
+    const skill = flat("skills/oc-brand-guardian-qa/SKILL.md");
+    const table = flat("skills/oc-brand-guardian-qa/references/craft-blockers.md");
+    for (const text of [prompt, skill, table]) {
+      expect(text).not.toMatch(/never block alone|score or blocker|never blocks delivery by itself/i);
+    }
+    for (const text of [prompt, skill]) {
+      expect(text).toContain("Craft/Meaning Blocker");
+      expect(text).toMatch(/misidentif/i);
+      expect(text).toMatch(/required product, count, or action/i);
+      expect(text).toMatch(/broken anatomy/i);
+      expect(text).toMatch(/generic (app )?icon/i);
+      expect(text).toMatch(/brief requirement.*visible evidence/i);
+      expect(text).toMatch(/never block.*deliberate minimalism/i);
+    }
+    expect(skill).toContain("references/craft-blockers.md");
+    expect(skill).toMatch(/path \+ frame\/page \+ observation/);
+    expect(skill).toMatch(/triple-patty.*double-burger/);
+    expect(skill).toMatch(/flat color.*few elements.*still hold.*personal (aesthetic )?taste/);
+    for (const type of [
+      "Photo / ads", "Carousel / editorial", "Infographic / data", "Logo / print",
+      "Illustration / animation", "Motion / editing", "Voiceover / audio", "Revision / delivery",
+    ]) expect(table).toContain(`| ${type} |`);
+  });
+
+  it("decides the medium before the tool", () => {
+    const skill = flat("skills/oc-art-direction-design/SKILL.md");
+    const section = skill.split("## Art Direction Decision (before picking a tool)")[1]?.split("## 1.")[0] ?? "";
+    expect(section).toContain("What must the viewer recognize or want, and which medium makes that credible?");
+    for (const route of [
+      "oc-gimp-color-retouch", "oc-gimp-masks-compositing", "oc-gimp-export-critique",
+      "oc-krita-concept-art", "oc-krita-illustration-painting", "oc_infographic",
+      "oc-inkscape-core", "oc-inkscape-visual-polish", "HyperFrames",
+    ]) expect(section).toContain(route);
+    expect(section).toContain("never crude hand-coded SVG primitives");
+    expect(section).toContain("never a bare unstyled spreadsheet bar chart");
+    expect(section).toMatch(/Vector and deliberate minimalism are never banned/);
+    expect(flat("prompts/art-director.md")).toContain("Art Direction Decision");
+  });
+
+  it("carries actionable production fields in the storyboard handoff", () => {
+    const storyboard = read("skills/oc-creative-lab/references/council-templates.md")
+      .split("storyboard.md`")[1]!;
+    for (const field of [
+      "Hero subject", "Primary medium & tool", "Composition / framing",
+      "Must-keep mechanism", "Must-avoid craft failure", "Production owner",
+    ]) expect(storyboard).toContain(`${field}: <`);
   });
 
   it("leaves cancelled children stopped and isolates the next unrelated request", () => {

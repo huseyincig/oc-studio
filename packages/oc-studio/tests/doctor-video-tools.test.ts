@@ -23,6 +23,12 @@ import {
 import { buildTestTarGz, cleanupTempDirs, execFail, execResult, makeRepoFixture, makeTempDir } from "./doctor-fixtures.js";
 
 afterEach(cleanupTempDirs);
+function writeEditorSkill(skillFile: string): void {
+  const references = join(dirname(skillFile), "references");
+  mkdirSync(references, { recursive: true });
+  writeFileSync(skillFile, "# MakeMyClip\n");
+  for (const name of ["effects", "captions", "presets", "delivery"]) writeFileSync(join(references, `${name}.md`), `# ${name}\n`);
+}
 const NEW_TARGETS = ["scenedetect", "makemyclip", "makemyclip-skills", "whisper-cpp", "whisper-model"] as const;
 function fakeDeps(platform: NodeJS.Platform, files: string[] = []): DoctorDeps {
   const win = platform === "win32";
@@ -166,8 +172,7 @@ describe("video tool metadata and probes", () => {
     const skillFx = makeRepoFixture({ platform: "linux" });
     expect((await probeMakeMyClipSkills(skillFx.deps)).status).toBe("missing");
     const agentsSkill = join(skillFx.homeDir, ".agents", "skills", "editor", "SKILL.md");
-    mkdirSync(dirname(agentsSkill), { recursive: true });
-    writeFileSync(agentsSkill, "# MakeMyClip\n");
+    writeEditorSkill(agentsSkill);
     expect((await probeMakeMyClipSkills(skillFx.deps)).path).toBe(agentsSkill);
   });
 });
@@ -222,8 +227,7 @@ describe("video tool install planning", () => {
     const bundledFx = makeRepoFixture({ platform: "linux" });
     const globalRoot = join(bundledFx.root, "global-node-modules");
     const bundledSkill = join(globalRoot, "@makemyclip", "editor", "skills", "editor", "SKILL.md");
-    mkdirSync(dirname(bundledSkill), { recursive: true });
-    writeFileSync(bundledSkill, "# MakeMyClip\n");
+    writeEditorSkill(bundledSkill);
     const bundledDeps = {
       ...bundledFx.deps,
       exec: (async (file: string, args: string[]) => file === "npm" && args[0] === "root"
@@ -446,8 +450,7 @@ describe("MakeMyClip OpenCode config wiring", () => {
     expect(patched.mcp.servers["makemyclip-editor"].command).toEqual([clip, "mcp"]);
     expect(patched.mcp.servers["makemyclip-editor"].environment.MAKEMYCLIP_WORKSPACE).toBe(fx.workspaceDir);
     const skillFile = join(fx.workspaceDir, ".opencode", "skills", "editor", "SKILL.md");
-    mkdirSync(dirname(skillFile), { recursive: true });
-    writeFileSync(skillFile, "# MakeMyClip\n");
+    writeEditorSkill(skillFile);
     const projectOptions = await detectMakeMyClipConfig(deps, true);
     expect(projectOptions).toMatchObject({
       command: [clip, "mcp"], workspaceDir: fx.workspaceDir, skillDir: dirname(dirname(skillFile)),

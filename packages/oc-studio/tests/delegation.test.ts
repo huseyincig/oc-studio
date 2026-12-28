@@ -172,7 +172,7 @@ describe("oc_delegate rewrite in execute.before", () => {
       expect(event.input).toEqual({
         agent: "copywriter",
         description: "Write copy",
-        prompt: "Write hero copy.",
+        prompt: "[Task skills] Call the skill tool first for: oc-advertising-copywriting.\n\nWrite hero copy.",
         model: expected,
       });
       expect(effortState.getActiveWorkers("s1")).toEqual([

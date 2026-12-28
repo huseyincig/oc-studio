@@ -229,6 +229,36 @@ describe("findings and status", () => {
     expect(noAudio.findings.map((f) => f.code)).toContain("missing-stream");
   });
 
+  it("records stream details and blocks fps, codec and pixFmt mismatches", async () => {
+    const stream = { ...video, codec_name: "h264", pix_fmt: "yuv420p", avg_frame_rate: "24/1" };
+    const run = (expected: Record<string, unknown>) => runQaCheck(
+      { files: [put("a.mp4")], expect: expected }, { workspaceRoot: root, ...fake({}, {}, [stream, audio]) },
+    );
+    const good = await run({ fps: 24, codec: "avc1", pixFmt: "yuv420p" });
+    expect(good.status).toBe("pass");
+    expect(good.files[0]).toMatchObject({ fps: 24, codec: "H.264", pixFmt: "yuv420p" });
+    const bad = await run({ fps: 30, codec: "vp9", pixFmt: "yuv444p" });
+    expect(bad.status).toBe("fail");
+    expect(bad.findings.map((f) => [f.code, f.severity])).toEqual(["codec", "pixFmt", "fps"].map((c) => [c, "blocker"]));
+  });
+
+  it.each([true, false])("leaves AVIF alpha %s unverified when the primary stream is opaque", async (alpha) => {
+    const deps = fake({}, {}, [{ ...video, codec_name: "av1", pix_fmt: "yuv420p" }, { ...video, pix_fmt: "gray" }]);
+    const result = await runQaCheck({ files: [put("a.AVIF")], expect: { alpha } }, { workspaceRoot: root, ...deps });
+    expect(result.status).toBe("incomplete");
+    expect(result.findings).toEqual([expect.objectContaining({
+      code: "alpha-unverified", severity: "warning",
+      message: "AVIF auxiliary alpha streams are not verified by primary-stream inspection.",
+    })]);
+    expect(result.files[0]).not.toHaveProperty("hasAlpha");
+    expect(deps.calls).toHaveLength(2);
+  });
+
+  it("passes an AVIF without an alpha expectation", async () => {
+    const deps = fake({}, {}, [{ ...video, pix_fmt: "yuv420p" }]);
+    expect((await runQaCheck({ files: [put("a.avif")] }, { workspaceRoot: root, ...deps })).status).toBe("pass");
+  });
+
   it("uses display dimensions for rotated video", async () => {
     const rotated = { ...video, side_data_list: [{ rotation: -90 }] };
     const result = await runQaCheck(
@@ -280,12 +310,12 @@ describe("findings and status", () => {
     expect(result.findings.map((f) => f.code)).toContain("changed-during-check");
   });
 
-  it("only hashes non-media files", async () => {
+  it("only hashes non-media files without a container check", async () => {
     const deps = { workspaceRoot: root, ...fake() };
-    const result = await runQaCheck({ files: [put("a.svg"), put("b.md"), put("c.pdf"), "a.svg"] }, deps);
+    const result = await runQaCheck({ files: [put("a.json"), put("b.md"), put("c.html"), "a.json"] }, deps);
     expect(result.status).toBe("incomplete");
     expect(result.findings.map((f) => [f.code, f.severity])).toEqual(Array(3).fill(["hash-only", "warning"]));
-    expect(result.files.map((f) => f.path)).toEqual(["a.svg", "b.md", "c.pdf"]);
+    expect(result.files.map((f) => f.path)).toEqual(["a.json", "b.md", "c.html"]);
     expect(result.files[0]).toMatchObject({
       kind: "other", status: "incomplete", sizeBytes: 4, sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
@@ -420,7 +450,7 @@ describe("fair budgets and no redundant work", () => {
     vi.mocked(hashFile).mockClear();
     const onProof = vi.fn();
     const deps = { workspaceRoot: root, onProof, ...fake() };
-    await runQaCheck({ files: [put("a.svg"), put("b.mp4", ""), put("c.m3u8")] }, deps);
+    await runQaCheck({ files: [put("a.md"), put("b.mp4", ""), put("c.m3u8")] }, deps);
     expect(hashFile).toHaveBeenCalledTimes(3);
     expect(onProof).toHaveBeenCalledTimes(3);
     vi.mocked(hashFile).mockClear();

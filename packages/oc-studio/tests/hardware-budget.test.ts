@@ -204,7 +204,7 @@ describe("delegation hardware line", () => {
     await Promise.all(events.map((entry) => hook(entry)));
     expect(events.map(promptOf).map((prompt) => /at most (\d)/.exec(prompt)![1])).toEqual(["2", "2", "2"]);
     expect(promptOf(events[0]!)).toBe(
-      "[Task skills] Call the skill tool first for: oc-a.\n\n" +
+      "[Task skills] Call the skill tool first for: oc-motion-video-production, oc-a.\n\n" +
         "[Hardware] Use at most 2 HyperFrames workers for this job (1 motion job active).\n\nDo it.",
     );
   });
@@ -213,11 +213,16 @@ describe("delegation hardware line", () => {
     const { hook, event, promptOf } = host();
     const art = event("art-director");
     await hook(art);
-    expect(promptOf(art)).toBe("[Hardware] Run at most 4 independent static jobs in parallel, machine-wide.\n\nDo it.");
-    for (const other of [event("copywriter"), event("art-director", { sessionID: "child-1" })]) {
-      await hook(other);
-      expect(promptOf(other)).toBe("Do it.");
-    }
+    const core = (name: string) => `[Task skills] Call the skill tool first for: ${name}.\n\n`;
+    expect(promptOf(art)).toBe(
+      `${core("oc-art-direction-design")}[Hardware] Run at most 4 independent static jobs in parallel, machine-wide.\n\nDo it.`,
+    );
+    const copy = event("copywriter");
+    await hook(copy);
+    expect(promptOf(copy)).toBe(`${core("oc-advertising-copywriting")}Do it.`);
+    const revision = event("art-director", { sessionID: "child-1" });
+    await hook(revision);
+    expect(promptOf(revision)).toBe("Do it.");
   });
 
   it("counts active workers across sessions, once per child", () => {

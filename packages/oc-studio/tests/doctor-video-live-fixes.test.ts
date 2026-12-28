@@ -157,6 +157,10 @@ describe("doctor live regression fixes", () => {
     mkdirSync(dirname(bundledSkill), { recursive: true });
     writeFileSync(managedClip, "#!/bin/sh\n", { mode: 0o755 });
     writeFileSync(bundledSkill, "# MakeMyClip\n");
+    mkdirSync(join(skillDir, "editor", "references"), { recursive: true });
+    for (const name of ["effects", "captions", "presets", "delivery"]) {
+      writeFileSync(join(skillDir, "editor", "references", `${name}.md`), `# ${name}\n`);
+    }
     expect(await probeMakeMyClip(deps)).toMatchObject({ status: "ok", path: managedClip, version: "1.2.3" });
     expect(await findBundledMakeMyClipSkillsDir(deps)).toBe(skillDir);
     expect(await probeMakeMyClipSkills(deps)).toMatchObject({ status: "ok", path: bundledSkill });

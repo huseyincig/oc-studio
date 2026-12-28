@@ -469,6 +469,55 @@ describe("Fix D: every direct subagent call is tracked", () => {
   });
 });
 
+describe("multi-need natural routing", () => {
+  const flat = (path: string) =>
+    readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\s+/g, " ");
+  const director = () => flat("prompts/creative-director.md");
+  const routing = () => director().split("## Natural Intent Routing")[1]!.split("## Tool & Environment Routing")[0]!;
+  const row = (intent: string) =>
+    readFileSync(new URL("../prompts/creative-director.md", import.meta.url), "utf8")
+      .split("\n")
+      .find((line) => line.startsWith(`| ${intent}`)) ?? "";
+
+  it("covers distinct unmet needs with the fewest specialists and keeps simple jobs solo", () => {
+    expect(routing()).toContain("fewest specialists that cover the distinct unmet needs");
+    expect(routing()).toMatch(/solo cutout or an animation with supplied facts\/copy stays one/);
+    expect(routing()).not.toContain("requests to one specialist");
+  });
+
+  it("routes each unmet need to its owner", () => {
+    expect(row("Missing facts, product specs, audience/competitor evidence")).toContain("`brand-strategist`");
+    expect(row("Unsupplied persuasive copy, hooks, ad text, scripts, dialogue")).toContain("`copywriter`");
+    expect(row("Original characters / illustrated scenes feeding a video")).toMatch(
+      /`art-director`.*`oc-krita-\*`.*then `motion-designer`/,
+    );
+    expect(row("Data/comparison infographic")).toMatch(/`art-director`.*`oc_infographic`.*editable SVG/);
+    for (const skill of ["oc-pixabay-stock", "oc-gimp-core", "oc-gimp-color-retouch", "oc-gimp-masks-compositing"]) {
+      expect(row("Photo/product ad"), skill).toContain(skill);
+    }
+    expect(row("HyperFrames motion")).toMatch(/`motion-designer`.*"hyperframes"/);
+    expect(row("Raw footage / speech editing")).toMatch(/`motion-designer`.*"editor"/);
+  });
+
+  it("requires independent QA for client-facing stills and keeps utilities lean", () => {
+    const gate = director().split("**Brand Guardian QA gate")[1]!.split("7. Run a final consistency pass")[0]!;
+    expect(gate).toContain(
+      "every client-facing deliverable — including a single still ad, poster, carousel, or postcard — requires independent `brand-guardian` QA",
+    );
+    expect(gate).toContain(
+      "Solo self-check is strictly for non-client internal drafts or purely mechanical one-step utilities (like a single cutout)",
+    );
+  });
+
+  it("gives role-agnostic worked examples of multi-need and lean routing", () => {
+    const examples = flat("skills/oc-creative-direction/SKILL.md").split("### Routing by unmet need")[1]?.split("## 5.")[0] ?? "";
+    expect(examples).toContain("Multi-need:");
+    expect(examples).toContain("Lean solo:");
+    expect(examples).toContain("single cutout");
+    expect(examples).not.toMatch(/brand-strategist|copywriter|art-director|motion-designer|brand-guardian/);
+  });
+});
+
 describe("Fix G: schema and prompt contract", () => {
   it("describes every oc_delegate property", () => {
     const properties: Record<string, { description?: string }> = OC_DELEGATE_INPUT_SCHEMA.properties;
@@ -479,10 +528,13 @@ describe("Fix G: schema and prompt contract", () => {
     expect(properties.effort!.description).toMatch(/lock.*pin/i);
   });
 
-  it("caps QA revisions in the director and guardian prompts", () => {
-    for (const name of ["creative-director", "brand-guardian"]) {
-      const prompt = readFileSync(new URL(`../prompts/${name}.md`, import.meta.url), "utf8");
-      expect(prompt, name).toMatch(/at\s+most\s+2\s+(QA\s+)?revision\s+rounds/i);
+  it("converges QA revisions on progress instead of a fixed round count", () => {
+    for (const path of ["prompts/creative-director.md", "prompts/brand-guardian.md", "skills/oc-brand-guardian-qa/SKILL.md"]) {
+      const text = readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\s+/g, " ");
+      expect(text, path).toMatch(/while each re-check closes a blocker or materially changes the defect/i);
+      expect(text, path).toMatch(/same blocker returns without progress, change the approach once/i);
+      expect(text, path).toMatch(/returns again, stop and escalate with (the )?open findings/i);
+      expect(text, path).not.toMatch(/at most 2|second re-inspection|one review cycle/i);
     }
   });
 });

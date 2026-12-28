@@ -67,9 +67,8 @@ export interface ModelInspectionOptions {
 export declare function inspectWhisperModelFile(deps: DoctorDeps, candidate: string, options?: ModelInspectionOptions): ModelInspection;
 /** Probes the central Whisper.cpp small model without triggering downloads. */
 export declare function probeWhisperModel(deps: DoctorDeps): Promise<DoctorItem>;
-/** Finds the bundled @makemyclip/editor/skills directory in a global npm package. */
+/** Finds a complete bundled skills directory, unless a broken global copy still needs a reinstall. */
 export declare function findBundledMakeMyClipSkillsDir(deps: DoctorDeps): Promise<string | undefined>;
-export declare function makeMyClipSkillCandidates(deps: DoctorDeps, roots: string[]): string[];
-/** Probes installed upstream MakeMyClip editor skill locations. */
+/** Probes installed upstream MakeMyClip editor skill locations; the npm package copy also counts. */
 export declare function probeMakeMyClipSkills(deps: DoctorDeps): Promise<DoctorItem>;
 //# sourceMappingURL=doctor-video-tools.d.ts.map

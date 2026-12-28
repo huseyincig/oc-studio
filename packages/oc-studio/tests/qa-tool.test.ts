@@ -98,10 +98,49 @@ describe("oc_qa_check", () => {
 
   it.each([
     null, {}, { files: [] }, { files: Array(17).fill(HERO) }, { files: [""] }, { files: [HERO], extra: 1 },
-    { files: [HERO], reportPath: 3 }, { files: [HERO], expect: { fps: 30 } }, { files: [HERO], expect: { width: -1 } },
-    { files: [HERO], expect: { audio: "yes" } },
+    { files: [HERO], reportPath: 3 }, { files: [HERO], expect: { bitrate: 30 } }, { files: [HERO], expect: { width: -1 } },
+    { files: [HERO], expect: { audio: "yes" } }, { files: [HERO], expect: { fps: 0 } },
+    { files: [HERO], expect: { fps: "30" } }, { files: [HERO], expect: { codec: " " } },
+    { files: [HERO], expect: { pixFmt: 420 } }, { files: [HERO], expect: { alpha: "true" } },
+    { files: [HERO], expect: JSON.parse('{ "constructor": true }') },
   ])("rejects invalid input %j", async (input) => {
     await expect(register().execute(input)).rejects.toThrow(/oc_qa_check/);
+  });
+
+  it("accepts the stream expectations", async () => {
+    const tool = register();
+    const expected = { fps: 29.97, codec: "h264", pixFmt: "yuv420p", alpha: false };
+    expect(Object.keys(tool.input.properties.expect.properties)).toEqual(expect.arrayContaining(Object.keys(expected)));
+    await expect(tool.execute({ files: [HERO], expect: expected })).resolves.toBeTruthy();
+  });
+
+  it("stores full spans in the report and keeps them out of the tool result", async () => {
+    writeFileSync(join(root, "projects/p1/exports/a.mp4"), "x");
+    const stdout = JSON.stringify({
+      streams: [{ codec_type: "video", width: 320, height: 240, codec_name: "h264", pix_fmt: "yuv420p", avg_frame_rate: "30/1" }],
+      format: { format_name: "mov", duration: "300" },
+    });
+    const stderr = Array.from({ length: 200 }, (_, at) =>
+      `[blackdetect @ 0x1] black_start:${at} black_end:${at}.5 black_duration:0.5`).join("\n");
+    const tools: any[] = [];
+    registerQaTool({ add: (tool: unknown) => tools.push(tool) }, {
+      workspaceDir: root, ctx: {}, config: createDefaultConfig(),
+      runner: {
+        find: async (name) => name,
+        exec: async (file) => ({
+          ok: true, code: 0, stdout: file === "ffprobe" ? stdout : "", stderr: file === "ffmpeg" ? stderr : "",
+          truncated: false, timedOut: false, aborted: false, missingBinary: false,
+        }),
+      },
+    });
+    const { content, output } = await tools[0].execute({ files: ["projects/p1/exports/a.mp4"] });
+    expect(conforms(tools[0].output, output)).toEqual([]);
+    expect(output.files[0]).toMatchObject({ fps: 30, codec: "H.264", pixFmt: "yuv420p" });
+    expect(output.findings[0]).not.toHaveProperty("spans");
+    expect(output.findings[0].location).toMatch(/\+195 more$/);
+    expect(content.length).toBeLessThan(1000);
+    const saved = JSON.parse(readFileSync(join(root, output.reportPath), "utf8"));
+    expect(saved.findings[0].spans).toHaveLength(200);
   });
 
   it("forwards the abort signal", async () => {

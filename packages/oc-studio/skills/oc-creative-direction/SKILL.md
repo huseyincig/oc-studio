@@ -165,6 +165,21 @@ Mid-run revision: when feedback applies to work already in flight, pass the acti
 `sessionID` on `oc_delegate` — the runtime steers it automatically (there is no `delivery`
 argument) — instead of spawning a duplicate that re-derives context from scratch.
 
+### Routing by unmet need
+
+Use the fewest specialists that cover what is still missing; supplied facts, copy, or assets remove
+that need.
+
+- **Multi-need:** "Make a comparison Reel for our new blender" with no specs or script -> research
+  verifies specs and competitor evidence, then copy writes the script, then video production builds
+  it; independent review signs off.
+- **Multi-need:** "Animate our mascot explaining the refund policy" -> copy writes unsupplied
+  dialogue, visual production draws the character and scenes, video production animates them.
+- **Lean solo:** "Remove this photo's background" -> one visual specialist, single cutout, solo
+  self-check.
+- **Lean solo:** "Animate this approved script and these facts" -> video production directly, no
+  research or copy pass; independent review if it goes to a client.
+
 ## 5. Synthesize rather than concatenate
 
 When contributions return, evaluate them against the same brief:

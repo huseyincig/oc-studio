@@ -56,6 +56,8 @@ export class WorkerWatchdog {
   private readonly now: () => number;
   private readonly workers = new Map<string, WatchdogState>();
   private readonly sessionMeta = new Map<string, SessionMeta>();
+  /** Children watched since creation, whose empty skill list is therefore complete. */
+  private readonly seenFromBirth = new WeakSet<SessionMeta>();
   private readonly recovery: RecoveryLedger;
   private readonly progress: ProgressBoard;
   private readonly interruptedChildren = new Set<string>();
@@ -244,11 +246,20 @@ export class WorkerWatchdog {
     this.refreshConfig();
     if (this.disposed || !this.config.enabled) return Promise.resolve();
     try {
-      ingestEvent(this.runtime, event);
+      this.ingestNotingBirth(event);
     } catch {
       // The watchdog is best-effort supervision; malformed events are ignored.
     }
     return Promise.resolve();
+  }
+
+  private ingestNotingBirth(event: unknown): void {
+    const { type, data } = (event ?? {}) as { type?: unknown; data?: { sessionID?: unknown } };
+    const sessionID = type === "session.created" && typeof data?.sessionID === "string" ? data.sessionID : "";
+    const unseen = !!sessionID && !this.sessionMeta.has(sessionID) && !this.workers.has(sessionID);
+    ingestEvent(this.runtime, event);
+    const meta = unseen ? this.sessionMeta.get(sessionID) : undefined;
+    if (meta?.child) this.seenFromBirth.add(meta);
   }
 
   /** Token, cost and latency figures of any session, root or child. */
@@ -276,10 +287,17 @@ export class WorkerWatchdog {
 
   /** What supervision knows about whether a child session is safe to resume. */
   getChildReuseState(sessionID: string): ChildReuseState {
+    const meta = this.sessionMeta.get(sessionID);
+    const interrupted = this.interruptedChildren.has(sessionID);
+    const deleted = meta?.deleted === true;
+    const loaded = this.workers.get(sessionID)?.loadedSkills ?? meta?.loadedSkills ?? [];
+    // An unfit child is replaced, so its skills do not matter.
+    const known = !interrupted && !deleted && (loaded.length > 0 || (!!meta && this.seenFromBirth.has(meta)));
     return {
-      interrupted: this.interruptedChildren.has(sessionID),
-      deleted: this.sessionMeta.get(sessionID)?.deleted === true,
+      interrupted,
+      deleted,
       active: this.isChildActive(sessionID),
+      ...(known ? { loadedSkills: [...loaded] } : {}),
     };
   }
 

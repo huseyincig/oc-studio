@@ -23,6 +23,7 @@ var STATUS = {
   stale: ["assets.qaStale", "Stale", "warning", "warning"],
   pass: ["assets.qaPass", "QA Pass", "success", "circle-check"],
   fail: ["assets.qaFail", "QA Failed", "danger", "circle-x"],
+  unclear: ["assets.qaUnclear", "QA unclear", "warning", "warning"],
   incomplete: ["assets.qaIncomplete", "QA Incomplete", "warning", "warning"],
   integrity: ["assets.qaIntegrity", "Integrity ✓", "neutral", ""],
   delivered: ["assets.qaDelivered", "Delivered", "neutral", ""]
@@ -44,6 +45,7 @@ function qaStatusOf(state, asset) {
   var raw = (asset && asset.raw && asset.raw.qa) || {};
   var verdict = qa.verdict || raw.verdict;
   if (qa.stale || qa.hashStatus === "stale") return "stale";
+  if (qa.verdictIssue || raw.verdictIssue) return "unclear";
   if (verdict === "fail") return "fail";
   if (verdict === "incomplete") return "incomplete";
   if (verdict === "pass" && qa.hashStatus === "verified") return "pass";
@@ -52,7 +54,7 @@ function qaStatusOf(state, asset) {
 }
 /** Worst member wins; a positive status needs every member. @param {string[]} statuses @returns {string} */
 function aggregateStatus(statuses) {
-  var worst = ["stale", "fail", "incomplete"].filter(function (status) { return statuses.indexOf(status) >= 0; })[0];
+  var worst = ["stale", "fail", "unclear", "incomplete"].filter(function (status) { return statuses.indexOf(status) >= 0; })[0];
   if (worst) return worst;
   if (statuses.every(function (status) { return status === "pass"; })) return "pass";
   if (statuses.every(function (status) { return status === "pass" || status === "integrity"; })) return "integrity";

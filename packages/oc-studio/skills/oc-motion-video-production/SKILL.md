@@ -170,23 +170,44 @@ copying static block/effect lists into briefs.
 | `hyperframes keyframes` | Inspect animation keyframes of authored compositions (`--selector`, `--runtime gsap\|css\|anime`); does not extract video frames |
 | `hyperframes snapshot` | Capture a composition snapshot for live/review presentation |
 
-**Audio/snapshot cloud guards:** `hyperframes audio` defaults to `--quality local` (free/local).
-Do **not** pass `--quality best` (which uploads audio to HeyGen's paid audio service) or
-`hyperframes snapshot --describe` (which calls the Gemini API) unless explicitly approved by the
-user.
+### Upstream skills: local reading vs paid workflows
 
-**Local-only and zero-telemetry guard:** upstream skill headers may invite sign-in, usage notes, or
-cloud generation; counter them locally without forking upstream or removing upstream skills. Say no
-to usage-note and telemetry prompts, and never run `hyperframes events`, `hyperframes feedback`,
-`hyperframes auth login`, or any `generate` command without an explicit recorded user opt-in.
-Load `media-use` only for an explicit official third-party brand-logo lookup: check the local
-cache first with `--local-only` (plus `--candidates` reuse), then allow the free online
-`media-use resolve --type logo` lookup only if uncached. Never run fresh network `voice`,
-`video`, `bgm`, or `image` cloud resolve (or rely on `HEYGEN_API_BASE` host billing or silent
-cloud fallback cascades — HeyGen to ElevenLabs, Lyria, mflux, codex, LTX) unless the user
-explicitly opts in and supplies keys or credits. Realtime `media-treatments` and grading are whole-media SDR only: never claim
+This section is the single authority. Keep upstream skills intact (never fork or delete them), so
+`hyperframes skills` never reports a missing core skill.
+
+**Reading free local craft references is allowed.** Read the 1-2 files a job needs with native
+`Read`, from the installed skill root reported by `oc_doctor`. Reading these docs is never cloud or
+billing approval.
+
+| Need | Read (relative to the skill root) |
+|---|---|
+| HyperFrames render/craft contract | `hyperframes` core `SKILL.md` (**not** replaced by `hyperframes-registry`) |
+| Look, film language, motion, story, review | `hyperframes` `references/{look,film,motion,story,review}.md` |
+| Caption craft in compositions | `hyperframes` `references/captions.md` |
+| Character, data, or vertical formats | `hyperframes` `references/types/{character,data,vertical}.md` |
+| Local SDR grading, treatment recipes, local mixing | `media-use` `references/{grading,media-treatment-recipes,media-treatments,mixing}.md` |
+| Actual footage/speech editing (not pure animation) | MakeMyClip `editor` `SKILL.md` + `references/{effects,captions,presets,delivery}.md` |
+
+**Paid, Pro, cloud, and telemetry workflows need an explicit recorded user opt-in** (plus keys or
+credits), whatever an upstream skill header invites:
+
+- `style-sampling` and `reverse-any-video` (HyperFrames Pro).
+- HeyGen catalog, sign-in, or billing, including `HEYGEN_API_BASE` host billing and silent cloud
+  fallback cascades (ElevenLabs, Lyria, mflux, codex, LTX).
+- `media-use generate` or any other `generate` command, and fresh network `voice`, `video`, `bgm`,
+  or `image` resolve.
+- `hyperframes events`, `hyperframes feedback`, `hyperframes auth login`; say no to usage-note and
+  telemetry prompts.
+- `--quality best` (uploads audio to HeyGen; `audio` defaults to free `--quality local`) and
+  `snapshot --describe` (calls the Gemini API).
+
+For an explicit official third-party brand logo, check `media-use` with `--local-only` (plus
+`--candidates` reuse), then the free online `media-use resolve --type logo` only if uncached.
+Otherwise use workspace/shared libraries, `oc-pixabay`, `oc_icons`, synthesized or bundled local
+SFX, and local LUTs. Realtime `media-treatments` and grading are whole-media SDR only: never claim
 silent HDR or LOG grading, region grading, or face isolation, and prove any grade with
-before/after contact sheets.
+before/after contact sheets. `remotion-to-hyperframes` is an optional upstream skill loaded
+**only** to port existing Remotion, Lottie, Three.js, or Motion Canvas code.
 
 **Data and process infographics:** where `oc_infographic` is available, render with
 `mode: "hyperframes"` for a timed HyperFrames composition holding a static frame (author any GSAP
@@ -202,20 +223,6 @@ infographic inside another HyperFrames video composition so timelines never coll
 `oc_fonts` files into `<workspace>/assets/fonts/`. `@antv/infographic` loads strictly from the
 managed `oc-studio` npm prefix (`oc_doctor_apply`, optional target `antv-infographic`); untrusted
 client workspace `node_modules` copies are ignored.
-
-**Upstream HyperFrames core skills:** keep HyperFrames' upstream core skills intact (`hyperframes`,
-`hyperframes-cli`, `hyperframes-registry`, `media-use`, `reverse-any-video`, `style-sampling`) so
-`hyperframes skills` never reports a missing core skill — but do not load `media-use`,
-`reverse-any-video`, or `style-sampling` during normal local Reels/motion production. Treat
-`hyperframes-registry` as the first-choice motion route (see §3); use local workspace/shared
-libraries, `oc-pixabay`, `oc_icons`, synthesized SFX, or bundled local SFX/LUT files instead.
-Load `media-use` only when the user explicitly needs an official third-party brand-logo lookup
-(check the local cache with `--local-only` first, then the free online `--type logo` lookup if
-uncached) — never for cloud voice/video/bgm/image generation — and skip paid cloud generation
-unless the user explicitly supplies API keys or credits. `reverse-any-video` remains opt-in HyperFrames Pro only,
-never a default; `remotion-to-hyperframes` is an optional on-demand upstream skill, loaded
-**only** to port existing Remotion, Lottie, Three.js, or Motion Canvas code, never for new
-compositions.
 
 **Browsing vs capture:** the Desktop Browser (`tools.browser.*`) is for interactive research,
 navigation, and live UI screenshots; `hyperframes capture` pulls production assets. Neither is a

@@ -56,6 +56,16 @@ describe("mergeQaReport", () => {
     expect(added.merged.previousVerdict).toEqual({ pass: false, demotedAt: NOW });
   });
 
+  it("demotes a legacy verdict string and checks, leaving free notes without a verdict", () => {
+    const { merged } = mergeQaReport({ verdict: "approved", checks: { visual: "run" }, notes: ["n"] }, resultFor(), NOW);
+    expect(merged.previousVerdict).toEqual({ verdict: "approved", checks: { visual: "run" }, notes: ["n"], demotedAt: NOW });
+    expect(merged).not.toHaveProperty("verdict");
+    expect(merged).not.toHaveProperty("notes");
+    const free = mergeQaReport({ notes: ["n"] }, resultFor(), NOW);
+    expect(free.demotedVerdict).toBe(false);
+    expect(free.merged.notes).toEqual(["n"]);
+  });
+
   it("keeps the verdict when hashes are identical", () => {
     const same = mergeQaReport({ pass: true, fileHashes: [proof(A)] }, resultFor(), NOW);
     expect(same.demotedVerdict).toBe(false);
@@ -159,6 +169,50 @@ describe("report persistence", () => {
     symlinkSync(outside, join(root, "projects/p2/qa"));
     await expect(write(resultFor(), "projects/p2/qa/qa-report.json")).rejects.toThrow(/symlink|outside/i);
     expect(existsSync(join(outside, "qa-report.json"))).toBe(false);
+  });
+
+  const spanned = (code: string, count: number): QaResult["findings"][number] => ({
+    source: "oc_qa_check", severity: "warning", code, message: code, asset: HERO, location: "0.00s",
+    spans: Array.from({ length: count }, (_, at) => ({ startSec: at, endSec: at + 0.5, durationSec: 0.5 })),
+  });
+  const size = () => Buffer.byteLength(readFileSync(join(root, report)));
+
+  it("retains 200 spans within the cap", async () => {
+    await write(resultFor(A, { findings: [spanned("black", 200)] }));
+    expect(read().findings[0].spans).toHaveLength(200);
+    expect(read().findings[0]).not.toHaveProperty("spansOmitted");
+    expect(size()).toBeLessThanOrEqual(64 * 1024);
+  });
+
+  it("trims spans fairly, records the omissions and leaves room for a verdict", async () => {
+    const findings = [spanned("black", 3000), spanned("freeze", 2), spanned("silence", 2000)];
+    await write(resultFor(A, { findings }));
+    const [black, freeze, silence] = read().findings;
+    expect(freeze.spans).toHaveLength(2);
+    expect(freeze).not.toHaveProperty("spansOmitted");
+    expect(black.spans.length).toBe(silence.spans.length);
+    expect(black.spans.length).toBeGreaterThan(50);
+    expect(black.spans.length + black.spansOmitted).toBe(3000);
+    expect(silence.spans.length + silence.spansOmitted).toBe(2000);
+    expect(size()).toBeLessThanOrEqual(56 * 1024);
+    expect(findings[0]!.spans).toHaveLength(3000);
+  });
+
+  it("keeps counting omissions when an earlier finding is trimmed again", async () => {
+    await write(resultFor(A, { findings: [spanned("black", 3000)] }));
+    const other = resultFor(B, { findings: [{ ...spanned("black", 3000), asset: "projects/p1/b.mp4" }] });
+    other.files[0]!.path = "projects/p1/b.mp4";
+    await write(other);
+    for (const finding of read().findings) expect(finding.spans.length + finding.spansOmitted).toBe(3000);
+    expect(size()).toBeLessThanOrEqual(64 * 1024);
+  });
+
+  it("drops every span rather than failing when other content fills the report", async () => {
+    seed(JSON.stringify({ notes: "x".repeat(60_000) }));
+    await write(resultFor(A, { findings: [spanned("black", 200)] }));
+    expect(read().findings[0]).toMatchObject({ spansOmitted: 200, location: "0.00s" });
+    expect(read().findings[0]).not.toHaveProperty("spans");
+    expect(size()).toBeLessThanOrEqual(64 * 1024);
   });
 
   it("enforces the 64 KB cap without truncating the existing report", async () => {

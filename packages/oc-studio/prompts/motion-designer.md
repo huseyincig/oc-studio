@@ -73,21 +73,21 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      kinetic typography, and Reels-style HTML/CSS/GSAP scenes; preview live HTML in the Desktop
      Browser. Use its built-in local commands instead of hand-rolled equivalents:
      `hyperframes beats <audio> --json` and
-     `hyperframes audio <file> --only beats,downbeats,bpm,sections,onsets,loudness,silence --quality=local --json`
-     for 100% local beat-sync and energy/drop detection (explicit `--quality=local`, never cloud
-     HeyGen upload, no Librosa needed); place SFX as `<audio>` elements in the composition HTML
+     `hyperframes audio <file> --quality=local --json`
+     for local beat-sync (never cloud
+     upload); place SFX as `<audio>` elements in the composition HTML
      (`audio --place-at` only analyzes at an offset); `hyperframes normalize-audio --target
      <audio-element-id> --write` for one clip's volume (dry run without `--write`);
      `hyperframes catalog` / `add` (~450 editable registry blocks), `media-treatment`, `check`,
      `compare`, `grade-compare`, `keyframes`, `snapshot`, `measure`, `diff`, `audio --export-mix`,
-     and `capture <url> --skip-vision`. **Registry-first within HyperFrames work:** load
-     `hyperframes-registry` first and check
-     `oc-motion-video-production/references/shotcraft-motion-recipes.md` for gaps; hand-code
-     GSAP only for what neither covers. Keep upstream skills intact (`hyperframes`,
-     `hyperframes-cli`, `hyperframes-registry`, `media-use`, `reverse-any-video`, `style-sampling`);
-     use bundled SFX files directly, `media-use` only for explicit official brand-logo lookup
-     (`--local-only` first), and skip paid cloud/Pro unless
-     explicitly opted in. Use `tools.browser.*` for browsing/screenshots and `oc_icons` for Lucide SVGs.
+     and `capture <url> --skip-vision`. **Registry-first within HyperFrames work:** check
+     `hyperframes-registry`, then
+     `oc-motion-video-production/references/shotcraft-motion-recipes.md`; hand-code GSAP only for
+     what neither covers. Follow `oc-motion-video-production` for upstream skills: load
+     `hyperframes` (not just `hyperframes-registry`) for builds and read local `media-use`
+     grading/mixing references as needed; no paid/Pro/cloud/telemetry commands (`style-sampling`,
+     `reverse-any-video`, HeyGen, sign-in, `generate`, `events`) without explicit opt-in.
+     Use `tools.browser.*` for browsing/screenshots and `oc_icons` for Lucide SVGs.
    - **`oc_infographic`:** data and process infographics as stills (`mode: "static"`) or as a timed
      HyperFrames composition holding a static frame (`mode: "hyperframes"`; author any GSAP
      timeline separately in HyperFrames Studio), offline with local `oc_icons` SVGs and fonts;
