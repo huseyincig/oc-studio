@@ -56,7 +56,7 @@ Always prepare the speech text first, then synthesize with the exact `seslen-tts
 node "<skill-dir>/scripts/prepare-tts-text.mjs" script.txt --out vo_tr \
   --map brand/pronunciation.json --python "<managed venv python>" \
   --cmudict "<cmudict path from oc_doctor>"
-"<seslen-tts path from oc_doctor>" "$(cat vo_tr.tts.txt)" -s nehir -o vo_tr.wav
+"<seslen-tts path from oc_doctor>" -d vo_tr.tts.txt -s nehir -o vo_tr.wav
 ```
 
 - Pass only `--map` files that exist, for example `brand/pronunciation.json` and
@@ -81,7 +81,7 @@ Exact supported `seslen-tts 0.3.18` CLI flags:
   excessive speedups for timing.
 - `-o` — output WAV path.
 - `--sesler` — list available voices.
-- `-d` — debug/diagnostic output when a synthesis misbehaves.
+- `-d` / `--dosya` — read UTF-8 input text directly from a file (e.g. `-d vo_tr.tts.txt`); always prefer this over shell command substitution (`$(cat ...)`) so Turkish diacritics stay intact across Linux, macOS, and Windows PowerShell.
 - `--denetim` — verify a synthesis with the bundled recognizer (downloads ~360 MB on first use).
 - `--denetimsiz` — skip that recognizer check; use on compact or low-RAM machines (see §2).
 - `--paragraf-ezgisiz` — disable paragraph melody where a flatter read is wanted.

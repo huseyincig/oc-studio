@@ -89,6 +89,6 @@ describe("trace_bitmap action", () => {
         return { exitCode: 0, stdout: "", stderr: "" };
       },
     });
-    expect(actions).toBe("--actions=select-by-id:img1;object-trace:8,false,false,false,2,1.0,0.2");
+    expect(actions).toBe("--actions=select-by-id:img1;object-trace:8,true,true,true,2,1.0,0.2");
   });
 });

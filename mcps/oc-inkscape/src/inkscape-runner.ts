@@ -284,7 +284,7 @@ const SIMPLE_PATH_ACTIONS: Partial<Record<PathOpKind, string>> = {
   inset: "path-inset", outset: "path-outset", stroke_to_path: "object-stroke-to-path", text_to_path: "object-to-path", trace_bitmap: "object-trace",
 };
 /** `object-trace` settings: scans, smooth, stack, remove_background, speckles, smooth_corners, optimize. */
-const TRACE_SETTINGS = ["8", "false", "false", "false", "2", "1.0", "0.2"];
+const TRACE_SETTINGS = ["8", "true", "true", "true", "2", "1.0", "0.2"];
 function buildPathOpSteps(op: PathOpKind, targetIds: string[]): ActionStep[] {
   if (!(op in BOOLEAN_OPS) && !(op in SIMPLE_PATH_ACTIONS) && op !== "fit_page_to_content") throw new InkscapeRunnerError(`Unsupported path operation: ${String(op)}`);
   const ids = Array.isArray(targetIds) ? targetIds.map((id) => {

@@ -97,17 +97,17 @@ Craft rules:
 
 Raw vectorization is a starting point, never a deliverable. Call
 `doc_path_ops { op: "trace_bitmap", targetIds: ["<image-id>"] }` to run Inkscape 1.4's
-`object-trace:8,false,false,false,2,1.0,0.2` action on raster input: 8 multi-scan colour layers, no
-smoothing, no stacking, background retained, speckles 2 (smooth corners 1.0, optimize 0.2).
+`object-trace:8,true,true,true,2,1.0,0.2` action on raster input: 8 scans, smoothing on, stacking
+on, background removed, speckles 2 (smooth corners 1.0, optimize 0.2).
 
 1. Preprocess or choose a clean source with flat, well-separated colours; remove dust, JPEG
    artifacts, and stray background marks before tracing. These trace settings are fixed —
    `doc_path_ops` exposes no scan count, palette mode, or smoothing parameter — so control trace
    quality through the prepared source.
 2. Verify the traced paths with `doc_inspect { docId, includeGeometry: true, checkFonts: true }` and
-   `doc_render_preview`. Delete the background colour layer when the mark needs transparency, merge
-   or remove surplus colour layers, remove specks and stray contours, and check for hairline seams
-   between the unstacked layers.
+   `doc_render_preview`. The background scan is removed automatically, but the stacked multi-scan
+   colour layers still need inspection: merge or remove surplus layers, remove specks and stray
+   contours, and simplify where needed.
 3. For **pixelart**, reduce the source to its intended flat colours and upscale it with
    nearest-neighbour sampling before placing it, so single pixels survive speckle removal. Corner
    smoothing still applies, so snap vertices to an integer grid and replace rounded corners and
