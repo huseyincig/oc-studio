@@ -37,10 +37,10 @@ Open the deliverable in a preview that matches its intended placement, and compa
 with the brief or reference when possible: call
 `oc_studio_preview { path, mode: "compare", compareWith }` with a workspace-relative `path` and
 workspace-relative `compareWith` (brief, approved reference, or earlier version). For HyperFrames
-outputs, also run `hyperframes check` alongside `oc_studio_preview` and `ffprobe` (use
-`hyperframes compare` for 2+ composition variants, and `grade-compare --for` with `--grades` or
-`--luts` for grade choices), and confirm no paid cloud generation API was invoked
-without explicit user approval. When the Desktop
+outputs, pair `oc_studio_preview` with `ffprobe`, run `hyperframes check` only as the **Bounded
+video pass** below allows (use `hyperframes compare` for 2+ composition variants, and
+`grade-compare --for` with `--grades` or `--luts` for grade choices), and confirm no paid cloud
+generation API was invoked without explicit user approval. When the Desktop
 GUI preview is unavailable, fall back to `open_file`, the side Browser (`tools.browser.*`), or
 `Session media` and state that Split Compare was not available. Check in this order:
 
@@ -147,14 +147,25 @@ For rendered video, verify the technical container before visual sign-off (see
   explicitly opted in and approved), and music/SFX licensing (track license, attribution, and
   commercial clearance for
   every bed, sting, or effect).
-- For HyperFrames compositions, verify `hyperframes check` results (and any variant or grade
-  comparisons); for raw/competitor footage, confirm scene evidence came from `oc-scene-analysis`
+- For HyperFrames compositions, verify the `hyperframes check` result, reported or run per
+  **Bounded video pass** (and any variant or grade comparisons); for raw/competitor footage, confirm scene evidence came from `oc-scene-analysis`
   (PySceneDetect).
 - Extract representative frames (hook, midpoints, subtitle samples, final frame) and spot-check
   legibility, script glyphs, UI safe zones, and clean endings.
 - **Batch the frame pass:** in one FFmpeg command, write one contact sheet plus usually 3-4 targeted full-size beat stills, then read them in parallel instead of one frame per turn:
   `ffmpeg -i delivery.mp4 -vf "fps=1,scale=270:-2,tile=4x4" -fps_mode vfr -frames:v 1 sheet.jpg -ss 1 -frames:v 1 hook.jpg -ss <t> -frames:v 1 beat.jpg`
   (`fps=1` covers 16 s; for longer clips use `fps=16/<duration>` so the sheet spans the whole video).
+- **Bounded video pass:** Pair `oc_qa_check` with one batched frame pass, or reuse the producer's QA
+  keyframes/contact sheet named in the brief when they were extracted from the current deliverable
+  file (not a pre-rerender cut) and cover hook, midpoints, captions, and final frame. A contact sheet
+  alone never replaces real-size inspection: also read full-size stills of hook, captions, and final
+  frame, extracting only missing stills in one batched command. Read them in parallel and never
+  extract frames one-by-one. Once `oc_qa_check` and visual frame inspection settle the verdict, do not
+  loop through ImageMagick `identify`/`convert` contrast-crop probes, `tblend` pixel-diff sweeps,
+  multi-frame `tesseract` OCR sweeps, or source HTML/GSAP code audits; only unresolved or `+N more`
+  spans get one further batched, targeted extraction. Run `hyperframes check` only when the producer did not report a passing check
+  on the current source or a visual/technical defect points to composition breakage; never re-run
+  `npx` checks on an already-verified clean render.
 - **Re-check after targeted fixes:** run `oc_qa_check`, then visually re-inspect the changed beats and anything the fix could have shifted, not every unchanged frame.
 - For talking-head or transcript-driven edits routed through MakeMyClip Editor (`@makemyclip/editor`,
   upstream `editor` skill / `makemyclip-editor` MCP), verify cuts and J/L-cuts do not clip words,
@@ -272,8 +283,8 @@ approved, approved with notes, or blocked pending specific corrections.
   UI), voiceover and music/SFX licensing,
   `oc_studio_preview` compare mode (or stated non-GUI fallback), and Desktop
   Browser live viewport previews.
-- Video `ffprobe` metadata and extracted frames checked when a clip is delivered, with `hyperframes
-  check` for HyperFrames outputs, audible voiceover and legible safe-zone captions on
+- Video `ffprobe` metadata and extracted frames checked when a clip is delivered, with a passing
+  `hyperframes check` result for HyperFrames outputs, audible voiceover and legible safe-zone captions on
   spoken deliverables, and MakeMyClip timeline/XML and PySceneDetect scene-keyframe evidence
   verified when edited footage is reviewed.
 - Findings ranked by severity with exact locations and concrete fixes.

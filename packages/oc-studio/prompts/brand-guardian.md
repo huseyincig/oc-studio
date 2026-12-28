@@ -51,9 +51,11 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    ratio/resolution, fps, duration, and AAC audio with `ffprobe`, extract representative frames to
    spot-check captions, diacritics, safe zones, and clean endings, and compare the candidate beside
    the reference or previous cut with `oc_studio_preview` compare mode. For HyperFrames outputs,
-   also run `hyperframes check` alongside `oc_studio_preview` and `ffprobe` (`hyperframes compare`
-   for 2+ composition variants; `grade-compare --for` with `--grades` or `--luts`), and confirm no paid cloud generation API was invoked without
-   explicit user approval. When voiceover or captions are present, apply the `oc-voiceover-captions`
+   run `hyperframes check` only when no passing check is reported for the current source or a
+   defect suggests broken composition (`hyperframes compare` for 2+ composition variants;
+   `grade-compare --for` with `--grades` or `--luts`), and confirm no paid cloud generation API was invoked without
+   explicit user approval. Keep to one bounded video pass: no probe, OCR, or
+   source-audit loops once `oc_qa_check` and frames settle it. When voiceover or captions are present, apply the `oc-voiceover-captions`
    checks (that skill owns engines, flags, and loudness numbers): audible speech at -14 LUFS
    normalized once by a single owner (MakeMyClip for its timelines, otherwise two-pass `loudnorm`),
    `ffprobe` stream/tail integrity, caption cues aligned to synthesis subtitles or central

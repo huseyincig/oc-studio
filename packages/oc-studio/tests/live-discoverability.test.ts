@@ -96,6 +96,37 @@ describe("live validation discoverability", () => {
     expect(flat("prompts/brand-guardian.md")).toContain("one bounded pass");
   });
 
+  it("bounds video QA to one batched frame pass without forensic loops or redundant re-checks", () => {
+    const skill = flat("skills/oc-brand-guardian-qa/SKILL.md");
+    const section = skill.split("### Video and motion delivery checks")[1]!.split("### Modality")[0]!;
+    const rule = section.split("**Bounded video pass:**")[1]?.split("**Re-check after targeted fixes:**")[0] ?? "";
+    expect(section.indexOf("**Bounded video pass:**")).toBeGreaterThan(section.indexOf("**Batch the frame pass:**"));
+    expect(rule).toContain("Pair `oc_qa_check` with one batched frame pass");
+    expect(rule).toContain("hook, midpoints, captions, and final frame");
+    expect(rule).toContain("in parallel");
+    expect(rule).toContain("never extract frames one-by-one");
+    expect(rule).toContain("`identify`/`convert`");
+    expect(rule).toContain("`tblend`");
+    expect(rule).toContain("multi-frame `tesseract`");
+    expect(rule).toContain("HTML/GSAP");
+    expect(rule).toContain("Run `hyperframes check` only when");
+    expect(rule).toContain("already-verified clean render");
+    expect(rule).toContain("extracted from the current deliverable file");
+    expect(rule).toContain("full-size stills of hook, captions, and final frame");
+    expect(rule).toContain("only missing stills in one batched command");
+    expect(rule).toContain("unresolved or `+N more` spans get one further batched, targeted extraction");
+    expect(rule).toContain("on the current source");
+    expect(rule).toContain("composition breakage");
+    expect(rule).toContain("settle the verdict");
+    expect(skill).not.toContain("also run `hyperframes check`");
+    const prompt = flat("prompts/brand-guardian.md");
+    expect(prompt).toContain("bounded video pass");
+    expect(prompt).toContain("run `hyperframes check` only when");
+    expect(prompt).not.toContain("also run `hyperframes check`");
+    expect(prompt).toContain("a defect suggests broken composition (`hyperframes compare`");
+    expect(prompt).toContain("explicit user approval. Keep to one bounded video pass");
+  });
+
   it("leaves cancelled children stopped and isolates the next unrelated request", () => {
     const prompt = flat("prompts/creative-director.md");
     expect(prompt).toContain("never pass the stopped child's `sessionID` just to tell it to cancel");
