@@ -175,8 +175,8 @@ function renderImagePreview(asset, hostArg, view, sessionId, layout) {
   var host = args.host;
   var path = helpers.assetPathOf(args.asset);
   if (helpers.isMasterFile(path)) {
-    return ui.col({ key: "preview-image-missing", gap: 6 }, [
-      ui.text(tr(host, "preview.unsupported", "This file type opens in the local app or browser."), { key: "preview-image-missing-text", size: 12 }),
+    return ui.col({ key: "preview-image-missing", gap: 6, w: "full", minW: 0, clip: true }, [
+      ui.text(tr(host, "preview.unsupported", "This file type opens in the local app or browser."), { key: "preview-image-missing-text", size: 12, wrap: true, w: "full", minW: 0 }),
       ui.text(path, { key: "preview-image-missing-path", size: 12, mono: true, selectable: true, truncate: true })
     ]);
   }
@@ -188,8 +188,8 @@ function renderImagePreview(asset, hostArg, view, sessionId, layout) {
     ]);
   }
   if (!handle) {
-    return ui.col({ key: "preview-image-missing", gap: 6 }, [
-      ui.text(tr(host, "preview.unsupported", "This file type opens in the local app or browser."), { key: "preview-image-missing-text", size: 12 }),
+    return ui.col({ key: "preview-image-missing", gap: 6, w: "full", minW: 0, clip: true }, [
+      ui.text(tr(host, "preview.unsupported", "This file type opens in the local app or browser."), { key: "preview-image-missing-text", size: 12, wrap: true, w: "full", minW: 0 }),
       ui.text(path, { key: "preview-image-missing-path", size: 12, mono: true, selectable: true, truncate: true })
     ]);
   }
@@ -212,8 +212,8 @@ function renderVideoPreview(asset, hostArg, view, sessionId, layout) {
   var state = stateOf(host);
   var path = helpers.assetPathOf(args.asset);
   if (!helpers.isPlayableVideoPath(path)) {
-    return ui.col({ key: "preview-video-unsupported", gap: 6 }, [
-      ui.text(tr(host, "preview.unsupported", "This file type opens in the local app or browser."), { key: "preview-video-unsupported-text", size: 12 }),
+    return ui.col({ key: "preview-video-unsupported", gap: 6, w: "full", minW: 0, clip: true }, [
+      ui.text(tr(host, "preview.unsupported", "This file type opens in the local app or browser."), { key: "preview-video-unsupported-text", size: 12, wrap: true, w: "full", minW: 0 }),
       ui.text(path, { key: "preview-video-unsupported-path", size: 12, mono: true, selectable: true, truncate: true })
     ]);
   }
@@ -353,7 +353,7 @@ function renderWebPreview(asset, hostArg, view, sessionId) {
       ui.text(tr(host, "preview.webCard", "Web page"), { key: "web-title", size: 13, weight: "semibold" })
     ]),
     ui.text(path, { key: "web-path", size: 12, mono: true, selectable: true, truncate: true }),
-    ui.text(tr(host, "preview.externalHint", "Preview this file in the Desktop Browser or open it with the default local app."), { key: "web-hint", size: 12 }),
+    ui.text(tr(host, "preview.externalHint", "Preview this file in the Desktop Browser or open it with the default local app."), { key: "web-hint", size: 12, wrap: true, w: "full", minW: 0 }),
     ui.row({ key: "web-card-actions", gap: 6, wrap: true }, [
       btn("web-open-browser", tr(host, "preview.openBrowser", "Open in Browser"), { icon: "globe", variant: "primary" }, async function () {
         if (host && typeof host.requestOpen === "function") { try { await host.requestOpen({ sessionId: sid, path: path, mode: "browser" }); } catch (err) { logError(host, "web browser", err); } return; }
@@ -371,7 +371,7 @@ function renderWebPreview(asset, hostArg, view, sessionId) {
     children.push(ui.text(tr(host, "preview.embedTitle", "Embedded browser preview"), { key: "embed-title", size: 12, weight: "semibold" }));
     children.push(ui.embed({ key: "preview-embed", embed: state.embedId, w: "full", h: 280, radius: 8 }));
   }
-  return ui.col({ key: "preview-web-card", gap: 8 }, children);
+  return ui.col({ key: "preview-web-card", gap: 8, w: "full", minW: 0, clip: true }, children);
 }
 /** @param {any} registry @returns {void} */
 function registerMediaPreviewers(registry) {

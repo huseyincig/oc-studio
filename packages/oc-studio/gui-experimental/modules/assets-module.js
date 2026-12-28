@@ -396,7 +396,7 @@ function renderAssets(view, host, sessionId, layout) {
   var paged = pager.pageWindow(state, pageView, query, grouped ? entries : visible);
   if (paged.pages > 1) countChildren.push(ui.badge({ key: "assets-count-page", text: label(host, "assets.pageOf", "Page " + (paged.page + 1) + " / " + paged.pages, { page: paged.page + 1, pages: paged.pages }), variant: "subtle" }));
   rows.push(ui.row({ key: "assets-count-row", w: "full", minW: 0, gap: 6, align: "center", wrap: true }, countChildren));
-  if (problem) rows.push(ui.text(String(problem), { key: "assets-error", size: 12 }));
+  if (problem) rows.push(ui.text(String(problem), { key: "assets-error", size: 12, wrap: true, w: "full", minW: 0 }));
   var cardOps = {
     assetPath: assetPath,
     companionPathOf: companionPathOf,
@@ -426,7 +426,7 @@ function renderAssets(view, host, sessionId, layout) {
   if (finishedExports) {
     rows.push(assetsEmpty.renderDeliverablesEmpty(host, finishedExports, label));
   } else if (!visible.length) {
-    rows.push(ui.text(label(host, "assets.empty", "No assets match this filter yet. Deliverables produced by the team appear here."), { key: "assets-empty", size: 13, color: "text-weak" }));
+    rows.push(ui.text(label(host, "assets.empty", "No assets match this filter yet. Deliverables produced by the team appear here."), { key: "assets-empty", size: 13, color: "text-weak", wrap: true, w: "full", minW: 0 }));
   } else if (viewMode === "cards") {
     rows.push(assetsCards.renderAssetCards(host, sid, visible, lay, cardOps));
   } else if (viewMode === "grid") {
@@ -434,7 +434,7 @@ function renderAssets(view, host, sessionId, layout) {
   } else {
     rows.push(assetsCards.renderAssetList(host, sid, visible, cardOps, label));
   }
-  return ui.col({ key: "assets-root-col", w: "full", minW: 0, shrink: false, gap: gap, pad: 0 }, rows);
+  return ui.col({ key: "assets-root-col", w: "full", minW: 0, clip: true, shrink: false, gap: gap, pad: 0 }, rows);
 }
 /** @param {any} registry @param {any} host @returns {any} */
 function registerAssetsModule(registry, host) {

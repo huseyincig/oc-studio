@@ -99,13 +99,15 @@ function fallbackCard(host, sessionId, asset) {
   var kind = asset && asset.kind ? String(asset.kind) : helpers.classifyPath(path);
   var isDoc = kind === "document" || kind === "master";
   var title = isDoc ? tr(host, "preview.documentCard", "Document") : tr(host, "preview.unsupported", "This file type opens in the local app or browser.");
-  return ui.col({ key: "preview-file-card", gap: 8, w: "full", minW: 0 }, [
+  return ui.col({ key: "preview-file-card", gap: 8, w: "full", minW: 0, clip: true }, [
     ui.row({ key: "preview-file-head", gap: 8, align: "center", wrap: true, w: "full", minW: 0 }, [
       ui.icon(isDoc ? "file-document" : "globe", { key: "preview-file-icon", size: 18 }),
-      ui.text(title, { key: "preview-file-title", size: 13, weight: "semibold" })
+      ui.box({ key: "preview-file-title-box", grow: 1, shrink: true, minW: 0, clip: true }, [
+        ui.text(title, { key: "preview-file-title", size: 13, weight: "semibold", wrap: true, w: "full", minW: 0 })
+      ])
     ]),
     ui.text(path, { key: "preview-fallback-path", size: 12, mono: true, selectable: true, truncate: true }),
-    ui.text(tr(host, "preview.externalHint", "Preview this file in the Desktop Browser or open it with the default local app."), { key: "preview-file-hint", size: 12 }),
+    ui.text(tr(host, "preview.externalHint", "Preview this file in the Desktop Browser or open it with the default local app."), { key: "preview-file-hint", size: 12, wrap: true, w: "full", minW: 0 }),
     ui.row({ key: "preview-file-actions", gap: 6, wrap: true }, [
       btn("preview-file-browser", tr(host, "preview.openBrowser", "Open in Browser"), { icon: "globe", variant: "primary" }, async function () { await openInBrowser(host, sessionId, path); }),
       btn("preview-file-open", tr(host, "preview.openFile", "Open File"), { icon: "monitor" }, function () { openLocal(host, path); })
@@ -351,7 +353,7 @@ function renderPreview(view, host, sessionId, layout) {
   } else if (path) {
     pushActive(body, view, h, sid, path, registry, layout);
   } else {
-    body.push(ui.text(tr(h, "preview.empty", "Pick an asset from Assets, paste a path below, or drop a file here."), { key: "preview-empty", size: 13, color: "text-weak" }));
+    body.push(ui.text(tr(h, "preview.empty", "Pick an asset from Assets, paste a path below, or drop a file here."), { key: "preview-empty", size: 13, color: "text-weak", wrap: true, w: "full", minW: 0 }));
     var projectAnalysis = safeAnalysis(h, sid, "");
     if (projectAnalysis) body.push(projectAnalysis);
   }
@@ -398,14 +400,14 @@ function renderPreview(view, host, sessionId, layout) {
     btn("preview-paste", tr(h, "preview.pasteImage", "Paste clipboard image"), { icon: "copy" }, async function () { try { if (h && typeof h.pasteClipboardImage === "function") await h.pasteClipboardImage(sid); } catch (err) { logError(h, "paste image", err); } })
   ]);
   var dropProps = /** @type {any} */ ({
-    key: "preview-dropzone", group: "oc-studio-assets",
+    key: "preview-dropzone", group: "oc-studio-assets", w: "full", minW: 0,
     onDrop: async function (/** @type {any} */ event) {
       var dropped = event && event.data ? String(event.data) : "";
       if (dropped && h && typeof h.importReference === "function") { try { await h.importReference(sid, dropped); } catch (err) { logError(h, "drop import", err); } }
     }
   });
   var dropHint = ui.text(tr(h, "preview.dropHint", "Drop a client reference file to preview it"), {
-    key: "preview-drop-hint", size: 12, color: "text-weak"
+    key: "preview-drop-hint", size: 12, color: "text-weak", wrap: true, w: "full", minW: 0
   });
   var stageDropZone = ui.dropZone(dropProps, [stageCard]);
   /** @type {any[]} */

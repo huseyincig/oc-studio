@@ -262,13 +262,13 @@ function renderProjectFocus(host, state, sessionId, path, outOfScope) {
     if (latest) {
       var latestPath = projectScope.relativizePath(state, helpers.assetPathOf(latest));
       var latestName = String((latest && latest.label) || helpers.baseName(latestPath));
-      children.push(ui.col({ key: "preview-quick-open-col", gap: 4 }, [
-        ui.text(tr(host, "preview.quickOpenHint", "Quick open in {{project}}", { project: scopeText }), { key: "preview-quick-hint", size: 12 }),
+      children.push(ui.col({ key: "preview-quick-open-col", gap: 4, w: "full", minW: 0 }, [
+        ui.text(tr(host, "preview.quickOpenHint", "Quick open in {{project}}", { project: scopeText }), { key: "preview-quick-hint", size: 12, wrap: true, w: "full", minW: 0 }),
         ui.button({ key: "preview-quick-open", text: tr(host, "preview.quickOpenLatest", "Open latest: {{name}}", { name: capName(latestName) }), icon: "eye", size: "small", variant: "primary", help: latestPath,
           onPress: async function () { await requestProjectOpen(host, sessionId, latestPath, "studio"); } })
       ]));
     } else {
-      children.push(ui.text(tr(host, "preview.noProjectAssets", "No deliverables in {{project}} yet.", { project: scopeText }), { key: "preview-project-empty", size: 12 }));
+      children.push(ui.text(tr(host, "preview.noProjectAssets", "No deliverables in {{project}} yet.", { project: scopeText }), { key: "preview-project-empty", size: 12, wrap: true, w: "full", minW: 0 }));
     }
   }
   if (recent.length) {
@@ -277,12 +277,12 @@ function renderProjectFocus(host, state, sessionId, path, outOfScope) {
       return ui.button({ key: "preview-recent-" + index, text: capName(helpers.baseName(entry.path)), icon: "eye", size: "small", variant: "ghost", help: entry.path,
         onPress: async function () { await requestProjectOpen(host, sessionId, entry.path, mode, entry.compareWith); } });
     });
-    children.push(ui.col({ key: "preview-recent-col", gap: 4 }, [
-      ui.text(tr(host, "preview.recentProject", "Recent in {{project}}", { project: scopeText }), { key: "preview-recent-label", size: 11, weight: "semibold" }),
+    children.push(ui.col({ key: "preview-recent-col", gap: 4, w: "full", minW: 0 }, [
+      ui.text(tr(host, "preview.recentProject", "Recent in {{project}}", { project: scopeText }), { key: "preview-recent-label", size: 11, weight: "semibold", wrap: true, w: "full", minW: 0 }),
       ui.row({ key: "preview-recent-row", gap: 4, wrap: true }, buttons)
     ]));
   }
-  return children.length ? ui.col({ key: "preview-project-focus", gap: 6 }, children) : null;
+  return children.length ? ui.col({ key: "preview-project-focus", gap: 6, w: "full", minW: 0, clip: true }, children) : null;
 }
 
 /**

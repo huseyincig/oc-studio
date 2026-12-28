@@ -134,7 +134,7 @@ function renderMasterPreview(asset, hostArg, view, sessionId, layout) {
   if (isSvgMaster) {
     var svgHandle = imageHandle(host, path);
     if (svgHandle) children.push(ui.image({ key: "master-svg-image", image: svgHandle, label: path, fit: "contain", preview: true, w: "full", h: stageH, radius: 8 }));
-    else children.push(ui.text(tr(host, "preview.masterNeedLocal", "Open this master in a local app to view it."), { key: "master-svg-missing", size: 12 }));
+    else children.push(ui.text(tr(host, "preview.masterNeedLocal", "Open this master in a local app to view it."), { key: "master-svg-missing", size: 12, wrap: true, w: "full", minW: 0 }));
   } else {
     var companionIsImage = Boolean(companion) && !helpers.isMasterFile(companion) && Boolean(IMAGE_EXTS[extensionOf(companion)]);
     var companionHandle = companionIsImage ? imageHandle(host, companion) : null;
@@ -142,15 +142,15 @@ function renderMasterPreview(asset, hostArg, view, sessionId, layout) {
       children.push(ui.text(tr(host, "preview.companionPreview", "Companion export") + ": " + companion, { key: "master-companion-path", size: 12, mono: true, selectable: true, truncate: true }));
       children.push(ui.image({ key: "master-companion-image", image: companionHandle, label: companion, fit: "contain", preview: true, w: "full", h: stageH, radius: 8 }));
     } else if (companion) {
-      children.push(ui.col({ key: "master-companion-info", gap: 4, pad: 8 }, [
+      children.push(ui.col({ key: "master-companion-info", gap: 4, pad: 8, w: "full", minW: 0, clip: true }, [
         ui.text(tr(host, "preview.companionPreview", "Companion export"), { key: "master-companion-head", size: 13, weight: "semibold" }),
         ui.text(companion, { key: "master-companion-path", size: 12, mono: true, selectable: true, truncate: true }),
-        ui.text(tr(host, "preview.masterCompanionHint", "Preview the companion export in Studio or open it in a local app."), { key: "master-companion-hint", size: 12 })
+        ui.text(tr(host, "preview.masterCompanionHint", "Preview the companion export in Studio or open it in a local app."), { key: "master-companion-hint", size: 12, wrap: true, w: "full", minW: 0 })
       ]));
     } else {
-      children.push(ui.col({ key: "master-info-card", gap: 6, pad: 8 }, [
+      children.push(ui.col({ key: "master-info-card", gap: 6, pad: 8, w: "full", minW: 0, clip: true }, [
         ui.text(tr(host, "preview.masterInfoTitle", "Master source file"), { key: "master-info-title", size: 13, weight: "semibold" }),
-        ui.text(tr(host, "preview.masterInfo", "Master files open in their local editor. Export a companion preview to view it here."), { key: "master-info-text", size: 12 })
+        ui.text(tr(host, "preview.masterInfo", "Master files open in their local editor. Export a companion preview to view it here."), { key: "master-info-text", size: 12, wrap: true, w: "full", minW: 0 })
       ]));
     }
   }
@@ -168,7 +168,7 @@ function renderMasterPreview(asset, hostArg, view, sessionId, layout) {
   });
   actions.push(openLocalButton(host, path));
   var actionRow = ui.row({ key: "master-actions", gap: 6, wrap: true }, actions);
-  if (!wide) return ui.col({ key: "preview-master-col", gap: 8 }, source.concat(children, [actionRow]));
+  if (!wide) return ui.col({ key: "preview-master-col", gap: 8, w: "full", minW: 0, clip: true }, source.concat(children, [actionRow]));
   /** @param {string} key @param {any[]} nodes */
   function panel(key, nodes) {
     return ui.col({ key: key, grow: 1, shrink: true, minW: 0, w: "full", clip: true, gap: 8, pad: 8, radius: 8, border: "border-weak" }, nodes);
@@ -255,13 +255,13 @@ function renderTextPreview(asset, hostArg, view, sessionId) {
   var canLoad = Boolean(host && typeof host.readTextPreview === "function");
   var isEmpty = !record || (record.status !== "loaded" && record.status !== "loading" && record.status !== "error" && record.ok !== true && record.ok !== false);
   if (isEmpty) {
-    if (canLoad) { scheduleTextLoad(host, path, false, sid); return ui.col({ key: "preview-text-col", gap: 8 }, [loadingNode(host)]); }
-    return ui.col({ key: "preview-text-col", gap: 8 }, [btn("text-load", tr(host, "preview.loadText", "Load Preview"), { icon: "eye" }, function () { scheduleTextLoad(host, path, true, sid); })]);
+    if (canLoad) { scheduleTextLoad(host, path, false, sid); return ui.col({ key: "preview-text-col", gap: 8, w: "full", minW: 0, clip: true }, [loadingNode(host)]); }
+    return ui.col({ key: "preview-text-col", gap: 8, w: "full", minW: 0, clip: true }, [btn("text-load", tr(host, "preview.loadText", "Load Preview"), { icon: "eye" }, function () { scheduleTextLoad(host, path, true, sid); })]);
   }
-  if (record.status === "loading") return ui.col({ key: "preview-text-col", gap: 8 }, [loadingNode(host)]);
+  if (record.status === "loading") return ui.col({ key: "preview-text-col", gap: 8, w: "full", minW: 0, clip: true }, [loadingNode(host)]);
   if (record.status === "error" || record.ok === false) {
-    return ui.col({ key: "preview-text-col", gap: 8 }, [
-      ui.text(record.error ? String(record.error) : tr(host, "status.error", "Something went wrong"), { key: "text-error", size: 12 }),
+    return ui.col({ key: "preview-text-col", gap: 8, w: "full", minW: 0, clip: true }, [
+      ui.text(record.error ? String(record.error) : tr(host, "status.error", "Something went wrong"), { key: "text-error", size: 12, wrap: true, w: "full", minW: 0 }),
       btn("text-retry", tr(host, "status.retry", "Retry"), { icon: "refresh", disabled: !canLoad }, function () {
         try { if (state.textPreviews && typeof state.textPreviews === "object") delete state.textPreviews[cacheKey]; } catch (ignored) { /* cache already cleared */ }
         scheduleTextLoad(host, path, true, sid);
@@ -278,7 +278,7 @@ function renderTextPreview(asset, hostArg, view, sessionId) {
   else if (extension !== "md") children.push(ui.text(source, { key: "text-mono", size: 12, mono: true, selectable: true }));
   else children.push(ui.text(source, { key: "text-markdown-fallback", size: 12, mono: true, selectable: true }));
   if (record.truncated) children.push(ui.text(tr(host, "preview.textTruncated", "Preview truncated to 64 KB."), { key: "text-truncated", size: 11 }));
-  return ui.col({ key: "preview-text-col", gap: 8 }, children);
+  return ui.col({ key: "preview-text-col", gap: 8, w: "full", minW: 0, clip: true }, children);
 }
 /** @param {any} asset @returns {boolean} */
 function matchesMaster(asset) {

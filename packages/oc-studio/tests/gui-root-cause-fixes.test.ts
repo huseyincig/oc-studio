@@ -495,6 +495,124 @@ describe("narrow-sidebar team text wrapping", () => {
   });
 });
 
+describe("narrow-sidebar preview and assets text wrapping", () => {
+  const layout = { width: 320, isCompact: true };
+  const bounded = { w: "full", minW: 0, clip: true };
+  const wraps = (tree: any, key: string) => expect(findKey(tree, key)?.props, key).toMatchObject({ wrap: true, w: "full", minW: 0 });
+  const setup = (state: Record<string, unknown> = {}) => {
+    const env = makeEnv();
+    Object.assign(env.host.state, { sessionId: "s1", assets: [], ...state });
+    return env;
+  };
+
+  it("wraps the Preview empty state and drop hint", () => {
+    const env = setup();
+    const tree = env.load("modules/preview-module.js").renderPreview({}, env.host, "s1", layout);
+    for (const key of ["preview-empty", "preview-drop-hint"]) wraps(tree, key);
+    for (const key of ["preview-content", "preview-dropzone", "preview-stage"]) {
+      expect(findKey(tree, key)?.props, key).toMatchObject({ w: "full", minW: 0 });
+    }
+    expect(findKey(tree, "preview-stage").props).toMatchObject(bounded);
+  });
+
+  it("wraps the unsupported-file fallback card text", () => {
+    const env = setup({ previewPath: "exports/archive.zip" });
+    const tree = env.load("modules/preview-module.js").renderPreview({}, env.host, "s1", layout);
+    for (const key of ["preview-file-title", "preview-file-hint"]) wraps(tree, key);
+    expect(findKey(tree, "preview-file-title-box").props).toMatchObject({ grow: 1, shrink: true, minW: 0, clip: true });
+  });
+
+  it("wraps the Assets empty state and error line", () => {
+    const env = setup({ assetsError: "Server connection refused while loading the asset list" });
+    const tree = env.load("modules/assets-module.js").renderAssets({}, env.host, "s1", layout);
+    for (const key of ["assets-empty", "assets-error"]) wraps(tree, key);
+    expect(findKey(tree, "assets-root-col").props).toMatchObject(bounded);
+  });
+
+  it("wraps the empty Deliverables hint", () => {
+    const env = setup({ assetFolder: "deliverables", assets: [{ path: "exports/card.png", kind: "image" }] });
+    const tree = env.load("modules/assets-module.js").renderAssets({}, env.host, "s1", layout);
+    wraps(tree, "assets-empty-deliverables-text");
+  });
+
+  it("wraps the missing-image and unsupported-video messages inside bounded columns", async () => {
+    const env = setup();
+    const media = env.load("modules/previewers-media.js");
+    media.renderImagePreview({ path: "exports/gone.png" }, env.host, {}, "s1", layout);
+    await flush();
+    const cases = [
+      [media.renderImagePreview({ path: "design/a.xcf" }, env.host, {}, "s1", layout), "preview-image-missing"],
+      [media.renderImagePreview({ path: "exports/gone.png" }, env.host, {}, "s1", layout), "preview-image-missing"],
+      [media.renderVideoPreview({ path: "clips/a.avi", kind: "video" }, env.host, {}, "s1", layout), "preview-video-unsupported"],
+    ];
+    for (const [tree, key] of cases) {
+      expect(findKey(tree, key)?.props, key).toMatchObject(bounded);
+      wraps(tree, `${key}-text`);
+    }
+  });
+
+  it("wraps the web URL and master-file hints", () => {
+    const env = setup({ previewPath: "https://example.com/page" });
+    wraps(env.load("modules/preview-module.js").renderPreview({}, env.host, "s1", layout), "web-hint");
+    const docs = env.load("modules/previewers-docs.js");
+    const master = (path: string) => docs.renderMasterPreview({ path }, env.host, {}, "s1", layout);
+    wraps(master("design/a.svg"), "master-svg-missing");
+    wraps(master("design/a.xcf"), "master-info-text");
+    env.host.state.assets = [{ path: "design/b.xcf", companionPreview: "design/b.pdf" }];
+    wraps(master("design/b.xcf"), "master-companion-hint");
+  });
+
+  it("wraps the text preview error inside a bounded column", () => {
+    const env = setup();
+    const path = "notes/brief.md";
+    const key = env.load("rpc-helpers.js").workspaceCacheKey(env.host.state, path);
+    env.host.state.textPreviews = { [key]: { status: "error", ok: false, error: "Permission denied while reading the brief" } };
+    const tree = env.load("modules/previewers-docs.js").renderTextPreview({ path }, env.host, {}, "s1");
+    wraps(tree, "text-error");
+    expect(findKey(tree, "preview-text-col").props).toMatchObject(bounded);
+  });
+
+  it("bounds the web card and narrow master columns", () => {
+    const env = setup();
+    const web = env.load("modules/previewers-media.js").renderWebPreview({ path: "https://example.com/page" }, env.host, {}, "s1");
+    expect(findKey(web, "preview-web-card").props).toMatchObject(bounded);
+    const docs = env.load("modules/previewers-docs.js");
+    const master = (path: string) => docs.renderMasterPreview({ path }, env.host, {}, "s1", layout);
+    const info = master("design/a.xcf");
+    for (const key of ["preview-master-col", "master-info-card"]) expect(findKey(info, key)?.props, key).toMatchObject(bounded);
+    env.host.state.assets = [{ path: "design/b.xcf", companionPreview: "design/b.pdf" }];
+    expect(findKey(master("design/b.xcf"), "master-companion-info").props).toMatchObject(bounded);
+  });
+
+  it("wraps the recent-in-project label", () => {
+    const project = "2026-12-01-launch";
+    const env = setup({ activeProject: project, recentPreviews: [{ path: `projects/${project}/exports/card.png` }] });
+    const tree = env.load("modules/preview-module.js").renderPreview({}, env.host, "s1", layout);
+    wraps(tree, "preview-recent-label");
+    expect(findKey(tree, "preview-recent-col").props).toMatchObject({ w: "full", minW: 0 });
+  });
+
+  it("clips the file card", () => {
+    const env = setup({ previewPath: "exports/archive.zip" });
+    const tree = env.load("modules/preview-module.js").renderPreview({}, env.host, "s1", layout);
+    expect(findKey(tree, "preview-file-card").props).toMatchObject(bounded);
+  });
+
+  it("wraps the active-project empty state and quick-open hint", () => {
+    const env = setup({ activeProject: "2026-12-01-launch" });
+    const preview = env.load("modules/preview-module.js");
+    const render = () => preview.renderPreview({}, env.host, "s1", layout);
+    const empty = render();
+    wraps(empty, "preview-project-empty");
+    expect(findKey(empty, "preview-project-focus").props).toMatchObject(bounded);
+
+    env.host.state.assets = [{ path: "projects/2026-12-01-launch/exports/card.png", kind: "image" }];
+    const latest = render();
+    wraps(latest, "preview-quick-hint");
+    expect(findKey(latest, "preview-quick-open-col").props).toMatchObject({ w: "full", minW: 0 });
+  });
+});
+
 describe("child session oc_studio_preview routing", () => {
   it("treats a child subagent preview call for the active campaign root as foreground", async () => {
     const env = makeEnv();

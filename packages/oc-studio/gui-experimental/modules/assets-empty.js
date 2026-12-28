@@ -15,7 +15,7 @@ function renderDeliverablesEmpty(host, count, label) {
   var text = label(host, "assets.empty.deliverables", "The Deliverables folder is still empty. Exports holds {{count}} finished files.", { count: count })
     .replace("{{count}}", String(count));
   return ui.col({ key: "assets-empty-deliverables", w: "full", minW: 0, clip: true, gap: 6 }, [
-    ui.text(text, { key: "assets-empty-deliverables-text", size: 13, color: "text-weak", w: "full", minW: 0 }),
+    ui.text(text, { key: "assets-empty-deliverables-text", size: 13, color: "text-weak", wrap: true, w: "full", minW: 0 }),
     ui.row({ key: "assets-empty-deliverables-actions", w: "full", minW: 0, wrap: true }, [
       ui.button({
         key: "assets-empty-deliverables-open", text: label(host, "assets.empty.showExports", "Show exports"), icon: "download", size: "small", variant: "ghost",
