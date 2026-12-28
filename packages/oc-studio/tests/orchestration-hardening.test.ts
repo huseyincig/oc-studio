@@ -493,7 +493,7 @@ describe("multi-need natural routing", () => {
     );
     expect(row("Data/comparison infographic")).toMatch(/`art-director`.*`oc_infographic`.*editable SVG/);
     for (const skill of ["oc-pixabay-stock", "oc-gimp-core", "oc-gimp-color-retouch", "oc-gimp-masks-compositing"]) {
-      expect(row("Photo/product ad"), skill).toContain(skill);
+      expect(row("Food/florist/product/service ad"), skill).toContain(skill);
     }
     expect(row("HyperFrames motion")).toMatch(/`motion-designer`.*"hyperframes"/);
     expect(row("Raw footage / speech editing")).toMatch(/`motion-designer`.*"editor"/);

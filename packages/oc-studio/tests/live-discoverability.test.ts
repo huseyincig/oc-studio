@@ -252,6 +252,9 @@ describe("live validation discoverability", () => {
     expect(skill).toMatch(/path \+ frame\/page \+ observation/);
     expect(skill).toMatch(/triple-patty.*double-burger/);
     expect(skill).toMatch(/flat color.*few elements.*still hold.*personal (aesthetic )?taste/);
+    expect(flat("prompts/creative-director.md")).toMatch(/Food\/florist\/product\/service ad, carousel/i);
+    expect(flat("prompts/creative-director.md")).toMatch(/never pre-lock.*brief\.md.*icon/i);
+    expect(skill).toMatch(/write.*canonical.*qa-report\.json/i);
     for (const type of [
       "Photo / ads", "Carousel / editorial", "Infographic / data", "Logo / print",
       "Illustration / animation", "Motion / editing", "Voiceover / audio", "Revision / delivery",

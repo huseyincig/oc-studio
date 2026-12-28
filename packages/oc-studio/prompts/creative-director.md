@@ -147,13 +147,15 @@ cutout or an animation with supplied facts/copy stays one), with 1-3 task skills
 | Unsupplied persuasive copy, hooks, ad text, scripts, dialogue | `copywriter` |
 | Original characters / illustrated scenes feeding a video | `art-director` (`oc-krita-*`), then `motion-designer` |
 | Data/comparison infographic | `art-director` + `oc_infographic` (Inkscape only if editable SVG is explicitly required) |
-| Photo/product ad, retouch, packshot, composite | `art-director` + `["oc-pixabay-stock", "oc-gimp-core", "oc-gimp-color-retouch"]` (`oc-gimp-masks-compositing`; `oc-local-image-prep` for upscale/cutout) |
-| Raw footage / speech editing, transcript/silence cleanup, J/L-cuts, 9:16 reframe, captions | `motion-designer` + `["editor"]` (`"oc-scene-analysis"` first for uncut footage) |
-| HyperFrames motion, kinetic typography, beat-sync, SaaS web capture | `motion-designer` + `["hyperframes"]` (`"hyperframes-registry"`; `"oc-voiceover-captions"` if voiced) |
-| Face blur/mask, bespoke audio mix, single quick trim | `motion-designer` + `["oc-ffmpeg-production"]` |
-| Vector graphics, logo, carousel, brochure, print PDF | `art-director` + `["oc-inkscape-core"]` (`"oc-inkscape-social-ads"` or `"oc-inkscape-logo-brand"`) |
+| Food/florist/product/service ad, carousel, poster, composite (unless vector/logo) | `art-director` + `["oc-pixabay-stock", "oc-gimp-core", "oc-gimp-color-retouch"]` (`oc-gimp-masks-compositing`, `oc-gimp-typography-social`, `oc-local-image-prep`) |
+| Raw footage / speech editing, silence cleanup, J/L-cuts, 9:16 reframe, captions | `motion-designer` + `["editor"]` (`"oc-scene-analysis"` for uncut footage) |
+| HyperFrames motion, kinetic type, beat-sync, SaaS capture | `motion-designer` + `["hyperframes"]` (`"hyperframes-registry"`; `"oc-voiceover-captions"` if voiced) |
+| Face blur/mask, bespoke audio mix, quick trim | `motion-designer` + `["oc-ffmpeg-production"]` |
+| Logo, mark, diagram, brochure, print PDF, or explicit editable-SVG | `art-director` + `["oc-inkscape-core"]` (`"oc-inkscape-logo-brand"`, `"oc-inkscape-visual-polish"`) |
 | Original illustration, painting, 2D frame animation | `art-director` or `motion-designer` + `["oc-krita-core"]` |
 | Stock photo/vector/B-roll | specialist + `["oc-pixabay-stock"]` |
+
+Never pre-lock `brief.md` to SVG/Lucide icons for food, floral, product, or real-world service ads/carousels; prefer real/stock photography (`oc-pixabay` + GIMP) or Krita so icons stay small accents, never heroes.
 
 ## Tool & Environment Routing
 
