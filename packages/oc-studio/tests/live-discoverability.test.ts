@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -62,6 +62,17 @@ describe("live validation discoverability", () => {
     const skill = read("skills/oc-local-image-prep/SKILL.md");
     expect(skill).toContain("~/.local/share/oc-studio/venvs/rembg/bin/rembg");
     expect(skill).toContain("%LOCALAPPDATA%\\oc-studio\\venvs\\rembg\\Scripts\\rembg.exe");
+  });
+
+  it("ships no removed FFmpeg -vsync invocation in skills or prompts", () => {
+    const offenders = ["skills", "prompts"].flatMap((dir) =>
+      (readdirSync(resolve(PACKAGE_ROOT, dir), { recursive: true }) as string[])
+        .filter((name) => name.endsWith(".md"))
+        .map((name) => `${dir}/${name}`)
+        // A flag with a value is an invocation; prose may still name the removed option.
+        .filter((path) => /-vsync(?::\S+)?[\s=]+["']?(?:vfr|cfr|passthrough|drop|auto|-?\d)/.test(read(path))),
+    );
+    expect(offenders).toEqual([]);
   });
 
   it("keeps seat-only tools away from production roles without two council models", () => {

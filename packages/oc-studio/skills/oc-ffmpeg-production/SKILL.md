@@ -242,8 +242,10 @@ Extract frames for visual inspection, not just metadata checks:
 ```bash
 ffmpeg -ss 00:00:01 -i delivery.mp4 -frames:v 1 -q:v 2 hook_frame.jpg
 ffmpeg -i delivery.mp4 -vf "fps=1/2,scale=270:-2,tile=3x5" -frames:v 1 contact_sheet.jpg
-ffmpeg -skip_frame nokey -i delivery.mp4 -vsync vfr keyframe_%02d.jpg
+ffmpeg -skip_frame nokey -i delivery.mp4 -fps_mode vfr keyframe_%02d.jpg
 ```
+
+FFmpeg 9+ removed `-vsync`; always use `-fps_mode vfr` or `-fps_mode passthrough`.
 
 Inspect the opening hook, representative midpoints, subtitle glyph rendering, UI safe zones, and
 the last frame. Confirm no clipped text, unintended blanks, mid-word cuts, or garbled diacritics.

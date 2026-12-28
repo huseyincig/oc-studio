@@ -145,6 +145,10 @@ For rendered video, verify the technical container before visual sign-off (see
   (PySceneDetect).
 - Extract representative frames (hook, midpoints, subtitle samples, final frame) and spot-check
   legibility, script glyphs, UI safe zones, and clean endings.
+- **Batch the frame pass:** in one FFmpeg command, write one contact sheet plus usually 3-4 targeted full-size beat stills, then read them in parallel instead of one frame per turn:
+  `ffmpeg -i delivery.mp4 -vf "fps=1,scale=270:-2,tile=4x4" -fps_mode vfr -frames:v 1 sheet.jpg -ss 1 -frames:v 1 hook.jpg -ss <t> -frames:v 1 beat.jpg`
+  (`fps=1` covers 16 s; for longer clips use `fps=16/<duration>` so the sheet spans the whole video).
+- **Re-check after targeted fixes:** run `oc_qa_check`, then visually re-inspect the changed beats and anything the fix could have shifted, not every unchanged frame.
 - For talking-head or transcript-driven edits routed through MakeMyClip Editor (`@makemyclip/editor`,
   upstream `editor` skill / `makemyclip-editor` MCP), verify cuts and J/L-cuts do not clip words,
   silence/retake removal preserves natural rhythm, word-highlighted captions stay inside 9:16 safe

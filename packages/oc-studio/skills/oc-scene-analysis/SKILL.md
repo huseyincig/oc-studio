@@ -175,7 +175,7 @@ possible, use FFmpeg's coarse scene-change filter as a fallback:
 
 ```bash
 ffmpeg -i <video> -vf "select='gt(scene,0.3)',scale=640:-2" \
-  -vsync vfr -q:v 3 <out_dir>/fallback_%03d.jpg
+  -fps_mode vfr -q:v 3 <out_dir>/fallback_%03d.jpg
 ```
 
 This extracts representative frames around visual changes, but it does **not** produce adaptive
