@@ -173,7 +173,7 @@ function read(host, sessionId, entry) {
   var holder = typeof record === "object" ? record : null;
   if (holder && parsed.has(holder)) return { data: parsed.get(holder) };
   var data = null;
-  try { data = JSON.parse(str(holder ? holder.text : record)); } catch (ignored) { data = null; }
+  try { data = JSON.parse(str(holder ? holder.text : record).replace(/^\uFEFF/, "")); } catch (ignored) { data = null; }
   if (data && typeof data === "object" && data.analysis && typeof data.analysis === "object") data = data.analysis;
   if (!data || typeof data !== "object" || Array.isArray(data)) data = null;
   if (holder) parsed.set(holder, data);

@@ -136,7 +136,7 @@ function readReport(workspaceRoot, reportPath) {
     let parsed;
     try {
         if (stat?.isFile() && stat.size <= MAX_QA_REPORT_BYTES)
-            parsed = JSON.parse(readFileSync(current, "utf8"));
+            parsed = JSON.parse(readFileSync(current, "utf8").replace(/^\uFEFF/, ""));
     }
     catch {
         parsed = undefined;

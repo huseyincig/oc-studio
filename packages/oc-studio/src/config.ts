@@ -378,7 +378,7 @@ function readJsonLayer(path: string, warnings: string[]): unknown {
     return undefined;
   }
   try {
-    return JSON.parse(text) as unknown;
+    return JSON.parse(text.replace(/^\uFEFF/, "")) as unknown;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     warnings.push(`Failed to parse config at ${path}: ${sanitizeWarning(message)}`);

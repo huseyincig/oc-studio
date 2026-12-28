@@ -103,7 +103,7 @@ export function brandSummaryFor(workspaceDir) {
     if (text === undefined)
         return summary;
     try {
-        const parsed = JSON.parse(text);
+        const parsed = JSON.parse(text.replace(/^\uFEFF/, ""));
         if (!isRecord(parsed))
             return summary;
         const name = [parsed.client, parsed.name, parsed.brandName].find((entry) => typeof entry === "string" && entry.trim().length > 0);

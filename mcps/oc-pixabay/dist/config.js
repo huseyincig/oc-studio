@@ -24,7 +24,7 @@ function readConfigKey(configPath) {
         const stats = statSync(configPath);
         if (!stats.isFile() || stats.size > CONFIG_MAX_BYTES)
             return null;
-        const parsed = JSON.parse(readFileSync(configPath, "utf8"));
+        const parsed = JSON.parse(readFileSync(configPath, "utf8").replace(/^\uFEFF/, ""));
         if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
             const apiKey = parsed.apiKey;
             if (typeof apiKey === "string" && apiKey.trim() !== "")

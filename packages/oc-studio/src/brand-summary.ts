@@ -98,7 +98,7 @@ export function brandSummaryFor(workspaceDir: string): BrandSummary {
   const text = readCappedText(kitPath, MAX_BRAND_KIT_BYTES);
   if (text === undefined) return summary;
   try {
-    const parsed: unknown = JSON.parse(text);
+    const parsed: unknown = JSON.parse(text.replace(/^\uFEFF/, ""));
     if (!isRecord(parsed)) return summary;
     const name = [parsed.client, parsed.name, parsed.brandName].find(
       (entry): entry is string => typeof entry === "string" && entry.trim().length > 0,

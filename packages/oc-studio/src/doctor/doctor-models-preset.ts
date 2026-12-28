@@ -71,7 +71,7 @@ export function loadOcStudioModelsPreset(deps: DoctorDeps): OcStudioModelsPreset
   try {
     const text = deps.readText(api.join(deps.packageRoot, "examples", "oc-studio.opencode-go.json"));
     if (text === undefined) return undefined;
-    parsed = JSON.parse(text) as unknown;
+    parsed = JSON.parse(text.replace(/^\uFEFF/, "")) as unknown;
   } catch {
     return undefined;
   }

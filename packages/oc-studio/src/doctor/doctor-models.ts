@@ -276,7 +276,7 @@ export function readTargetDocument(deps: DoctorDeps, targetPath: string): Target
   }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(text) as unknown;
+    parsed = JSON.parse(text.replace(/^\uFEFF/, "")) as unknown;
   } catch {
     // Parser messages quote the input, so they are never forwarded.
     return {

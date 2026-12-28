@@ -79,7 +79,7 @@ function resolveFrame(base, frame) {
 function parseScenes(text) {
   /** @type {any} */
   var data = null;
-  try { data = JSON.parse(text); } catch (ignored) { data = null; }
+  try { data = JSON.parse(String(text || "").replace(/^\uFEFF/, "")); } catch (ignored) { data = null; }
   var rows = Array.isArray(data) ? data : data && (Array.isArray(data.shots) ? data.shots : data.scenes);
   var scenes = (Array.isArray(rows) ? rows : []).filter(function (/** @type {any} */ row) {
     return Boolean(row) && Number.isFinite(row.n) && Number.isFinite(row.start) && Number.isFinite(row.end) && row.start >= 0 && row.end > row.start;

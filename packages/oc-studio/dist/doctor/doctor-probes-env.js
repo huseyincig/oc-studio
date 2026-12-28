@@ -203,7 +203,7 @@ export function probeOcStudioConfig(deps) {
             continue;
         let parsed;
         try {
-            parsed = JSON.parse(text);
+            parsed = JSON.parse(text.replace(/^\uFEFF/, ""));
         }
         catch {
             warnings.push(`${candidate}: failed to parse oc-studio.json.`);

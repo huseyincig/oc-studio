@@ -150,7 +150,7 @@ async function readReportStatus(reportPath: string, listing: Listing, rowPaths: 
     const read = readBounded(found.absPath);
     if (!read) return unavailable();
     mtimeMs = read.mtimeMs;
-    report = JSON.parse(read.content);
+    report = JSON.parse(read.content.replace(/^\uFEFF/, ""));
   } catch {
     return unavailable();
   }

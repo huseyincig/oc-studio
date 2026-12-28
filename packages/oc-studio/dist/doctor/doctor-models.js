@@ -217,7 +217,7 @@ export function readTargetDocument(deps, targetPath) {
     }
     let parsed;
     try {
-        parsed = JSON.parse(text);
+        parsed = JSON.parse(text.replace(/^\uFEFF/, ""));
     }
     catch {
         // Parser messages quote the input, so they are never forwarded.

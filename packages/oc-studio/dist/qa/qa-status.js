@@ -120,7 +120,7 @@ async function readReportStatus(reportPath, listing, rowPaths) {
         if (!read)
             return unavailable();
         mtimeMs = read.mtimeMs;
-        report = JSON.parse(read.content);
+        report = JSON.parse(read.content.replace(/^\uFEFF/, ""));
     }
     catch {
         return unavailable();

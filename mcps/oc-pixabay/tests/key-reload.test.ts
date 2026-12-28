@@ -135,4 +135,11 @@ describe("oc-pixabay.json hot reload", () => {
     expect(error.message).toContain(maskedKey(FIRST_KEY));
     expect(error.message).not.toContain(FIRST_KEY);
   });
+
+  it("loads a UTF-8 BOM-prefixed oc-pixabay.json key file without falling back to demo", async () => {
+    const ctx = setup();
+    writeFileSync(ctx.configPath, `\uFEFF${JSON.stringify({ apiKey: FIRST_KEY })}`, "utf8");
+    expect(await ctx.status()).toMatchObject(keyStatus(FIRST_KEY));
+    expect(ctx.server.runtime.config).toMatchObject({ apiKey: FIRST_KEY, usingDemoKey: false });
+  });
 });

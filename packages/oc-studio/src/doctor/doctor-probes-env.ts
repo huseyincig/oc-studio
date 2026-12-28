@@ -208,7 +208,7 @@ export function probeOcStudioConfig(deps: DoctorDeps): DoctorItem {
     if (text === undefined) continue;
     let parsed: unknown;
     try {
-      parsed = JSON.parse(text) as unknown;
+      parsed = JSON.parse(text.replace(/^\uFEFF/, "")) as unknown;
     } catch {
       warnings.push(`${candidate}: failed to parse oc-studio.json.`);
       continue;

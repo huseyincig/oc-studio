@@ -226,7 +226,7 @@ function readJsonLayer(path, warnings) {
         return undefined;
     }
     try {
-        return JSON.parse(text);
+        return JSON.parse(text.replace(/^\uFEFF/, ""));
     }
     catch (error) {
         const message = error instanceof Error ? error.message : String(error);
