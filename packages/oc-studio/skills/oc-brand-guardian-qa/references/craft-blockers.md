@@ -14,3 +14,9 @@ it and nothing misleads the viewer, it is at most Improvement or Note.
 | Motion / editing | Wrong exercise pose or action; objects pass through each other unintentionally; demonstrated step does not match the narration | Fixed camera, purposeful still hold (chess board, technical repair) |
 | Voiceover / audio | A required product name or figure is spoken wrong, so the viewer would misidentify it (only when actually listened to) | Voice preference, sparse or absent music the brief allows |
 | Revision / delivery | A requested correction is absent, or the fix broke a required subject, count, or action | New reviewer taste that was not in the brief or earlier findings |
+
+Not a blocker for any output type:
+
+- a purposeful large icon that carries the communication idea;
+- a stylized or boutique illustration with coherent craft;
+- single-line minimalist copy.

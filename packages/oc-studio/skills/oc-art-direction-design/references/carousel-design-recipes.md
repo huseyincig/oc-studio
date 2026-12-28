@@ -67,9 +67,14 @@ On 9:16, keep content clear of platform UI bands. Confirm each platform's curren
 ## 5. Production
 
 Read palette, typography, logo rules, and disclosures from `brand/brand-kit.json` first. Then pick
-one path for the set:
+the path that fits the chosen visual approach (none is the default), with editable masters in the
+project's `sources/`:
 
-- **Editable vector slides:** `oc-inkscape` MCP, with `.svg` masters in the project's `sources/`.
+- **Editable vector slides:** `oc-inkscape` MCP, with `.svg` masters.
+- **Photo-led slides:** GIMP (`oc-gimp`), with layered `.xcf` masters.
+- **Illustrated slides:** Krita (`oc-krita`), with `.kra` masters.
+- **Mixed / hybrid slides:** prepare photo or illustration layers in GIMP or Krita, then give one
+  tool the final layout so each slide has a single export owner.
 - **Data or screenshot slides:** HyperFrames HTML, with `oc_infographic` for data graphics where the
   tool is available (see `infographic-design-guide.md`), exported with `hyperframes snapshot` at 2x
   PNG (confirm flags with `--help`).

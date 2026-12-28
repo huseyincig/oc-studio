@@ -84,6 +84,8 @@ renderer framework required):
   reason. Match pacing, transitions, and camera language to genre, brand, and story beat — never
   repeat identical zooms or transitions beat after beat, and never pile on gratuitous effects
   that fight the message.
+- **Restraint is a choice:** a hard cut, fixed camera, sparse sound, or intentional silence can be
+  the right creative choice when it serves story and rhythm.
 - **Readability:** animate type in, settle, and hold long enough to be absorbed; use transitions
   sparingly and consistently; design the final frame deliberately, especially when the clip loops.
 - **First-choice motion workflow (before hand-coding):** 1) inspect `hyperframes catalog` and
@@ -360,7 +362,8 @@ Check every rendered or live preview before delivery:
   `projects/YYYY-MM-DD-slug/deliverables/` for approved finals (legacy top-level paths accepted),
   with HyperFrames projects, MakeMyClip timelines, and NLE XML in `sources/`.
 - Exact aspect ratio, resolution, and duration match the brief.
-- Opening hook (at planned timing), captions, proof, and closing CTA all appear and are legible.
+- Every element the brief or beat sheet calls for (hook at planned timing, captions, proof, CTA)
+  appears and is legible.
 - Safe zones are clear of platform UI and edge cropping.
 - Spoken deliverables contain an audible voiceover over a ducked bed, with captions carrying the
   message when muted; audio does not conflict with the visual beats.
@@ -379,8 +382,8 @@ previous cut so reviewers can judge pacing and legibility directly.
 
 ## Quality checklist
 
-- Opening hook lands at the planned timing; shot rhythm varies across establish -> kinetic callout -> product
-  zoom/detail -> CTA with a clear closing action.
+- Opening hook lands at the planned timing. When the brief calls for them, shot rhythm varies across
+  establish -> kinetic callout -> product zoom/detail -> CTA and the closing action is clear.
 - Cuts and kinetic transitions snap to local `beats`/`downbeats`/`onsets` JSON timestamps
   (`--quality=local`, no cloud upload, no Librosa).
 - VO + ducked music + subtle licensed SFX layered on visual beats (`<audio>` elements or FFmpeg).

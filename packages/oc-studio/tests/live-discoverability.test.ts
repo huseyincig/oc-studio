@@ -284,8 +284,9 @@ describe("live validation discoverability", () => {
     expect(skill).toMatch(/path \+ frame\/page \+ observation/);
     expect(skill).toMatch(/triple-patty.*double-burger/);
     expect(skill).toMatch(/flat color.*few elements.*still hold.*personal (aesthetic )?taste/);
-    expect(flat("prompts/creative-director.md")).toMatch(/Food\/florist\/product\/service ad, carousel/i);
-    expect(flat("prompts/creative-director.md")).toMatch(/never pre-lock.*brief\.md.*icon/i);
+    expect(flat("prompts/creative-director.md")).toMatch(/goal before tool/i);
+    expect(flat("prompts/creative-director.md")).toMatch(/no sector implies/i);
+    expect(flat("prompts/creative-director.md")).toMatch(/verbatim/i);
     expect(skill).toMatch(/write.*canonical.*qa-report\.json/i);
     for (const type of [
       "Photo / ads", "Carousel / editorial", "Infographic / data", "Logo / print",
@@ -306,6 +307,124 @@ describe("live validation discoverability", () => {
     expect(section).toContain("never a bare unstyled spreadsheet bar chart");
     expect(section).toMatch(/Vector and deliberate minimalism are never banned/);
     expect(flat("prompts/art-director.md")).toContain("Art Direction Decision");
+  });
+
+  it("offers a non-hierarchical visual approach repertoire with craft questions", () => {
+    const skill = flat("skills/oc-art-direction-design/SKILL.md");
+    const section = skill.split("## Art Direction Decision (before picking a tool)")[1]?.split("## 1.")[0] ?? "";
+    expect(section).toContain("in no order of preference; combine or depart from them");
+    for (const approach of [
+      "Photo-led / cinematic", "Original illustration / character-led", "Typography-led / minimalist",
+      "Editorial / collage / photo + illustration hybrid", "Retro / vintage / geometric / abstract",
+      "Data visualization", "2.5D / layered",
+    ]) expect(section).toContain(`**${approach}**`);
+    expect(section).toContain("**Approach -> local tool route**");
+    for (const route of ["oc-pixabay-stock", "oc-local-image-prep"]) expect(section).toContain(route);
+    expect(section).not.toContain("Default medium");
+
+    const craft = skill.split("**Visual Craft Check:**")[1]?.split("## Quality checklist")[0] ?? "";
+    for (const topic of [
+      /focal point, framing, and scale/i, /typograph.*character/i, /grade/i, /negative space, depth, light, and texture/i,
+      /photo and graphic/i, /brand identity.*no other text/i, /thumbnail/i,
+    ]) expect(craft).toMatch(topic);
+  });
+
+  it("never locks carousels or simple charts to one tool", () => {
+    expect(flat("skills/oc-art-direction-design/SKILL.md")).not.toMatch(/Inkscape for [^;]*carousel/);
+    const production = flat("skills/oc-art-direction-design/references/carousel-design-recipes.md")
+      .split("## 5. Production")[1] ?? "";
+    for (const path of ["oc-inkscape", "Photo-led", "GIMP", "Illustrated", "Krita", "Mixed"]) {
+      expect(production).toContain(path);
+    }
+    const guide = flat("skills/oc-art-direction-design/references/infographic-design-guide.md");
+    expect(guide).toContain("after choosing the data topology");
+    expect(guide).toMatch(/simple bar or line chart is valid/);
+  });
+
+  it("ranks the user's request above producer choices and groups QA in four dimensions", () => {
+    const skill = flat("skills/oc-brand-guardian-qa/SKILL.md");
+    const baseline = skill.split("## 1. Establish the reference baseline")[1]?.split("## 2.")[0] ?? "";
+    expect(baseline).toMatch(/user's verbatim request > genuinely user-approved changes > producer choices/i);
+    expect(baseline).toMatch(/never user approval/);
+    expect(baseline).toMatch(/never downgrade.*blocker to note/i);
+
+    const inspect = skill.split("## 2. Inspect each asset")[1]?.split("## 3.")[0] ?? "";
+    for (const dimension of [
+      "**Technical:** checks 5, 6, 7, 10, 12", "**Fidelity:** checks 1, 9, 11",
+      "**Craft:** checks 3, 4", "**Impact:** checks 2, 8",
+    ]) expect(inspect).toContain(dimension);
+    expect(inspect).toMatch(/subject, product, count, and action checks belong to \*\*Fidelity\*\*/);
+    expect(inspect).toMatch(/broken anatomy and a crude substitute hero belong to \*\*Craft\*\*/);
+    expect(inspect).toMatch(
+      /`checks\.visual` is `"not_run"`, mark every visually dependent part of any dimension as `unverified`/,
+    );
+    expect(inspect).toMatch(/visual Fidelity product\/count checks, visual Technical checks, Craft, and Impact/);
+    expect(inspect).toMatch(/missing brand identity.*Impact.*no other text/i);
+
+    expect(skill).not.toContain("food, floral, product, or service hero");
+    expect(skill).toContain("replacing the hero subject the brief demands");
+    expect(skill).not.toContain("when time allows");
+    expect(skill).toMatch(/Fix before delivery, or record an explicit justification/);
+
+    const table = flat("skills/oc-brand-guardian-qa/references/craft-blockers.md");
+    const allowed = table.split("Not a blocker for any output type:")[1] ?? "";
+    expect(allowed).toMatch(/purposeful large icon/);
+    expect(allowed).toMatch(/stylized or boutique illustration/);
+    expect(allowed).toMatch(/single-line minimalist copy/);
+  });
+
+  it("keeps goal-before-tool balance across the other studio skills", () => {
+    const direction = flat("skills/oc-creative-direction/SKILL.md");
+    expect(direction.split("## 1. Frame the objective")[1]?.split("## 2.")[0]).toMatch(/goal before tool/i);
+    for (const intent of ["Social carousel", "Single ad / poster"]) {
+      const row = direction.split(`| ${intent} |`)[1]?.split("| |")[0] ?? "";
+      expect(row, intent).toMatch(/chosen approach/);
+    }
+    const brief = flat("skills/oc-brand-strategy-research/SKILL.md")
+      .split("## 5. Write the creative brief")[1]?.split("## 6.")[0] ?? "";
+    expect(brief).toMatch(/user's verbatim request/);
+    expect(brief).toMatch(/explicitly as recommendations/);
+    const motion = flat("skills/oc-motion-video-production/SKILL.md")
+      .split("## 3. Motion discipline")[1]?.split("## 4.")[0] ?? "";
+    expect(motion).toMatch(/hard cut, fixed camera, sparse sound, or intentional silence/);
+    const copy = flat("skills/oc-advertising-copywriting/SKILL.md");
+    expect(copy.split("## 3. Build the message structure")[1]?.split("## 4.")[0]).toMatch(/one sharp line can be complete/);
+    expect(copy.split("## Quality checklist")[1]).toMatch(/CTA when the brief or goal needs/);
+    expect(flat("skills/oc-creative-lab/SKILL.md")).toContain("mechanism comes before medium");
+  });
+
+  it("routes hybrid, collage, and layered stills to one final-layout owner", () => {
+    const routes = flat("skills/oc-art-direction-design/SKILL.md")
+      .split("**Approach -> local tool route**")[1]?.split("## 1.")[0] ?? "";
+    expect(routes).toMatch(
+      /Hybrid, collage, or layered stills: prepare layers in GIMP or Krita, then give one tool final layout and export/,
+    );
+  });
+
+  it("self-checks video against the brief instead of a fixed proof and CTA formula", () => {
+    const skill = flat("skills/oc-motion-video-production/SKILL.md");
+    const verify = skill.split("## 7. Verify the export")[1]?.split("## 8.")[0] ?? "";
+    expect(verify).toContain("Every element the brief or beat sheet calls for");
+    expect(verify).not.toContain("proof, and closing CTA all appear");
+    const checklist = skill.split("## Quality checklist")[1] ?? "";
+    expect(checklist).toMatch(/When the brief calls for them.*establish -> kinetic callout.*CTA/);
+    expect(checklist).not.toContain("with a clear closing action");
+  });
+
+  it("keeps the balanced skills and references role-agnostic", () => {
+    // `oc-brand-guardian-qa` is a skill ID; Creative Lab must name its seat agent in the delegation call.
+    const role = /(?<!oc-)\b(creative-director|brand-strategist|copywriter|art-director|motion-designer|brand-guardian)\b/;
+    for (const path of [
+      "oc-art-direction-design/SKILL.md", "oc-art-direction-design/references/carousel-design-recipes.md",
+      "oc-art-direction-design/references/infographic-design-guide.md", "oc-brand-guardian-qa/SKILL.md",
+      "oc-brand-guardian-qa/references/craft-blockers.md", "oc-creative-direction/SKILL.md",
+      "oc-brand-strategy-research/SKILL.md", "oc-motion-video-production/SKILL.md",
+      "oc-advertising-copywriting/SKILL.md", "oc-creative-lab/SKILL.md",
+    ]) {
+      const text = read(`skills/${path}`);
+      expect(text, path).not.toMatch(role);
+      if (path !== "oc-creative-lab/SKILL.md") expect(text, path).not.toContain("creative-lab-seat");
+    }
   });
 
   it("carries actionable production fields in the storyboard handoff", () => {

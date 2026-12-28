@@ -69,6 +69,8 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 6. Write the creative brief with: objective, audience, key insight, message hierarchy, tone of voice,
    mandatory claims and constraints, channel and format notes, and references worth studying. Save
    it as `projects/YYYY-MM-DD-slug/brief.md` (or a top-level `brief.md` in simple workspaces).
+   Open it with the user's verbatim request, and clearly label your recommendations as
+   recommendations, separate from user requirements.
 7. Return the brief and a short evidence summary; keep source notes compact and traceable. List
    every produced research/brief path as a workspace-relative path under `Produced files:`.
 

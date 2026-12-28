@@ -62,6 +62,9 @@ distinct focal point and a readable main message.
 
 ## 4. `oc_infographic` or `oc-inkscape`
 
+Goal first: pick the tool after choosing the data topology. A clean simple bar or line chart is valid
+when it is the clearest form; do not force AntV decoration onto it.
+
 | Need | Use |
 | --- | --- |
 | Ready-made data, process, comparison, or hierarchy graphic (about 200 templates) | `oc_infographic` |

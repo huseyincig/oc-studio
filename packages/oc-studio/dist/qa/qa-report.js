@@ -12,6 +12,8 @@ const SPAN_BUDGET_BYTES = MAX_QA_REPORT_BYTES - 8 * 1024;
 const BASELINE_NAMES = ["brief.md", "concepts.md", "storyboard.md"];
 const MAX_BASELINE_BYTES = 1024 * 1024;
 const MAX_BASELINE_ENTRIES = 48;
+/** `projects/<slug>/`, at the top or under client folders; no `.` or `..` segments up to it. */
+const PROJECT_ROOT = /^(?:(?!\.\.?\/)[^/]+\/)*?projects\/(?!\.\.?\/)[^/]+\//;
 /** Any of these marks a report a reviewer has judged. */
 const REVIEWER_KEYS = ["pass", "status", "verdict", "checks"];
 const FILE_REVIEWER_KEYS = [...REVIEWER_KEYS, "notes"];
@@ -36,7 +38,7 @@ export function mediaMetadataOf(source) {
 const STATUSES = ["pass", "fail", "incomplete"];
 export const statusOf = (value) => STATUSES.includes(value) ? value : undefined;
 /** Folders a legacy report entry may be relative to: workspace, project or report folder. */
-export const entryBases = (reportPath) => ["", /^projects\/[^/]+\//.exec(reportPath)?.[0] ?? "", reportPath.slice(0, reportPath.lastIndexOf("/") + 1)];
+export const entryBases = (reportPath) => ["", PROJECT_ROOT.exec(reportPath)?.[0] ?? "", reportPath.slice(0, reportPath.lastIndexOf("/") + 1)];
 export const baselineOf = (report) => Array.isArray(report.baseline)
     ? report.baseline.filter((entry) => isRecord(entry) && typeof entry.path === "string" && typeof entry.sha256 === "string"
         && BASELINE_NAMES.includes(basename(entry.path))).slice(0, MAX_BASELINE_ENTRIES)
@@ -56,7 +58,7 @@ export function hashBaselineFile(workspaceRoot, path) {
 }
 /** Current baseline of every project this report has checked. */
 function currentBaseline(workspaceRoot, paths) {
-    const projects = new Set(paths.flatMap((path) => /^projects\/[^/]+\//.exec(path)?.[0] ?? []));
+    const projects = new Set(paths.flatMap((path) => PROJECT_ROOT.exec(path)?.[0] ?? []));
     return [...projects].sort().flatMap((project) => BASELINE_NAMES.flatMap((name) => {
         const sha256 = hashBaselineFile(workspaceRoot, project + name);
         return sha256 ? [{ path: project + name, sha256 }] : [];
@@ -189,12 +191,12 @@ function serializeWithinBudget(report) {
 export function resolveQaReportPath(workspaceRoot, files, reportPath) {
     let path = reportPath;
     if (path === undefined) {
-        const projects = new Set(files.map((file) => /^projects\/([^/]+)\/./.exec(file)?.[1]));
+        const projects = new Set(files.map((file) => PROJECT_ROOT.exec(file)?.[0]));
         const [project] = projects;
         if (projects.size !== 1 || !project) {
             throw new Error("Files span several projects or lie outside projects/<id>/; pass an explicit reportPath.");
         }
-        path = `projects/${project}/qa/${QA_REPORT_NAME}`;
+        path = `${project}qa/${QA_REPORT_NAME}`;
     }
     const target = workspaceTarget(workspaceRoot, path);
     if (basename(target.path) !== QA_REPORT_NAME)

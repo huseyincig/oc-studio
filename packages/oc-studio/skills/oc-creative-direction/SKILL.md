@@ -71,6 +71,9 @@ migrate them. Pass exact paths inside the active project in handoffs and preview
 
 ## 1. Frame the objective
 
+Decide goal before tool: what the viewer should understand or feel, then the creative mechanism, then
+the visual approach, and only then the medium and tool.
+
 Write a one-paragraph working statement before proposing ideas:
 
 - **Audience:** who the work is for, and what they already believe or need.
@@ -151,8 +154,8 @@ formats. Alternatives are fallbacks, not parallel duplicates.
 | 6 | Beat-synced short | HyperFrames beat analysis + MakeMyClip snap cuts | FFmpeg `adelay` + `amix` mix for a simple cutdown | Audio-only mix review before the full render |
 | 7 | Competitor / reference analysis | `oc-scene-analysis` (PySceneDetect) + `hyperframes measure <cuts\|events\|curve\|look\|face>` | Desktop Browser + `yt-dlp` metadata scan (see `oc-social-growth-research`) | Structure only — no copied footage, branding, or scripts |
 | 8 | SaaS / product screen demo | `hyperframes capture <url> --skip-vision --json` for production assets | Desktop Browser screenshots for research-only views | Seeded demo data only; deterministic waits, no real secrets |
-| 9 | Social carousel | Visual specialist in the vector or raster design tool; `oc_fonts` / `oc_icons` | `oc_infographic` templates when the content is data-led | Slides 1-2 and the CTA checked at thumbnail size |
-| 10 | Single ad / poster | Vector tool for print/vector work; raster tool for photo composites | Illustration tool when original artwork is the hero | Supplied copy kept exact; safe zones + thumbnail legibility |
+| 9 | Social carousel | Visual specialist in the design tool that fits the chosen approach (photo, illustration, vector, or mixed); `oc_fonts` / `oc_icons` | `oc_infographic` templates when the content is data-led | Slides 1-2 and the CTA checked at thumbnail size |
+| 10 | Single ad / poster | Tool follows the chosen approach: raster for photo composites, illustration for original artwork, vector for type/shape-led or print work | One simple layout in a single tool | Supplied copy kept exact; safe zones + thumbnail legibility |
 | 11 | Product photo retouch / mockup | `oc-local-image-prep` (`realesrgan` -> `rembg`) then raster retouch/packshot work | Vector mockup when no photo compositing is needed | Alpha edges checked on light + dark; never ad-hoc Python/PIL drawing |
 | 12 | Multi-format brand campaign | Coordinator sequences parallel/dependent work per §4 around one central message | Single-format fast path for one-off requests | Cross-deliverable coherence check (palette, type, CTA) |
 | 13 | Company brochure / flyer | Vector master -> print PDF export (text to paths on the export copy) | Raster layout for photo-heavy pages | Print profile and margins verified on the exported file |

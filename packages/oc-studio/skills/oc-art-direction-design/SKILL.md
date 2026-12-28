@@ -34,19 +34,36 @@ scope instructions).
 
 ## Art Direction Decision (before picking a tool)
 
-Ask: *"What must the viewer recognize or want, and which medium makes that credible?"* Then start
-from the matching default:
+Ask: *"What must the viewer recognize or want, and which medium makes that credible?"* Choose the
+approach first, then load the matching tool skill.
 
-| Subject | Default medium and route |
-| --- | --- |
-| Food or real hero product | Real/licensed photo + GIMP (`oc-gimp-color-retouch`, `oc-gimp-masks-compositing`, `oc-gimp-export-critique`) |
-| Characters, hands, expressive anatomy | Krita (`oc-krita-concept-art`, `oc-krita-illustration-painting`) or verified licensed artwork; never crude hand-coded SVG primitives |
-| Data relationships | AntV `oc_infographic`, or custom editorial topology in Inkscape; never a bare unstyled spreadsheet bar chart |
-| Logo, technical diagram, typographic or deliberate flat/minimalist style | Clean vector (`oc-inkscape-core`, plus `oc-inkscape-visual-polish` when studio polish fits) |
-| Lit/layered motion or rich editorial frames | HyperFrames HTML/CSS + web fonts |
+**Visual approach repertoire** (options in no order of preference; combine or depart from them):
+
+- **Photo-led / cinematic**: real texture, place, or mood persuades.
+- **Original illustration / character-led**: charm, story, or a distinct brand world matters.
+- **Typography-led / minimalist**: the line or restraint is the idea.
+- **Editorial / collage / photo + illustration hybrid**: several ideas or layers need one voice.
+- **Retro / vintage / geometric / abstract**: the brand or concept calls for that visual language.
+- **Data visualization**: the relationship in real data is the message.
+- **2.5D / layered**: depth clarifies or adds drama.
+
+**Approach -> local tool route** (once the approach is chosen):
+
+- Photo: real/licensed source (`oc-pixabay-stock`), prep (`oc-local-image-prep`), then GIMP
+  (`oc-gimp-color-retouch`, `oc-gimp-masks-compositing`, `oc-gimp-export-critique`).
+- Illustration, characters, expressive anatomy: Krita (`oc-krita-concept-art`,
+  `oc-krita-illustration-painting`) or verified licensed artwork; never crude hand-coded SVG
+  primitives.
+- Type-led, vector, geometric, logo, technical diagram: `oc-inkscape-core`, plus
+  `oc-inkscape-visual-polish` when studio polish fits.
+- Data: AntV `oc_infographic`, or custom editorial topology in Inkscape; never a bare unstyled
+  spreadsheet bar chart.
+- Hybrid, collage, or layered stills: prepare layers in GIMP or Krita, then give one tool final
+  layout and export.
+- Lit/layered motion or rich editorial frames: HyperFrames HTML/CSS + web fonts.
 
 Vector and deliberate minimalism are never banned. What is ruled out is a generic icon or crude
-geometric shapes standing in for a real food, product, or character hero.
+geometric shapes standing in for the hero subject the brief demands.
 
 ## 1. Establish the visual territory
 
@@ -98,7 +115,7 @@ graphics offline (`templates` -> install icons with `oc_icons` -> `render` -> `h
 or a HyperFrames video). Its `<foreignObject>` text renders in HyperFrames or a browser, not
 Inkscape; use `oc-inkscape` for custom or editable SVG and print work.
 
-**Tool ownership (one owner per asset):** Inkscape for vector/logo/carousel/brochure/print work;
+**Tool ownership (one owner per asset):** Inkscape for vector/logo/brochure/print work;
 GIMP for photo retouch, packshots, masking, and color grading; Krita for original
 illustration, painting, and concept art; `oc_infographic` for data infographics (discover
 templates live with `{ action: "templates" }`); `oc_fonts` / `oc_icons` for type and icon
@@ -172,6 +189,17 @@ Before declaring work finished, check:
 - Are logo usage, palette, typography, and image treatment faithful to the identity?
 - Do all variants use the correct ratio and keep essential elements inside safe zones?
 - Is every asset original and cleared for the client's use?
+
+**Visual Craft Check:**
+
+- Do focal point, framing, and scale make the subject land at once?
+- Does the typography have a character that fits the idea, not just a default face?
+- Do color and grade hold the piece together?
+- Are negative space, depth, light, and texture deliberate?
+- Where photo and graphic meet, do they read as one composition?
+- Is brand identity present in proportion, when the brief calls for it? Never add it when the brief
+  asks for no other text.
+- Does it still make an impact on a small screen or as a thumbnail?
 
 ## Quality checklist
 

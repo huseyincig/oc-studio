@@ -62,7 +62,8 @@ the literal slide-1 hook, why it earns attention, and its explicit weakness, the
 
 ## 3. Build the message structure
 
-Most short-form copy works as a four-part arc:
+Most short-form copy works as a four-part arc. Use the arc and a CTA when the brief or goal needs
+them; one sharp line can be complete when restraint serves the ad.
 
 1. **Hook:** stop the scroll or frame the value in a few words.
 2. **Benefit:** translate the feature into an outcome for this audience.
@@ -179,7 +180,7 @@ questions or claims awaiting verification.
 
 ## Quality checklist
 
-- One central message and one CTA per piece.
+- One central message per piece, with a single CTA when the brief or goal needs one.
 - First line or first seconds earn attention honestly.
 - Claims are specific, truthful, and supportable; declined claims follow the unlock path with no leakage.
 - Intake diagnosis, decompose-and-lock gate, 5-sweep revision, awareness tag, and (only where the

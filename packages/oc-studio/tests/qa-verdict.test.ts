@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mergeQaReport, writeQaReport } from "../src/qa/qa-report.js";
+import { mergeQaReport, resolveQaReportPath, writeQaReport } from "../src/qa/qa-report.js";
 import { annotateQaStatus } from "../src/qa/qa-status.js";
 import type { QaResult } from "../src/qa/qa-types.js";
 
@@ -198,6 +198,96 @@ describe("mergeQaReport demotion", () => {
     const legacy = mergeQaReport({ status: "pass", fileHashes: [proof(HERO)] }, result(), NOW, baseline("v1"));
     expect(legacy.demotedVerdict).toBe(false);
     expect(legacy.merged.baseline).toEqual(baseline("v1"));
+  });
+});
+
+describe("nested client project baseline", () => {
+  const project = (client: string) => `${client}/projects/2026-12-28-instagram-gorseli`;
+  const OURS = project("kirmizi-firin");
+  const THEIRS = project("yesil-yaprak");
+  const POST = `${OURS}/deliverables/post.png`;
+  const reportOf = (base: string) => `${base}/qa/qa-report.json`;
+  const stored = (path: string) => JSON.parse(readFileSync(join(root, path), "utf8"));
+  const check = (base: string) => {
+    const path = `${base}/deliverables/post.png`;
+    put(path, "one");
+    const [file] = result().files;
+    return writeQaReport(root, reportOf(base), { ...result(), files: [{ ...file!, path }] }, NOW);
+  };
+  const qaOf = async (base: string) => {
+    const [row] = await annotateQaStatus(root, [{ path: reportOf(base) }]);
+    return row!.qa as Qa & { outdated?: boolean };
+  };
+
+  it("hashes the client project's brief and goes outdated when it changes", async () => {
+    put(`${OURS}/brief.md`, "v1");
+    await check(OURS);
+    expect(stored(reportOf(OURS)).baseline).toEqual(baseline("v1", `${OURS}/brief.md`));
+    put(`${OURS}/brief.md`, "v2");
+    const [report, row] = await annotateQaStatus(root, [{ path: reportOf(OURS) }, { path: POST }]);
+    for (const qa of [report!.qa, row!.qa]) expect(qa).toMatchObject({ stale: true, outdated: true });
+  });
+
+  it("keeps clients apart and ignores decisions.md", async () => {
+    for (const base of [OURS, THEIRS]) {
+      put(`${base}/brief.md`, "v1");
+      put(`${base}/decisions.md`, "v1");
+      await check(base);
+    }
+    put(`${THEIRS}/brief.md`, "v2");
+    put(`${OURS}/decisions.md`, "v2");
+    expect(await qaOf(THEIRS)).toMatchObject({ stale: true, outdated: true });
+    expect(await qaOf(OURS)).toMatchObject({ stale: false, hashStatus: "verified" });
+    expect(stored(reportOf(OURS)).baseline).toEqual(baseline("v1", `${OURS}/brief.md`));
+  });
+
+  it("applies a project-relative files[] fail over the report's pass", async () => {
+    put(POST, "one");
+    put(reportOf(OURS), JSON.stringify({
+      status: "pass", checked: [POST], fileHashes: [proof(POST)],
+      files: [{ path: "deliverables/post.png", status: "fail" }],
+    }));
+    const [report, row] = await annotateQaStatus(root, [{ path: reportOf(OURS) }, { path: POST }]);
+    expect((row!.qa as Qa).verdict).toBe("fail");
+    expect((report!.qa as Qa).files).toMatchObject([{ path: POST, verdict: "fail" }]);
+  });
+
+  it("defaults the report to the client project's qa folder", () => {
+    expect(resolveQaReportPath(root, [POST, `${OURS}/exports/a.mp4`])).toBe(reportOf(OURS));
+  });
+
+  it("derives no default across clients or outside the workspace", () => {
+    expect(() => resolveQaReportPath(root, [POST, `${THEIRS}/deliverables/post.png`])).toThrow(/reportPath/);
+    expect(() => resolveQaReportPath(root, [POST, "projects/p1/a.png"])).toThrow(/reportPath/);
+    for (const file of [`../${POST}`, `/${POST}`, `kirmizi-firin/../${POST}`]) {
+      expect(() => resolveQaReportPath(root, [file])).toThrow(/reportPath/);
+    }
+    const outside = mkdtempSync(join(tmpdir(), "qa-vd-out-"));
+    try {
+      symlinkSync(outside, join(root, "linked"));
+      expect(() => resolveQaReportPath(root, ["linked/projects/x/a.png"])).toThrow(/outside the workspace/i);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it("never baselines through a symlink or a path leaving the workspace", async () => {
+    const outside = mkdtempSync(join(tmpdir(), "qa-vd-out-"));
+    try {
+      const slug = "projects/2026-12-28-instagram-gorseli";
+      mkdirSync(join(outside, slug), { recursive: true });
+      writeFileSync(join(outside, slug, "brief.md"), "v1");
+      symlinkSync(outside, join(root, "linked"));
+      mkdirSync(join(root, OURS), { recursive: true });
+      symlinkSync(join(outside, slug, "brief.md"), join(root, OURS, "brief.md"));
+      const escaping = `../${basename(outside)}/${slug}/brief.md`;
+      put(REPORT, JSON.stringify({ baseline: [...baseline("v1", `linked/${slug}/brief.md`), ...baseline("v1", escaping)] }));
+      const [file] = result().files;
+      await writeQaReport(root, REPORT, { ...result(), files: [file!, { ...file!, path: `${OURS}/deliverables/post.png` }] }, NOW);
+      expect(stored(REPORT)).not.toHaveProperty("baseline");
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 });
 

@@ -92,7 +92,8 @@ and date observed, and never fabricate questions, objections, or testimonials to
 
 Keep the brief short enough to be read before starting work, and save it at
 `projects/YYYY-MM-DD-slug/brief.md` (or a top-level `brief.md` in legacy/simple workspaces).
-Include:
+Open the brief with the user's verbatim request, quoted, and label anything you propose beyond it
+explicitly as recommendations. Include:
 
 1. **Objective and action:** what should change, and what the viewer should do.
 2. **Audience and insight:** the primary audience and the chosen insight.

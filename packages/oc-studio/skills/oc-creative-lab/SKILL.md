@@ -26,7 +26,8 @@ contributors. Production craft stays in the existing production workflow this me
   Use for high-stakes campaign concepts, ad angles, brand launches, or contested direction.
 
 A concrete brief can still hide a weak idea: name the weakness with a concrete alternative, then
-respect the user's choice. State the chosen mode and why before delegating. Keep campaign drafts inside
+respect the user's choice. In every mode, mechanism comes before medium.
+State the chosen mode and why before delegating. Keep campaign drafts inside
 `projects/YYYY-MM-DD-slug/`, never in permanent brand memory.
 
 ## 2. One shared brief for every seat

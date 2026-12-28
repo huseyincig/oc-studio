@@ -492,11 +492,71 @@ describe("multi-need natural routing", () => {
       /`art-director`.*`oc-krita-\*`.*then `motion-designer`/,
     );
     expect(row("Data/comparison infographic")).toMatch(/`art-director`.*`oc_infographic`.*editable SVG/);
-    for (const skill of ["oc-pixabay-stock", "oc-gimp-core", "oc-gimp-color-retouch", "oc-gimp-masks-compositing"]) {
-      expect(row("Food/florist/product/service ad"), skill).toContain(skill);
-    }
+    const ads = row("Ad, social post, carousel, poster, composite");
+    expect(ads).toContain("`art-director`; medium open -> leave tool skills out (specialist decides and loads them)");
+    expect(ads).toMatch(
+      /medium fixed -> photo `\["oc-pixabay-stock", "oc-gimp-core"\]`, illustration `\["oc-krita-core"\]`, vector `\["oc-inkscape-social-ads"\]`/,
+    );
     expect(row("HyperFrames motion")).toMatch(/`motion-designer`.*"hyperframes"/);
     expect(row("Raw footage / speech editing")).toMatch(/`motion-designer`.*"editor"/);
+  });
+
+  it("never locks a sector to one medium", () => {
+    const rows = readFileSync(new URL("../prompts/creative-director.md", import.meta.url), "utf8")
+      .split("\n")
+      .filter((line) => line.startsWith("|"));
+    for (const line of rows) expect(line).not.toMatch(/food|florist|floral|bakery|cleaning/i);
+    expect(routing()).toContain("no sector implies photo, illustration, or icon");
+    expect(routing()).not.toMatch(/never pre-lock|icons stay small accents/i);
+  });
+
+  it("decides the goal before the tool and keeps the user's request authoritative", () => {
+    expect(routing()).toContain(
+      "**Goal before tool:** goal & audience -> brand character & idea -> visual approach -> composition -> assets -> tool",
+    );
+    expect(routing()).toContain("quote the user's original request verbatim and log only user-approved changes");
+    expect(routing()).toContain("asset/stock picks go in `decisions.md` or `ATTRIBUTION.md`");
+    expect(director()).toContain("leave tool skills out while the medium is open");
+    const assignment = director().split("self-contained assignment:")[1]!.split("5. Review returned work")[0]!;
+    expect(assignment).toContain("the user's original request quoted verbatim");
+    const gate = director().split("**Brand Guardian QA gate")[1]!.split("7. Run a final consistency pass")[0]!;
+    expect(gate).not.toContain("verbatim");
+    expect(gate).toContain(
+      "(user-approved changes in `brief.md`; only production rationale and asset picks in `decisions.md`)",
+    );
+    expect(director()).not.toContain("approved direction in `decisions.md`");
+    expect(flat("prompts/brand-guardian.md")).toContain(
+      "fix before delivery or record an explicit justification",
+    );
+
+    const art = flat("prompts/art-director.md");
+    expect(art).toContain("Decide goal, brand character, idea, and visual approach before composition and tools");
+    expect(art).toContain("user's verbatim request outranks your own asset picks");
+    expect(art).toContain("`decisions.md` or `ATTRIBUTION.md`");
+    expect(art).toContain("never overwrite or ratify them as user approval in `brief.md`");
+    expect(art).toContain("crop, composite, or report the gap");
+    expect(art).toContain("Once the medium is chosen");
+    expect(art).toContain("phone/thumbnail size");
+    expect(art).not.toContain("vector/carousel/print");
+
+    const guardian = flat("prompts/brand-guardian.md");
+    expect(guardian).toContain("user's verbatim request first, then user-approved changes");
+    expect(guardian).toMatch(/`decisions\.md`, `ATTRIBUTION\.md`.*evidence, never user approval/);
+    expect(guardian).toContain("self-recorded choice never lowers a blocker to a note");
+    expect(guardian).toContain("Technical, Fidelity, Craft, and Impact");
+  });
+
+  it("keeps studio-wide balance in motion, copy, and strategy", () => {
+    const motion = flat("prompts/motion-designer.md");
+    expect(motion).toContain("goal, feeling, and visual/motion approach before the beat sheet");
+    expect(motion).toContain("cuts, transitions, effects, music, and silence each need a narrative reason");
+    expect(motion).toContain("default, not a mandatory formula");
+    const copy = flat("prompts/copywriter.md");
+    expect(copy).toContain("one sharp line can be the whole ad");
+    expect(copy).toContain("never add filler proof, CTA, or support lines");
+    const strategist = flat("prompts/brand-strategist.md");
+    expect(strategist).toContain("Open it with the user's verbatim request");
+    expect(strategist).toContain("label your recommendations as recommendations");
   });
 
   it("requires independent QA for client-facing stills and keeps utilities lean", () => {
