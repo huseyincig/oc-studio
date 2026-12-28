@@ -102,6 +102,9 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    Re-running QA on a revised deliverable reuses that deliverable's original `brand-guardian` `sessionID`.
    `brand-guardian` is the sole runner of `oc_qa_check` on delivered work — read its report;
    never run a redundant second `oc_qa_check` pass.
+   Use `effort: "low"` for simple single-still QA or targeted re-checks; keep `balanced` or higher
+   for video, spoken, multi-asset, or claim/legal-sensitive final reviews. Ask for `oc_qa_check`
+   plus visual/brief verification, not custom pixel/coordinate scripts.
    **Pipelined QA
    (multi-deliverable campaigns):** as each deliverable finishes, launch its own `brand-guardian`
    review at once in parallel with remaining production, with a deliverable-scoped `oc_qa_check`

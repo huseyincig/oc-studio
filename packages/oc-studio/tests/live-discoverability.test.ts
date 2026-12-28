@@ -127,6 +127,43 @@ describe("live validation discoverability", () => {
     expect(prompt).toContain("explicit user approval. Keep to one bounded video pass");
   });
 
+  it("forbids ad-hoc measurement scripts in still, PDF, and video QA", () => {
+    const rule = flat("skills/oc-brand-guardian-qa/SKILL.md")
+      .split("**No custom measurement scripts (stills, PDFs, video):**")[1]?.split("### Static")[0] ?? "";
+    expect(rule).toContain("Never write iterative or multi-turn ad-hoc Python/PIL/numpy/pypdf/PowerShell");
+    expect(rule).toContain("pixel, ink, coordinate, or frame-decoding forensic scripts");
+    expect(rule).toContain("only exception is the single batched spot-check in **Bounded still pass**");
+    expect(rule).toContain("contrast samples/thumbnails; no follow-up scripts");
+    expect(rule).toContain("directly from known source/brand hex values on flat backgrounds");
+    expect(rule).toContain("`oc_qa_check`, `ffprobe`, and real-size visual inspection");
+    expect(rule).toContain("an essential unverified check blocks approval");
+    expect(rule).toContain("never re-extract frames from raw source clips once deliverable frames are inspected");
+    expect(rule).toContain("unless one named defect needs a single batched source comparison");
+
+    const guardian = flat("prompts/brand-guardian.md");
+    expect(guardian).toContain("No iterative custom QA scripts beyond the one batched spot-check");
+    expect(guardian).toContain("essential unverified checks block approval");
+    expect(guardian).toContain("full rules: `oc-brand-guardian-qa`");
+
+    const gate = flat("prompts/creative-director.md")
+      .split("**Brand Guardian QA gate")[1]!.split("7. Run a final consistency pass")[0]!;
+    expect(gate).toContain('`effort: "low"` for simple single-still QA or targeted re-checks');
+    expect(gate).toContain(
+      "keep `balanced` or higher for video, spoken, multi-asset, or claim/legal-sensitive final reviews",
+    );
+    expect(gate).toContain("`oc_qa_check` plus visual/brief verification, not custom pixel/coordinate scripts");
+  });
+
+  it("routes PDF review through real-size pages and one metadata check", () => {
+    const section = flat("skills/oc-brand-guardian-qa/SKILL.md")
+      .split("### Static, carousel, and infographic checks")[1]!.split("### Video")[0]!;
+    expect(section).toContain("`oc_qa_check` only hashes PDFs (`incomplete` is expected and is not a pass)");
+    expect(section).toContain("every page at real size (or exported page PNGs)");
+    expect(section).toContain("page size, bleed, and fonts once");
+    expect(section).toContain("producer export receipts or existing PDF/Inkscape metadata");
+    expect(section).toContain("essential unknowns as unverified (blocking approval)");
+  });
+
   it("leaves cancelled children stopped and isolates the next unrelated request", () => {
     const prompt = flat("prompts/creative-director.md");
     expect(prompt).toContain("never pass the stopped child's `sessionID` just to tell it to cancel");

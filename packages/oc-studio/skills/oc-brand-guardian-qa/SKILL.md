@@ -85,6 +85,15 @@ GUI preview is unavailable, fall back to `open_file`, the side Browser (`tools.b
     and caption leaks (phonetic respellings or engine markers burned into cues) on
     already-mastered exports; confirm exactly one encode and one loudness owner ran.
 
+**No custom measurement scripts (stills, PDFs, video):** Never write iterative or multi-turn ad-hoc
+Python/PIL/numpy/pypdf/PowerShell pixel, ink, coordinate, or frame-decoding forensic scripts. The
+only exception is the single batched spot-check in **Bounded still pass** (contrast
+samples/thumbnails; no follow-up scripts). You may compute contrast directly from known source/brand
+hex values on flat backgrounds. Rely on `oc_qa_check`, `ffprobe`, and real-size visual inspection.
+Record any check you cannot read directly as unverified; an essential unverified check blocks
+approval. For video, never re-extract frames from raw source clips once deliverable frames are
+inspected, unless one named defect needs a single batched source comparison.
+
 ### Static, carousel, and infographic checks
 
 - **Evidence pack:** every number, quote, and claim traces to a real source and is marked `verified`,
@@ -93,6 +102,10 @@ GUI preview is unavailable, fall back to `open_file`, the side Browser (`tools.b
   downscaled to `168×94`.
 - **Infographic output:** AntV (`oc_infographic`) results are HyperFrames HTML; review them rendered
   in HyperFrames or a browser, not in Inkscape.
+- **PDF route:** `oc_qa_check` only hashes PDFs (`incomplete` is expected and is not a pass). Inspect
+  every page at real size (or exported page PNGs); check page size, bleed, and fonts once from
+  producer export receipts or existing PDF/Inkscape metadata, not multi-script loops. Record
+  essential unknowns as unverified (blocking approval).
 - **Bounded still pass:** read the full-resolution deliverable PNG in parallel with `oc_qa_check`, the
   brief, and the source SVG. When a thumbnail or contrast spot-check is needed, run at most one batched
   command or script that writes at most one combined sheet (combining thumbnails, contrast samples,
