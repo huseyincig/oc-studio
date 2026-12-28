@@ -1,7 +1,7 @@
 import type { CommandEditorLike } from "../commands.js";
 import type { DoctorDeps, DoctorReport } from "./doctor-types.js";
 export declare const OC_DOCTOR_COMMAND_NAME = "oc-doctor";
-export declare const OC_DOCTOR_COMMAND_DESCRIPTION = "Run a read-only environment check for creative apps, MCPs, and OpenCode configuration, then offer to install or fix missing items.";
+export declare const OC_DOCTOR_COMMAND_DESCRIPTION = "Check creative apps, MCPs, and OpenCode configuration, then install or fix everything missing or outdated.";
 export interface DoctorCommandSessionLike {
     synthetic?: (input: {
         sessionID: string;

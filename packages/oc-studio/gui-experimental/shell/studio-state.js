@@ -401,6 +401,27 @@ function normalizeResourceGate(raw) {
 }
 
 /**
+ * @param {any} raw
+ * @returns {any} null when malformed; an update without a target version is not offered
+ */
+function normalizePluginUpdate(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  var current = typeof raw.current === "string" ? raw.current.trim() : "";
+  if (!current || typeof raw.updateAvailable !== "boolean") return null;
+  if (raw.installKind !== "npm" && raw.installKind !== "source") return null;
+  /** @type {any} */
+  var out = { current: current, updateAvailable: raw.updateAvailable, installKind: raw.installKind };
+  ["latest", "pinnedSpec", "checkedAt"].forEach(function (key) {
+    var value = typeof raw[key] === "string" ? raw[key].trim() : "";
+    if (value) out[key] = value;
+  });
+  if (out.pinnedSpec) out.pinnedSpec = out.pinnedSpec.slice(0, 80);
+  if (typeof raw.restartRequired === "boolean") out.restartRequired = raw.restartRequired;
+  if (!out.latest) out.updateAvailable = false;
+  return out;
+}
+
+/**
  * Apply a getState payload onto the shared studio state. Omitted
  * appliedModel/resolvedDirectorVariant values reset instead of keeping a
  * stale variant from a previous effort mode.
@@ -456,6 +477,8 @@ function applyServerState(state, data, now, translate, options) {
   state.toolSurfaces = retained.rows;
   embedReconcile.reconcileStaleToolEmbeds(state, previousSurfaces, retained.desired, options);
   state.recentPreviews = normalizeRecentPreviews(data.recentPreviews);
+  // Plugin-wide, not per session: an omitted field keeps the last report.
+  if (data.pluginUpdate !== undefined) state.pluginUpdate = normalizePluginUpdate(data.pluginUpdate);
   state.stale = false;
   state.refreshedAt = now;
 }
@@ -472,6 +495,7 @@ module.exports = {
   normalizeToolSurfaces: normalizeToolSurfaces,
   normalizeToolHealth: normalizeToolHealth,
   normalizeResourceGate: normalizeResourceGate,
+  normalizePluginUpdate: normalizePluginUpdate,
   reconcileStaleToolEmbeds: embedReconcile.reconcileStaleToolEmbeds,
   applyServerState: applyServerState
 };

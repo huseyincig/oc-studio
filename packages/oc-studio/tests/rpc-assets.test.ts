@@ -109,7 +109,7 @@ function schemaOf(value: unknown): SchemaLike {
 }
 
 describe("OcStudioRpc contract", () => {
-  it("defines the oc-studio contract with eight methods and six events", () => {
+  it("defines the oc-studio contract with nine methods and six events", () => {
     expect(OcStudioRpc.id).toBe("oc-studio");
     expect(Object.keys(OcStudioRpc.methods).sort()).toEqual([
       "getState",
@@ -120,6 +120,7 @@ describe("OcStudioRpc contract", () => {
       "requestPreview",
       "setEffort",
       "stopToolSurface",
+      "updatePlugin",
     ]);
     expect(Object.keys(OcStudioRpc.events).sort()).toEqual([
       "assets.changed",

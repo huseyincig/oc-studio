@@ -139,6 +139,20 @@ const toolHealthSchema = {
     required: ["checkedAt", "configLoaded", "assetDirCount"],
     additionalProperties: false,
 };
+const pluginUpdateSchema = {
+    type: "object",
+    properties: {
+        current: stringSchema,
+        latest: stringSchema,
+        updateAvailable: { type: "boolean" },
+        installKind: { type: "string", enum: ["npm", "source"] },
+        pinnedSpec: stringSchema,
+        restartRequired: { type: "boolean" },
+        checkedAt: stringSchema,
+    },
+    required: ["current", "updateAvailable", "installKind"],
+    additionalProperties: false,
+};
 /**
  * Pure JSON-Schema RPC contract for the oc-studio plugin. It carries no
  * runtime behavior; server handlers are registered against this definition
@@ -192,6 +206,7 @@ export const OcStudioRpc = Rpc.define({
                     usage: SessionUsageSchema,
                     fallback: FallbackStatusSchema,
                     continuity: CampaignContinuitySchema,
+                    pluginUpdate: pluginUpdateSchema,
                 },
                 required: [
                     "effortMode",
@@ -271,6 +286,35 @@ export const OcStudioRpc = Rpc.define({
                     error: stringSchema,
                 },
                 required: ["ok", "normalizedPath"],
+                additionalProperties: false,
+            },
+        },
+        updatePlugin: {
+            input: {
+                type: "object",
+                properties: {
+                    sessionID: { type: "string", minLength: 1 },
+                    // The handler requires `true`, so a refusal is a normal result rather than a schema error.
+                    confirm: { type: "boolean" },
+                },
+                required: ["sessionID", "confirm"],
+                additionalProperties: false,
+            },
+            output: {
+                type: "object",
+                properties: {
+                    ok: { type: "boolean" },
+                    status: {
+                        type: "string",
+                        enum: ["updated", "up_to_date", "pinned", "unsupported", "in_progress", "failed"],
+                    },
+                    current: stringSchema,
+                    latest: stringSchema,
+                    restartRequired: { type: "boolean" },
+                    command: stringSchema,
+                    message: stringSchema,
+                },
+                required: ["ok", "status", "message"],
                 additionalProperties: false,
             },
         },

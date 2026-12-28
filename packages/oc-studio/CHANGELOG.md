@@ -4,6 +4,33 @@ All notable changes to **OC-Studio** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.5] - 2026-12-28
+
+Eighth npm release of OC-Studio as a single package (`oc-studio@0.2.5`, npm-only; no GitHub Release) on OpenCode `v2.6.7` with Rune Desktop GUI contract `1.23`, with **4,607 passed / 3 skipped / 0 failed automated tests across 205 files in 5 workspaces** (`oc-studio` 159 files / 4,044 passed; `oc-gimp` 11 files / 151 passed, 1 skipped; `oc-inkscape` 15 files / 211 passed, 1 skipped; `oc-krita` 16 files / 158 passed, 1 skipped; `oc-pixabay` 4 files / 43 passed) and **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`), with EN/TR locale parity at **685 keys**, 0 `check:secrets` findings, and 0 `check:repo` errors.
+
+Live verification for `0.2.5` ran on Ubuntu with Native Rune Desktop GUI (OpenCode `v2.6.7`):
+
+- `--tour deep` 30/30 PASS, including Model usage → `Per-model telemetry [3]` (narrow and wide), `Team setup` `5/5 connected`, Graph Inspector, Preview, Compare Split and Curtain, and Assets Cards/List/Grid.
+- `--tour editors` 2/2 PASS: Live Editors **Open Embedded** opened the interactive MakeMyClip Editor in OpenCode Desktop's native Browser tab next to OC-Studio, with no external Chrome, Edge, or Firefox.
+
+The full 3-OS host/Desktop baseline was last run for `0.2.3` (`754f7c1`). Honest `NOT_RUN` for `0.2.5`: the populated archived Creative Lab **Previous meetings** view on live Desktop (the tested session had no archived meetings), live natural-prompt Creative Lab and OpenCode Browse runs on the updated skills, live Windows/macOS Desktop GUI, the live update button against a newer published npm version, paid cloud APIs, and commercial-use clearance of third-party stock assets.
+
+### Added
+
+- Sidebar header one-click plugin update button with a cached npm latest-version check, native confirmation dialog, pinned-spec notice, and a hardened `opencode plugin update oc-studio` RPC (`plugin-update.ts`), with no new `plugin.toml` capabilities.
+- Optional, user-installed OpenCode Browse (the `browse` MCP and `browse` skill are allowed in `studio-allowlist.ts`) and research guidance for the built-in Desktop Browser sign-in `Import` (`oc-social-growth-research`, `oc-brand-strategy-research`, `studio-capability-inventory.md`, READMEs), with no mandatory dependencies or doctor targets.
+
+### Changed
+
+- `/oc-doctor` applies all pending core and optional environment installs and updates directly, without asking. The single native `question` prompt is reserved for `oc-studio-models` differences and discloses replacement of customised models; keeping or dismissing still applies pending tools. Direct `oc_doctor` reports stay conditional on the user's setup intent and do not retry failed targets, and project-scoped preset writes are kept separate from global/OpenCode config writes.
+- Creative Lab **Previous meetings** now uses `meetingFrame`: the header and Chair synthesis are visible by default, and clicking toggles only `foldSeats`, fixing a blank row caused by Rune's narrow flex collapse.
+- The Creative Lab mode guard separates unanchored Fast/Full Council from `Enhance`, adds an optional Task-Specific Invariant, the illustrative-vs-spec principle, and a single-line `Gate check`, and blocks `storyboard.md` reads at runtime for ideation and unidentified-round seats (`creative-lab-seat.ts`); critique and Review access is preserved.
+
+### Fixed
+
+- Live Editors **Open Embedded** (`Gömülü Aç`) now uses `Contracts.Use("browser").Get().open(sid, url)` as its primary path instead of timing out into external Chrome or Edge (live-verified on Ubuntu OpenCode Desktop `v2.6.7`).
+- **Model usage → Per-model telemetry** now renders for Director-only spent sessions (and stays empty on idle sessions), and includes deduplicated measured Creative Lab `councilSeats` without counting seats in the Worker status donut.
+
 ## [0.2.4] - 2026-12-28
 
 Seventh npm release of OC-Studio as a single package (`oc-studio@0.2.4`, npm-only; no GitHub Release) on OpenCode `v2.6.7` with Rune Desktop GUI contract `1.23`, with **4,487 passed / 3 skipped / 0 failed automated tests across 203 files in 5 workspaces** (`oc-studio` 157 files / 3,924 passed; `oc-gimp` 11 files / 151 passed, 1 skipped; `oc-inkscape` 15 files / 211 passed, 1 skipped; `oc-krita` 16 files / 158 passed, 1 skipped; `oc-pixabay` 4 files / 43 passed) and **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`), with EN/TR locale parity at **671 keys**. Live 3-OS host/Desktop verification was last run on `0.2.3` (`754f7c1`); incremental live host/Desktop verification for `0.2.4` is `NOT_RUN`.
@@ -227,6 +254,7 @@ First npm release of OC-Studio as a single package (`oc-studio@0.1.0`, npm-only;
 - Fail-closed classification: authentication, quota, payment and permission errors never trigger model fallback, silent downgrade or unapproved installs; doctor installs require explicit `confirm: true`.
 
 [Unreleased]: https://github.com/huseyincig/oc-studio/commits/main
+[0.2.5]: https://www.npmjs.com/package/oc-studio/v/0.2.5
 [0.2.4]: https://www.npmjs.com/package/oc-studio/v/0.2.4
 [0.2.3]: https://www.npmjs.com/package/oc-studio/v/0.2.3
 [0.2.2]: https://www.npmjs.com/package/oc-studio/v/0.2.2

@@ -23,6 +23,7 @@ import type { CommandContextLike } from "./commands.js";
 import { OcStudioRpc } from "./rpc.js";
 import type { WorkerUpdatedEvent } from "./rpc-tool-surfaces.js";
 import { createServerHandlers } from "./server-handlers.js";
+import { createPluginUpdateManager } from "./plugin-update.js";
 import { resolveDirectorVariant } from "./server-state.js";
 import { DirectorModelAlignment } from "./director-model-sync.js";
 import { createToolSurfaceManager } from "./tool-surfaces.js";
@@ -562,8 +563,11 @@ export default Plugin.define({
       await runtime.registerHooks(delegationOptions, handles);
 
       let invalidateToolHealth: (() => void) | undefined;
+      const pluginUpdate = createPluginUpdateManager({
+        packageRoot, workspaceDir, signal: controller.signal, onUpdateAvailable: () => void emitState(""),
+      });
       const handlers = createServerHandlers({
-        ctx, config, loaded, getConfig, getLoaded: () => currentLoaded,
+        ctx, config, loaded, getConfig, getLoaded: () => currentLoaded, pluginUpdate,
         effortState, getModelCatalog, workspaceDir, emitState, emitPreview, toolSurfaces, signal: controller.signal,
         onRegisterToolHealthInvalidator: (fn) => { invalidateToolHealth = fn; },
         ...runtime.handlerOptions,
@@ -596,6 +600,8 @@ export default Plugin.define({
         onMcpStatusChanged: () => { invalidateToolHealth?.(); void runtime?.refreshMcps(); return emitState(""); },
         reconnect: true,
       });
+      // Starts the release check without delaying setup; source checkouts stay offline.
+      void pluginUpdate.getStatus().catch(() => undefined);
     } catch (error) {
       controller.abort();
       watchdog?.dispose();

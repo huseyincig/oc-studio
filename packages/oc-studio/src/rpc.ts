@@ -4,6 +4,7 @@ import { creativeLabDecisionSchema, creativeLabMeetingsSchema } from "./rpc-crea
 import type { CreativeLabDecision, CreativeLabMeeting } from "./rpc-creative-lab.js";
 import { RESOURCE_GATE_RPC_EVENTS, resourceGateSnapshotSchema } from "./rpc-resource-gate.js";
 import type { ResourceGateSnapshot } from "./rpc-resource-gate.js";
+import type { PluginUpdateStatus } from "./plugin-update.js";
 import { CampaignContinuitySchema, FallbackStatusSchema, SessionUsageSchema, workerDetailSchema } from "./rpc-telemetry.js";
 import type { CampaignContinuityStatus, FallbackStatus, SessionUsageSnapshot } from "./rpc-telemetry.js";
 import type { ActivityEntry, WorkerDetail } from "./worker-activity.js";
@@ -33,6 +34,7 @@ export type {
 export type { CreativeLabDecision, CreativeLabMeeting } from "./rpc-creative-lab.js";
 export type { ResourceGateSnapshot } from "./rpc-resource-gate.js";
 export type { CampaignContinuityStatus, FallbackStatus, SessionUsageSnapshot } from "./rpc-telemetry.js";
+export type { PluginUpdateStatus, UpdatePluginOutput } from "./plugin-update.js";
 
 /** Effort modes accepted over RPC. */
 export const EFFORT_MODE_VALUES = ["auto", "low", "balanced", "deep"] as const;
@@ -184,6 +186,21 @@ const toolHealthSchema = {
   additionalProperties: false,
 } as const;
 
+const pluginUpdateSchema = {
+  type: "object",
+  properties: {
+    current: stringSchema,
+    latest: stringSchema,
+    updateAvailable: { type: "boolean" },
+    installKind: { type: "string", enum: ["npm", "source"] },
+    pinnedSpec: stringSchema,
+    restartRequired: { type: "boolean" },
+    checkedAt: stringSchema,
+  },
+  required: ["current", "updateAvailable", "installKind"],
+  additionalProperties: false,
+} as const;
+
 /** Input for the `getState` method. */
 export interface GetStateInput {
   sessionID: string;
@@ -237,6 +254,7 @@ export interface GetStateOutput {
   usage?: SessionUsageSnapshot;
   fallback?: FallbackStatus;
   continuity?: CampaignContinuityStatus;
+  pluginUpdate?: PluginUpdateStatus;
 }
 
 /** Input for the `setEffort` method. */
@@ -356,6 +374,7 @@ export const OcStudioRpc = Rpc.define({
           usage: SessionUsageSchema,
           fallback: FallbackStatusSchema,
           continuity: CampaignContinuitySchema,
+          pluginUpdate: pluginUpdateSchema,
         },
         required: [
           "effortMode",
@@ -435,6 +454,35 @@ export const OcStudioRpc = Rpc.define({
           error: stringSchema,
         },
         required: ["ok", "normalizedPath"],
+        additionalProperties: false,
+      },
+    },
+    updatePlugin: {
+      input: {
+        type: "object",
+        properties: {
+          sessionID: { type: "string", minLength: 1 },
+          // The handler requires `true`, so a refusal is a normal result rather than a schema error.
+          confirm: { type: "boolean" },
+        },
+        required: ["sessionID", "confirm"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          ok: { type: "boolean" },
+          status: {
+            type: "string",
+            enum: ["updated", "up_to_date", "pinned", "unsupported", "in_progress", "failed"],
+          },
+          current: stringSchema,
+          latest: stringSchema,
+          restartRequired: { type: "boolean" },
+          command: stringSchema,
+          message: stringSchema,
+        },
+        required: ["ok", "status", "message"],
         additionalProperties: false,
       },
     },

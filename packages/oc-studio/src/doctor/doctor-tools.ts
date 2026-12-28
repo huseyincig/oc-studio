@@ -1,12 +1,11 @@
 import { normalizeProductionLanguages } from "../language-config.js";
-import { formatDoctorChoiceLines } from "./doctor-choices.js";
+import { formatDoctorActionLines } from "./doctor-choices.js";
 import { sanitizeApplyResult, sanitizeReport } from "./doctor-sanitize.js";
 import { withSkillEngineCoexistence } from "./doctor-coexistence.js";
 import { applyDoctor } from "./doctor-installers.js";
 import { withCapabilityInventory } from "./doctor-inventory.js";
 import { readProductionLanguages, saveProductionLanguages } from "./doctor-languages.js";
 import { runDoctor } from "./doctor-probes-env.js";
-import { languageChoiceLines } from "./language-plan.js";
 import {
   DOCTOR_OPTIONAL_STATES, DOCTOR_OPTIONAL_TARGETS, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, createDoctorDeps,
 } from "./doctor-types.js";
@@ -159,7 +158,7 @@ export const OC_DOCTOR_APPLY_INPUT_SCHEMA = {
   properties: {
     confirm: {
       type: "boolean",
-      description: "Must be true after the user explicitly approved installing or fixing the selected targets.",
+      description: "Must be true. Set it for a doctor report's \"apply directly now\" targets, or after the user answered the role model question.",
     },
     targets: {
       type: "array",
@@ -338,7 +337,7 @@ const itemLabel = (item: DoctorItem): string =>
   item.optionalState ? `optional: ${item.optionalState.replace("-", " ")}` : item.status;
 
 /** Formats a doctor report for tool content and synthetic command turns. */
-export function formatDoctorReport(raw: DoctorReport): string {
+export function formatDoctorReport(raw: DoctorReport, { actions = true } = {}): string {
   const report = sanitizeReport(raw);
   const headline =
     report.section === "hardware"
@@ -365,8 +364,7 @@ export function formatDoctorReport(raw: DoctorReport): string {
     }
     for (const note of plan.notes) lines.push(`language note: ${note}`);
   }
-  lines.push(...languageChoiceLines(report));
-  lines.push(...formatDoctorChoiceLines(report));
+  if (actions) lines.push(...formatDoctorActionLines(report));
   const optionalIds = (unavailable: boolean): string => report.items
     .filter((item) => item.optionalState && (item.optionalState === "unavailable") === unavailable)
     .map((item) => item.target)
@@ -479,7 +477,7 @@ export function registerDoctorTools(
     {
       name: OC_DOCTOR_APPLY_TOOL_NAME,
       description:
-        `Install or fix selected oc-studio environment targets silently after explicit user approval, and/or save the production languages. Requires confirm: true plus targets (target ids, "all" or "extended"; "all" excludes explicit-only ${EXPLICIT_ONLY_TEXT}; "extended" adds every pending optional tool) and/or productionLanguages (saved before any install). uv is optional, but uv is also added automatically when it is missing and a Python-backed target (seslen-tts, edge-tts, rembg, scenedetect, Linux yt-dlp) is being installed. Runs targets sequentially, then re-probes and returns before/after diff.`,
+        `Install or fix oc-studio environment targets silently, and/or save the production languages. Call it without asking for a doctor report's "apply directly now" targets, within the bounds that report states; oc-studio-models needs the user's answer and repo-update an explicit request. Requires confirm: true plus targets (target ids, "all" or "extended"; "all" excludes explicit-only ${EXPLICIT_ONLY_TEXT}; "extended" adds every pending optional tool) and/or productionLanguages (saved before any install). uv is optional, but uv is also added automatically when it is missing and a Python-backed target (seslen-tts, edge-tts, rembg, scenedetect, Linux yt-dlp) is being installed. Runs targets sequentially, then re-probes and returns before/after diff.`,
       input: OC_DOCTOR_APPLY_INPUT_SCHEMA,
       output: OC_DOCTOR_APPLY_OUTPUT_SCHEMA,
       options: { codemode: false },

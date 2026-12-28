@@ -263,6 +263,7 @@ describe("compiled dist artifacts", () => {
       "requestPreview",
       "setEffort",
       "stopToolSurface",
+      "updatePlugin",
     ]);
     expect(Object.keys(rpc.events).sort()).toEqual([
       "assets.changed",

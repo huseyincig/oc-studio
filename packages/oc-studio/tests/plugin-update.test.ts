@@ -1,0 +1,450 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createDefaultConfig } from "../src/config.js";
+import type { DoctorExecResult } from "../src/doctor/doctor-types.js";
+import { EffortStateManager } from "../src/effort-state.js";
+import { createPluginUpdateManager } from "../src/plugin-update.js";
+import type { PluginUpdateManagerOptions } from "../src/plugin-update.js";
+import { OcStudioRpc } from "../src/rpc.js";
+import { createServerHandlers } from "../src/server-handlers.js";
+
+const PACKAGE_ROOT = "/cache/node_modules/oc-studio";
+const WORKSPACE = "/nonexistent-oc-studio-ws";
+const HOME = "/nonexistent-oc-studio-home";
+const GLOBAL_CONFIG = `${HOME}/.config/opencode/opencode.json`;
+const HOUR = 3_600_000;
+
+function execResult(patch: Partial<DoctorExecResult> = {}): DoctorExecResult {
+  return {
+    file: "opencode", args: [], ok: true, status: 0, stdout: "", stderr: "",
+    timedOut: false, truncated: false, aborted: false, ...patch,
+  };
+}
+
+function registry(version: unknown) {
+  return vi.fn(async (_url: unknown, _init?: unknown) => new Response(JSON.stringify({ version })));
+}
+
+function setup(overrides: Partial<PluginUpdateManagerOptions> & { files?: Record<string, string>; installed?: string } = {}) {
+  const { files: extra, installed = "0.2.4", ...options } = overrides;
+  const files: Record<string, string> = {
+    [`${PACKAGE_ROOT}/package.json`]: JSON.stringify({ version: installed }),
+    ...extra,
+  };
+  const clock = { now: 1_000_000 };
+  const fetchImpl = registry("0.3.0");
+  const exec = vi.fn(async () => execResult());
+  const onUpdateAvailable = vi.fn();
+  const manager = createPluginUpdateManager({
+    packageRoot: PACKAGE_ROOT,
+    workspaceDir: WORKSPACE,
+    platform: "linux",
+    homeDir: HOME,
+    env: { PATH: "/usr/bin", NODE_OPTIONS: "--require=/tmp/x.js" },
+    fetchImpl: fetchImpl as unknown as typeof fetch,
+    exec,
+    existsSync: (path) => path === "/usr/bin/opencode" || path in files,
+    readText: (path) => files[path],
+    now: () => clock.now,
+    onUpdateAvailable,
+    ...options,
+  });
+  return { manager, files, clock, fetchImpl: (options.fetchImpl ?? fetchImpl) as typeof fetchImpl, exec, onUpdateAvailable };
+}
+
+const tempDirs: string[] = [];
+
+afterEach(() => {
+  vi.useRealTimers();
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+describe("plugin update status", () => {
+  it("never contacts the registry from a source checkout", async () => {
+    const root = "/repo/packages/oc-studio";
+    const { manager, fetchImpl, exec } = setup({
+      packageRoot: root,
+      existsSync: (path) => path === "/repo/mcps",
+      readText: (path) => (path === `${root}/package.json` ? '{"version":"0.2.4"}' : undefined),
+    });
+    const expected = { current: "0.2.4", installKind: "source", updateAvailable: false };
+    expect(await manager.getStatus()).toEqual(expected);
+    expect(await manager.getStatus({ refresh: true })).toEqual(expected);
+    expect(await manager.checkNow()).toEqual(expected);
+    expect(await manager.applyUpdate({ confirm: true })).toMatchObject({ ok: false, status: "unsupported" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(exec).not.toHaveBeenCalled();
+  });
+
+  it("returns the cold snapshot at once and reports the release after the background check", async () => {
+    const { manager, fetchImpl, onUpdateAvailable } = setup();
+    expect(await manager.getStatus()).toEqual({ current: "0.2.4", installKind: "npm", updateAvailable: false });
+    await vi.waitFor(() => expect(onUpdateAvailable).toHaveBeenCalledTimes(1));
+    expect(await manager.getStatus()).toMatchObject({
+      latest: "0.3.0", updateAvailable: true, checkedAt: new Date(1_000_000).toISOString(),
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl.mock.calls[0]![0]).toBe("https://registry.npmjs.org/oc-studio/latest");
+  });
+
+  it("does not block a normal read on a hanging registry", async () => {
+    const hanging = vi.fn(() => new Promise<Response>(() => undefined));
+    const { manager } = setup({ fetchImpl: hanging as unknown as typeof fetch });
+    expect((await manager.getStatus()).updateAvailable).toBe(false);
+    await manager.getStatus();
+    expect(hanging).toHaveBeenCalledTimes(1);
+  });
+
+  it("bounds an explicit refresh and still reports a late answer", async () => {
+    vi.useFakeTimers();
+    let answer: ((response: Response) => void) | undefined;
+    const slow = vi.fn(() => new Promise<Response>((resolve) => { answer = resolve; }));
+    const { manager, onUpdateAvailable } = setup({ fetchImpl: slow as unknown as typeof fetch });
+    const pending = manager.getStatus({ refresh: true });
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect((await pending).updateAvailable).toBe(false);
+    answer!(new Response('{"version":"0.3.0"}'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onUpdateAvailable).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares one in-flight request between concurrent checks", async () => {
+    const { manager, fetchImpl } = setup();
+    await Promise.all([manager.checkNow(), manager.checkNow(), manager.getStatus({ refresh: true })]);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("caches a success for six hours and debounces refresh for thirty seconds", async () => {
+    const { manager, clock, fetchImpl } = setup();
+    await manager.getStatus({ refresh: true });
+    clock.now += 29_000;
+    await manager.getStatus({ refresh: true });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    clock.now += 2_000;
+    await manager.getStatus({ refresh: true });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    clock.now += 6 * HOUR - 1;
+    await manager.getStatus();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    clock.now += 2;
+    await manager.getStatus();
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it("caches a failure for five minutes but lets a manual refresh retry at once", async () => {
+    const failing = vi.fn(async () => new Response("no", { status: 503 }));
+    const { manager, clock } = setup({ fetchImpl: failing as unknown as typeof fetch });
+    expect(await manager.checkNow()).toEqual({ current: "0.2.4", installKind: "npm", updateAvailable: false });
+    clock.now += 299_000;
+    await manager.getStatus();
+    expect(failing).toHaveBeenCalledTimes(1);
+    await manager.getStatus({ refresh: true });
+    expect(failing).toHaveBeenCalledTimes(2);
+    clock.now += 300_001;
+    await manager.getStatus();
+    expect(failing).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ["same version", "0.2.4"],
+    ["older version", "0.2.3"],
+    ["prerelease for a stable install", "0.3.0-beta.1"],
+    ["arbitrary text", "9.9.9; rm -rf /"],
+    ["short version", "1.0"],
+    ["non-string", 7],
+  ])("offers no update for %s", async (_label, version) => {
+    const { manager } = setup({ fetchImpl: registry(version) as unknown as typeof fetch });
+    expect((await manager.checkNow()).updateAvailable).toBe(false);
+  });
+
+  it("accepts a newer prerelease when the install is a prerelease", async () => {
+    const { manager } = setup({ installed: "0.3.0-beta.1", fetchImpl: registry("0.3.0-beta.2") as unknown as typeof fetch });
+    expect(await manager.checkNow()).toMatchObject({ latest: "0.3.0-beta.2", updateAvailable: true });
+  });
+
+  it.each([
+    ["a foreign redirect host", "https://evil.example/oc-studio"],
+    ["a plain HTTP redirect", "http://registry.npmjs.org/oc-studio/latest"],
+  ])("refuses %s", async (_label, location) => {
+    const redirect = vi.fn(async () => new Response(null, { status: 302, headers: { location } }));
+    const { manager } = setup({ fetchImpl: redirect as unknown as typeof fetch });
+    expect((await manager.checkNow()).latest).toBeUndefined();
+    expect(redirect).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses an oversized registry answer", async () => {
+    const big = vi.fn(async () => new Response(JSON.stringify({ version: "0.3.0", pad: "x".repeat(300_000) })));
+    const { manager } = setup({ fetchImpl: big as unknown as typeof fetch });
+    expect((await manager.checkNow()).latest).toBeUndefined();
+  });
+
+  it("stays offline once the plugin is disposed", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const { manager, fetchImpl } = setup({ signal: controller.signal });
+    await manager.checkNow();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe("pinned version detection", () => {
+  it.each([
+    ["global string", GLOBAL_CONFIG, '{ "plugins": ["oc-studio@0.2.4"] }'],
+    ["global jsonc object", `${GLOBAL_CONFIG}c`, '{ // pin\n "plugins": [{ "package": "oc-studio@0.2.4" },], }'],
+    ["project .opencode", `${WORKSPACE}/.opencode/opencode.json`, '{ "plugins": ["oc-studio@0.2.4"] }'],
+    ["project root", `${WORKSPACE}/opencode.jsonc`, '{ "plugins": ["oc-studio@0.2.4"] }'],
+  ])("reads a pin from the %s config", async (_label, path, text) => {
+    const { manager } = setup({ files: { [path]: text } });
+    expect((await manager.getStatus()).pinnedSpec).toBe("oc-studio@0.2.4");
+  });
+
+  it("honors XDG_CONFIG_HOME and Windows AppData", async () => {
+    const pinned = '{ "plugins": ["oc-studio@0.2.4"] }';
+    const xdg = setup({ env: { XDG_CONFIG_HOME: "/xdg" }, files: { "/xdg/opencode/opencode.json": pinned } });
+    expect((await xdg.manager.getStatus()).pinnedSpec).toBe("oc-studio@0.2.4");
+    const windows = setup({
+      platform: "win32",
+      homeDir: "C:\\Users\\a",
+      env: { APPDATA: "C:\\Users\\a\\AppData\\Roaming" },
+      readText: (path) => (path === "C:\\Users\\a\\AppData\\Roaming\\opencode\\opencode.json" ? pinned : undefined),
+    });
+    expect((await windows.manager.getStatus()).pinnedSpec).toBe("oc-studio@0.2.4");
+  });
+
+  it.each(["oc-studio", "oc-studio@latest", "oc-studio@^0.2.0", "-oc-studio", "other@1.0.0"])(
+    "does not treat %s as a pin",
+    async (entry) => {
+      const { manager } = setup({ files: { [GLOBAL_CONFIG]: JSON.stringify({ plugins: [entry] }) } });
+      expect((await manager.getStatus()).pinnedSpec).toBeUndefined();
+    },
+  );
+
+  it("caps an oversized pinned spec but still treats it as pinned", async () => {
+    const spec = `oc-studio@0.2.4-${"a".repeat(200)}`;
+    const { manager, exec } = setup({ files: { [GLOBAL_CONFIG]: JSON.stringify({ plugins: [spec] }) } });
+    const { pinnedSpec } = await manager.getStatus();
+    expect(pinnedSpec).toBe(spec.slice(0, 80));
+    const result = await manager.applyUpdate({ confirm: true });
+    expect(result.status).toBe("pinned");
+    expect(result.message).not.toContain(spec.slice(0, 81));
+    expect(exec).not.toHaveBeenCalled();
+  });
+
+  it("ignores an unreadable or malformed config", async () => {
+    const { manager } = setup({ files: { [GLOBAL_CONFIG]: "{ nope" } });
+    expect((await manager.getStatus()).pinnedSpec).toBeUndefined();
+  });
+
+  it("refuses to update a pinned install", async () => {
+    const { manager, exec } = setup({ files: { [GLOBAL_CONFIG]: '{ "plugins": ["oc-studio@0.2.4"] }' } });
+    const result = await manager.applyUpdate({ confirm: true });
+    expect(result).toMatchObject({ ok: false, status: "pinned", current: "0.2.4", latest: "0.3.0" });
+    expect(result.message).toContain("oc-studio@0.2.4");
+    expect(exec).not.toHaveBeenCalled();
+  });
+});
+
+describe("confirmed plugin update", () => {
+  it.each([false, undefined, "true"])("requires explicit confirmation (%s)", async (confirm) => {
+    const { manager, exec, fetchImpl } = setup();
+    expect(await manager.applyUpdate({ confirm: confirm as boolean })).toEqual({
+      ok: false, status: "failed", message: "Explicit confirmation is required.",
+    });
+    expect(exec).not.toHaveBeenCalled();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("runs the OpenCode CLI with fixed argv and a scrubbed environment", async () => {
+    const controller = new AbortController();
+    const { manager, exec, onUpdateAvailable } = setup({ signal: controller.signal });
+    const result = await manager.applyUpdate({ confirm: true });
+    expect(result).toMatchObject({
+      ok: true, status: "updated", current: "0.2.4", latest: "0.3.0",
+      restartRequired: true, command: "opencode plugin update oc-studio",
+    });
+    expect(exec).toHaveBeenCalledWith("/usr/bin/opencode", ["plugin", "update", "oc-studio"], {
+      env: { PATH: "/usr/bin" }, cwd: tmpdir(), timeoutMs: 120_000, signal: controller.signal,
+    });
+    expect(onUpdateAvailable).toHaveBeenCalled();
+    expect(await manager.getStatus()).toMatchObject({ updateAvailable: false, restartRequired: true });
+    expect(await manager.applyUpdate({ confirm: true })).toMatchObject({
+      ok: true, status: "up_to_date", restartRequired: true,
+    });
+    expect(exec).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers a release newer than the one just installed", async () => {
+    const answers = ["0.3.0", "0.3.1"];
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ version: answers.shift() })));
+    const { manager, clock } = setup({ fetchImpl: fetchImpl as unknown as typeof fetch });
+    await manager.applyUpdate({ confirm: true });
+    clock.now += 31_000;
+    const status = await manager.getStatus({ refresh: true });
+    expect(status).toMatchObject({ latest: "0.3.1", updateAvailable: true });
+    expect(status.restartRequired).toBeUndefined();
+  });
+
+  it("does nothing when already current", async () => {
+    const { manager, exec } = setup({ installed: "0.3.0" });
+    expect(await manager.applyUpdate({ confirm: true })).toMatchObject({ ok: true, status: "up_to_date" });
+    expect(exec).not.toHaveBeenCalled();
+  });
+
+  it("does not claim an update when the latest version cannot be confirmed", async () => {
+    const offline = vi.fn(async () => { throw new Error("offline"); });
+    const { manager, exec } = setup({ fetchImpl: offline as unknown as typeof fetch });
+    expect(await manager.applyUpdate({ confirm: true })).toMatchObject({
+      ok: false, status: "failed", command: "opencode plugin update oc-studio",
+    });
+    expect(exec).not.toHaveBeenCalled();
+  });
+
+  it("allows only one update at a time", async () => {
+    let finish: (() => void) | undefined;
+    const exec = vi.fn(() => new Promise<DoctorExecResult>((resolve) => { finish = () => resolve(execResult()); }));
+    const { manager } = setup({ exec });
+    const first = manager.applyUpdate({ confirm: true });
+    expect(await manager.applyUpdate({ confirm: true })).toEqual({
+      ok: false, status: "in_progress", current: "0.2.4", message: "An OC-Studio update is already running.",
+    });
+    await vi.waitFor(() => expect(exec).toHaveBeenCalled());
+    finish!();
+    expect((await first).status).toBe("updated");
+  });
+
+  it("reports a failed command without echoing its output, then allows a retry", async () => {
+    const exec = vi.fn(async () => execResult({ ok: false, status: 1, stderr: "NPM_TOKEN=hunter2", error: "hunter2" }));
+    const { manager } = setup({ exec });
+    const result = await manager.applyUpdate({ confirm: true });
+    expect(result).toMatchObject({ ok: false, status: "failed", command: "opencode plugin update oc-studio" });
+    expect(JSON.stringify(result)).not.toContain("hunter2");
+    expect((await manager.getStatus()).updateAvailable).toBe(true);
+    expect((await manager.applyUpdate({ confirm: true })).status).toBe("failed");
+    expect(exec).toHaveBeenCalledTimes(2);
+  });
+
+  it("releases the lock when the runner throws", async () => {
+    const exec = vi.fn(async (): Promise<DoctorExecResult> => { throw new Error("spawn hunter2"); });
+    const { manager } = setup({ exec });
+    const result = await manager.applyUpdate({ confirm: true });
+    expect(result.status).toBe("failed");
+    expect(result.message).not.toContain("hunter2");
+    expect((await manager.applyUpdate({ confirm: true })).status).toBe("failed");
+  });
+
+  it("skips a workspace binary that comes first on PATH", async () => {
+    const planted = `${WORKSPACE}/node_modules/.bin/opencode`;
+    const { manager, exec } = setup({
+      env: { PATH: `${WORKSPACE}/node_modules/.bin:/usr/bin` },
+      existsSync: (path) => path === planted || path === "/usr/bin/opencode",
+    });
+    expect((await manager.applyUpdate({ confirm: true })).status).toBe("updated");
+    expect(exec.mock.calls.map((call) => (call as unknown[])[0])).toEqual(["/usr/bin/opencode"]);
+  });
+
+  it.skipIf(process.platform === "win32")("rejects a PATH entry that links into the workspace", async () => {
+    const root = mkdtempSync(join(tmpdir(), "oc-studio-update-"));
+    tempDirs.push(root);
+    const workspace = join(root, "ws");
+    const linked = join(root, "linked");
+    mkdirSync(workspace);
+    mkdirSync(linked);
+    writeFileSync(join(workspace, "opencode"), "");
+    symlinkSync(join(workspace, "opencode"), join(linked, "opencode"));
+    const { manager, exec } = setup({
+      workspaceDir: workspace,
+      env: { PATH: linked },
+      existsSync: (path) => path === join(linked, "opencode"),
+    });
+    expect((await manager.applyUpdate({ confirm: true })).status).toBe("failed");
+    expect(exec).not.toHaveBeenCalled();
+  });
+
+  it("finds a registry PATH binary on Windows and disables current-directory lookup", async () => {
+    const binary = "C:\\tools\\opencode.CMD";
+    const exec = vi.fn(async (file: string) => execResult(
+      file.endsWith("reg.exe") ? { stdout: "    Path    REG_SZ    C:\\tools" } : {},
+    ));
+    const { manager } = setup({
+      platform: "win32",
+      homeDir: "C:\\Users\\a",
+      env: { PATH: "C:\\none", SystemRoot: "C:\\Windows" },
+      exec,
+      existsSync: (path) => path.toLowerCase() === binary.toLowerCase(),
+      readText: (path) => (path.endsWith("package.json") ? '{"version":"0.2.4"}' : undefined),
+    });
+    expect((await manager.applyUpdate({ confirm: true })).status).toBe("updated");
+    expect(exec).toHaveBeenLastCalledWith(binary, ["plugin", "update", "oc-studio"], {
+      env: { PATH: "C:\\none", SystemRoot: "C:\\Windows", NoDefaultCurrentDirectoryInExePath: "1" },
+      cwd: tmpdir(),
+      timeoutMs: 120_000,
+    });
+  });
+
+  it("explains a missing CLI", async () => {
+    const { manager, exec } = setup({ existsSync: () => false });
+    const result = await manager.applyUpdate({ confirm: true });
+    expect(result).toMatchObject({ ok: false, status: "failed", command: "opencode plugin update oc-studio" });
+    expect(result.message).toContain("was not found");
+    expect(exec).not.toHaveBeenCalled();
+  });
+});
+
+describe("plugin update RPC", () => {
+  function handlersFor(pluginUpdate?: ReturnType<typeof createPluginUpdateManager>) {
+    const config = createDefaultConfig();
+    const path = "/global/oc-studio.json";
+    const emitState = vi.fn(async (_sessionID: string) => undefined);
+    const handlers = createServerHandlers({
+      ctx: { session: { get: async () => ({}) } } as never,
+      config,
+      loaded: { config, warnings: [], configPaths: { global: path, loaded: [path] }, globalPath: path, loadedPaths: [path] },
+      effortState: new EffortStateManager(),
+      getModelCatalog: async () => [],
+      workspaceDir: WORKSPACE,
+      emitState,
+      emitPreview: async () => undefined,
+      ...(pluginUpdate ? { pluginUpdate } : {}),
+    });
+    return { handlers, emitState };
+  }
+
+  it("declares the method and state field", () => {
+    const method = OcStudioRpc.methods.updatePlugin as unknown as {
+      input: { required: string[]; properties: Record<string, unknown>; additionalProperties: boolean };
+    };
+    expect(method.input.required).toEqual(["sessionID", "confirm"]);
+    expect(method.input.properties.sessionID).toEqual({ type: "string", minLength: 1 });
+    expect(method.input.additionalProperties).toBe(false);
+    const state = OcStudioRpc.methods.getState.output as unknown as { properties: Record<string, unknown> };
+    expect(state.properties.pluginUpdate).toBeDefined();
+  });
+
+  it("includes the status in getState and forwards refresh", async () => {
+    const { manager, fetchImpl } = setup();
+    const { handlers } = handlersFor(manager);
+    const state = await handlers.getState({ sessionID: "s1", refresh: true });
+    expect(state.pluginUpdate).toMatchObject({ current: "0.2.4", latest: "0.3.0", updateAvailable: true });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("omits the status and refuses updates without a manager", async () => {
+    const { handlers } = handlersFor();
+    expect("pluginUpdate" in (await handlers.getState({ sessionID: "s1" }))).toBe(false);
+    expect(await handlers.updatePlugin({ sessionID: "s1", confirm: true })).toMatchObject({
+      ok: false, status: "unsupported",
+    });
+  });
+
+  it("emits state only after a successful confirmed update", async () => {
+    const { manager, exec } = setup();
+    const { handlers, emitState } = handlersFor(manager);
+    expect((await handlers.updatePlugin({ sessionID: "s1", confirm: false })).ok).toBe(false);
+    expect(emitState).not.toHaveBeenCalled();
+    expect(exec).not.toHaveBeenCalled();
+    expect((await handlers.updatePlugin({ sessionID: "s1", confirm: true })).status).toBe("updated");
+    expect(emitState).toHaveBeenCalledWith("s1");
+  });
+});

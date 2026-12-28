@@ -1,6 +1,7 @@
 import type { WorkspaceProjectSummary } from "./client-workspace.js";
 import type { CreativeLabDecision, CreativeLabMeeting } from "./rpc-creative-lab.js";
 import type { ResourceGateSnapshot } from "./rpc-resource-gate.js";
+import type { PluginUpdateStatus } from "./plugin-update.js";
 import type { CampaignContinuityStatus, FallbackStatus, SessionUsageSnapshot } from "./rpc-telemetry.js";
 import type { ActivityEntry, WorkerDetail } from "./worker-activity.js";
 import type { ToolSurfaceInfo } from "./rpc-tool-surfaces.js";
@@ -8,6 +9,7 @@ export type { AssetsChangedEvent, LaunchToolSurfaceInput, LaunchToolSurfaceOutpu
 export type { CreativeLabDecision, CreativeLabMeeting } from "./rpc-creative-lab.js";
 export type { ResourceGateSnapshot } from "./rpc-resource-gate.js";
 export type { CampaignContinuityStatus, FallbackStatus, SessionUsageSnapshot } from "./rpc-telemetry.js";
+export type { PluginUpdateStatus, UpdatePluginOutput } from "./plugin-update.js";
 /** Effort modes accepted over RPC. */
 export declare const EFFORT_MODE_VALUES: readonly ["auto", "low", "balanced", "deep"];
 /** Effort tiers accepted over RPC. */
@@ -75,6 +77,7 @@ export interface GetStateOutput {
     usage?: SessionUsageSnapshot;
     fallback?: FallbackStatus;
     continuity?: CampaignContinuityStatus;
+    pluginUpdate?: PluginUpdateStatus;
 }
 /** Input for the `setEffort` method. */
 export interface SetEffortInput {
@@ -1477,6 +1480,35 @@ export declare const OcStudioRpc: {
                         readonly required: readonly ["verifiedCount", "interruptedCount"];
                         readonly additionalProperties: false;
                     };
+                    readonly pluginUpdate: {
+                        readonly type: "object";
+                        readonly properties: {
+                            readonly current: {
+                                readonly type: "string";
+                            };
+                            readonly latest: {
+                                readonly type: "string";
+                            };
+                            readonly updateAvailable: {
+                                readonly type: "boolean";
+                            };
+                            readonly installKind: {
+                                readonly type: "string";
+                                readonly enum: readonly ["npm", "source"];
+                            };
+                            readonly pinnedSpec: {
+                                readonly type: "string";
+                            };
+                            readonly restartRequired: {
+                                readonly type: "boolean";
+                            };
+                            readonly checkedAt: {
+                                readonly type: "string";
+                            };
+                        };
+                        readonly required: readonly ["current", "updateAvailable", "installKind"];
+                        readonly additionalProperties: false;
+                    };
                 };
                 readonly required: readonly ["effortMode", "directorId", "configPaths", "roles", "activeWorkers", "recentPreviews"];
                 readonly additionalProperties: false;
@@ -1662,6 +1694,51 @@ export declare const OcStudioRpc: {
                     };
                 };
                 readonly required: readonly ["ok", "normalizedPath"];
+                readonly additionalProperties: false;
+            };
+        };
+        readonly updatePlugin: {
+            readonly input: {
+                readonly type: "object";
+                readonly properties: {
+                    readonly sessionID: {
+                        readonly type: "string";
+                        readonly minLength: 1;
+                    };
+                    readonly confirm: {
+                        readonly type: "boolean";
+                    };
+                };
+                readonly required: readonly ["sessionID", "confirm"];
+                readonly additionalProperties: false;
+            };
+            readonly output: {
+                readonly type: "object";
+                readonly properties: {
+                    readonly ok: {
+                        readonly type: "boolean";
+                    };
+                    readonly status: {
+                        readonly type: "string";
+                        readonly enum: readonly ["updated", "up_to_date", "pinned", "unsupported", "in_progress", "failed"];
+                    };
+                    readonly current: {
+                        readonly type: "string";
+                    };
+                    readonly latest: {
+                        readonly type: "string";
+                    };
+                    readonly restartRequired: {
+                        readonly type: "boolean";
+                    };
+                    readonly command: {
+                        readonly type: "string";
+                    };
+                    readonly message: {
+                        readonly type: "string";
+                    };
+                };
+                readonly required: readonly ["ok", "status", "message"];
                 readonly additionalProperties: false;
             };
         };

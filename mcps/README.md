@@ -39,15 +39,15 @@ platform-ready video is required.
 
 ### Missing tools: `/oc-doctor`, `oc_doctor`, `oc_doctor_apply`
 
-For environment setup, missing local applications or MCPs, and updates, run `/oc-doctor` or
-`oc_doctor` for a **read-only** check (a direct report surfaces the first-run production language
-question while `global.productionLanguages` is unset). Missing items are presented in the user's
-language with one choice: install/fix all or selected targets. A single `oc_doctor_apply`
-(`confirm: true`) then performs the batch install/fix silently and automatically re-verifies the
-environment; it is available in primary sessions (including `build` and `creative-director`) and
-blocked only for delegated non-director studio subagents. First-run setup is single-approval:
-`targets: ["recommended"]` (requires languages) or `targets: ["all"]` with `productionLanguages`
-installs language-dependent tools in that one confirmation.
+For environment setup, missing local applications or MCPs, and updates, `/oc-doctor` checks the
+environment and applies all pending core and optional tool installs/updates directly via
+`oc_doctor_apply` (`confirm: true`), then automatically re-verifies; the only interactive prompt
+is when `oc-studio-models` differs from or lacks the recommended role preset (keeping current
+models or dismissing the prompt still applies all pending tool installs/updates). Direct
+`oc_doctor` checks are read-only on their own and follow the report's directive (apply directly
+when the user asked to set up/fix/update, report only on read-only inquiries or internal
+re-checks). `oc_doctor_apply` is available in primary sessions (including `build` and
+`creative-director`) and blocked only for delegated non-director studio subagents.
 
 Windows caveats: installers may trigger a UAC elevation prompt, a newly installed CLI may need a
 PATH refresh or new session, and Krita's PyKrita bridge auto-launches Krita silently in the
@@ -108,7 +108,7 @@ See `mcps/_template/README.md` for the template's checklist.
 ## `opencode.json` registration examples
 
 **Primary setup (npm users):** install the single `oc-studio` package (`opencode plugin add
-oc-studio` or `"oc-studio"` / `"oc-studio@0.2.4"` in `plugins`) and run `/oc-doctor`. No
+oc-studio` or `"oc-studio"` / `"oc-studio@0.2.5"` in `plugins`) and run `/oc-doctor`. No
 `opencode.json` wiring is needed or written: the bundled servers (from
 `node_modules/oc-studio/mcps/oc-<name>/dist/index.js`) and their `skills/` directories register in
 memory via `ctx.mcp.transform` + `ctx.skill.transform`, so `opencode plugin update` is

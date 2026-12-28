@@ -35,6 +35,7 @@ export const STUDIO_SKILL_PATTERNS: readonly string[] = [
   "makemyclip*",
   "editor",
   "browser",
+  "browse",
 ];
 
 export const STUDIO_MCP_PATTERNS: readonly string[] = ["oc-*", "makemyclip*", "browse"];

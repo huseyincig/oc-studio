@@ -33,8 +33,8 @@ function mean(values) {
 }
 
 /**
- * One entry per model + variant over the merged worker rows, including measured live Creative Lab
- * seats in `workerDetails`, plus the root session; empty until something is measured.
+ * One entry per model + variant over the merged worker rows, including the Creative Lab seats the
+ * caller passes in, plus the root session; empty until something is measured.
  * The Worker status donut counts only production workers plus the root session, excluding `creative-lab-seat`.
  * @param {any} state
  * @param {{ id: string, busy: boolean, used: boolean }} [rootState]
@@ -76,7 +76,8 @@ function aggregate(state, rootState, workers) {
     add(row, "cacheRead", measured(figures.cacheReadTokens));
   });
   var usage = state.usage || {};
-  if (root.used || usage.lastModel) {
+  var spent = Boolean(usage.stepCount > 0 || (usage.inputTokens || 0) + (usage.outputTokens || 0) > 0);
+  if (root.used || spent) {
     // Session totals can span model switches, so they are never merged into a worker row.
     var own = group("session|" + (usage.lastModel || ""), usage.lastModel || "", "", true);
     own.runs = root.used && !listed ? 1 : 0;
@@ -94,7 +95,7 @@ function aggregate(state, rootState, workers) {
     row.tps = mean(row.speeds);
   });
   var anything = out.some(function (row) {
-    return !row.session && (row.input !== null || row.output !== null || row.cacheRead !== null || row.ttft !== null || row.tps !== null);
+    return (row.input !== null || row.output !== null || row.cacheRead !== null || row.ttft !== null || row.tps !== null);
   });
   return anything ? out : [];
 }

@@ -23,10 +23,13 @@ Shared brief sent with every ideation call:
 Project: projects/YYYY-MM-DD-slug/ | Compact brief: <one paragraph: objective, audience, channels, mandatory claims, format>
 Optional chair inputs (brief text only; do not re-mine): Insight: <viewer tension/decision moment> | Format/Platform: <target + (a)-(d) grounding> | Unknowns: <facts to verify>
 Hard Gates (pass/fail): brief fidelity | brand safety & licensing | local <= 4 GB VRAM producibility
+Task-Specific Invariant (omit when none): <one yes/no test for every element, including harder tiers and upgrades>
+Anchoring: <Unanchored council: no prior draft, concept, or example; anti-goals state what failed; the Chair lists none of their paths | Enhance: Locked: <facts, user-chosen core> / Open: <what may be challenged or replaced> + draft>
+Selection rule (only when production must select items): <user-supplied or approved rule>
 Soft Criteria: originality | format-appropriate opening | audience resonance | visual/verbal clarity | local effort
 Cliché Anti-Goals (mechanism-only ban; proven formats allowed with ownable execution): <3-5 first obvious category clichés, named explicitly>
 Lens (temporary emphasis): <assigned lens>
-Do not read concepts.md, peer drafts, or rankings. Return only your cards.
+Do not read concepts.md, storyboard.md, earlier drafts, prior deliverables in the project, peer drafts, or rankings. Return only your cards.
 ```
 
 ```markdown
@@ -42,6 +45,8 @@ Do not read concepts.md, peer drafts, or rankings. Return only your cards.
 ```
 
 Return only the cards. No ranking, no favourite, no reference to other seats.
+Seat samples are illustrative unless the user supplied or approved them. When production must select items, state the selection rule and mark only the open items. An approved storyboard is the spec.
+
 ## 2. Anonymized critique packet (fresh critique seat)
 
 ```text
@@ -62,6 +67,7 @@ For single-artifact Review: skip multi-concept tables; return verdict (`keep | s
 Submitters, models, lenses, and raw transcripts are withheld.
 
 ### Hard Gates (eliminate on any FAIL; state exact reason)
+Task-Specific Invariant (omit when none): <the same yes/no test sent to ideation seats>
 | Concept | Brief fidelity | Brand safety / licensing | Local <= 4 GB VRAM producibility | Gate |
 | --- | --- | --- | --- | --- |
 | Concept A | pass/fail | pass/fail | pass/fail | pass / FAIL (<exact reason>) |
@@ -93,6 +99,14 @@ Submitters, models, lenses, and raw transcripts are withheld.
 
 Brief: <compact brief link or summary> | Council mode: <Fast / Full / Enhance> | Rounds used: <1 / 2>
 Distinct bare models: <n> (<2 = labelled single-model divergent path, not a multi-model council)
+Anchoring: <unanchored / draft-anchored> (draft-anchored is never an unanchored independent council)
+Gate check: <removed or replaced element and reason | no failures>
+
+## Selection Rule (only when production must select items)
+- <Rule every selected item must meet; mark only the open items.>
+
+## Karşı Görüş / Riskler (Dissent & Risks)
+- <Strongest case against the recommendation, its failing assumption, and open risks.>
 
 ## Pareto Frontier (aim for 3-5; fewer is valid — never pad with a dominated concept)
 | Label | Concept | Distinct mechanism | Why non-dominated | Hard Gates | Soft bands |
@@ -130,6 +144,7 @@ Echo collapse: <n> same-family echoes collapsed into <m> roots (<pct>% echo).
 
 Source: `concepts.md` -> <Concept label> | Format: <static / carousel / short-form video / intro / series>
 Mechanism carried through: <one-sentence engine from chosen concept>
+Selection rule (only when production must select items): <rule; mark only the open items below> | An approved storyboard is the spec.
 
 ## Beat-by-beat short-form video (when video is the chosen format)
 | Beat | Owner | Time | Range | Spoken | On-screen | Action / Demo | Captions/Safe-Zones | Sound Design | Local Tool Route | Source master | Derivative |

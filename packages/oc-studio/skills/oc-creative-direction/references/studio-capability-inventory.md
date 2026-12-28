@@ -22,8 +22,8 @@ A capability has three states; never report one as another:
 
 **Rule:** before answering "what's missing / what should we install?" or suggesting any
 external tool/plugin, run `oc_doctor` (live state) **and** read this file (full stack).
-Never recommend a duplicate or conflicting tool. Installs happen only via one approved
-`oc_doctor_apply { confirm: true, ... }` (coordinator/primary session only).
+Never recommend a duplicate or conflicting tool. Installs follow the `oc_doctor` report directive
+via `oc_doctor_apply { confirm: true, ... }` (coordinator/primary session only).
 
 ## Agency roles (6 + 1 seat)
 
@@ -42,7 +42,7 @@ Registered by the `oc-studio` server plugin (`src/tool-registration.ts`):
 
 - `oc_delegate` — delegate to a specialist/seat with effort; steers a reused child session.
 - `oc_doctor` — read-only live installation check (the Live Inventory above).
-- `oc_doctor_apply` — install/fix approved targets only (`confirm: true` required).
+- `oc_doctor_apply` — install/fix the report directive's or explicitly requested targets (`confirm: true` required).
 - `oc_qa_check` — technical deliverable QA report: media streams, decode, dimensions/duration,
   black/freeze/silence spans, and SHA-256 proofs. It does not measure LUFS loudness or captions
   (`oc-ffmpeg-production` / `oc-voiceover-captions` do).
@@ -123,13 +123,20 @@ HyperFrames Pro, and like all paid/cloud/telemetry workflows need explicit opt-i
 ## Host and workspace surface
 
 - **Native OpenCode Desktop Browser** (`tools.browser.*`) for research, live pages, and
-  viewport checks — plus `oc_studio_preview`, `open_file`, and Session media for review.
+  viewport checks, including user-imported local browser sign-ins — plus `oc_studio_preview`,
+  `open_file`, and Session media for review.
+- **OpenCode Browse (optional, user-installed; not shipped or doctor-managed):** the `browse` MCP +
+  Chromium extension for signed-in pages, tab lending, human-in-the-loop login/2FA, and authorized
+  tab recording. Already permitted by `studio-isolation`; never required. Usage and security rules:
+  `oc-social-growth-research`.
 - **Rune Desktop Studio sidebar** (`gui-experimental/`, contract `1.23`): native panels
   for agency work, previews, and settings.
 - **3-layer workspace:** `sharedLibraryDir` (optional read-only shared pool) -> client/
   channel workspace (`brand/`, `assets/`) -> `projects/YYYY-MM-DD-slug/` per campaign.
 - **Hardware stance:** free/local tools first-class on <= 4 GB VRAM; no local LLM and no
-  paid media API is ever required. Heavy/optional tools stay explicit opt-ins.
+  paid media API is ever required. Heavy/optional tools are never required or installed silently:
+  they arrive only through a user-started `/oc-doctor` setup (which applies all pending core and
+  optional tools directly) or an explicit request.
 
 ## Overlap & anti-duplication matrix
 
@@ -141,7 +148,7 @@ Check this table before suggesting anything external — the built-in path is li
 | Font bundles or CDN font packs | `oc_fonts` (`list`/`search`/`install` with `checkText` glyph coverage) |
 | Another video editor/NLE | MakeMyClip (talking-head/transcript edits) **or** HyperFrames (motion graphics) **or** FFmpeg (custom filters/final encode) — one owner per job |
 | Playwright/browser automation for media QA | `oc_qa_check` + `brand-guardian`; HyperFrames `snapshot`/`check`/`measure`/`compare`/`diff`; Desktop Browser for live web/viewport checks only |
-| Extra Python/pip managers or ad-hoc venvs | `uv` doctor target (explicit opt-in) and doctor-managed isolated tools (`scenedetect-headless`, `rembg`, `edge-tts`, `seslen-tts`) |
+| Extra Python/pip managers or ad-hoc venvs | `uv` doctor target and doctor-managed isolated tools (`scenedetect-headless`, `rembg`, `edge-tts`, `seslen-tts`) |
 | Stock photo/B-roll scraper | `oc-pixabay` (search/download/attribution, workspace export, no hotlinking) |
 | Music/SFX scraper or audio library site | HyperFrames bundled SFX, workspace/shared libraries, or FFmpeg-synthesized cues (Pixabay has no audio) |
 | Second Whisper install or model download | Central `whisper.cpp`: literal `whisper-model` path reported by `oc_doctor`; one transcription owner per source |

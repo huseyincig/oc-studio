@@ -168,6 +168,7 @@ export function createServerHandlers(options) {
         const sessionID = await resolveRootSessionId(host, rawSessionID);
         const refresh = isRecord(input) && input.refresh === true;
         const toolHealthPromise = getToolHealth(refresh);
+        const pluginUpdatePromise = options.pluginUpdate?.getStatus({ refresh }).catch(() => undefined);
         await effortState.hydrateActivity?.(sessionID);
         const effortMode = await effortState.getEffort(sessionID);
         const config = getConfig();
@@ -227,6 +228,7 @@ export function createServerHandlers(options) {
         const usage = options.getSessionUsage?.(sessionID);
         const fallback = options.getFallbackStatus?.(sessionID);
         const continuity = await options.getContinuitySnapshot?.(sessionID, sessionWorkspace).catch(() => undefined);
+        const pluginUpdate = await pluginUpdatePromise;
         return {
             effortMode,
             ...(variant ? { resolvedDirectorVariant: variant } : {}),
@@ -259,7 +261,18 @@ export function createServerHandlers(options) {
             ...(usage ? { usage } : {}),
             ...(fallback ? { fallback } : {}),
             ...(continuity ? { continuity } : {}),
+            ...(pluginUpdate ? { pluginUpdate } : {}),
         };
+    };
+    const updatePlugin = async (input) => {
+        const record = isRecord(input) ? input : {};
+        if (!options.pluginUpdate) {
+            return { ok: false, status: "unsupported", message: "Plugin updates are not available on this host." };
+        }
+        const result = await options.pluginUpdate.applyUpdate({ confirm: record.confirm === true });
+        if (result.ok)
+            await emitState(await resolveRootSessionId(ctx, textOf(record.sessionID)));
+        return result;
     };
     const setEffort = async (input) => {
         const record = isRecord(input) ? input : {};
@@ -460,6 +473,7 @@ export function createServerHandlers(options) {
         launchToolSurface,
         stopToolSurface,
         readToolContext,
+        updatePlugin,
     };
 }
 //# sourceMappingURL=server-handlers.js.map

@@ -128,7 +128,7 @@ describe("concurrency guards", () => {
     expect(host.state.toolSurfaceBusy.hyperframes).toBeUndefined();
   });
 
-  it("closes a Browser tab that opens after the external fallback", async () => {
+  it("does not fall back to external browser or close a late Browser tab", async () => {
     vi.useFakeTimers();
     try {
       const mod = env()("shell/studio-registry-redact.js");
@@ -140,12 +140,12 @@ describe("concurrency guards", () => {
           : name === "System" ? { OpenExternal: (url: string) => { external.push(url); } } : null
       };
       const pending = mod.openToolInBrowserTab(host, SURFACE);
-      await vi.advanceTimersByTimeAsync(3600);
-      expect(await pending).toBe(true);
-      expect(external).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(20100);
+      expect(await pending).toBe(false);
+      expect(external).toHaveLength(0);
       open.resolve({ Id: "late", Close: () => { closed += 1; } });
       await vi.advanceTimersByTimeAsync(0);
-      expect(closed).toBe(1);
+      expect(closed).toBe(0);
     } finally {
       vi.useRealTimers();
     }

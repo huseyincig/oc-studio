@@ -332,6 +332,56 @@ describe("seat blindness", () => {
   });
 });
 
+describe("seat blindness to storyboards", () => {
+  const STORYBOARD = "projects/2026-12-28-demo/storyboard.md";
+
+  async function trackedSeat(seatRound: string, child: string) {
+    const { hook, effortState } = makeHook();
+    const launch = seatEvent({ seatRound });
+    await hook(launch);
+    attachDelegatedChild(effortState, launch, child);
+    const call = (tool: string, input: Record<string, unknown>) => hook({ tool, sessionID: child, agent: SEAT, input });
+    return { call, release: () => releaseDelegatedWorker(effortState, launch) };
+  }
+
+  it.each([
+    ["read", { path: STORYBOARD }],
+    ["read", { filePath: "projects\\p\\StoryBoard.MD" }],
+    ["read", { path: "projects/p/storyboard-2026-03-01.md" }],
+    ["glob", { pattern: "projects/*/storyboard*" }],
+    ["glob", { pattern: "**/{brief,storyboard}.md" }],
+    ["glob", { pattern: "**/story*.md" }],
+    ["list", { directory: STORYBOARD }],
+  ])("rejects an ideation seat's %s of a storyboard (%o)", async (tool, input) => {
+    const seat = await trackedSeat("ideation", "storyboard-ideation");
+    await expect(seat.call(tool, input)).rejects.toThrow(/blind/);
+    // The round stays known after the worker is released.
+    seat.release();
+    await expect(seat.call(tool, input)).rejects.toThrow(/blind/);
+  });
+
+  it("lets a critique seat read the storyboard it reviews", async () => {
+    const seat = await trackedSeat("critique", "storyboard-critique");
+    await expect(seat.call("read", { path: STORYBOARD })).resolves.toBeUndefined();
+    await expect(seat.call("glob", { pattern: "projects/*/storyboard*" })).resolves.toBeUndefined();
+    seat.release();
+    await expect(seat.call("read", { path: STORYBOARD })).resolves.toBeUndefined();
+    await expect(seat.call("read", { path: "projects/2026-12-28-demo/concepts.md" })).rejects.toThrow(/blind/);
+  });
+
+  it("rejects the storyboard while the seat round is not identified", async () => {
+    const { hook } = makeHook();
+    const event = { tool: "read", sessionID: "storyboard-unknown", agent: SEAT, input: { path: STORYBOARD } };
+    await expect(hook(event)).rejects.toThrow(/blind/);
+  });
+
+  it("leaves the storyboard readable for other agents", async () => {
+    const { hook } = makeHook();
+    const event = { tool: "read", sessionID: "child", agent: "copywriter", input: { path: STORYBOARD } };
+    await expect(hook(event)).resolves.toBeUndefined();
+  });
+});
+
 describe("oc_delegate documentation examples", () => {
   const allowed = Object.keys(OC_DELEGATE_INPUT_SCHEMA.properties);
   const examplesIn = (text: string): string[][] => {

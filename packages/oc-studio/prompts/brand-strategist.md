@@ -35,7 +35,9 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    needed); do not guess system fonts by language.
 3. Start with the built-in side Browser (`tools.browser.*`) for public client and competitor
    websites and live pages, and use installed web or social MCPs for platform research where they
-   are available. To pull a site's assets, fonts, or tokens use
+   are available. For signed-in social/ad research or user-lent tabs, the optional user-installed
+   `browse` MCP (OpenCode Browse) may be used alongside it under `oc-social-growth-research` rules.
+   To pull a site's assets, fonts, or tokens use
    `hyperframes capture <url> --skip-vision`; use `media-use resolve --type logo` for official marks
    (icon sourcing belongs to visual and motion design). Reference pacing and look come from
    `hyperframes measure` (`cuts`/`events`/`look` for a local reference-video breakdown with no

@@ -719,6 +719,7 @@ describe("plugin setup and dispose lifecycle", () => {
       "requestPreview",
       "setEffort",
       "stopToolSurface",
+      "updatePlugin",
     ]);
 
     if (typeof cleanup !== "function") throw new Error("setup must return a cleanup function");

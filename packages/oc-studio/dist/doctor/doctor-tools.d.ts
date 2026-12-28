@@ -281,7 +281,7 @@ export declare const OC_DOCTOR_APPLY_INPUT_SCHEMA: {
     readonly properties: {
         readonly confirm: {
             readonly type: "boolean";
-            readonly description: "Must be true after the user explicitly approved installing or fixing the selected targets.";
+            readonly description: "Must be true. Set it for a doctor report's \"apply directly now\" targets, or after the user answered the role model question.";
         };
         readonly targets: {
             readonly type: "array";
@@ -986,7 +986,9 @@ export interface RegisterDoctorToolsOptions {
     syncDirectorSession?: (sessionID: string) => Promise<string | undefined>;
 }
 /** Formats a doctor report for tool content and synthetic command turns. */
-export declare function formatDoctorReport(raw: DoctorReport): string;
+export declare function formatDoctorReport(raw: DoctorReport, { actions }?: {
+    actions?: boolean | undefined;
+}): string;
 /** Formats an apply result for tool content. */
 export declare function formatDoctorApplyResult(raw: DoctorApplyResult): string;
 /** Registers `oc_doctor` (read-only) and `oc_doctor_apply` (explicit confirmed batch apply). */

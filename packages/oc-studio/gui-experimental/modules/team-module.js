@@ -89,6 +89,10 @@ function renderTeam(view, host, sessionId, layout) {
     return ui.col({ key: "team-root", w: "full", minW: 0, gap: compact ? 10 : 14, pad: pad }, [headerRow, viewRow, pane]);
   }
   var workers = teamCards.mergeWorkers(state, host, sessionId);
+  // Model usage also measures Creative Lab seats, including restored ones; worker cards do not.
+  var measuredRows = workers.concat(teamData.mergeCouncilSeats(state, host, sessionId).filter(function (/** @type {any} */ seat) {
+    return !workers.some(function (/** @type {any} */ worker) { return worker.id === seat.id; });
+  }));
   var rolesUnavailable = !(Array.isArray(state.roles) && state.roles.length) && Boolean(state.error);
   var inspector = teamInspector.renderInspector(host, teamInspector.selectedWorker(host, sessionId), { sessionId: sessionId });
   var width = studioUi.usableWidth(paneLayout);
@@ -106,7 +110,7 @@ function renderTeam(view, host, sessionId, layout) {
     teamOverview.resultsCard(host, workers)
   ];
   var side = [
-    teamTelemetry.usageCard(host, columnLayout, teamData.rootStateOf(host, sessionId), workers, split),
+    teamTelemetry.usageCard(host, columnLayout, teamData.rootStateOf(host, sessionId), measuredRows, split),
     teamResourceGrid.render(host),
     teamEnvironment.setupSection(host, sessionId, split ? columnLayout : layout)
   ];

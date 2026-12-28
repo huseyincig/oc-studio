@@ -87,6 +87,11 @@ Before returning a card, challenge it once: strongest self-objection, easiest cl
 feasible element, and the assumption most likely to be wrong. Keep the concept only if it survives
 with that objection stated honestly.
 
+Run every Hard Gate in the brief, including any Task-Specific Invariant, on each element, harder
+tiers and upgrades included. Seat samples are illustrative unless the user supplied or approved
+them. When production must select items, state the selection rule and mark only the open items. An
+approved storyboard is the spec.
+
 Return compact Idea Cards (about 50-250 words each), no ranking, no favourite:
 
 ```markdown

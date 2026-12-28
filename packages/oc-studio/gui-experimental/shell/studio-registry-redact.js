@@ -192,49 +192,66 @@ function applyToolContext(host, surfaceId, result) {
   return false;
 }
 
-var BROWSER_OPEN_TIMEOUT_MS = 3500;
-/** @param {any} promise @param {number} ms @returns {Promise<any>} */
+// A cold start of the embedded browser engine takes well over a few seconds.
+var BROWSER_OPEN_TIMEOUT_MS = 20000;
+var TIMED_OUT = {};
+/** Resolves TIMED_OUT on timeout and rejects with the promise's own error.
+ * @param {any} promise @param {number} ms @returns {Promise<any>} */
 function raceTimeout(promise, ms) {
   /** @type {any} */ var timer = null;
-  var timeout = new Promise(function (resolve) { timer = setTimeout(function () { resolve(null); }, ms); });
+  var timeout = new Promise(function (resolve) { timer = setTimeout(function () { resolve(TIMED_OUT); }, ms); });
   return Promise.race([Promise.resolve(promise), timeout]).then(
     function (value) { clearTimeout(timer); return value; },
-    function () { clearTimeout(timer); return null; }
+    function (err) { clearTimeout(timer); throw err; }
   );
 }
+// ANSI OSC and CSI sequences first, then any remaining control characters.
+var ANSI_SEQUENCE = /\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|(?:\u001b\[|\u009b)[0-?]*[ -\/]*[@-~]/g;
+var CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/g;
+var SURFACE_ERROR_MAX_CHARS = 300;
 /** @param {any} host @param {string} title @param {string} message @returns {string} */
 function reportSurfaceError(host, title, message) {
-  var text = String(message || "").trim() || safeT(host, "tools.launchFailed", "Could not launch {{tool}}", { tool: title });
+  var clean = String(message || "").replace(ANSI_SEQUENCE, "").replace(CONTROL_CHARS, " ").trim().slice(0, SURFACE_ERROR_MAX_CHARS);
+  var text = clean || safeT(host, "tools.launchFailed", "Could not launch {{tool}}", { tool: title });
   if (host && typeof host === "object") host.__lastToolSurfaceError = text;
   showToast(host, "error", safeT(host, "tools.browserFailed", "Could not open {{tool}} in a browser", { tool: title }), text);
   return text;
 }
-/** @param {any} host @param {any} surface @returns {Promise<boolean>} */
+/** Never falls back to the external browser; on failure the reason is left in `host.__lastToolSurfaceError`.
+ * @param {any} host @param {any} surface @returns {Promise<boolean>} */
 async function openToolInBrowserTab(host, surface) {
   var url = surface && String(surface.url || surface.embedUrl || "").trim();
   if (!host || !surface || !embedSurface().isAllowedToolUrl(url || "")) return false;
-  var browser = svcOf(host, "Browser"), engine = null;
-  if (browser && typeof browser.Engine === "function") { try { engine = browser.Engine(); } catch (ignored) { engine = null; } }
-  var engineFailed = Boolean(engine && String(engine.state || "") === "failed");
-  /** @type {Promise<any> | null} */ var opening = null;
-  if (!engineFailed && browser && typeof browser.OpenAsync === "function" && (typeof browser.Available !== "function" || browser.Available())) {
-    if (typeof browser.Prepare === "function") { try { browser.Prepare(); } catch (ignored) { /* prewarm best-effort */ } }
-    try {
-      // Omitting sessionId targets the routed session; the split pane keeps the page beside Studio's side tab.
-      opening = Promise.resolve(browser.OpenAsync({ url: url, pane: "split" }));
-      if (await raceTimeout(opening, BROWSER_OPEN_TIMEOUT_MS)) return true;
-    } catch (ignored) { /* fallback */ }
+  host.__lastToolSurfaceError = "";
+  var sid = String(stateOf(host).sessionId || "").trim();
+  if (!sid) {
+    try { sid = String(svcOf(host, "Sessions").Routed().id || "").trim(); } catch (ignored) { /* no routed session */ }
   }
-  var sys = svcOf(host, "System");
-  if (sys && typeof sys.OpenExternal === "function") {
-    try {
-      sys.OpenExternal(url);
-      // A tab that arrives after the timeout would show the same page twice.
-      if (opening) opening.then(function (/** @type {any} */ late) { if (late && typeof late.Close === "function") late.Close(); }).catch(function () { /* never opened */ });
+  try {
+    var live = svcOf(host, "Contracts").Use("browser"), contract = live && live.Get();
+    if (contract && typeof contract.open === "function" && (typeof contract.canOpen !== "function" || contract.canOpen(sid, url))) {
+      contract.open(sid, url);
       return true;
-    } catch (ignored) { /* unavailable */ }
+    }
+  } catch (ignored) { /* fall through to the Browser service */ }
+  var browser = svcOf(host, "Browser");
+  var fail = function (/** @type {string} */ reason) {
+    host.__lastToolSurfaceError = reason || safeT(host, "tools.embeddedBrowserUnavailable", "OpenCode's built-in browser could not open. Use External Browser instead.");
+    return false;
+  };
+  try {
+    var engine = browser && typeof browser.Engine === "function" ? browser.Engine() : null;
+    var engineMessage = String((engine && engine.message) || "").trim();
+    if (engine && engine.state === "failed") return fail(engineMessage);
+    if (!browser || typeof browser.OpenAsync !== "function" || (typeof browser.Available === "function" && !browser.Available())) return fail(engineMessage);
+    if (typeof browser.Prepare === "function") { try { browser.Prepare(); } catch (ignored) { /* prewarm best-effort */ } }
+    var tab = await raceTimeout(browser.OpenAsync(sid ? { url: url, sessionId: sid } : { url: url }), BROWSER_OPEN_TIMEOUT_MS);
+    // An immediate null can mean the session was refused; a timed-out open may still arrive, so it is not repeated.
+    if (!tab && sid) tab = await raceTimeout(browser.OpenAsync({ url: url }), BROWSER_OPEN_TIMEOUT_MS);
+    return tab && tab !== TIMED_OUT ? true : fail("");
+  } catch (err) {
+    return fail(errText(err, host));
   }
-  return false;
 }
 /** @param {any} host @param {string} id @returns {boolean} */
 function serverManagedTool(host, id) {
@@ -403,7 +420,7 @@ function popToolSurfaceToBrowser(host, toolId) {
     var ready = await ensureLaunchedSurface(host, id);
     if (!ready) return false;
     var opened = await openToolInBrowserTab(host, ready.surface);
-    if (!opened) reportSurfaceError(host, ready.title, "");
+    if (!opened) reportSurfaceError(host, ready.title, host.__lastToolSurfaceError);
     return opened;
   });
 }

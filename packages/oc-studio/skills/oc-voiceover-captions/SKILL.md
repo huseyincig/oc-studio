@@ -27,7 +27,8 @@ fallback, and `pocket-tts-turkish` only when its extra size and consent terms ar
 cloud TTS (Azure AI Speech, ElevenLabs) is strictly opt-in: only when the client explicitly
 requests an SLA-backed vendor or commercial voice cloning and approves vendor, voice, and cost.
 
-Never install an engine without approval. Optional Python engines go in isolated `uv tool` /
+For doctor-managed engines, follow the `/oc-doctor` / `oc_doctor` report directive; never install any
+other engine without approval. Optional Python engines go in isolated `uv tool` /
 `pipx` / managed venvs only — never global system Python and never the Python bundled with GIMP or
 Krita, which can break the host applications and their MCP bridges.
 

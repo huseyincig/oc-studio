@@ -35,8 +35,8 @@ paid cloud generation calls).
 
 `scenedetect-headless` (PySceneDetect CLI, `scenedetect`) is the default detector. It runs on CPU
 with zero GPU, API, or LLM requirement and is managed in an **isolated Python environment** via
-`/oc-doctor` / `oc_doctor` (read-only check) followed by a single approved
-`oc_doctor_apply { confirm: true, targets: ["scenedetect"] }`. That tool exists only in the
+`/oc-doctor` or `oc_doctor` (following the report's `oc_doctor_apply` directive, e.g.
+`oc_doctor_apply { confirm: true, targets: ["scenedetect"] }`). That tool exists only in the
 coordinator/primary session; a subagent reports the missing tool back instead.
 
 - Never install `scenedetect-headless` with global system `pip`, and never into the embedded Python

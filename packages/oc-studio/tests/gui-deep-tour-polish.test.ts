@@ -306,7 +306,8 @@ describe("6. narrow model usage tiles", () => {
     expect(tokens.children).toHaveLength(2);
     expect(byKey(tree, "team-usage-speed").props.cols).toBe(2);
     expect(tree.children.map((node: any) => node?.props.key).filter(Boolean))
-      .toEqual(["team-usage-head", "team-usage-tokens", "team-usage-speed", "team-usage-cache"]);
+      .toEqual(["team-usage-head", "team-usage-tokens", "team-usage-speed", "team-usage-cache", "team-usage-model-box", "team-models"]);
+    expect(byKey(tree, "team-usage-model").props.text).toBe("All models (1)");
     expect(byKey(tree, "team-usage-cache").props.w).toBe("full");
   });
 

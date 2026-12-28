@@ -208,7 +208,8 @@ describe("Creative Lab settled-seat folding", () => {
     let tree = env.render();
     expect(byKey(tree, "team-lab-settled-toggle-live")).toBeTruthy();
     expect(byKey(tree, "team-lab-decision-live")).toBeTruthy();
-    expect(byKey(tree, "team-lab-meeting-old")).toBeUndefined();
+    expect(byKey(tree, "team-lab-meeting-old")).toBeTruthy();
+    expect(byKey(tree, "team-lab-seats-old")).toBeUndefined();
     byKey(tree, "team-lab-previous-row-old").props.onPress();
     tree = env.render();
     expect(byKey(tree, "team-lab-settled-toggle-live")).toBeTruthy();

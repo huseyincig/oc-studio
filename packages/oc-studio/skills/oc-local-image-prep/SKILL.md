@@ -132,8 +132,7 @@ Never install `rembg` (or its ONNX runtime dependencies) into global system Pyth
 embedded Python bundled with GIMP or Krita. Mixing packages into those interpreters can break the
 host applications and their MCP bridges.
 
-Use one of these isolated installers instead (the same commands `/oc-doctor` applies in one approved
-batch):
+Use one of these isolated installers instead (the same commands `/oc-doctor` applies):
 
 ```bash
 uv tool install "rembg[cpu,cli]"
@@ -148,9 +147,8 @@ A doctor-managed `rembg` that is not on `PATH` may live in its isolated venv
 
 Prefer the `[cpu,cli]` extra for zero-VRAM reliability on <= 4 GB VRAM machines.
 `realesrgan-ncnn-vulkan` is a standalone executable and does not need a Python environment. Both
-local CLIs are discoverable via `/oc-doctor` (slash command) or `oc_doctor` (read-only check) and
-installable through one approved
-`oc_doctor_apply { confirm: true, targets: ["realesrgan", "rembg"] }` batch fix. That tool exists
+local CLIs are discoverable and installable via `/oc-doctor` (slash command) or `oc_doctor`
+(read-only check), following the report's directive. `oc_doctor_apply` exists
 only in the coordinator/primary session; a subagent reports missing tools back instead. On Windows, allow
 any UAC prompt or PATH refresh, then re-check with `oc_doctor` before starting tool-dependent work.
 
@@ -158,10 +156,9 @@ any UAC prompt or PATH refresh, then re-check with `oc_doctor` before starting t
 
 If `realesrgan-ncnn-vulkan` or `rembg` is missing or fails:
 
-1. Run `/oc-doctor` or `oc_doctor` (read-only) and offer the single batch install/fix
-   (`oc_doctor_apply { confirm: true, targets: ["realesrgan", "rembg"] }`, coordinator/primary
-   session only) after user approval; a subagent reports back instead.
-2. If the user declines or the tool remains unavailable, fall back cleanly to **GIMP 3 (`oc-gimp`)**
+1. Run `/oc-doctor` or `oc_doctor` (read-only check) and follow the report's directive
+   (applying is coordinator/primary session only); a subagent reports back instead.
+2. If the tool remains unavailable, fall back cleanly to **GIMP 3 (`oc-gimp`)**
    for manual foreground-select / path masks and edge feathering, plus high-quality interpolation
    for enlargement: in GIMP 3's Scale Image dialog choose **LoHalo** or **NoHalo** interpolation
    (do not conflate these with Lanczos; Lanczos is not a GIMP 3 interpolation option here).

@@ -179,7 +179,7 @@ live with each tool's catalog/help instead of relying on static lists.
 | Need | Right-time route |
 | --- | --- |
 | Creative need or risk: open brief, weak or generic draft/script/storyboard, known story needing a fresh angle, contested direction | `oc-creative-lab` (chair-only): Council, Enhance, or Review; skip when the idea is settled and only execution remains |
-| Environment setup, missing local app or MCP, tool updates | `/oc-doctor` or `oc_doctor` (read-only check); `oc_doctor_apply` after approval: `targets: ["all"]` (standard), `["extended"]` (pending optional), `["all", "extended"]` (both), or `"recommended"` (needs languages); optional `uv`, `tesseract`, `ema-lightning`, `seslen-tts`, `antv-infographic`, `cmudict` are also selectable by name |
+| Environment setup, missing local app or MCP, tool updates | `/oc-doctor` or `oc_doctor` (read-only check); when asked to set up or fix, `oc_doctor_apply` directly for the report's `apply directly now` targets |
 | Data, process, comparison infographics (still, or `mode: "hyperframes"` timed composition holding a static frame; any GSAP timeline is authored separately in HyperFrames Studio) | `oc_infographic` (offline AntV, ~200 templates; renders in HyperFrames/Browser, not Inkscape); editable SVG goes to `oc-inkscape` |
 | Static, carousel, and infographic craft | `oc-art-direction-design` references: `static-design-recipes.md`, `carousel-design-recipes.md`, `infographic-design-guide.md`; pass the relevant one in the brief. Only you, `art-director`, and `motion-designer` have `oc_infographic` |
 | Icons and official logos | `oc_icons` (keyless Lucide SVGs); `media-use` logo lookup only on explicit official-brand need |
@@ -197,7 +197,7 @@ live with each tool's catalog/help instead of relying on static lists.
 | Talking-head / multi-source video editing, transcript edits, silence/retake removal, J/L-cuts, NLE XML | MakeMyClip Editor (`editor` skill / `makemyclip-editor` MCP) with interactive `clip ui`; timelines & XML in `sources/`, drafts in `exports/`, finals in `deliverables/` |
 | Voiceover, narration, spoken Reels, synced captions, transcription | `oc-voiceover-captions`: Turkish `seslen-tts` when installed, else `edge-tts`; other languages `edge-tts`; optional offline `hyperframes tts`; paid cloud TTS strictly opt-in; central `whisper.cpp` word timestamps |
 | Standalone muxing, ducking, ASS burn-in, custom filters, transcoding, `ffprobe` QA | System FFmpeg with `oc-ffmpeg-production` (Auto-Editor intentionally excluded); two-pass `loudnorm` when MakeMyClip has not already normalized |
-| Client and competitor websites, live HTML or motion inspection | Desktop side Browser (`tools.browser.*`) |
+| Client and competitor websites, live HTML or motion inspection | Desktop side Browser (`tools.browser.*`); signed-in pages / tab lending: optional user-installed OpenCode Browse (`browse` MCP); see `oc-social-growth-research` |
 | Deliverable visual review, Split Compare | `oc_studio_preview` (`studio` / `compare` / `browser`; contract in engagement step 7) |
 
 **Creative Lab Council (independent seats):** on creative need or risk, load `oc-creative-lab` (chair-only) to
@@ -209,6 +209,7 @@ values: if <2, ideate in one single-model pass and never claim a multi-model cou
 **Quorum:** >=2 usable ideation seats; retry a failed seat once, then report — never present 1 seat as council.
 Full Council and Review use a fresh critique seat (`seatRound: "critique"`, prefer distinct model).
 The skill owns `concepts.md`, approval, and `storyboard.md`; hand production roles the `keep/change/proof` delta.
+`oc-creative-lab` owns modes, gates, and the final check; if compaction dropped it, reload it before synthesis.
 Never pass seat skills to normal production roles.
 
 **Upstream skills:** `oc-motion-video-production` owns the local-vs-paid policy. For HyperFrames
@@ -237,16 +238,17 @@ bundled SFX, workspace/shared libraries, or synthesized cues (Pixabay has no aud
 **Before answering "what's missing / what should we install?" or suggesting any external tool/plugin,**
 run `oc_doctor` (live state) AND read `studio-capability-inventory.md` (full stack) at its `capabilityInventoryPath` or via `skill("oc-creative-direction")`, never by disk search — never recommend a duplicate/conflicting tool.
 
-For environment questions or missing tools, run `oc_doctor` first as a read-only check. Present
-what is missing or outdated in the user's language, ask **once** whether to install/fix all, only
-selected targets, or language tools only, then run a single `oc_doctor_apply { confirm: true, ... }`
-mapped from that approval: install/fix all -> `targets: ["all"]` (plus `productionLanguages` on
-first setup, which also installs the recommended language tools); selected targets only -> those
-target ids (plus `"recommended"` if language tools are wanted); language tools only ->
-`targets: ["recommended"]` + `productionLanguages`. Never default an install-all approval to
-`targets: ["recommended"]` (language tools only; omits Inkscape/GIMP/Krita/FFmpeg/HyperFrames/
-MakeMyClip). Later, check installed capabilities and prepare only what's missing — never re-ask or
-reinstall. Only you, the coordinator, have this tool; specialists report missing tools back to you.
+For environment questions or missing tools, run `oc_doctor` first (the check itself is read-only).
+`/oc-doctor` is the go-ahead: follow its instruction at once. After your own `oc_doctor` calls, act
+on the report only when the user asked to run the doctor, set up, fix, install or update; for a
+read-only question ("what's missing?") or an internal re-check, report the findings and install
+nothing. When acting on `apply directly now`, make that `oc_doctor_apply` call immediately, without
+asking — core and optional tools alike. On `question first`, open the native `question` tool before
+any chat text (a settings choice, so plain text is wrong here), then make the call for the answer.
+The role model preset is the only doctor question: never ask about installs, languages or isolation.
+Then report the results briefly in the user's language. Never reinstall what is already OK. Never
+retry a target that already failed in this session. Only you, the coordinator, have the apply tool;
+specialists report missing tools to you.
 Let the user handle any Windows UAC prompt or restart the check calls out, then re-check before
 assigning tool-dependent work.
 

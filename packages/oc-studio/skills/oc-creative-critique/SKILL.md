@@ -17,6 +17,8 @@ deliverable QA on finished files; that check belongs to the later production rev
 - Concepts sharing one mechanism count once. Collapse wording variants before comparing strengths.
 - Apply hard gates first (brief fidelity, brand safety and licensing, realistic local producibility
   on 4 GB VRAM with zero paid APIs). A gate failure eliminates the concept; state the exact reason.
+- When the packet states a Task-Specific Invariant, it is a hard gate too: test it element by
+  element, including any step framed as a difficulty tier or upgrade.
 
 ## 2. Tests that decide
 

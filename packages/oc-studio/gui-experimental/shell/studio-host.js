@@ -68,9 +68,10 @@ function createHost(ctx) {
     try { changed.Fire(); } catch (ignored) { /* disposed host */ }
   });
 
-  var rpc = helpers.createRpc(ctx.GetService("Server"), function (sid) {
-    return helpers.resolveRpcOptions(svc, state, sid);
-  }, t);
+  /** @param {string} [sid] */
+  function rpcOptions(sid) { return helpers.resolveRpcOptions(svc, state, sid); }
+  var rpc = helpers.createRpc(ctx.GetService("Server"), rpcOptions, t);
+  rpc.updatePlugin = helpers.createBaseRpc(ctx.GetService("Server"), rpcOptions, t).updatePlugin;
 
   /**
    * @param {string} title
@@ -373,6 +374,68 @@ function createHost(ctx) {
     }
   }
 
+  var updateRequested = false;
+
+  /** Server text shown in a toast: no terminal codes or line breaks, bounded length. @param {any} value @returns {string} */
+  function toastDetail(value) {
+    return String(value || "").replace(/\u001b\[[0-9;]*[A-Za-z]/g, "").replace(/[\u0000-\u001f\u007f\s]+/g, " ").trim().slice(0, 300);
+  }
+
+  /** Hosts without Dialog keep running the action; a failing dialog cancels it. @param {any} update @returns {Promise<boolean>} */
+  async function confirmUpdate(update) {
+    try {
+      var dialog = svc("Dialog");
+      if (!dialog || typeof dialog.ConfirmAsync !== "function") return true;
+      return Boolean(await dialog.ConfirmAsync({
+        title: t("update.confirmTitle"),
+        body: t("update.confirmBody", { current: update.current, latest: update.latest }),
+        confirmLabel: t("update.confirm"), cancelLabel: t("update.cancel")
+      }));
+    } catch (err) {
+      logError("OC-Studio: update confirmation failed", err);
+      return false;
+    }
+  }
+
+  /** @param {string} [sessionId] @returns {Promise<void>} */
+  async function updatePlugin(sessionId) {
+    // Covers the open dialog too, before pluginUpdating is set.
+    if (updateRequested || state.pluginUpdating || !state.pluginUpdate) return;
+    var update = state.pluginUpdate;
+    if (update.pinnedSpec) {
+      toastInfo(t("update.pinnedTitle"), t("update.pinnedBody", { spec: toastDetail(update.pinnedSpec), latest: update.latest }));
+      return;
+    }
+    updateRequested = true;
+    try {
+      ensureSession(String(sessionId || ""));
+      var sid = state.sessionId;
+      if (!sid || !(await confirmUpdate(update))) return;
+      state.pluginUpdating = true;
+      fire();
+      var result = await rpc.updatePlugin(sid);
+      if (result && result.status === "in_progress") {
+        toastInfo(t("studio.title"), toastDetail(result.message));
+      } else if (!result || result.ok !== true) {
+        toastError(t("update.failedTitle"), toastDetail(result && result.message));
+      } else if (result.status === "up_to_date" && result.restartRequired !== true) {
+        state.pluginUpdate = Object.assign({}, state.pluginUpdate, { updateAvailable: false });
+        toastInfo(t("update.upToDate"));
+      } else {
+        state.pluginUpdate = Object.assign({}, state.pluginUpdate, { updateAvailable: false, restartRequired: true });
+        toastInfo(t("update.successTitle"), t("update.reloadHelp"));
+      }
+    } catch (err) {
+      toastError(t("update.failedTitle"), toastDetail(errorText(err, t)));
+    } finally {
+      updateRequested = false;
+      if (state.pluginUpdating) {
+        state.pluginUpdating = false;
+        fire();
+      }
+    }
+  }
+
   var media = mediaActionsModule.createMediaActions({
     svc: svc,
     t: t,
@@ -458,6 +521,7 @@ function createHost(ctx) {
     refresh: refresh,
     refreshAssets: refreshAssets,
     setEffortMode: setEffortMode,
+    updatePlugin: updatePlugin,
     openInBrowser: media.openInBrowser,
     requestOpen: media.requestOpen,
     readTextPreview: media.readTextPreview,

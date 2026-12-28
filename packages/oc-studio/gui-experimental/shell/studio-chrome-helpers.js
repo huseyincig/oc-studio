@@ -98,6 +98,48 @@ function scopedAssetCount(state) {
   return Math.max(count, unfilteredProjectTotal, cached);
 }
 
+var VERSION_LABEL_MAX = 14;
+
+/**
+ * Update button or reload badge shown beside the title; null when there is nothing to do.
+ * @param {any} host
+ * @param {any} st
+ * @param {any} lay
+ * @returns {any}
+ */
+function updateControl(host, st, lay) {
+  var update = st.pluginUpdate;
+  if (!update) return null;
+  if (update.restartRequired === true) {
+    return ui.badge({
+      key: "studio-update-restart",
+      text: safeT(host, "update.reloadBadge", "Reload"),
+      help: safeT(host, "update.reloadHelp", "Reload the plugin (Settings > Extensions > Plugins > Reload) or restart OpenCode."),
+      variant: "success"
+    });
+  }
+  // A source checkout cannot be updated from here.
+  if (update.updateAvailable !== true || update.installKind === "source") return null;
+  var latest = String(update.latest || "");
+  var shown = latest.length > VERSION_LABEL_MAX ? latest.slice(0, VERSION_LABEL_MAX - 1) + "…" : latest;
+  var help = safeT(host, "update.tooltip", "Update OC-Studio from v{{current}} to v{{latest}}", { current: update.current, latest: latest });
+  return ui.button({
+    key: "studio-update-btn",
+    text: lay.isCompact ? "v" + shown : safeT(host, "update.button", "Update v{{version}}", { version: shown }),
+    label: help,
+    help: help,
+    icon: "download",
+    size: "small",
+    variant: "primary",
+    shrink: false,
+    loading: Boolean(st.pluginUpdating),
+    disabled: Boolean(st.pluginUpdating),
+    onPress: async function () {
+      if (host && typeof host.updatePlugin === "function") await host.updatePlugin(String(lay.sessionId || ""));
+    }
+  });
+}
+
 /**
  * Build the framed Studio header card.
  * @param {any} host
@@ -119,6 +161,8 @@ function buildStudioHeader(host, state, layout) {
       color: "text-strong"
     })
   ];
+  var update = updateControl(host, st, lay);
+  if (update) titleRowChildren.push(update);
   if (brandName) {
     titleRowChildren.push(ui.badge({ key: "studio-brand-badge", text: brandName.length > 22 ? brandName.slice(0, 21) + "…" : brandName, help: brandName, variant: "accent" }));
   }

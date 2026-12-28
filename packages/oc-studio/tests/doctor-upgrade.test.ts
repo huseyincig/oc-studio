@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { buildDoctorChoices } from "../src/doctor/doctor-choices.js";
+import { autoFixableDoctorTargets, buildDoctorChoices } from "../src/doctor/doctor-choices.js";
 import { buildDoctorCommandText } from "../src/doctor/doctor-command.js";
 import { parseJsonc } from "../src/doctor/doctor-config-patch.js";
 import { applyDoctor } from "../src/doctor/doctor-installers.js";
@@ -311,7 +311,7 @@ describe("choice groups", () => {
   const group = (value: DoctorReport, id: string) => buildDoctorChoices(value).find((entry) => entry.id === id);
   const ids = (value: DoctorReport, id: string) => group(value, id)?.options.map((entry) => entry.id);
 
-  it("offers both bundles, each actionable target and each pending optional tool", () => {
+  it("never offers installs as a choice; only preferences remain", () => {
     const value = report([
       item("gimp"),
       item("krita", { status: "ok", fixable: false }),
@@ -319,34 +319,33 @@ describe("choice groups", () => {
       item("seslen-tts", { status: "ok" }),
       item("oc-studio-models", { status: "warning" }),
     ], true);
-    expect(group(value, "installs")?.multiple).toBe(true);
-    expect(ids(value, "installs")).toEqual(["all", "extended", "gimp", "cmudict", "seslen-tts"]);
+    expect(buildDoctorChoices(value).map((entry) => entry.id)).toEqual(["models"]);
+    expect(autoFixableDoctorTargets(value)).toEqual(["gimp", "cmudict", "seslen-tts"]);
     expect(JSON.stringify(buildDoctorChoices(value))).not.toContain("EVIL");
   });
 
-  it("shows language, isolation and model groups only when they apply", () => {
+  it("offers only the model group; languages and isolation are never asked", () => {
     expect(buildDoctorChoices(report([], true))).toEqual([]);
-    expect(group(report([], false), "languages")?.multiple).toBe(true);
-    expect(group(report([item("studio-isolation", { status: "ok", fixable: false })]), "isolation")).toBeUndefined();
-    expect(ids(report([item("studio-isolation", { status: "outdated" })]), "isolation"))
-      .toEqual(["studio-isolation", "keep"]);
+    expect(buildDoctorChoices(report([], false))).toEqual([]);
+    const outdated = report([item("studio-isolation", { status: "outdated" })]);
+    expect(buildDoctorChoices(outdated)).toEqual([]);
+    expect(autoFixableDoctorTargets(outdated)).toEqual(["studio-isolation"]);
     const modelsGroup = group(report([item("oc-studio-models", { status: "warning" })]), "models")!;
     expect(modelsGroup.multiple).toBe(false);
-    expect(modelsGroup.options.map((entry) => entry.id)).toEqual(["keep", "fill", "replace"]);
+    expect(modelsGroup.options.map((entry) => entry.id)).toEqual(["keep", "apply"]);
     const scoped = report([item("oc-studio-models", { status: "ok", fixable: false, replaceable: true, replaceScope: "project" })]);
-    expect(group(scoped, "models")?.options.at(-1)?.label).toContain('scope: "project"');
+    expect(formatDoctorReport(scoped)).toContain('overwriteModels: true, scope: "project" })');
   });
 
   it("renders guidance outside the data markers and a pointer in the report", () => {
-    const value = report([item("gimp")], false);
+    const value = report([item("oc-studio-models", { status: "warning" })]);
     const text = buildDoctorCommandText(value);
     const outside = text.split("<<<OC_DOCTOR_REPORT_BEGIN>>>")[0]!;
     expect(outside).toContain("`question` tool");
-    expect(outside).toContain("multiple: true");
-    expect(outside).toContain("numbered text list");
-    expect(outside).toContain("no apply call if dismissed or nothing is selected");
+    expect(outside).toContain("never put the question in chat text");
+    expect(outside).not.toContain("EVIL");
     expect(text.match(/\bask\b/gi)).toHaveLength(1);
-    expect(formatDoctorReport(value)).toContain("question tool");
-    expect(formatDoctorReport(report([]))).not.toContain("question tool");
+    expect(formatDoctorReport(value)).toContain("`question` tool");
+    expect(formatDoctorReport(report([]))).not.toContain("`question` tool");
   });
 });

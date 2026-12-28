@@ -282,12 +282,11 @@ boundaries, or a join fails verification, run the full render and state why.
 
 ## 7. Missing FFmpeg
 
-If `ffmpeg` or `ffprobe` is unavailable, suggest running `/oc-doctor` or calling `oc_doctor` for a
-read-only environment check. Present missing items in the user's language, ask once whether to
-install/fix all or selected targets, and then run a single
-`oc_doctor_apply { confirm: true, targets: ["ffmpeg"] }`. That tool exists only in the
-coordinator/primary session; a subagent reports the missing tool back instead. On Windows, an installation may trigger UAC elevation and require a PATH refresh before the CLI is
-visible in a new session; re-run `ffmpeg -version` and `ffprobe -version` to confirm.
+If `ffmpeg` or `ffprobe` is unavailable, suggest running `/oc-doctor` or call `oc_doctor` (the check
+itself is read-only) and follow the report's directive for installing or fixing it.
+`oc_doctor_apply` exists only in the coordinator/primary session; a subagent reports the missing tool
+back instead. On Windows, an installation may trigger UAC elevation and require a PATH refresh before
+the CLI is visible in a new session; re-run `ffmpeg -version` and `ffprobe -version` to confirm.
 
 ## Quality checklist
 

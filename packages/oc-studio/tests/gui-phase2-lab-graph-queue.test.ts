@@ -108,26 +108,75 @@ describe("Creative Lab cards", () => {
     expect(byKey(env.lab(), "team-lab-decision-open")).toBeUndefined();
   });
 
-  it("collapses older meetings into rows that expand in place or open their synthesis", () => {
-    const env = makeEnv(twoMeetings());
+  const archiveState = () => ({
+    creativeLabMeetings: [meeting("new", ["a"]), meeting("old", ["c", "d"])],
+    workerDetails: [seat("a"), seat("c"), seat("d")]
+  });
+
+  it("shows an older meeting's header and Chair synthesis without its seats", () => {
+    for (const width of [320, 440, 1040]) {
+      const env = makeEnv(archiveState());
+      const tree = env.lab(width);
+      expect(textOf(tree, "team-lab-previous-title")).toBe("Previous meetings");
+      const frame = byKey(byKey(tree, "team-lab-previous"), "team-lab-meeting-old");
+      expect(frame.props).toMatchObject({ w: "full", minW: 0, clip: true });
+      expect(byKey(frame, "team-lab-meeting-head-old").props).toMatchObject({ wrap: true, w: "full", minW: 0 });
+      expect(textOf(frame, "team-lab-meeting-date-old")).toBeTruthy();
+      expect(textOf(frame, "team-lab-meeting-count-old")).toBe("Participants: 2");
+      expect(byKey(frame, "team-lab-compare-toggle-old")).toBeTruthy();
+      const card = byKey(frame, "team-lab-decision-old");
+      expect(textOf(card, "team-lab-decision-name")).toBe("Title old");
+      expect(textOf(card, "team-lab-decision-excerpt")).toBe("Route Bold idea with code");
+      expect(byKey(card, "team-lab-decision-open")).toBeTruthy();
+      expect(byKey(frame, "team-lab-seats-old")).toBeUndefined();
+      expect(byKey(frame, "team-lab-seat-c")).toBeUndefined();
+      expect(byKey(tree, "team-lab-previous-open-old")).toBeUndefined();
+    }
+  });
+
+  it("toggles only the seats of an older meeting from its header", () => {
+    const env = makeEnv(archiveState());
+    const kept = ["team-lab-meeting-head-old", "team-lab-compare-toggle-old", "team-lab-decision-old"];
     let tree = env.lab();
-    expect(byKey(tree, "team-lab-meeting-new")).toBeTruthy();
-    expect(byKey(tree, "team-lab-meeting-old")).toBeUndefined();
-    expect(textOf(tree, "team-lab-previous-title")).toBe("Previous meetings");
-    expect(textOf(tree, "team-lab-previous-name-old")).toBe("Title old");
-    expect(textOf(tree, "team-lab-previous-meta-old")).toContain("Participants: 1");
-    byKey(tree, "team-lab-previous-row-old").props.onPress();
+    const toggle = byKey(tree, "team-lab-previous-row-old");
+    expect(toggle.props).toMatchObject({ role: "button", focusable: true });
+    expect(byKey(toggle, "team-lab-previous-chevron-old").props.name).toBe("chevron-right");
+    expect(byKey(toggle, "team-lab-compare-toggle-old")).toBeUndefined();
+    toggle.props.onPress();
     expect(env.host.state.labExpandedMeetingId).toBe("old");
+
     tree = env.lab();
+    for (const key of kept) expect(byKey(tree, key)).toBeTruthy();
+    expect(byKey(tree, "team-lab-previous-chevron-old").props.name).toBe("chevron-down");
     expect(byKey(byKey(tree, "team-lab-meeting-old"), "team-lab-seat-c")).toBeTruthy();
-    byKey(tree, "team-lab-previous-open-old").props.onPress();
+    expect(byKey(byKey(tree, "team-lab-meeting-old"), "team-lab-seat-d")).toBeTruthy();
+    byKey(tree, "team-lab-previous-row-old").props.onPress();
+
+    tree = env.lab();
+    for (const key of kept) expect(byKey(tree, key)).toBeTruthy();
+    expect(byKey(tree, "team-lab-seats-old")).toBeUndefined();
+    byKey(tree, "team-lab-decision-old").props.onPress();
     expect(env.host.state.labDetailId).toBe("synthesis:old");
   });
 
-  it("keeps an older meeting with a running seat expanded", () => {
+  it("notes a missing synthesis on an older meeting", () => {
+    const env = makeEnv({
+      creativeLabMeetings: [meeting("new", ["a"]), meeting("old", ["c"], { decision: undefined })],
+      workerDetails: [seat("a"), seat("c")]
+    });
+    const frame = byKey(env.lab(), "team-lab-meeting-old");
+    expect(textOf(frame, "team-lab-meeting-count-old")).toBe("Participants: 1");
+    expect(textOf(frame, "team-lab-meeting-pending-old")).toBe("No Creative Lab result yet.");
+    expect(byKey(frame, "team-lab-decision-old")).toBeUndefined();
+    expect(byKey(frame, "team-lab-seat-c")).toBeUndefined();
+  });
+
+  it("keeps an older meeting with a running seat expanded, without a dead toggle", () => {
     const state = twoMeetings();
     state.workerDetails[2] = seat("c", { status: "running", endedAt: "" });
-    expect(byKey(makeEnv(state).lab(), "team-lab-meeting-old")).toBeTruthy();
+    const tree = makeEnv(state).lab();
+    expect(byKey(byKey(tree, "team-lab-meeting-old"), "team-lab-seat-c")).toBeTruthy();
+    expect(byKey(tree, "team-lab-previous-row-old")).toBeUndefined();
   });
 });
 

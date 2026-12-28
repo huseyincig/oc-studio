@@ -32,14 +32,13 @@ describe("Fix A: oc_doctor_apply visibility", () => {
   });
 });
 
-describe("Fix B: unset production languages are prompted", () => {
-  it("adds the choice line to the report itself and keeps /oc-doctor explicit outside the markers", async () => {
+describe("Fix B: unset production languages are not nagged about", () => {
+  it("adds no language question to the report or to /oc-doctor", async () => {
     const report = await runDoctor(makeRepoFixture().deps);
-    expect(formatDoctorReport(report)).toMatch(/Turkish.*English.*German.*productionLanguages/);
-    const configured = { ...report, languagePlan: { ...report.languagePlan!, configured: true } };
-    expect(formatDoctorReport(configured)).not.toContain("productionLanguages");
-    const outside = buildDoctorCommandText(report).split("<<<OC_DOCTOR_REPORT_BEGIN>>>")[0];
-    expect(outside).toContain("- Production languages (multi-select");
+    expect(report.languagePlan?.configured).toBe(false);
+    for (const text of [formatDoctorReport(report), buildDoctorCommandText(report)]) {
+      expect(text).not.toMatch(/language choice needed|productionLanguages|multi-select/);
+    }
   });
 });
 

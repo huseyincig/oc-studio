@@ -131,6 +131,55 @@ describe("live validation discoverability", () => {
     expect(skill).not.toContain("skipped for already-concrete");
   });
 
+  const between = (path: string, from: string, to: string) =>
+    flat(path).split(from)[1]?.split(to)[0] ?? "";
+  const LAB = "skills/oc-creative-lab/SKILL.md";
+  const TEMPLATES = "skills/oc-creative-lab/references/council-templates.md";
+  const IDEATION = "skills/oc-creative-ideation/SKILL.md";
+
+  it("uses Enhance only to keep the core, and runs open exploration unanchored", () => {
+    const mode = between(LAB, "## 1. Choose the mode", "## 2.");
+    expect(mode).toContain("Use Enhance only when the user wants to keep the existing core");
+    expect(mode).toMatch(/independent or open exploration, or question that core, run a Fast or Full Council/);
+    expect(mode).toMatch(/without the prior draft, its examples, or its paths \(including `storyboard\.md`/);
+    expect(mode).toContain('"not a favourite" does not remove anchoring');
+    expect(mode).not.toContain("fresh angle");
+  });
+
+  it("keeps the task-specific invariant optional and free of waiver boilerplate", () => {
+    const gates = between(LAB, "## 2. One shared brief", "## 3.");
+    expect(gates).toMatch(/Task-Specific Invariant.*omit when there is none/);
+    expect(gates).toMatch(/one yes\/no test that applies to every element, including harder tiers and upgrades/);
+    expect(gates).toContain("Do not turn your own taste into a gate");
+    for (const path of [LAB, TEMPLATES, "skills/oc-creative-critique/SKILL.md"]) {
+      expect(flat(path), path).toContain("Task-Specific Invariant");
+      expect(flat(path), path).not.toMatch(/Negation Gates|waived:/);
+    }
+  });
+
+  it("treats seat samples as illustrative and the approved storyboard as the spec", () => {
+    for (const path of [LAB, IDEATION, TEMPLATES]) {
+      expect(flat(path), path).toContain("illustrative unless the user supplied or approved them");
+      expect(flat(path), path).toContain("approved storyboard is the spec");
+    }
+    const brief = between(TEMPLATES, "## 1.", "## 2.");
+    expect(brief).not.toContain("Illustrative examples");
+    expect(brief).toContain("Do not read concepts.md, storyboard.md, earlier drafts, prior deliverables");
+  });
+
+  it("records one Gate check line and leaves the rules to the Creative Lab skill", () => {
+    const synthesis = between(LAB, "## 7. Synthesis", "**Pause for user selection");
+    const check = synthesis.split("Write `projects/")[0]!;
+    expect(check).toContain("before writing `concepts.md` or presenting");
+    expect(check).toContain("`Gate check: <removed or replaced element and reason | no failures>`");
+    expect(between(TEMPLATES, "## 3.", "## 4.")).toContain("Gate check:");
+    expect(flat(LAB) + flat(TEMPLATES)).not.toContain("Gate Audit");
+
+    const director = flat("prompts/creative-director.md");
+    expect(director).toContain("reload it before synthesis");
+    expect(director).toMatch(/OpenCode Browse \(`browse` MCP\); see `oc-social-growth-research`/);
+  });
+
   it("carries supplied-draft deltas through the seat skills without new schema", () => {
     const ideation = flat("skills/oc-creative-ideation/SKILL.md");
     expect(ideation).toContain("**Supplied draft:**");

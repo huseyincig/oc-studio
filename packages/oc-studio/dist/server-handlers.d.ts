@@ -1,6 +1,7 @@
 import type { Plugin } from "@opencode/plugin";
 import type { LoadedConfig, OcStudioConfig } from "./config.js";
 import type { EffortStateManager } from "./effort-state.js";
+import type { PluginUpdateManager, UpdatePluginOutput } from "./plugin-update.js";
 import type { ResourceGateSnapshot, ToolHealthSummary, ToolSurfaceUpdatedEvent } from "./rpc.js";
 import type { CampaignContinuityStatus, FallbackStatus, SessionUsageSnapshot } from "./rpc-telemetry.js";
 import type { ToolSurfaceManager } from "./tool-surfaces.js";
@@ -25,6 +26,7 @@ export interface ServerHandlerOptions {
     getSessionUsage?: (sessionID: string) => SessionUsageSnapshot | undefined;
     getFallbackStatus?: (sessionID: string) => FallbackStatus | undefined;
     getContinuitySnapshot?: (sessionID: string, workspaceDir?: string) => Promise<CampaignContinuityStatus | undefined>;
+    pluginUpdate?: PluginUpdateManager;
     /** Plugin lifecycle; aborts in-flight asset scans on disposal. */
     signal?: AbortSignal;
 }
@@ -78,6 +80,7 @@ export declare function createServerHandlers(options: ServerHandlerOptions): {
         usage?: import("./worker-watchdog.js").SessionUsage | undefined;
         fallback?: FallbackStatus | undefined;
         continuity?: CampaignContinuityStatus | undefined;
+        pluginUpdate?: import("./plugin-update.js").PluginUpdateStatus | undefined;
     }>;
     setEffort: (input: unknown) => Promise<{
         effortMode: import("./config.js").EffortMode;
@@ -102,6 +105,7 @@ export declare function createServerHandlers(options: ServerHandlerOptions): {
     launchToolSurface: (input: unknown) => Promise<import("./rpc-tool-surfaces.js").LaunchToolSurfaceOutput>;
     stopToolSurface: (input: unknown) => Promise<import("./rpc-tool-surfaces.js").StopToolSurfaceOutput>;
     readToolContext: (input: unknown) => Promise<import("./rpc-tool-surfaces.js").ReadToolContextOutput>;
+    updatePlugin: (input: unknown) => Promise<UpdatePluginOutput>;
 };
 export {};
 //# sourceMappingURL=server-handlers.d.ts.map

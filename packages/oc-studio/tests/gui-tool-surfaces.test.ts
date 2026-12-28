@@ -377,7 +377,7 @@ describe("embed toolbar, fallback and memoization invariant", () => {
     expect(env.calls.rpc.some((c: any[]) => c[1] === "readToolContext" && c[2].toolId === "hyperframes")).toBe(true);
     expect(env.calls.pills).toEqual([["tool-context-hyperframes", "Selected layer: Headline"]]);
     await byKey(tree, "tool-embed-browser-hyperframes").props.onPress();
-    expect(env.calls.browserOpen).toEqual([{ url: HF_SURFACE.url, pane: "split" }]);
+    expect(env.calls.browserOpen).toEqual([{ url: HF_SURFACE.url, sessionId: "s1" }]);
     await byKey(tree, "tool-embed-stop-hyperframes").props.onPress();
     expect(env.calls.rpc.some((c: any[]) => c[1] === "stopToolSurface" && c[2].toolId === "hyperframes")).toBe(true);
     byKey(tree, "tool-embed-close-hyperframes").props.onPress();
@@ -398,7 +398,7 @@ describe("embed toolbar, fallback and memoization invariant", () => {
     expect(button.props.text).toBe("Open in Browser Tab");
     button.props.onPress();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(env.calls.browserOpen[0]).toEqual({ url: HF_SURFACE.url, pane: "split" });
+    expect(env.calls.browserOpen[0]).toEqual({ url: HF_SURFACE.url, sessionId: "s1" });
   });
 
   it("never wraps ui.embed in view.Memo and shows tools bar only when surfaces exist", () => {
@@ -545,7 +545,7 @@ describe("host tool-surface actions and Live Editors tools bar", () => {
 
     host.state.toolSurfaces = [{ ...HF_SURFACE }];
     expect(await host.popToolSurfaceToBrowser("hyperframes")).toBe(true);
-    expect(calls.browserOpen).toEqual([{ url: HF_SURFACE.url, pane: "split" }]);
+    expect(calls.browserOpen).toEqual([{ url: HF_SURFACE.url, sessionId: "s1" }]);
   });
 
   it("guards empty sessions and never sends all or __brand__ as project", async () => {
@@ -642,14 +642,14 @@ describe("host tool-surface actions and Live Editors tools bar", () => {
 
     expect(byKey(tree, "tool-open-hyperframes").props).toMatchObject({ text: "Open Embedded", variant: "primary" });
     await byKey(tree, "tool-open-hyperframes").props.onPress();
-    expect(calls.browserOpen).toEqual([{ url: HF_SURFACE.url, pane: "split" }]);
+    expect(calls.browserOpen).toEqual([{ url: HF_SURFACE.url, sessionId: "s1" }]);
     expect(findNode(barMod.renderToolsBar({}, host, "s1", { width: 620 }), (n: any) => n.kind === "embed")).toBeUndefined();
 
     await byKey(tree, "tool-selection-hyperframes").props.onPress();
     expect(calls.pills).toEqual([["tool-context-hyperframes", "Selected layer: Headline"]]);
 
     await byKey(tree, "tool-open-third").props.onPress();
-    expect(calls.browserOpen[1]).toEqual({ url: "https://third.example/live", pane: "split" });
+    expect(calls.browserOpen[1]).toEqual({ url: "https://third.example/live", sessionId: "s1" });
     expect(calls.embedsCreate).toEqual([]);
 
     await byKey(tree, "tool-stop-hyperframes").props.onPress();
@@ -747,7 +747,7 @@ describe("host tool-surface actions and Live Editors tools bar", () => {
     host.state.toolSurfaces = [{ ...HF_SURFACE }, { ...CLIP_SURFACE }];
     const barMod = load("modules/tools-bar.js");
     await byKey(barMod.renderToolsBar({}, host, "s1", {}), "studio-tools-pill-hyperframes").props.onPress();
-    expect(calls.browserOpen).toEqual([{ url: HF_SURFACE.url, pane: "split" }]);
+    expect(calls.browserOpen).toEqual([{ url: HF_SURFACE.url, sessionId: "s1" }]);
     expect(calls.embedsCreate).toEqual([]);
     expect(calls.rpc).toEqual([]);
     expect(findNode(barMod.renderToolsBar({}, host, "s1", {}), (n: any) => n.kind === "embed")).toBeUndefined();
@@ -1006,44 +1006,149 @@ describe("host tool-surface actions and Live Editors tools bar", () => {
 });
 
 describe("tool Browser Tab fallback and error reporting", () => {
-  it("falls back to System.OpenExternal when Browser.OpenAsync times out or the engine failed", async () => {
+  const makeBrowserHost = (browser: any, services: Record<string, any> = {}) => {
+    const external: string[] = [];
+    const toasts: any[] = [];
+    const host: any = {
+      state: { sessionId: "s1", toolSurfaces: [{ ...HF_SURFACE }] },
+      toastError: (title: string, body: string) => { toasts.push([title, body]); },
+      svc: (name: string) => name === "Browser" ? browser
+        : name === "System" ? { OpenExternal: (url: string) => { external.push(url); return true; } } : services[name] || null
+    };
+    return { host, external, toasts };
+  };
+  const loadRedact = () => loadGui("shell/studio-registry-redact.js", { "@opencode/ui": makeUi() });
+  const UNAVAILABLE = "OpenCode's built-in browser could not open. Use External Browser instead.";
+  const TITLE = "Could not open HyperFrames Studio in a browser";
+
+  it("waits for a cold-starting embedded browser without opening the external one or closing the tab", async () => {
     vi.useFakeTimers();
     try {
-      const mod = loadGui("shell/studio-registry-redact.js", { "@opencode/ui": makeUi() });
-      const external: string[] = [];
-      let prepares = 0, blockedOpen = 0;
-      const makeHost = (browser: any) => ({
-        state: { sessionId: "s1" },
-        svc: (name: string) => name === "Browser" ? browser
-          : name === "System" ? { OpenExternal: (url: string) => { external.push(url); return true; } } : null
-      });
-      const timedOutHost = makeHost({
+      let prepares = 0, closed = 0;
+      const { host, external, toasts } = makeBrowserHost({
         Available: () => true,
         Engine: () => ({ state: "starting" }),
         Prepare: () => { prepares += 1; },
-        OpenAsync: () => new Promise(() => undefined)
+        OpenAsync: () => new Promise((resolve) => setTimeout(() => resolve({ Id: "tab", Close: () => { closed += 1; } }), 12000))
       });
-      const pending = mod.openToolInBrowserTab(timedOutHost, HF_SURFACE);
-      await vi.advanceTimersByTimeAsync(3400);
-      expect(external).toEqual([]);
-      await vi.advanceTimersByTimeAsync(200);
+      const pending = loadRedact().popToolSurfaceToBrowser(host, "hyperframes");
+      await vi.advanceTimersByTimeAsync(12000);
       expect(await pending).toBe(true);
       expect(prepares).toBe(1);
-      expect(external).toEqual([HF_SURFACE.url]);
-
-      const failedHost = makeHost({
-        Available: () => true,
-        Engine: () => ({ state: "failed" }),
-        Prepare: () => { prepares += 1; },
-        OpenAsync: () => { blockedOpen += 1; return Promise.resolve({ Id: "tab" }); }
-      });
-      expect(await mod.openToolInBrowserTab(failedHost, HF_SURFACE)).toBe(true);
-      expect(blockedOpen).toBe(0);
-      expect(prepares).toBe(1);
-      expect(external).toEqual([HF_SURFACE.url, HF_SURFACE.url]);
+      expect(external).toEqual([]);
+      expect(closed).toBe(0);
+      expect(toasts).toEqual([]);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("gives up after 20 seconds and leaves a late tab open", async () => {
+    vi.useFakeTimers();
+    try {
+      let closed = 0, opens = 0, settled = false;
+      let arrive: (tab: unknown) => void = () => undefined;
+      const { host, external, toasts } = makeBrowserHost({ OpenAsync: () => { opens += 1; return new Promise((resolve) => { arrive = resolve; }); } });
+      const pending = loadRedact().popToolSurfaceToBrowser(host, "hyperframes");
+      pending.then(() => { settled = true; });
+      await vi.advanceTimersByTimeAsync(19900);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(await pending).toBe(false);
+      arrive({ Id: "late", Close: () => { closed += 1; } });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(closed).toBe(0);
+      expect(opens).toBe(1);
+      expect(external).toEqual([]);
+      expect(toasts).toEqual([[TITLE, UNAVAILABLE]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  const FAILURES: Array<[string, any, string]> = [
+    ["the Browser service is missing", null, UNAVAILABLE],
+    ["the Browser is unavailable", { Available: () => false, OpenAsync: async () => ({ Id: "tab" }) }, UNAVAILABLE],
+    ["the engine failed", { Engine: () => ({ state: "failed", message: "Engine download failed" }), OpenAsync: async () => ({ Id: "tab" }) }, "Engine download failed"],
+    ["OpenAsync throws", { OpenAsync: () => { throw new Error("Pane refused"); } }, "Pane refused"],
+    ["OpenAsync rejects", { OpenAsync: async () => { throw new Error("Engine crashed"); } }, "Engine crashed"],
+    ["OpenAsync returns null", { OpenAsync: async () => null }, UNAVAILABLE]
+  ];
+
+  it.each(FAILURES)("reports the reason and stays out of the external browser when %s", async (_name, browser, reason) => {
+    const { host, external, toasts } = makeBrowserHost(browser);
+    expect(await loadRedact().popToolSurfaceToBrowser(host, "hyperframes")).toBe(false);
+    expect(external).toEqual([]);
+    expect(host.__lastToolSurfaceError).toBe(reason);
+    expect(toasts).toEqual([[TITLE, reason]]);
+  });
+
+  const makeContracts = (contract: any) => ({ Use: (id: string) => ({ Get: () => id === "browser" ? contract : null }) });
+
+  it("opens through the host browser contract before trying the Browser service", async () => {
+    const asked: unknown[][] = [], opened: unknown[][] = [], spawned: unknown[] = [];
+    const { host, external, toasts } = makeBrowserHost(
+      { OpenAsync: async (spec: unknown) => { spawned.push(spec); return null; } },
+      { Contracts: makeContracts({ canOpen: (...args: unknown[]) => { asked.push(args); return true; }, open: (...args: unknown[]) => { opened.push(args); } }) }
+    );
+    expect(await loadRedact().popToolSurfaceToBrowser(host, "hyperframes")).toBe(true);
+    expect(asked).toEqual([["s1", HF_SURFACE.url]]);
+    expect(opened).toEqual([["s1", HF_SURFACE.url]]);
+    expect(spawned).toEqual([]);
+    expect(external).toEqual([]);
+    expect(toasts).toEqual([]);
+  });
+
+  const NO_CONTRACT: Array<[string, any]> = [
+    ["Contracts is missing", undefined],
+    ["the contract is inactive", makeContracts(null)],
+    ["canOpen declines", makeContracts({ canOpen: () => false, open: () => { throw new Error("must not open"); } })],
+    ["the contract open throws", makeContracts({ open: () => { throw new Error("stale"); } })]
+  ];
+
+  it.each(NO_CONTRACT)("falls back to Browser.OpenAsync for the session when %s", async (_name, Contracts) => {
+    const spawned: unknown[] = [];
+    const { host, external } = makeBrowserHost({ OpenAsync: async (spec: unknown) => { spawned.push(spec); return { Id: "tab" }; } }, { Contracts });
+    expect(await loadRedact().popToolSurfaceToBrowser(host, "hyperframes")).toBe(true);
+    expect(spawned).toEqual([{ url: HF_SURFACE.url, sessionId: "s1" }]);
+    expect(external).toEqual([]);
+  });
+
+  it("uses the routed session when Studio has none recorded", async () => {
+    const opened: unknown[][] = [];
+    const { host } = makeBrowserHost(null, {
+      Contracts: makeContracts({ open: (...args: unknown[]) => { opened.push(args); } }),
+      Sessions: { Routed: () => ({ id: "routed" }) }
+    });
+    host.state.sessionId = "";
+    expect(await loadRedact().openToolInBrowserTab(host, HF_SURFACE)).toBe(true);
+    expect(opened).toEqual([["routed", HF_SURFACE.url]]);
+  });
+
+  it("retries once without a session when OpenAsync returns null for it", async () => {
+    const spawned: any[] = [];
+    const { host, external, toasts } = makeBrowserHost({ OpenAsync: async (spec: any) => { spawned.push(spec); return spec.sessionId ? null : { Id: "tab" }; } });
+    expect(await loadRedact().popToolSurfaceToBrowser(host, "hyperframes")).toBe(true);
+    expect(spawned).toEqual([{ url: HF_SURFACE.url, sessionId: "s1" }, { url: HF_SURFACE.url }]);
+    expect(external).toEqual([]);
+    expect(toasts).toEqual([]);
+  });
+
+  it("strips ANSI and control characters from engine errors and caps their length", async () => {
+    const message = "\u001b[31mEngine\u001b[0m failed\r\n\tat boot\u0000\u0007\u009b \u001b]0;title\u0007" + "x".repeat(400);
+    const { host, toasts } = makeBrowserHost({ Engine: () => ({ state: "failed", message }) });
+    expect(await loadRedact().popToolSurfaceToBrowser(host, "hyperframes")).toBe(false);
+    const detail = toasts[0][1];
+    expect(detail).toMatch(/^Engine failed +at boot +x+$/);
+    expect(detail).toHaveLength(300);
+    expect(host.__lastToolSurfaceError).toBe(detail);
+  });
+
+  it("still opens the external browser from its own action when the embedded one is unavailable", async () => {
+    const { host, external, toasts } = makeBrowserHost(null);
+    expect(await loadRedact().openToolSurfaceExternally(host, "hyperframes")).toBe(true);
+    expect(external).toEqual([HF_SURFACE.url]);
+    expect(toasts).toEqual([]);
   });
 
   it("reports launch failures on the Studio error state when popping a surface", async () => {

@@ -297,10 +297,13 @@ function renderFallback(host, surfaceId, message, surface) {
       text: safeT(host, "tools.openBrowserTab", "Open in Browser Tab"),
       icon: "globe", size: "small", variant: "primary",
       onPress: async function () {
-        var ok = typeof host.popToolSurfaceToBrowser === "function"
-          ? await host.popToolSurfaceToBrowser(surfaceId)
-          : await require("./studio-registry-redact.js").openToolInBrowserTab(host, target);
-        if (!ok) require("./studio-registry-redact.js").showToast(host, "error", safeT(host, "tools.browserFailed", "Could not open {{tool}} in a browser tab", { tool: title }), "");
+        if (typeof host.popToolSurfaceToBrowser === "function") {
+          await host.popToolSurfaceToBrowser(surfaceId);
+          return;
+        }
+        var helper = require("./studio-registry-redact.js");
+        var ok = await helper.openToolInBrowserTab(host, target);
+        if (!ok) helper.showToast(host, "error", safeT(host, "tools.browserFailed", "Could not open {{tool}} in a browser", { tool: title }), String(host && host.__lastToolSurfaceError || ""));
       }
     }));
   }
@@ -372,10 +375,11 @@ function renderActiveToolEmbed(host, surface, layout) {
   toolbar.push(ui.button({
     key: "tool-embed-browser-" + surfaceId, text: safeT(host, "tools.openBrowserTab", "Open in Browser Tab"), icon: "globe", size: "small", variant: "ghost",
     onPress: async function () {
-      var ok = typeof host.popToolSurfaceToBrowser === "function"
-        ? await host.popToolSurfaceToBrowser(surfaceId)
-        : await require("./studio-registry-redact.js").popToolSurfaceToBrowser(host, surfaceId);
-      if (!ok) require("./studio-registry-redact.js").showToast(host, "error", safeT(host, "tools.browserFailed", "Could not open {{tool}} in a browser tab", { tool: title }), "");
+      if (typeof host.popToolSurfaceToBrowser === "function") {
+        await host.popToolSurfaceToBrowser(surfaceId);
+        return;
+      }
+      await require("./studio-registry-redact.js").popToolSurfaceToBrowser(host, surfaceId);
     }
   }));
   toolbar.push(ui.button({

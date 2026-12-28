@@ -372,20 +372,16 @@ describe("/oc-doctor report sanitizing", () => {
   });
 });
 
-describe("/oc-doctor production language question", () => {
-  it("raises languages once, then stays quiet after saving", async () => {
+describe("/oc-doctor and production languages", () => {
+  it("never asks for production languages during /oc-doctor, while a direct save still shapes languagePlan", async () => {
     const fx = host();
     const first = buildDoctorCommandText(await runDoctor(fx.deps));
-    expect(first).toContain("- Production languages (multi-select, independent of the interface language)");
-    expect(first).toContain("productionLanguages in the same oc_doctor_apply call, even when no install is approved");
-    expect(first.match(/\bask\b/gi)).toHaveLength(1);
-    expect(first).toContain("cmudict");
+    expect(first).not.toContain("Production languages (multi-select");
+    expect(first).not.toContain("production language choice needed");
 
     await fx.apply({ confirm: true, productionLanguages: ["tr"] });
     const second = buildDoctorCommandText(await runDoctor(fx.deps));
     expect(second).not.toContain("Production languages (multi-select");
-    expect(second).toContain("Production languages are saved; do not raise them again.");
     expect(second).toContain("languagePlan.recommendedTargets: uv, seslen-tts, cmudict, whisper-cpp, whisper-model");
-    expect(second.match(/\bask\b/gi)).toHaveLength(1);
   });
 });

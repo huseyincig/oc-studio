@@ -2,7 +2,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { buildDoctorChoices, formatDoctorChoiceLines } from "../src/doctor/doctor-choices.js";
+import {
+  autoFixableDoctorTargets, buildDoctorChoices, formatDoctorActionLines,
+} from "../src/doctor/doctor-choices.js";
 import { buildDoctorCommandText } from "../src/doctor/doctor-command.js";
 import { applyDoctor } from "../src/doctor/doctor-installers.js";
 import { cmudictPath, probeCmudict } from "../src/doctor/doctor-cmudict.js";
@@ -32,7 +34,6 @@ const report = (items: DoctorItem[]): DoctorReport => ({
   ok: true, platform: "linux", scope: "all", workspaceDir: "/ws", items,
   missing: [], outdated: [], warnings: [],
 });
-const installs = (value: DoctorReport) => buildDoctorChoices(value).find((entry) => entry.id === "installs");
 
 describe("honest optional tool reporting", () => {
   const value = report([
@@ -123,43 +124,200 @@ describe("optional tool states from the real probes", () => {
   });
 });
 
-describe("standard and extended bundle choices", () => {
-  it("offers both bundles first, with static ids in the extended label", () => {
-    const group = installs(report([
-      item("gimp", { title: "EVIL" }),
-      item("seslen-tts", { status: "ok", summary: "EVIL", title: "EVIL" }),
-      item("uv", { status: "ok" }),
-    ]))!;
-    expect(group.multiple).toBe(true);
-    expect(group.options.map((entry) => entry.id)).toEqual(["all", "extended", "gimp", "seslen-tts", "uv"]);
-    expect(group.options[0]?.label).toBe(
-      "Standard bundle (core apps, multilingual Edge TTS, Whisper, HyperFrames, MakeMyClip)",
-    );
-    expect(group.options[1]?.label).toBe("Extended bundle (all remaining optional/TR tools: uv, seslen-tts)");
-    expect(JSON.stringify(group)).not.toContain("EVIL");
+describe("detected findings are applied directly", () => {
+  const outside = (value: DoctorReport) => buildDoctorCommandText(value).split("<<<OC_DOCTOR_REPORT_BEGIN>>>")[0]!;
+  const directive = (ids: string[]) =>
+    `apply directly now: oc_doctor_apply({ confirm: true, targets: ${JSON.stringify(ids)} })`;
+  const expectDirect = (value: DoctorReport, ids: string[]) => {
+    expect(autoFixableDoctorTargets(value)).toEqual(ids);
+    expect(formatDoctorReport(value)).toContain(directive(ids));
+    expect(outside(value)).toContain(directive(ids));
+    expect(outside(value)).toContain("without asking");
+  };
+
+  it("repairs an outdated krita-bridge without any question", () => {
+    const value = report([item("krita-bridge", { status: "outdated" })]);
+    expectDirect(value, ["krita-bridge"]);
+    expect(buildDoctorChoices(value)).toEqual([]);
+    expect(outside(value)).not.toContain("`question` tool");
+    expect(outside(value)).toContain("do not ask the user anything");
+    expect(outside(value)).not.toMatch(/Then ask|Do not install/i);
   });
 
-  it("offers only the bundle that has something to do", () => {
-    expect(installs(report([item("cmudict", { status: "ok" })]))?.options.map((entry) => entry.id))
-      .toEqual(["extended", "cmudict"]);
-    expect(installs(report([item("gimp")]))?.options.map((entry) => entry.id)).toEqual(["all", "gimp"]);
+  it("selects every missing, broken and pending tool, core and optional", () => {
+    const value = report([
+      item("gimp", { title: "EVIL", summary: "EVIL" }),
+      item("ffmpeg", { status: "unsupported" }),
+      item("opencode-config", { status: "warning" }),
+      item("whisper-model", { status: "error" }),
+      item("uv", { status: "ok", optionalState: "not-installed" }),
+      item("ema-lightning", { status: "ok", optionalState: "not-installed" }),
+      item("seslen-tts", { status: "ok", optionalState: "update-available" }),
+      item("cmudict", { status: "ok", optionalState: "needs-repair" }),
+    ]);
+    expectDirect(value, [
+      "gimp", "ffmpeg", "opencode-config", "whisper-model", "uv", "ema-lightning", "seslen-tts", "cmudict",
+    ]);
+    expect(buildDoctorChoices(value)).toEqual([]);
+    expect(formatDoctorReport(value)).not.toMatch(/Standard bundle|Extended bundle/);
+    expect(outside(value)).not.toMatch(/Standard bundle|extended bundle|EVIL/i);
   });
 
-  it("puts the same choice lines and the question-tool instruction in the report", () => {
-    const value = report([item("gimp"), item("cmudict", { status: "ok" })]);
-    const lines = formatDoctorChoiceLines(value);
-    expect(lines[0]).toMatch(/MUST invoke the native question tool/);
-    expect(lines[0]).toContain("multiple: true");
-    expect(lines[0]).toMatch(/numbered text list/);
-    expect(lines[0]).toMatch(/dismissed/);
-    expect(lines.join("\n")).toContain("extended = Extended bundle");
+  it("leaves out unfixable, healthy, skipped and separately chosen targets", () => {
+    const value = report([
+      item("uv", { status: "ok", fixable: false, optionalState: "unavailable" }),
+      item("gimp", { status: "ok", fixable: false }),
+      item("inkscape", { status: "ok" }),
+      item("krita", { status: "skipped" }),
+      item("krita-bridge", { status: "warning", fixable: false }),
+      item("oc-studio-models", { status: "warning", fixable: false }),
+      item("studio-isolation", { status: "ok", fixable: false }),
+      item("repo-update", { status: "outdated" }),
+    ]);
+    expect(autoFixableDoctorTargets(value)).toEqual([]);
+    expect(formatDoctorReport(value)).not.toContain("apply directly now");
+    expect(outside(value)).not.toContain("apply directly now");
+  });
+
+  it("keeps the report's scope on the direct call", () => {
+    const value: DoctorReport = { ...report([item("opencode-config")]), scope: "project" };
+    expect(outside(value)).toContain('targets: ["opencode-config"], scope: "project" })');
+  });
+
+  it("refreshes an installed but outdated studio isolation without a question", () => {
+    const value = report([item("studio-isolation", { status: "outdated" })]);
+    expectDirect(value, ["studio-isolation"]);
+    expect(buildDoctorChoices(value)).toEqual([]);
+  });
+
+  it("asks only about the models, first, and then applies everything", () => {
+    const value = report([
+      item("krita-bridge", { status: "outdated" }),
+      item("ema-lightning", { status: "ok", optionalState: "not-installed" }),
+      item("oc-studio-models", { status: "warning" }),
+    ]);
+    expect(autoFixableDoctorTargets(value)).toEqual(["krita-bridge", "ema-lightning"]);
+    expect(buildDoctorChoices(value)).toMatchObject([
+      { id: "models", multiple: false, options: [{ id: "keep" }, { id: "apply" }] },
+    ]);
+    const text = outside(value);
+    expect(text).toMatch(/before sending any chat text, invoke the native `question` tool/);
+    expect(text).toContain("on keep or dismissal: oc_doctor_apply({ confirm: true, targets: [\"krita-bridge\",\"ema-lightning\"] })");
+    expect(text).toContain("on apply: oc_doctor_apply({ confirm: true, targets: [\"krita-bridge\",\"ema-lightning\",\"oc-studio-models\"], overwriteModels: true })");
+    expect(text).not.toContain("apply directly now");
+    expect(text).not.toContain("numbered");
+    expect(text.indexOf("`question` tool")).toBeLessThan(text.indexOf("final summary"));
+    const lines = formatDoctorActionLines(value);
     expect(formatDoctorReport(value)).toContain(lines.join("\n"));
-    expect(formatDoctorChoiceLines(report([]))).toEqual([]);
+    expect(buildDoctorCommandText(value).match(/on apply: /g)).toHaveLength(1);
+  });
 
-    const command = buildDoctorCommandText(value);
-    expect(command.match(/extended = Extended bundle/g)).toHaveLength(1);
-    expect(command.split("<<<OC_DOCTOR_REPORT_BEGIN>>>")[0]).toMatch(/MUST invoke the native `question` tool/);
-    expect(command.match(/\bask\b/gi)).toHaveLength(1);
+  it("applies only the preset, or nothing, when no tool is pending", () => {
+    const text = outside(report([item("oc-studio-models", { status: "warning" })]));
+    expect(text).toContain("on keep or dismissal: no apply call");
+    expect(text).toContain('on apply: oc_doctor_apply({ confirm: true, targets: ["oc-studio-models"], overwriteModels: true })');
+  });
+
+  const replaceable = item("oc-studio-models", { status: "ok", fixable: false, replaceable: true, replaceScope: "project" });
+  const scopedApply = (ids: string[]) =>
+    `on apply: oc_doctor_apply({ confirm: true, targets: ${JSON.stringify(ids)} }), then oc_doctor_apply({ confirm: true, targets: ["oc-studio-models"], overwriteModels: true, scope: "project" })`;
+
+  it("writes a scoped preset without narrowing any other target", () => {
+    for (const target of ["gimp", "opencode-config"]) {
+      expect(outside(report([item(target), replaceable]))).toContain(scopedApply([target]));
+    }
+  });
+
+  it("keeps MakeMyClip's implicit OpenCode config write out of the preset scope", () => {
+    const value = report([
+      item("makemyclip"),
+      item("opencode-config", { status: "ok", fixable: false }),
+      replaceable,
+    ]);
+    const text = outside(value);
+    expect(text).toContain(scopedApply(["makemyclip"]));
+    expect(text).not.toContain('["makemyclip","oc-studio-models"]');
+  });
+
+  it("keeps one call when the preset scope matches the report", () => {
+    const value: DoctorReport = { ...report([item("gimp"), replaceable]), scope: "project" };
+    expect(outside(value)).toContain(
+      'on apply: oc_doctor_apply({ confirm: true, targets: ["gimp","oc-studio-models"], overwriteModels: true, scope: "project" })',
+    );
+  });
+
+  const applyLabel = (value: DoctorReport) =>
+    buildDoctorChoices(value)[0]?.options.find((entry) => entry.id === "apply")?.label;
+
+  it("discloses that the preset replaces customised role models", () => {
+    for (const fixable of [false, true]) {
+      const value = report([{ ...replaceable, fixable }]);
+      expect(applyLabel(value)).toBe("Apply the recommended preset (replaces your current role models and variants)");
+      expect(outside(value)).toContain("name the affected roles listed in the report");
+    }
+  });
+
+  it("labels a fill-only preset as filling unconfigured roles", () => {
+    const value = report([item("oc-studio-models", { status: "warning" })]);
+    expect(applyLabel(value)).toBe("Apply the recommended preset (fills unconfigured roles)");
+    expect(outside(value)).not.toContain("affected roles");
+  });
+
+  const guards = [
+    /only when the user asked to run the doctor, set up, fix, install or update/,
+    /read-only question \("what's missing\?"\) or an internal re-check, report the findings/,
+    /Do not retry targets that already failed in this session/,
+    /Delegated specialists report back to the coordinator instead of calling oc_doctor_apply/,
+  ];
+
+  it.each([
+    ["apply directly now", [item("gimp")]],
+    ["question first", [item("gimp"), replaceable]],
+  ])("bounds a direct oc_doctor report (%s) but not /oc-doctor", (branch, items) => {
+    const value = report(items);
+    const direct = formatDoctorReport(value);
+    expect(direct).toContain(branch);
+    for (const guard of guards) {
+      expect(direct).toMatch(guard);
+      expect(outside(value)).not.toMatch(guard);
+    }
+  });
+
+  it("keeps /oc-doctor's apply unconditional", () => {
+    const text = outside(report([item("gimp")]));
+    expect(text).toContain("running the doctor is the user's go-ahead: call it without asking, only once");
+    expect(formatDoctorReport(report([item("gimp")]))).not.toContain("running the doctor is the user's go-ahead");
+  });
+
+  it("mirrors the direct-report bounds in the director prompt", () => {
+    const prompt = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "..", "prompts", "creative-director.md"), "utf8",
+    ).replace(/\s+/g, " ");
+    expect(prompt).toContain("`/oc-doctor` is the go-ahead");
+    expect(prompt).toMatch(/your own `oc_doctor` calls[^.]*only when the user asked to run the doctor, set up, fix, install or update/);
+    expect(prompt).toContain("read-only question");
+    expect(prompt).toContain("Never retry a target that already failed in this session");
+  });
+
+  it("never raises production languages", () => {
+    const value: DoctorReport = {
+      ...report([item("gimp")]),
+      languagePlan: {
+        configured: false, languages: [], recommendedTargets: [], deferredTargets: [], alreadyInstalled: [],
+        ocrLanguages: [], upfrontDownloads: [], firstUseDownloads: [], notes: [],
+      },
+    };
+    expect(buildDoctorChoices(value)).toEqual([]);
+    expect(buildDoctorCommandText(value)).not.toMatch(/productionLanguages|language choice needed|multi-select/);
+  });
+
+  it("tells the apply tool schema that direct targets need no question", () => {
+    const tools: DoctorToolDefinitionLike[] = [];
+    registerDoctorTools({ add: (entry) => { tools.push(entry); } }, { ...makeRepoFixture(), packageRoot: "/p" });
+    const apply = tools.find((entry) => entry.name === "oc_doctor_apply")!;
+    expect(apply.description).toContain("apply directly now");
+    expect(apply.description).not.toContain("after explicit user approval");
+    expect(OC_DOCTOR_APPLY_INPUT_SCHEMA.properties.confirm.description).toContain("apply directly now");
   });
 });
 

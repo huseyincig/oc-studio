@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="318" viewBox="0 0 1200 318" role="img" aria-labelledby="title desc">
-  <title id="title">OC-Studio v0.2.4 release verification</title>
-  <desc id="desc">npm-only release. Automated tests for v0.2.4: 4,487 pass, 5 workspaces, 203 files, 0 failed, 3 live-host opt-in tests skipped. Package targets: 23 of 23 pass; 671 EN/TR locale keys. Live 3-OS host and Desktop verification was last run for v0.2.3 at commit 754f7c1 (oc_doctor 29 of 29 ok on Ubuntu, macOS and Windows; live GIMP 3, Inkscape 1.4 and Windows seslen-tts -d probes; Adaptive Briefing and production 3 of 3 pass; live Desktop GUI on Ubuntu 30 of 30 and Windows TR 23 of 23) and is NOT_RUN for v0.2.4.</desc>
+  <title id="title">OC-Studio v0.2.5 release verification</title>
+  <desc id="desc">npm-only release. Automated tests for v0.2.5: 4,607 pass, 5 workspaces, 205 files, 0 failed, 3 live-host opt-in tests skipped. Package targets: 23 of 23 pass; 685 EN/TR locale keys. Live Desktop GUI for v0.2.5 on Ubuntu: 30 of 30, plus the Embedded Tab. The 3-OS baseline remains v0.2.3 at commit 754f7c1 (oc_doctor 29 of 29 ok on Ubuntu, macOS and Windows; live GIMP 3, Inkscape 1.4 and Windows seslen-tts -d probes; Adaptive Briefing and production 3 of 3 pass; live Desktop GUI on Ubuntu 30 of 30 and Windows TR 23 of 23).</desc>
 
   <rect x="0.5" y="0.5" width="1199" height="317" rx="14" fill="#111619" stroke="#353e42"/>
   <path d="M0 102.5H1200M300.5 103V318M600.5 103V318M900.5 103V318" fill="none" stroke="#353e42"/>
@@ -14,20 +14,20 @@
 
   <g font-family="Inter, Segoe UI, Arial, sans-serif">
     <text x="98" y="50" fill="#f2f5f4" font-size="28" font-weight="700" letter-spacing="1">OC-STUDIO</text>
-    <text x="98" y="77" fill="#94a6a1" font-size="16">v0.2.4 Automated Verification • Live 3-OS Baseline: 0.2.3 (0.2.4 Live NOT_RUN) • npm-only</text>
+    <text x="98" y="77" fill="#94a6a1" font-size="16">v0.2.5 Automated Verification • Ubuntu Live GUI 30/30 + Embedded Tab • 3-OS Baseline: 0.2.3 • npm-only</text>
 
     <g transform="translate(32 0)">
       <text x="0" y="143" fill="#94a6a1" font-size="14" font-weight="600" letter-spacing="1.2">AUTOMATED TESTS</text>
-      <text x="0" y="211" fill="#f2f5f4" font-size="52" font-weight="700">4,487</text>
+      <text x="0" y="211" fill="#f2f5f4" font-size="52" font-weight="700">4,607</text>
       <text x="0" y="250" fill="#72d9ad" font-size="17" font-weight="700" letter-spacing="1.5">PASS</text>
-      <text x="0" y="283" fill="#94a6a1" font-size="14">5 workspaces · 203 files · 0 failed</text>
+      <text x="0" y="283" fill="#94a6a1" font-size="14">5 workspaces · 205 files · 0 failed</text>
     </g>
 
     <g transform="translate(332 0)">
       <text x="0" y="143" fill="#94a6a1" font-size="14" font-weight="600" letter-spacing="1.2">PACKAGE TARGETS</text>
       <text x="0" y="211" fill="#f2f5f4" font-size="52" font-weight="700">23 / 23</text>
       <text x="0" y="250" fill="#72d9ad" font-size="17" font-weight="700" letter-spacing="1.5">PASS</text>
-      <text x="0" y="283" fill="#94a6a1" font-size="14">4 MCPs · 671 EN/TR locale keys</text>
+      <text x="0" y="283" fill="#94a6a1" font-size="14">4 MCPs · 685 EN/TR locale keys</text>
     </g>
 
     <g transform="translate(632 0)">

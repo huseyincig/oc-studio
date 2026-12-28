@@ -14,6 +14,7 @@ import type { LoadedConfig, OcStudioConfig } from "./config.js";
 import { normalizeMcpEntries } from "./doctor/doctor-probes-env.js";
 import type { EffortStateManager } from "./effort-state.js";
 import { ASSET_FILTER_VALUES, PREVIEW_MODE_VALUES } from "./rpc.js";
+import type { PluginUpdateManager, UpdatePluginOutput } from "./plugin-update.js";
 import type { ResourceGateSnapshot, ToolHealthSummary, ToolSurfaceUpdatedEvent } from "./rpc.js";
 import type { CampaignContinuityStatus, FallbackStatus, SessionUsageSnapshot } from "./rpc-telemetry.js";
 import { isHttpUrl, resolveRootSessionId, resolveSessionWorkspaceRoot } from "./session-workspace.js";
@@ -45,6 +46,7 @@ export interface ServerHandlerOptions {
   getSessionUsage?: (sessionID: string) => SessionUsageSnapshot | undefined;
   getFallbackStatus?: (sessionID: string) => FallbackStatus | undefined;
   getContinuitySnapshot?: (sessionID: string, workspaceDir?: string) => Promise<CampaignContinuityStatus | undefined>;
+  pluginUpdate?: PluginUpdateManager;
   /** Plugin lifecycle; aborts in-flight asset scans on disposal. */
   signal?: AbortSignal;
 }
@@ -192,6 +194,7 @@ export function createServerHandlers(options: ServerHandlerOptions) {
     const sessionID = await resolveRootSessionId(host, rawSessionID);
     const refresh = isRecord(input) && input.refresh === true;
     const toolHealthPromise = getToolHealth(refresh);
+    const pluginUpdatePromise = options.pluginUpdate?.getStatus({ refresh }).catch(() => undefined);
     await effortState.hydrateActivity?.(sessionID);
     const effortMode = await effortState.getEffort(sessionID);
     const config = getConfig();
@@ -249,6 +252,7 @@ export function createServerHandlers(options: ServerHandlerOptions) {
     const usage = options.getSessionUsage?.(sessionID);
     const fallback = options.getFallbackStatus?.(sessionID);
     const continuity = await options.getContinuitySnapshot?.(sessionID, sessionWorkspace).catch(() => undefined);
+    const pluginUpdate = await pluginUpdatePromise;
     return {
       effortMode,
       ...(variant ? { resolvedDirectorVariant: variant } : {}),
@@ -281,7 +285,18 @@ export function createServerHandlers(options: ServerHandlerOptions) {
       ...(usage ? { usage } : {}),
       ...(fallback ? { fallback } : {}),
       ...(continuity ? { continuity } : {}),
+      ...(pluginUpdate ? { pluginUpdate } : {}),
     };
+  };
+
+  const updatePlugin = async (input: unknown): Promise<UpdatePluginOutput> => {
+    const record = isRecord(input) ? input : {};
+    if (!options.pluginUpdate) {
+      return { ok: false, status: "unsupported", message: "Plugin updates are not available on this host." };
+    }
+    const result = await options.pluginUpdate.applyUpdate({ confirm: record.confirm === true });
+    if (result.ok) await emitState(await resolveRootSessionId(ctx, textOf(record.sessionID)));
+    return result;
   };
 
   const setEffort = async (input: unknown) => {
@@ -478,5 +493,6 @@ export function createServerHandlers(options: ServerHandlerOptions) {
     launchToolSurface,
     stopToolSurface,
     readToolContext,
+    updatePlugin,
   };
 }

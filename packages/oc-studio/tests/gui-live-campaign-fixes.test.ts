@@ -500,12 +500,12 @@ describe("Creative Lab meetings", () => {
       const env = makeEnv(labState());
       const render = () => env.load("modules/team-lab.js").renderLab(env.host, "s1", { width, contentWidth: width });
       const collapsed = render();
-      expect(plain(matching(collapsed, /^team-lab-meeting-[a-z]+$/).map((n) => n.props.key))).toEqual(["team-lab-meeting-new"]);
+      expect(plain(matching(collapsed, /^team-lab-meeting-[a-z]+$/).map((n) => n.props.key))).toEqual(["team-lab-meeting-new", "team-lab-meeting-old"]);
       expect(byKey(collapsed, "team-lab-seat-old-seat")).toBeUndefined();
-      expect(byKey(collapsed, "team-lab-decision-old")).toBeUndefined();
+      expect(byKey(collapsed, "team-lab-decision-old")).toBeTruthy();
       const archive = byKey(collapsed, "team-lab-previous");
       expect(archive.props).toMatchObject({ w: "full", minW: 0, clip: true });
-      expect(byKey(archive, "team-lab-previous-meta-old").props.text).toContain("Participants: 2");
+      expect(byKey(archive, "team-lab-meeting-count-old").props.text).toBe("Participants: 2");
       byKey(archive, "team-lab-previous-row-old").props.onPress();
       const tree = render();
       expect(plain(matching(tree, /^team-lab-meeting-[a-z]+$/).map((n) => n.props.key))).toEqual(["team-lab-meeting-new", "team-lab-meeting-old"]);
@@ -533,7 +533,7 @@ describe("Creative Lab meetings", () => {
   it("opens each meeting's own synthesis and hides the document when it was replaced", () => {
     const env = makeEnv(labState());
     const render = () => env.load("modules/team-lab.js").renderLab(env.host, "s1", { width: 360, contentWidth: 360 });
-    byKey(render(), "team-lab-previous-open-old").props.onPress();
+    byKey(render(), "team-lab-decision-old").props.onPress();
     expect(env.host.state.labDetailId).toBe("synthesis:old");
     env.host.state.labDetailId = "";
     byKey(render(), "team-lab-previous-row-old").props.onPress();

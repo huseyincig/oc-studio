@@ -23,13 +23,13 @@ describe("studio allowlist", () => {
   it("covers every skill and MCP server the studio uses", () => {
     const skills = [
       "oc-inkscape-core", "hyperframes", "hyperframes-cli", "media-use", "reverse-any-video",
-      "style-sampling", "remotion-to-hyperframes", "makemyclip", "editor", "browser",
+      "style-sampling", "remotion-to-hyperframes", "makemyclip", "editor", "browser", "browse",
     ];
     for (const id of skills) expect(matchesStudioPattern(id, STUDIO_SKILL_PATTERNS)).toBe(true);
     for (const id of ["oc-gimp", "makemyclip-editor", "browse"]) {
       expect(matchesStudioPattern(id, STUDIO_MCP_PATTERNS)).toBe(true);
     }
-    for (const id of ["ae-sqlite-durability", "editor-pro", "xoc-gimp"]) {
+    for (const id of ["ae-sqlite-durability", "editor-pro", "xoc-gimp", "browser-use", "browse-extra"]) {
       expect(matchesStudioPattern(id, STUDIO_SKILL_PATTERNS)).toBe(false);
     }
   });
@@ -78,6 +78,7 @@ describe("studio-isolation doctor target", () => {
     expect(await apply(fx.deps, scope)).toMatchObject({ status: "fixed" });
     const rules = policiesOf(configPath(fx.workspaceDir));
     expect(lastMatch(rules, "skill.use", "oc-gimp-core")).toBe("allow");
+    expect(lastMatch(rules, "skill.use", "browse")).toBe("allow");
     expect(lastMatch(rules, "skill.use", "foreign")).toBe("deny");
     expect(lastMatch(rules, "mcp.use", "browse")).toBe("allow");
     expect(lastMatch(rules, "mcp.use", "foreign")).toBe("deny");

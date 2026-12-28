@@ -3,13 +3,13 @@
 Pure OpenCode V2 AI creative agency orchestration plugin, Rune Desktop Studio, and bundled local
 media MCP servers.
 
-Current npm release: **`0.2.4`** (`oc-studio@0.2.4`, npm-only — no GitHub Release). Release history is
+Current npm release: **`0.2.5`** (`oc-studio@0.2.5`, npm-only — no GitHub Release). Release history is
 kept in the root [CHANGELOG.md](https://github.com/huseyincig/oc-studio/blob/main/CHANGELOG.md).
 
 ## Quick start (single npm package)
 
 Install from npm with `opencode plugin add oc-studio`, or add bare `"oc-studio"` (latest) or pinned
-`"oc-studio@0.2.4"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
+`"oc-studio@0.2.5"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
 **Node.js `>=20` on `PATH` is a runtime prerequisite** for npm installs (not only for building).
 
 Add the plugin to a project's `.opencode/opencode.json` or global
@@ -23,8 +23,8 @@ Add the plugin to a project's `.opencode/opencode.json` or global
 ```
 
 Reload OpenCode Desktop (approve `gui-experimental` in **Settings › Extensions › Plugins** if
-prompted), then run `/oc-doctor` in a session to install Krita's bundled PyKrita bridge and verify
-local tools (offering a single approved batch fix for missing applications). The four bundled MCP
+prompted), then run `/oc-doctor` in a session to install Krita's bundled PyKrita bridge and install
+or fix missing or outdated local tools directly. The four bundled MCP
 servers and all 30 bundled skills (14 agency + 16 MCP) need no `opencode.json` wiring: they are
 registered in memory from the loaded package via `ctx.mcp.transform` + `ctx.skill.transform`, so
 zero static npm-cache paths are written to `opencode.jsonc` and `opencode plugin update` is
@@ -253,7 +253,7 @@ capabilities:
 - `oc_qa_check`: automated technical QA on finished files (streams, black/frozen/silent ranges,
   expected dimensions/duration) with SHA-256 proofs in `qa-report.json`; it does not judge content
   quality (director and Brand Guardian only).
-- `oc_doctor` / `oc_doctor_apply`: read-only environment check and explicit approved batch fixes.
+- `oc_doctor` / `oc_doctor_apply`: read-only environment check and batch installs/fixes.
   `oc_doctor_apply` is available in primary sessions (including `build` and `creative-director`)
   and blocked only for delegated non-director studio subagents (both context-hook hiding and
   execution-time refusal). Explicit-only targets (`repo-update`, `oc-studio-models`,
@@ -272,7 +272,8 @@ capabilities:
   inside the current workspace (for example `/oc-client Yuvana` or `/oc-client Mis Süt`). Clients
   and campaigns can also be created through natural-language requests via `oc_client_init`.
 - Slash commands (5 total): `/oc-studio` (Desktop GUI: opens the right-side OC-Studio panel),
-  `/oc-doctor` (read-only environment, hardware, and wiring audit; see below), `/oc-init` and
+  `/oc-doctor` (environment, hardware, and wiring check that installs or fixes pending tools; see
+  below), `/oc-init` and
   `/oc-client` (above), and `/oc-effort` (sets or inspects session effort as `low`, `balanced`,
   `deep`, or `auto`; for example `/oc-effort low`). An effort set with `/oc-effort` takes precedence
   over a per-delegation `effort` (and switches the session model variant when available);
@@ -327,16 +328,22 @@ zero GPU/API/LLM requirement). Auto-Editor is intentionally excluded: licensing 
 
 ### Environment check and batch fixes
 
-`/oc-doctor` (or `oc_doctor`) runs a read-only check of local applications and MCPs. A direct
-`oc_doctor` report surfaces the first-run production language question when
-`global.productionLanguages` is unset. Missing or outdated items are presented in the user's
-language as interactive checkbox choice groups — via the native `question` tool with
-`multiple: true` where several choices apply (installs and production languages), otherwise a
-numbered text fallback — covering installs/fixes, production languages, a `studio-isolation`
-refresh, and model keep/fill/replace. Nothing is preselected, and nothing is applied if the
-prompt is dismissed. A single `oc_doctor_apply`
-(`confirm: true`) then performs the batch install/fix silently (including installing Krita's
-bundled PyKrita bridge source) and automatically re-verifies the environment. The four bundled
+Running `/oc-doctor` checks local applications and MCPs, then installs or fixes every pending,
+missing, or outdated core and optional environment tool directly, without asking. A direct
+`oc_doctor` call is read-only by itself: the agent applies the pending tools when you asked to set
+up, fix, or update, and only reports findings for a read-only inquiry or an internal re-check.
+Delegated specialists never apply; they report missing tools to the coordinator.
+
+The only interactive question (native `question` tool) appears when `oc-studio-models` differs
+from, or is missing, the recommended role preset: keep your current role models, or apply the
+recommended preset (the question discloses replacement when customized models exist). Keeping the
+models, or dismissing the question, still applies all pending tool installs and updates without
+touching your models. `studio-isolation` is never added by automatic setup (an existing outdated
+block is refreshed).
+
+A single `oc_doctor_apply` (`confirm: true`) performs the batch install/fix silently (including
+installing Krita's bundled PyKrita bridge source) and automatically re-verifies the environment.
+The four bundled
 `oc-inkscape`, `oc-gimp`, `oc-krita`, and `oc-pixabay` servers and all 30 bundled skills are
 registered in memory from the loaded package (`ctx.mcp.transform` + `ctx.skill.transform`) — the
 `opencode-config` target writes no static npm-cache paths; it instead detects and safely removes
@@ -351,13 +358,12 @@ auto-launches Krita in the background once the PyKrita plugin is installed and e
 it is already open while updating the bridge plugin or if auto-launch fails. Re-check with
 `oc_doctor` before starting tool-dependent work.
 
-On first setup that one question also asks — as a multi-select — which languages you produce in
-and tunes recommendations to your hardware profile (see `global.hardware` below); the choice is
-saved as `global.productionLanguages` in `oc-studio.json`. The same single approval can install the
-language-dependent tools: `targets: ["recommended"]` (which requires languages) or
-`targets: ["all"]` together with `productionLanguages` installs tools such as `seslen-tts`,
-`cmudict`, and Tesseract language packs in one confirmation, without a second prompt. It is an
-optimization, never a restriction: later work in another language reuses installed engines
+The doctor does not ask which languages you produce in. Production languages can be saved as
+`global.productionLanguages` in `oc-studio.json` (through `oc_doctor_apply`) and, with your
+hardware profile (see `global.hardware` below), tune recommendations: `targets: ["recommended"]`
+(which requires saved or supplied languages) or `targets: ["all"]` together with
+`productionLanguages` installs tools such as `seslen-tts`, `cmudict`, and Tesseract language packs
+in one call. It is an optimization, never a restriction: later work in another language reuses installed engines
 (including the single shared central `ggml-small.bin`) and prepares only what is missing. Install
 plans list upfront downloads separately from first-use weights (for example the `seslen-tts`
 target pre-warms its ~330 MB Turkish voice weights at install, while the optional `--denetim`
@@ -371,20 +377,18 @@ Doctor-managed local CLI targets also include `yt-dlp` (public metadata and auth
 `edge-tts` is the doctor-managed online TTS CLI. `uv` (optional fast isolated Python
 manager) is one of the six optional explicit-only targets (`uv`, `tesseract`, `ema-lightning`,
 `seslen-tts` (primary Turkish TTS), `cmudict` (CMUdict English pronunciation dictionary for
-Turkish TTS), and `antv-infographic`); the other five are installed only when selected by
-name (or via `"recommended"` / `"all"` with `productionLanguages` for the language-recommended
-subset), never via plain `"all"`. `targets: ["extended"]` installs every pending optional tool, and
-`targets: ["all", "extended"]` installs the standard and extended sets in one approval. When the
-doctor has pending items in both, `/oc-doctor` and direct `oc_doctor` require the native `question`
-tool to offer them as two bundle checkboxes, Standard and Extended (alongside individual targets;
-numbered text list only if the tool is unavailable). Optional tools are reported with their actual
+Turkish TTS), and `antv-infographic`). In `oc_doctor_apply`, plain `"all"` does not include the
+other five: they are selected by name, via `targets: ["extended"]` (every pending optional tool),
+or via `"recommended"` / `"all"` with `productionLanguages` (the language-recommended subset). A
+doctor setup run names every pending target, optional ones included, so no separate choice is
+needed. Optional tools are reported with their actual
 state (`not installed`, `update available`, `needs repair`, or `unavailable`), never as installed
 while pending. When `uv` is missing, `oc_doctor_apply` automatically
 installs it first in the same batch as a prerequisite for Python-backed targets (`seslen-tts`,
 `edge-tts`, `rembg`, `scenedetect`, and Linux `yt-dlp`), falling back to `pipx` / system Python
 if the `uv` install is unavailable. The explicit-only `studio-isolation`
 target (project `skill.use` / `mcp.use` policies; see Studio isolation below) is likewise never
-included in `"all"`. If a local image CLI is missing, fall back to GIMP 3 masks and
+included in `"all"` and is opt-in only, on explicit request. If a local image CLI is missing, fall back to GIMP 3 masks and
 LoHalo/NoHalo scaling; if `scenedetect` is
 missing, `oc-scene-analysis` falls back to FFmpeg `select='gt(scene,0.3)'` keyframe extraction.
 
@@ -415,8 +419,8 @@ switched to.
 The probe also reports configured models that are missing from the live catalog and neutral
 preset drift (model, `variantsByEffort`, and `fallback` differences against the current preset;
 `defaultEffort` and an explicit `null` fallback are not drift). Replacing already-configured
-models is never automatic: it requires the explicit-only call
-`oc_doctor_apply` with `targets: ["oc-studio-models"]` and `overwriteModels: true` (`"all"` is
+models is never automatic: it happens only when you choose to apply the preset in the doctor's
+model question, or through an explicit `oc_doctor_apply` call with `targets: ["oc-studio-models"]` and `overwriteModels: true` (`"all"` is
 not enough). Overwrite is layer-aware — use `scope: "project"` when project overrides differ
 from the global file — replaces each preset role's model together with its variants, keeps an
 explicit `null` fallback disabled, and leaves custom roles untouched; if another config layer
@@ -424,7 +428,7 @@ still overrides the written values, the apply result warns about it.
 
 **Migrating from the earlier preset:** by default the doctor does not upgrade roles that already
 have a model; it reports `already_ok` when all of them do. To adopt the current distribution,
-either apply `oc-studio-models` with `overwriteModels: true` (above), copy `model`,
+either choose the recommended preset when the doctor asks, apply `oc-studio-models` with `overwriteModels: true` (above), copy `model`,
 `variantsByEffort`, `fallback`, and `global.creativeLab` from the preset into your
 `oc-studio.json`, or remove those keys and apply `oc-studio-models` again.
 
@@ -625,14 +629,14 @@ decision comparison:
 
 Studio capabilities are declared in `gui-experimental/plugin.toml` (which publishes the
 `oc-studio.studio.v1` cross-plugin contract, with fallback `oc-studio.studio`; EN/TR locale
-parity is **671 keys**), and the Studio's types are checked with `npm run typecheck:gui` from
+parity is **685 keys**), and the Studio's types are checked with `npm run typecheck:gui` from
 the repository root. The **Live Editors** strip (`tools-bar.js`) shows HyperFrames/MakeMyClip
 editor state with distinct semantic status dots, borders, and responsive short labels across
 all 5 states (`running` green, `available` blue/`accent`, `stopped` / `noComposition` neutral
 gray, `unavailable` orange/`warning`) at narrow/medium/wide widths (`320 / 380 / 520px`).
-**Open Embedded** opens the editor in an OpenCode Desktop split Browser tab beside Studio, with
-**External Browser** as the secondary button; if the split tab cannot be opened, the system browser
-is used, and the same page is not launched twice.
+**Open Embedded** opens the editor in an OpenCode Desktop side Browser tab next to Studio. If the
+built-in browser cannot open, Studio shows the real reason and never switches to the system browser
+on its own; use **External Browser** for that. The same running surface is not launched twice.
 
 ## Development scripts
 

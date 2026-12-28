@@ -51,7 +51,8 @@ var RPC_RESULT_KEYS = {
   activeWorkers: 1, workerDetails: 1, activity: 1, brandSummary: 1, toolHealth: 1,
   recentPreviews: 1, appliedModel: 1, warning: 1, workspaceRoot: 1, assets: 1,
   projects: 1, sharedLibraryDir: 1, activeProject: 1,
-  ok: 1, normalizedPath: 1, compareWithPath: 1, error: 1
+  ok: 1, normalizedPath: 1, compareWithPath: 1, error: 1,
+  pluginUpdate: 1, status: 1, message: 1, restartRequired: 1, command: 1, current: 1, latest: 1
 };
 
 /** @param {any} value @returns {boolean} */
@@ -337,14 +338,16 @@ function createRpc(server, getOptions, translate) {
     if (options) return Promise.resolve(server.RpcAsync(RPC_ID, method, input, options));
     return Promise.resolve(server.RpcAsync(RPC_ID, method, input));
   }
-  /** @param {string} method @param {any} input @param {string} [sessionID] @returns {Promise<any>} */
-  function call(method, input, sessionID) {
+  /** @param {string} method @param {any} input @param {string} [sessionID] @param {{ timeout?: number }} [extra] request options; timeout is in seconds @returns {Promise<any>} */
+  function call(method, input, sessionID, extra) {
     var options = typeof getOptions === "function" ? getOptions(sessionID) : undefined;
     var reqOptions = options && (options.directory || options.server) ? options : undefined;
+    /** @param {any} base @returns {any} */
+    function withExtra(base) { return extra ? Object.assign({}, base, extra) : base; }
     var first;
-    try { first = invoke(method, input, reqOptions); } catch (err) { first = Promise.reject(err); }
+    try { first = invoke(method, input, withExtra(reqOptions)); } catch (err) { first = Promise.reject(err); }
     /** @returns {any} */
-    function retryOptionsFor() { return reqOptions && reqOptions.server ? { server: reqOptions.server } : undefined; }
+    function retryOptionsFor() { return withExtra(reqOptions && reqOptions.server ? { server: reqOptions.server } : undefined); }
     return first.then(function (/** @type {any} */ response) {
       if (reqOptions && reqOptions.directory && response && response.ok === false && responseIsRpcUnavailable(response)) {
         return invoke(method, input, retryOptionsFor());
@@ -371,7 +374,12 @@ function createRpc(server, getOptions, translate) {
     /** @param {any} input @returns {Promise<any>} */
     listAssets: function (input) { var payload = input || {}; return call("listAssets", payload, payload.sessionID); },
     /** @param {any} input @returns {Promise<any>} */
-    requestPreview: function (input) { var payload = input || {}; return call("requestPreview", payload, payload.sessionID); }
+    requestPreview: function (input) { var payload = input || {}; return call("requestPreview", payload, payload.sessionID); },
+    /** Only call after the user confirmed the update. @param {string} sessionID @returns {Promise<any>} */
+    updatePlugin: function (sessionID) {
+      // The server gives the update CLI 120s, plus registry and PATH lookups.
+      return call("updatePlugin", { sessionID: sessionID, confirm: true }, sessionID, { timeout: 180 });
+    }
   };
 }
 /** @returns {any} */
@@ -388,7 +396,7 @@ function createInitialState() {
     inspectTabs: {}, inspectTarget: null, inspectOpen: false, videoId: null, videoSrc: "",
     videoRate: 1, videoMuted: false, audioPlaying: false, audioPath: "", audioTimer: null,
     clipboardImage: null, embedId: null, embedUrl: "", toolEmbedMeta: {}, loading: false, assetsLoading: false,
-    error: "", refreshedAt: 0
+    error: "", refreshedAt: 0, pluginUpdate: null, pluginUpdating: false
   };
 }
 /** @param {any} rows @returns {any[]} */
@@ -435,5 +443,7 @@ module.exports = {
   serverError: serverError, errorText: errorText, unwrapEnvelope: unwrapEnvelope,
   responseErrorText: responseErrorText, unwrapResponse: unwrapResponse, isRetryableError: isRetryableError,
   resolveRpcOptions: resolveRpcOptions, createRpc: createRpc, createInitialState: createInitialState,
+  // shell/rpc-helpers.js replaces `createRpc`; this name keeps the methods defined only here reachable.
+  createBaseRpc: createRpc,
   normalizeWorkers: normalizeWorkers, normalizeRoles: normalizeRoles
 };

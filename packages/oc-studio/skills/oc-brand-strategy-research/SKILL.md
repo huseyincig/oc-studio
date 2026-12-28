@@ -38,10 +38,13 @@ Record direct observations separately from inferences about intent.
 
 - Desktop Browser (`tools.browser.*`): interactive website research, navigation, and live UI
   screenshots.
+- Signed-in access: the built-in Desktop Browser covers user-imported sign-ins; optional
+  user-installed OpenCode Browse (`browse` MCP) covers signed-in sessions, tab lending, and
+  human-in-the-loop login/2FA. Full consent and security rules: `oc-social-growth-research`.
 - `hyperframes capture <url> --skip-vision` (or `--local-file` for local HTML): pull production
   assets, sections, fonts, tokens, and Lottie from a site. URL mode rejects `localhost` and private
   IPs; without `--skip-vision`, API keys in `.env` can be billed.
-- Neither is a system-wide desktop screen recorder.
+- Neither the Desktop Browser nor `hyperframes capture` is a system-wide desktop screen recorder.
 
 For official brand marks use `media-use resolve --type logo` (`theSVG` first, with avatar/favicon
 fallbacks). Generic interface icon sourcing is handled during visual and motion design.

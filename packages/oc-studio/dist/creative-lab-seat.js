@@ -30,6 +30,13 @@ const CHAIR_SAMPLES = [
     "concepts-2026-01-01-000000.md",
     "concepts-2026-01-01-000000-2.md",
 ];
+const CHAIR_GUARD = { file: CHAIR_FILE, wildcard: CHAIR_WILDCARD, samples: CHAIR_SAMPLES };
+/** `storyboard.md` carries the chosen concept, so only critique seats may open it. */
+const STORYBOARD_GUARD = {
+    file: /^storyboard(?:-.*)?\.md$/,
+    wildcard: /^[*?]*storyboard[^/]*[*?[][^/]*(?:\.md)?$|^[*?]+storyboards?[^/]*\.md$/,
+    samples: ["storyboard.md", "storyboard-2026-01-01-000000.md"],
+};
 const MAX_ALTERNATIVES = 64;
 const MAX_SEAT_SESSIONS = 500;
 /** Child sessions the context hook saw running as a seat. */
@@ -136,8 +143,8 @@ function expandBraces(value) {
             return undefined;
     }
 }
-/** Whether a glob file name with literal stem text matches a chair record; `*.md` has none. */
-function globsChairRecord(name) {
+/** Whether a glob file name with literal stem text matches a sample; `*.md` has none. */
+function globsSample(name, samples) {
     const segment = name.replace(/\[([^\]!^])\]/g, "$1");
     const stem = segment.replace(/\.[^.]*$/, "").replace(/\[[^\]]*\]/g, "");
     if (!/[*?[]/.test(name) || !/[a-z0-9]/.test(stem))
@@ -151,13 +158,13 @@ function globsChairRecord(name) {
     });
     try {
         const glob = new RegExp(`^${source}$`);
-        return CHAIR_SAMPLES.some((sample) => glob.test(sample));
+        return samples.some((sample) => glob.test(sample));
     }
     catch {
         return true;
     }
 }
-function targetsChairRecord(input) {
+function targetsFile(input, guard) {
     if (typeof input !== "object" || input === null)
         return false;
     return PATH_ARGS.some((argument) => {
@@ -171,8 +178,8 @@ function targetsChairRecord(input) {
             .flatMap((entry) => entry.split(","))
             .some((entry) => {
             const segments = entry.split(/[\\/]/).map((segment) => segment.trim());
-            const named = segments.some((segment) => CHAIR_FILE.test(segment) || CHAIR_WILDCARD.test(segment));
-            return named || globsChairRecord(segments.at(-1));
+            const named = segments.some((segment) => guard.file.test(segment) || guard.wildcard.test(segment));
+            return named || globsSample(segments.at(-1), guard.samples);
         });
     });
 }
@@ -193,8 +200,14 @@ export function assertSeatTool(event, effortState) {
             throw new Error(`The council seat may load only its round skill: ${skill}.`);
         }
     }
-    if (SEARCH_TOOLS.has(event.tool) && targetsChairRecord(event.input)) {
+    if (!SEARCH_TOOLS.has(event.tool))
+        return;
+    if (targetsFile(event.input, CHAIR_GUARD)) {
         throw new Error(`Council seats work blind: ${CHAIR_RECORD} holds chair records and peer syntheses and cannot be accessed.`);
+    }
+    // An unidentified round may be an ideation seat, so it is refused as well.
+    if (targetsFile(event.input, STORYBOARD_GUARD) && seatRoundOf(event.sessionID, effortState) !== "critique") {
+        throw new Error("Council ideation seats work blind: storyboard.md carries a chosen concept and cannot be accessed.");
     }
 }
 export function assertNotDirectSeatCall(agent) {

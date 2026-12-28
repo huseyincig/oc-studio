@@ -137,6 +137,50 @@ describe("model usage totals and per-model pick", () => {
   });
 });
 
+describe("per-model telemetry sources", () => {
+  const toggled = (env: ReturnType<typeof makeEnv>, model: string, id: string, all: string) => {
+    pressRow(env.render(), model);
+    expect(env.host.state.selectedTelemetryModel).toBe(id);
+    pressRow(env.render(), model);
+    expect(env.host.state.selectedTelemetryModel).toBe("");
+    expect(textOf(env.render(), "team-usage-model")).toBe(all);
+  };
+
+  it("lists a measured Director before any worker exists", () => {
+    const env = makeEnv({ teamSections: { models: true } });
+    env.apply({ usage });
+    const aggregate = env.load("modules/team-model-telemetry.js").aggregate;
+    expect(aggregate(env.host.state).map((row: any) => row.id)).toEqual(["session|m/root"]);
+    const tree = env.render();
+    expect(textOf(tree, "team-models-title")).toBe("Per-model telemetry");
+    expect(textOf(tree, "team-usage-model")).toBe("All models (1)");
+    expect(boxes(tree)).toEqual(["1k", "100", "10", "300 ms", "30 tok/s"]);
+    toggled(env, "root · This session", "session|m/root", "All models (1)");
+
+    env.apply({ usage: { stepCount: 1, lastModel: "m/root" } });
+    expect(aggregate(env.host.state)).toHaveLength(0);
+    expect(byKey(env.render(), "team-models")).toBeUndefined();
+  });
+
+  it("lists measured Creative Lab seats without counting them as workers", () => {
+    const env = makeEnv({ teamSections: { models: true } });
+    const seat = (id: string, model: string) =>
+      worker(id, model, { roleId: "creative-lab-seat", status: "completed", inputTokens: 700, outputTokens: 70 });
+    env.apply({
+      workerDetails: [workers[0], seat("live", "m/live")],
+      councilSeats: [seat("live", "m/live"), seat("restored", "m/restored")]
+    });
+    const tree = env.render();
+    expect(modelRows(tree).map((row: any) => [row.model, row.runs])).toEqual([["a", "1"], ["live", "1"], ["restored", "1"]]);
+    expect(textOf(tree, "team-donut-total")).toBe("1");
+    pressRow(tree, "restored");
+    expect(textOf(env.render(), "team-usage-input-value")).toBe("700");
+    pressRow(env.render(), "restored");
+    toggled(env, "restored", "m/restored|", "All models (3)");
+    expect(textOf(env.render(), "team-donut-total")).toBe("1");
+  });
+});
+
 describe("Inspector", () => {
   const skills = ["oc-brand", "", 7, ...Array.from({ length: 30 }, (_, i) => "skill-" + i)];
 

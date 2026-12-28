@@ -18,9 +18,10 @@ factual truth.
 
 - **Skip:** the creative direction is settled, or the task is technical, mechanical, or a utility
   -> go straight to production: no seats, no delay. Never convene seats for execution details.
-- **Enhance:** a weak or generic draft, a familiar story needing a fresh angle, or a concrete brief
-  with a dull mechanism -> 2 blind ideation seats. Paste the identical draft into both as shared
-  brief input, never as a favourite idea.
+- **Enhance:** sharpen a kept core — a weak or generic draft, or a concrete brief with a dull
+  mechanism -> 2 blind ideation seats. Paste the identical draft into both as shared brief input, never as a
+  favourite idea, and split it explicitly: **Locked** (verified facts, user-chosen core) versus
+  **Open** to challenge or replace.
 - **Review:** one script, storyboard, visual concept, or preview with creative risk -> 1 fresh
   critique seat. It also works on the session model; never claim it as a multi-model council.
   At most 1 Review per artifact unless materially revised.
@@ -28,6 +29,12 @@ factual truth.
   more than deep falsification, e.g. a shareable series needing many distinct angles quickly.
 - **Full Council (max 2 rounds):** 3-4 blind ideation seats plus a fresh anonymized critique seat.
   Use for high-stakes campaign concepts, ad angles, brand launches, or contested direction.
+
+**Mode guard (overrides Enhance):** Use Enhance only when the user wants to keep the existing core.
+If they ask for independent or open exploration, or question that core, run a Fast or Full Council
+without the prior draft, its examples, or its paths (including `storyboard.md`, earlier drafts, and
+prior deliverables). Give only verified constraints and what failed. Calling a draft "not a
+favourite" does not remove anchoring.
 
 A concrete brief can still hide a weak idea: name the weakness with a concrete alternative, then
 respect the user's choice. In every mode, mechanism comes before medium.
@@ -41,6 +48,9 @@ channels and formats, approved assets, deadlines, and exact workspace paths. Add
 
 - **Hard Gates (pass/fail):** brief fidelity; brand safety and licensing; realistic producibility
   with free local tools on <= 4 GB VRAM hardware (no paid cloud generation).
+- **Task-Specific Invariant** (optional Hard Gate; omit when there is none): If the objective
+  contains a non-negotiable rule or exclusion, write it as one yes/no test that applies to every
+  element, including harder tiers and upgrades. Do not turn your own taste into a gate.
 - **Cliché Anti-Goals (mechanism-only ban):** name the 3-5 first obvious category clichés up
   front. A concept whose only engine is a named category cliché (or brief-forbidden/fabricated
   proof) is invalid, not merely lower-scored. A proven simple format (before/after,
@@ -57,7 +67,8 @@ channels and formats, approved assets, deadlines, and exact workspace paths. Add
   another seat's draft in the blind brief.
 
 Rules: no favourite idea, no peer drafts, no rankings, and no `concepts.md` in blind ideation.
-Seats cannot read `concepts.md` in either round: paste any needed summary into the brief. For
+Seats cannot read `concepts.md` in either round: paste any needed summary into the brief. Ideation
+seats cannot read `storyboard.md` either; a critique seat can, to Review it. For
 project work, name exactly one project path (`projects/YYYY-MM-DD-slug/...`) in every seat prompt,
 so council grouping never interleaves across projects.
 
@@ -125,6 +136,15 @@ dissent. **Stop rules (hard cap 2 rounds):** stop if echo share is high, novelty
 or a clear Pareto frontier has emerged. Do not run a third round to chase consensus.
 
 ## 7. Synthesis into `concepts.md`, then `storyboard.md`
+
+**Final check (every mode):** immediately before writing `concepts.md` or presenting:
+
+> Check each surviving element against the gates and remove or replace failures. Record one line:
+> `Gate check: <removed or replaced element and reason | no failures>`. Say so if any seat saw a
+> prior draft.
+
+Seat samples are illustrative unless the user supplied or approved them. When production must select
+items, state the selection rule and mark only the open items. An approved storyboard is the spec.
 
 Write `projects/YYYY-MM-DD-slug/concepts.md` with a Pareto frontier: aim for 3-5 surviving mechanisms; list fewer rather than
 padding with a dominated concept. Include a Hybrid row only when critique proposed
