@@ -52,10 +52,10 @@ export function taskSkillLine(request: {
   loaded?: readonly string[] | undefined;
 }): string {
   const { config, agent, explicit, session, loaded } = request;
-  // Without knowing what a reused child has, repeating skills would churn its context.
-  if (session === "reuse" && !loaded) return "";
   const core = session === "steer" ? undefined : coreSkillOf(config, agent);
-  const skip = new Set(session === "fresh" ? [] : (loaded ?? []).map(canonicalSkillId));
+  // A reused child with unknown skills got its core skill when it started; repeating it would churn its context.
+  const had = loaded ?? (session === "reuse" && core ? [core] : []);
+  const skip = new Set(session === "fresh" ? [] : had.map(canonicalSkillId));
   const names: string[] = [];
   for (const name of core ? [core, ...explicit] : explicit) {
     const id = canonicalSkillId(name);

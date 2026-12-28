@@ -43,6 +43,12 @@ shift; micro-story; problem-solution; before/after; humor; curiosity; social pro
   detail, proof, or turn — or it should be discarded.
 - A simple proven format (before/after, problem-solution, demo) is allowed when the brief justifies
   it and the execution adds a specific, ownable detail. Judge the execution, not the format label.
+- **Supplied draft:** when the brief includes a draft or story to improve, preserve verified facts,
+  brand constants, and what already works. Upgrade the creative engine or mechanism instead of
+  swapping adjectives; when a local production limit hits, offer a feasible recovery route.
+- Put the compact `Keep / Change / Why / Local route & cost / Proof` delta inside the existing Idea
+  Card fields: route and cost under `Local production route & assets`, the rest under
+  `Why it stands out`. Add no new fields.
 
 ## 4. Format-aware opening
 

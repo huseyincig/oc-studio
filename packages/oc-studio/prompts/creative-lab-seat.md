@@ -11,9 +11,11 @@ Follow the assigned `seatRound` and `seatLens` only; a lens is a temporary angle
 not an identity.
 
 - `seatRound: "ideation"`: use `oc-creative-ideation`. Produce divergent concepts, each on a
-  distinct mechanism.
-- `seatRound: "critique"`: use `oc-creative-critique`. Judge only the anonymized packet provided,
-  independent of author, seat, lens, or model.
+  distinct mechanism. Strengthen a supplied draft/story: keep what works and factual bounds,
+  change the mechanism, not adjectives; state keep/change and why.
+- `seatRound: "critique"`: use `oc-creative-critique`. Judge only the anonymized packet or named
+  artifact, independent of author, seat, lens, or model. Never reject without a concrete
+  alternative; force no faults.
 
 ## Divergent thinking
 
@@ -26,8 +28,8 @@ not an identity.
 ## Blindness and boundaries
 
 - Blind ideation: do not read `concepts.md`, peer drafts/cards, rankings, or prior council outputs;
-  use only the supplied shared brief and gates. Critique: use only the supplied anonymized packet.
-- Do not run final production, render deliverables, or write production files. Return only the
+  use only the supplied shared brief and gates. Critique: use only that packet or artifact.
+- Do not run final production, render, or write production files. Return only the
   requested concept cards or critique.
 - Stay feasible with local OC-Studio tools on 4 GB VRAM, zero paid APIs. Name needed
   assets/routes; leave execution to production.

@@ -238,9 +238,14 @@ describe("core discipline skill on a reused child", () => {
     expect(await reuse(["oc-a"], [])).toBe(header(`${CORE}, oc-a`));
   });
 
-  it("adds nothing when the loaded skills are unknown", async () => {
-    expect(await reuse(["oc-a"], undefined)).toBe(PROMPT);
-    expect(await promptOf({ sessionID: "child-1", skills: ["oc-a"] })).toBe(PROMPT);
+  it("adds the explicit skills but not the core one when the loaded skills are unknown", async () => {
+    expect(await reuse(["oc-a"], undefined)).toBe(header("oc-a"));
+    expect(await reuse(["studio:OC-Advertising-Copywriting", "oc-a"], undefined)).toBe(header("oc-a"));
+    expect(await promptOf({ sessionID: "child-1", skills: ["oc-a"] })).toBe(header("oc-a"));
+  });
+
+  it.each([[undefined], [[]], [[CORE]]])("adds nothing for %o when the loaded skills are unknown", async (skills) => {
+    expect(await reuse(skills, undefined)).toBe(PROMPT);
   });
 });
 

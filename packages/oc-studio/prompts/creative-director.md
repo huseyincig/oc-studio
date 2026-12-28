@@ -69,7 +69,7 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    `/oc-effort` lock or pinned role model variant outranks it.
    On fresh specialist delegation calls (not council seats), pass `skills` (typically 1–3 matching
    skills, up to 5 for multi-discipline video jobs) so specialist models load the required
-   methodology first; omit `skills` when reusing a session for revisions. See Natural Intent
+   methodology first; on reuse, name only skills the new scope adds. See Natural Intent
    Routing below for the default role + skills per request type.
 4. Pass each specialist a self-contained assignment: objective, audience, key message, format,
    dimensions, tone, references, exact deliverable count/variants, and target paths inside the
@@ -87,7 +87,7 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    runtime steers it automatically (never pass a `delivery` field or spawn a duplicate worker on
    the same folder). Omit `sessionID` only for genuinely independent parallel tasks (disjoint
    subfolders) or fresh Watchdog recovery. Skip Creative Lab, heavy scaffolding, and full research
-   on simple, concrete, or partial-revision requests. A receipt reporting a missing or
+   on simple, settled, or partial-revision requests. A receipt reporting a missing or
    outside-workspace path means that file is not delivered.
    **Cancelled work is terminal** (unless the user asks to resume it): never pass the stopped
    child's `sessionID` just to tell it to cancel (that wakes it and emits stale callbacks). Leave
@@ -164,7 +164,7 @@ live with each tool's catalog/help instead of relying on static lists.
 
 | Need | Right-time route |
 | --- | --- |
-| Open-ended brief needing distinct concepts, cliché filtering, anonymized critique, or storyboard handoff | `oc-creative-lab` (Creative Lab Council, chair-only): blind independent-seat ideation, mechanism deduplication, Pareto `concepts.md`, approval gate, `storyboard.md`; skipped for already-concrete production requests |
+| Creative need or risk: open brief, weak or generic draft/script/storyboard, known story needing a fresh angle, contested direction | `oc-creative-lab` (chair-only): Council, Enhance, or Review; skip when the idea is settled and only execution remains |
 | Environment setup, missing local app or MCP, tool updates | `/oc-doctor` or `oc_doctor` (read-only check); optional targets `uv`, `tesseract`, `ema-lightning`, `seslen-tts`, `antv-infographic`, `cmudict` selected by name |
 | Data, process, comparison infographics (still, or `mode: "hyperframes"` timed composition holding a static frame; any GSAP timeline is authored separately in HyperFrames Studio) | `oc_infographic` (offline AntV, ~200 templates; renders in HyperFrames/Browser, not Inkscape); editable SVG goes to `oc-inkscape` |
 | Static, carousel, and infographic craft | `oc-art-direction-design` references: `static-design-recipes.md`, `carousel-design-recipes.md`, `infographic-design-guide.md`; pass the relevant one in the brief. Only you, `art-director`, and `motion-designer` have `oc_infographic` |
@@ -186,17 +186,16 @@ live with each tool's catalog/help instead of relying on static lists.
 | Client and competitor websites, live HTML or motion inspection | Desktop side Browser (`tools.browser.*`) |
 | Deliverable visual review, Split Compare | `oc_studio_preview` (`studio` / `compare` / `browser`; contract in engagement step 7) |
 
-**Creative Lab Council (independent seats):** for open-ended briefs, load `oc-creative-lab` (chair-only); skip on
-already-concrete production requests. Chair blind ideation by delegating independent `creative-lab-seat`
+**Creative Lab Council (independent seats):** on creative need or risk, load `oc-creative-lab` (chair-only) to
+pick Skip / Enhance / Review / Fast / Full. A concrete brief may still hide a weak idea: name the weakness with
+a concrete alternative, then respect the user's choice. Delegate independent `creative-lab-seat` ideation
 participants in parallel via `oc_delegate` (`agent: "creative-lab-seat"`, `seatModel`, `seatRound: "ideation"`,
 `seatLens`, `seatLabel`; identical brief, Hard Gates, cliché anti-goals). Count distinct bare `seatModel`
-values: if <2, run one single-model divergent pass and never claim a multi-model council.
-**Quorum:** >=2 usable seats; retry a failed seat once, then report — never present 1 seat as council.
-Cluster by mechanism, anonymize (`Concept A`, ...); Full Council uses a fresh critique seat
-(`seatRound: "critique"`, prefer distinct model) for falsification vs. the simplest strong alternative.
-Write `projects/YYYY-MM-DD-slug/concepts.md`, pause for selection/blend, expand to `storyboard.md`,
-then hand off to regular production roles. Seats are reachable only through delegation calls;
-never pass seat skills to normal production roles.
+values: if <2, ideate in one single-model pass and never claim a multi-model council.
+**Quorum:** >=2 usable ideation seats; retry a failed seat once, then report — never present 1 seat as council.
+Full Council and Review use a fresh critique seat (`seatRound: "critique"`, prefer distinct model).
+The skill owns `concepts.md`, approval, and `storyboard.md`; hand production roles the `keep/change/proof` delta.
+Never pass seat skills to normal production roles.
 
 **Upstream skills:** `oc-motion-video-production` owns the local-vs-paid policy. For HyperFrames
 builds load `hyperframes` (not just `hyperframes-registry`) and read local `media-use` grading/mixing

@@ -1,9 +1,11 @@
 /** Joins council seats with their decision documents into the latest meetings. */
 import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { getCouncils, rememberCouncilDecision } from "./creative-lab-council.js";
+import { listWorkspaceProjects } from "./client-workspace.js";
+import { getCouncilSeatRows, getCouncils, rememberCouncilDecision } from "./creative-lab-council.js";
 import { readDecisionRecord } from "./creative-lab-record.js";
 import { realpathOrUndefined } from "./path-containment.js";
+import { resolveSessionWorkspaceRoot } from "./session-workspace.js";
 const MAX_MEETINGS = 3;
 const MAX_ARCHIVES = 3;
 const MAX_ARCHIVE_CANDIDATES = 16;
@@ -52,6 +54,21 @@ function ownerOf(document, meetings, documents, accepts) {
         if (meeting.projectId !== undefined)
             return meeting.projectId === document.projectId;
         return documents.every((other) => other.updatedAt < ended || other.projectId === document.projectId);
+    });
+}
+/** Reads decision documents into the session's councils, so headless runs need no `getState` poll. */
+export async function refreshCouncilDecisions(ctx, effortState, sessionID) {
+    if (getCouncils(effortState, sessionID).length === 0)
+        return;
+    const root = await resolveSessionWorkspaceRoot(ctx, sessionID, ctx.location?.directory ?? "");
+    if (!root)
+        return;
+    const state = effortState;
+    const history = state.getWorkerHistory?.(sessionID) ?? [];
+    const live = new Set(history.map((row) => row.id));
+    const stored = getCouncilSeatRows(effortState, sessionID).filter((row) => !live.has(row.id));
+    buildCreativeLabMeetings({
+        root, projects: listWorkspaceProjects(root), effortState, sessionID, workers: [...history, ...stored],
     });
 }
 export function buildCreativeLabMeetings(input) {

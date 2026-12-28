@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CREATIVE_LAB_SEAT_ID } from "./creative-lab-config.js";
 import { assignCouncil, hydrateCouncils } from "./creative-lab-council.js";
+import { refreshCouncilDecisions } from "./creative-lab-meetings.js";
 import { bareModelKey, buildCouncilPool, usableCouncilPool } from "./creative-lab-models.js";
 import { loadCatalogSafe, resolveModelRefParts, resolveTargetBase } from "./delegation-models.js";
 import { resultTextOf } from "./delegation-receipt.js";
@@ -242,8 +243,15 @@ export function readSeatRequest(input) {
 export async function resolveSeatTarget(seat, options) {
     const { config } = options;
     // Before assignment, so a seat launched after a restart can join its stored council.
-    if (options.effortState)
+    if (options.effortState) {
         await hydrateCouncils(options.effortState, options.sessionID);
+        try {
+            await refreshCouncilDecisions(options.ctx, options.effortState, options.sessionID);
+        }
+        catch {
+            // Best-effort: the launch goes on with the decisions already known.
+        }
+    }
     const pool = options.getCouncilModels?.() ?? (config ? buildCouncilPool(config, new Map()) : []);
     const all = await loadCatalogSafe(options.getModelCatalog);
     const usable = usableCouncilPool(pool, all);
@@ -290,7 +298,7 @@ export function attachCouncilIdNotice(event, councilId) {
     const result = event.result;
     if (!councilId || event.status === "error" || typeof result !== "object" || result === null)
         return;
-    const line = `Council ID: ${councilId} (stamp <!-- oc-council: ${councilId} --> on line 1 of concepts.md).`;
+    const line = `Council ID: ${councilId} (when writing this council's decision, stamp <!-- oc-council: ${councilId} --> on line 1 of concepts.md).`;
     const content = Array.isArray(result.content)
         ? [...result.content, { type: "text", text: line }]
         : [resultTextOf(result), line].filter(Boolean).join("\n\n");

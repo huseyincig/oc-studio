@@ -1,12 +1,13 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readCappedText } from "../src/brand-summary.js";
 import { listWorkspaceProjects } from "../src/client-workspace.js";
 import { createDefaultConfig } from "../src/config.js";
-import { assignCouncil } from "../src/creative-lab-council.js";
-import { buildCreativeLabMeetings } from "../src/creative-lab-meetings.js";
-import { readDecisionRecord } from "../src/creative-lab-record.js";
+import { assignCouncil, getCouncils } from "../src/creative-lab-council.js";
+import { buildCreativeLabMeetings, refreshCouncilDecisions } from "../src/creative-lab-meetings.js";
+import { readCreativeLabDecision, readDecisionFile, readDecisionRecord } from "../src/creative-lab-record.js";
 import { createAfterExecuteHook, createBeforeExecuteHook } from "../src/delegation.js";
 import type { AfterExecuteEventLike, BeforeExecuteEventLike } from "../src/delegation.js";
 import { EffortStateManager } from "../src/effort-state.js";
@@ -22,11 +23,18 @@ const iso = (minutes: number) => new Date(at(minutes)).toISOString();
 const DOC = "projects/alpha/concepts.md";
 const ARCHIVE = "projects/alpha/concepts-v1.md";
 
-function finishedSeat(state: EffortStateManager, session: string, minute: number) {
-  const prompt = "Use projects/alpha/brief.md";
-  const councilId = assignCouncil(state, session, { round: "ideation" }, "a/x", prompt, at(minute));
+const PROMPT = "Use projects/alpha/brief.md";
+
+function finishedSeat(
+  state: EffortStateManager,
+  session: string,
+  minute: number,
+  round: "ideation" | "critique" = "ideation",
+  model = "a/x",
+) {
+  const councilId = assignCouncil(state, session, { round }, model, PROMPT, at(minute));
   const id = `${session}-${minute}`;
-  const row = { id, councilId, seatRound: "ideation" as const, status: "running", startedAt: iso(minute) };
+  const row = { id, councilId, seatRound: round, status: "running", startedAt: iso(minute) };
   state.upsertWorkerDetail(session, row);
   state.removeWorkerDetail(session, id, { status: "completed", endedAt: iso(minute + 1) });
   return councilId;
@@ -107,6 +115,160 @@ describe("documents larger than the read cap", () => {
   });
 });
 
+describe("decisions without a getState poll", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function launchThroughHook(root: string, state: EffortStateManager, seat: object, minute: number) {
+    vi.setSystemTime(at(minute));
+    const hook = createBeforeExecuteHook({
+      ctx: { location: { directory: root } } as never,
+      config: createDefaultConfig(),
+      effortState: state,
+      getModelCatalog: async () => [{ providerID: "a", id: "x" }, { providerID: "b", id: "y" }],
+      getCouncilModels: () => ["a/x", "b/y"],
+    });
+    await hook({
+      tool: "oc_delegate",
+      sessionID: "s1",
+      agent: "creative-director",
+      id: `seat-at-${minute}`,
+      input: { agent: "creative-lab-seat", description: "Seat", prompt: PROMPT, ...seat },
+    });
+    return getCouncils(state, "s1").at(-1)!.id;
+  }
+
+  it.each([
+    ["an ideation seat", { seatRound: "ideation", seatModel: "b/y" }, 4],
+    ["a critique of the idle council", { seatRound: "critique", seatModel: "a/x" }, 30],
+  ])("reads the stamped document when %s is launched", async (_, seat, minute) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const state = new EffortStateManager();
+    const first = finishedSeat(state, "s1", 0);
+    const { root, write } = workspace();
+    write(DOC, `<!-- oc-council: ${first} -->\n# Decided`, 2);
+    expect(await launchThroughHook(root, state, seat, minute)).not.toBe(first);
+    expect(getCouncils(state, "s1")).toHaveLength(2);
+    expect(getCouncils(state, "s1")[0]?.decision).toMatchObject({ title: "Decided", path: DOC });
+  });
+
+  it("does not look up the workspace for a session without councils", async () => {
+    let reads = 0;
+    const ctx = { session: { get: async () => ((reads += 1), {}) } };
+    await refreshCouncilDecisions(ctx, new EffortStateManager(), "s1");
+    expect(reads).toBe(0);
+  });
+
+  it("keeps a standalone review apart from the decided and the enhanced meeting", async () => {
+    const state = new EffortStateManager();
+    const first = finishedSeat(state, "s1", 0);
+    const stamped = (id: string, title: string) => `<!-- oc-council: ${id} -->\n# ${title}`;
+    const { root, write } = workspace();
+    write(DOC, stamped(first, "First"), 2);
+    const refresh = () => refreshCouncilDecisions({ location: { directory: root } }, state, "s1");
+    await refresh();
+    const review = finishedSeat(state, "s1", 20, "critique");
+    expect(review).not.toBe(first);
+    expect(meetings(root, state).map((meeting) => [meeting.id, meeting.decision?.path])).toEqual([
+      [review, undefined],
+      [first, DOC],
+    ]);
+
+    write(ARCHIVE, stamped(first, "First"), 22);
+    const enhanced = finishedSeat(state, "s1", 23, "ideation", "b/y");
+    write(DOC, stamped(enhanced, "Enhanced"), 25);
+    await refresh();
+    expect(meetings(root, state).map((meeting) => [meeting.id, meeting.decision?.title])).toEqual([
+      [enhanced, "Enhanced"],
+      [review, undefined],
+      [first, "First"],
+    ]);
+  });
+});
+
+/** A workspace without project folders unless `files` names one. */
+function filesOnly(files: Record<string, string>): string {
+  const { root, write } = workspace();
+  rmSync(join(root, "projects"), { recursive: true });
+  for (const [path, content] of Object.entries(files)) write(path, content, 0);
+  return root;
+}
+
+describe("readCreativeLabDecision hardening", () => {
+  const read = (root: string, slug?: string) => readCreativeLabDecision(root, listWorkspaceProjects(root), slug);
+
+  it.each([5_000, 10_000])("marks a %s byte document whose excerpt was cut as truncated", (size) => {
+    const record = read(filesOnly({ "concepts.md": "x".repeat(size) }))!;
+    expect(record.excerpt).toHaveLength(4000);
+    expect(record.truncated).toBe(true);
+  });
+
+  it("judges truncation by the recommendation section, not the whole file", () => {
+    const short = read(filesOnly({ "concepts.md": `${"x".repeat(6_000)}\n## Recommendation\nPick B.` }))!;
+    expect(short).not.toHaveProperty("truncated");
+    const long = read(filesOnly({ "concepts.md": `## Recommendation\n${"y".repeat(5_000)}` }))!;
+    expect(long.truncated).toBe(true);
+  });
+
+  it("applies project containment to Windows-style separators", () => {
+    const escapes = ["..\\b\\exports\\other.png", "..\\..\\other\\img.png"];
+    const root = filesOnly({
+      "projects/a/concepts.md": [...escapes, "exports\\hero.png"].map((path) => `![x](${path})`).join("\n"),
+      "projects/a/exports/hero.png": "x",
+      "projects/b/exports/other.png": "x",
+      // Literal POSIX file names that would satisfy an unnormalized lookup.
+      ...Object.fromEntries(escapes.map((path) => [`projects/a/${path}`, "x"])),
+    });
+    expect(read(root, "a")!.mediaPaths).toEqual(["projects/a/exports/hero.png"]);
+  });
+
+  it("strips bidi, format and line separator characters from title and excerpt", () => {
+    const record = read(filesOnly({ "concepts.md": "# Ti\u202Etle\u2028\nbo\u200Bdy\u2066\u2029" }))!;
+    expect(record.title).toBe("Title");
+    expect(record.excerpt).toBe("# Title\nbody");
+  });
+});
+
+describe("readCappedText", () => {
+  it("reads regular files and refuses a symlinked leaf", () => {
+    const root = filesOnly({ "kit.json": "{}" });
+    symlinkSync(join(root, "kit.json"), join(root, "link.json"));
+    expect(readCappedText(join(root, "kit.json"), 10)).toBe("{}");
+    expect(readCappedText(join(root, "link.json"), 10)).toBeUndefined();
+  });
+});
+
+describe("readDecisionRecord identity", () => {
+  const record = (content: string) =>
+    readDecisionRecord(filesOnly({ "concepts.md": content }), "", "concepts.md")!;
+
+  it("hashes the whole normalized document, not only the excerpt", () => {
+    const first = record("# Lab\n## Cards\nA\n## Recommendation\nPick B.");
+    const second = record("# Lab\n## Cards\nC\n## Recommendation\nPick B.");
+    expect(second.decision.excerpt).toBe(first.decision.excerpt);
+    expect(first.contentHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(second.contentHash).not.toBe(first.contentHash);
+    const windows = record("\uFEFF# Lab\r\n## Cards\r\nA\r\n## Recommendation\r\nPick B.");
+    expect(windows.contentHash).toBe(first.contentHash);
+  });
+
+  it.each([
+    "<!-- oc-council: council-1a2b-3c -->",
+    "Council ID: council-1a2b-3c",
+    "- **Council ID:** `council-1a2b-3c`",
+  ])("reads the council id from '%s'", (line) => {
+    expect(record(`# Lab\n${line}\nbody`).councilId).toBe("council-1a2b-3c");
+  });
+
+  it("has no council id without a marker and keeps the public decision closed", () => {
+    expect(record("# Lab")).not.toHaveProperty("councilId");
+    const root = filesOnly({ "concepts.md": "# Lab\n<!-- oc-council: council-1 -->" });
+    const decision = readDecisionFile(root, "", "concepts.md")!;
+    expect(Object.keys(decision).sort()).toEqual(["excerpt", "hasRecommendation", "path", "title", "updatedAt"]);
+  });
+});
+
 describe("decisions across sessions", () => {
   it("does not attribute a document naming an unknown council", () => {
     const state = new EffortStateManager();
@@ -166,7 +328,7 @@ describe("council id handoff to the chair", () => {
     return { effortState, councilId, result: after.result as { content: unknown; metadata?: object } };
   }
   const notice = (id: string) =>
-    `Council ID: ${id} (stamp <!-- oc-council: ${id} --> on line 1 of concepts.md).`;
+    `Council ID: ${id} (when writing this council's decision, stamp <!-- oc-council: ${id} --> on line 1 of concepts.md).`;
 
   it("appends the id to a finished seat without touching its excerpt", async () => {
     const { effortState, councilId, result } = await launch({ content: "Cards text" });

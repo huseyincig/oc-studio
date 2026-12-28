@@ -7,6 +7,9 @@ import type { SessionProbe } from "../src/campaign-continuity.js";
 import {
   CAMPAIGN_ENTRY_KEY, CAMPAIGN_NOTE_MAX_BYTES, buildCampaignNote, emptyRecord,
 } from "../src/campaign-continuity-entry.js";
+import { createDefaultConfig } from "../src/config.js";
+import { EffortStateManager } from "../src/effort-state.js";
+import { createStudioRuntime } from "../src/studio-runtime-wiring.js";
 
 const ROOT = "ses_root";
 const KEY = `oc-studio:continuity:v1:${ROOT}`;
@@ -45,7 +48,7 @@ function fakeHost() {
   };
   const create = () => new CampaignContinuity({ storage, entry: () => entry, probeTimeoutMs: 20 });
   const note = (root = ROOT) => notes.get(`${root}:${CAMPAIGN_ENTRY_KEY}`) as Record<string, any> | undefined;
-  return { data, notes, counts, create, note, failReads: (value: boolean) => { failReads = value; } };
+  return { data, notes, counts, create, note, storage, failReads: (value: boolean) => { failReads = value; } };
 }
 
 const worker = (child: string, agent = "art-director") => ({
@@ -129,6 +132,37 @@ describe("campaign ledger persistence", () => {
     expect(await ledger.activeRoots()).toHaveLength(32);
     expect(host.data.has(KEY)).toBe(false);
     expect([...host.data.keys()].filter((key) => key.startsWith("oc-studio:continuity:v1:"))).toHaveLength(32);
+  });
+});
+
+describe("campaign council in the live wiring", () => {
+  it("keeps the ideation council when a critique seat starts", async () => {
+    const host = fakeHost();
+    const effortState = new EffortStateManager();
+    const runtime = createStudioRuntime({
+      ctx: { session: { get: async () => ({}) } },
+      getConfig: createDefaultConfig,
+      effortState,
+      storage: host.storage,
+      workspaceDir: tmpdir(),
+      cooldowns: {}, hardware: {},
+      getModelCatalog: async () => [],
+      signal: new AbortController().signal,
+      emitWorker: async () => undefined,
+    } as unknown as Parameters<typeof createStudioRuntime>[0]);
+    const seat = async (id: string, councilId: string, seatRound: "ideation" | "critique") => {
+      effortState.upsertWorkerDetail(ROOT, {
+        id, roleId: "creative-lab-seat", status: "running", childSessionID: `child-${id}`, councilId, seatRound,
+      });
+      await runtime.onWorkerChange({ sessionID: ROOT, workerId: id, status: "running" } as never);
+    };
+    await seat("one", "council-ideation", "ideation");
+    await seat("two", "council-review", "critique");
+    await runtime.dispose();
+    expect(host.data.get(KEY)).toMatchObject({
+      councilId: "council-ideation",
+      activeWorkers: [{ councilId: "council-ideation" }, { councilId: "council-review" }],
+    });
   });
 });
 

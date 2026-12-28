@@ -114,6 +114,38 @@ describe("live validation discoverability", () => {
 
   const flat = (path: string) => read(path).replace(/\s+/g, " ");
 
+  it("defines the five Creative Lab modes and their handoff rules", () => {
+    const skill = flat("skills/oc-creative-lab/SKILL.md");
+    for (const mode of ["Skip", "Enhance", "Review", "Fast Council (1 round)", "Full Council (max 2 rounds)"]) {
+      expect(skill).toContain(`**${mode}:**`);
+    }
+    expect(read("skills/oc-creative-lab/SKILL.md").split(/\r?\n/).length).toBeLessThanOrEqual(200);
+    expect(skill).toContain("never as a favourite idea");
+    expect(skill).toContain("At most 1 Review per artifact unless materially revised");
+    expect(skill).toContain("Seats cannot read `concepts.md` in either round");
+    expect(skill).toContain("exactly one project path (`projects/YYYY-MM-DD-slug/...`)");
+    expect(skill).toContain("A Review never restamps `concepts.md`");
+    expect(skill).toContain("only when the core concept itself changes");
+    expect(skill).toContain("`Keep / Change / Why / Local route & cost / Proof`");
+    expect(skill).toContain("Review still runs on the session model");
+    expect(skill).toContain("never tied to a fixed model");
+    expect(skill).not.toContain("skipped for already-concrete");
+  });
+
+  it("carries supplied-draft deltas through the seat skills without new schema", () => {
+    const ideation = flat("skills/oc-creative-ideation/SKILL.md");
+    expect(ideation).toContain("**Supplied draft:**");
+    expect(ideation).toContain("preserve verified facts, brand constants, and what already works");
+    expect(ideation).toContain("feasible recovery route");
+    expect(ideation).toContain("`Keep / Change / Why / Local route & cost / Proof`");
+    const critique = flat("skills/oc-creative-critique/SKILL.md");
+    expect(critique).toContain("`keep | strengthen | replace`");
+    expect(critique).toContain("Never invent faults");
+    expect(critique).toContain("Never reject without a concrete, feasible alternative");
+    expect(critique).toContain("Skip the multi-concept frontier comparison");
+    expect(critique).toContain("`Keep / Change / Why / Local route & cost / Proof` delta into the existing `Upgrade idea` field");
+  });
+
   it("reads QA images one per turn and never loops on frame re-extraction", () => {
     const skill = flat("skills/oc-brand-guardian-qa/SKILL.md");
     const still = skill.split("**Bounded still pass:**")[1]!.split("**Anti-slop craft lens")[0]!;

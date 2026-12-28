@@ -1,12 +1,11 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { readCappedText } from "../src/brand-summary.js";
 import { listWorkspaceProjects } from "../src/client-workspace.js";
 import { createDefaultConfig } from "../src/config.js";
 import { assignCouncil, getCouncils, rememberCouncilDecision } from "../src/creative-lab-council.js";
-import { readCreativeLabDecision, readDecisionFile, readDecisionRecord } from "../src/creative-lab-record.js";
+import { readCreativeLabDecision } from "../src/creative-lab-record.js";
 import type { SeatRound } from "../src/creative-lab-seat.js";
 import { createBeforeExecuteHook } from "../src/delegation.js";
 import { EffortStateManager } from "../src/effort-state.js";
@@ -157,6 +156,77 @@ describe("council assignment", () => {
     expect(getCouncils(state, "s1")[0]?.decision).toBeUndefined();
     rememberCouncilDecision(state, "s1", seat.councilId, decision);
     expect(getCouncils(state, "s1")[0]?.decision).toEqual(decision);
+  });
+});
+
+describe("round-aware council joins", () => {
+  const decision = { path: "concepts.md", updatedAt: iso(2), excerpt: "e", hasRecommendation: false };
+  const fastCouncil = (state: EffortStateManager) => {
+    const first = launch(state, "a/x");
+    const second = launch(state, "b/y");
+    first.end(1);
+    second.end(1);
+    rememberCouncilDecision(state, "s1", first.councilId, decision);
+    return first.councilId;
+  };
+
+  it("opens a new council for a critique after a delivered critique", () => {
+    const state = new EffortStateManager();
+    const first = launch(state, "a/x");
+    first.end(1);
+    launch(state, "a/x", { minute: 2, round: "critique" }).end(3);
+    rememberCouncilDecision(state, "s1", first.councilId, decision);
+    const before = structuredClone(getCouncils(state, "s1")[0]);
+    expect(launch(state, "b/y", { minute: 4, round: "critique" }).councilId).not.toBe(first.councilId);
+    expect(getCouncils(state, "s1")).toHaveLength(2);
+    expect(getCouncils(state, "s1")[0]).toEqual(before);
+  });
+
+  it("keeps parallel critics and retries of failed or empty critiques together", () => {
+    const state = new EffortStateManager();
+    const first = launch(state, "a/x");
+    first.end(1);
+    const one = launch(state, "a/x", { minute: 2, round: "critique" });
+    const two = launch(state, "b/y", { minute: 2, round: "critique" });
+    one.end(3, "failed");
+    two.end(3, "completed", "");
+    const retry = launch(state, "a/x", { minute: 40, round: "critique" });
+    expect([one, two, retry].map((seat) => seat.councilId)).toEqual(Array(3).fill(first.councilId));
+  });
+
+  it("opens a new council for a critique of a decided, idle council", () => {
+    const state = new EffortStateManager();
+    const decided = fastCouncil(state);
+    expect(launch(state, "a/x", { minute: 20, round: "critique" }).councilId).not.toBe(decided);
+  });
+
+  it("keeps a critique of a recent draft decision in its council", () => {
+    const state = new EffortStateManager();
+    const decided = fastCouncil(state);
+    expect(launch(state, "a/x", { minute: 5, round: "critique" }).councilId).toBe(decided);
+  });
+
+  it.each([
+    ["a late seat while another runs", "d/w", false],
+    ["a retry of a failed seat", "c/z", true],
+  ])("keeps %s in a council with a draft decision", (_, model, failed) => {
+    const state = new EffortStateManager();
+    const first = launch(state, "a/x");
+    first.end(1);
+    const third = launch(state, "c/z");
+    if (failed) third.end(1, "failed");
+    rememberCouncilDecision(state, "s1", first.councilId, decision);
+    expect(launch(state, model, { minute: 3 }).councilId).toBe(first.councilId);
+  });
+
+  it("gives the enhancement seats after a decision one shared new council", () => {
+    const state = new EffortStateManager();
+    const decided = fastCouncil(state);
+    const third = launch(state, "c/z", { minute: 3 });
+    const again = launch(state, "a/x", { minute: 3 });
+    expect(third.councilId).not.toBe(decided);
+    expect(again.councilId).toBe(third.councilId);
+    expect(getCouncils(state, "s1")).toHaveLength(2);
   });
 });
 
@@ -316,48 +386,6 @@ describe("readCreativeLabDecision containment", () => {
   });
 });
 
-describe("readCreativeLabDecision hardening", () => {
-  it.each([5_000, 10_000])("marks a %s byte document whose excerpt was cut as truncated", (size) => {
-    const record = read(workspace({ "concepts.md": "x".repeat(size) }))!;
-    expect(record.excerpt).toHaveLength(4000);
-    expect(record.truncated).toBe(true);
-  });
-
-  it("judges truncation by the recommendation section, not the whole file", () => {
-    const short = read(workspace({ "concepts.md": `${"x".repeat(6_000)}\n## Recommendation\nPick B.` }))!;
-    expect(short).not.toHaveProperty("truncated");
-    const long = read(workspace({ "concepts.md": `## Recommendation\n${"y".repeat(5_000)}` }))!;
-    expect(long.truncated).toBe(true);
-  });
-
-  it("applies project containment to Windows-style separators", () => {
-    const escapes = ["..\\b\\exports\\other.png", "..\\..\\other\\img.png"];
-    const root = workspace({
-      "projects/a/concepts.md": [...escapes, "exports\\hero.png"].map((path) => `![x](${path})`).join("\n"),
-      "projects/a/exports/hero.png": "x",
-      "projects/b/exports/other.png": "x",
-      // Literal POSIX file names that would satisfy an unnormalized lookup.
-      ...Object.fromEntries(escapes.map((path) => [`projects/a/${path}`, "x"])),
-    });
-    expect(read(root, "a")!.mediaPaths).toEqual(["projects/a/exports/hero.png"]);
-  });
-
-  it("strips bidi, format and line separator characters from title and excerpt", () => {
-    const record = read(workspace({ "concepts.md": "# Ti\u202Etle\u2028\nbo\u200Bdy\u2066\u2029" }))!;
-    expect(record.title).toBe("Title");
-    expect(record.excerpt).toBe("# Title\nbody");
-  });
-});
-
-describe("readCappedText", () => {
-  it("reads regular files and refuses a symlinked leaf", () => {
-    const root = workspace({ "kit.json": "{}" });
-    symlinkSync(join(root, "kit.json"), join(root, "link.json"));
-    expect(readCappedText(join(root, "kit.json"), 10)).toBe("{}");
-    expect(readCappedText(join(root, "link.json"), 10)).toBeUndefined();
-  });
-});
-
 describe("readCreativeLabDecision content", () => {
   it.each(["Recommendation", "Öneri"])("prefers the ## %s section", (heading) => {
     const record = read(workspace({ "concepts.md": `# Lab\nintro\n## ${heading}\nPick B.\n### Why\nReach.\n## Next\nlater` }))!;
@@ -427,36 +455,6 @@ function violations(value: unknown, schema: Schema, at = "$"): string[] {
     return schema.additionalProperties === false ? [`${at}.${key}: unexpected`] : [];
   })];
 }
-
-describe("readDecisionRecord identity", () => {
-  const record = (content: string) =>
-    readDecisionRecord(realpathSync(workspace({ "concepts.md": content })), "", "concepts.md")!;
-
-  it("hashes the whole normalized document, not only the excerpt", () => {
-    const first = record("# Lab\n## Cards\nA\n## Recommendation\nPick B.");
-    const second = record("# Lab\n## Cards\nC\n## Recommendation\nPick B.");
-    expect(second.decision.excerpt).toBe(first.decision.excerpt);
-    expect(first.contentHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(second.contentHash).not.toBe(first.contentHash);
-    const windows = record("\uFEFF# Lab\r\n## Cards\r\nA\r\n## Recommendation\r\nPick B.");
-    expect(windows.contentHash).toBe(first.contentHash);
-  });
-
-  it.each([
-    "<!-- oc-council: council-1a2b-3c -->",
-    "Council ID: council-1a2b-3c",
-    "- **Council ID:** `council-1a2b-3c`",
-  ])("reads the council id from '%s'", (line) => {
-    expect(record(`# Lab\n${line}\nbody`).councilId).toBe("council-1a2b-3c");
-  });
-
-  it("has no council id without a marker and keeps the public decision closed", () => {
-    expect(record("# Lab")).not.toHaveProperty("councilId");
-    const root = realpathSync(workspace({ "concepts.md": "# Lab\n<!-- oc-council: council-1 -->" }));
-    const decision = readDecisionFile(root, "", "concepts.md")!;
-    expect(Object.keys(decision).sort()).toEqual(["excerpt", "hasRecommendation", "path", "title", "updatedAt"]);
-  });
-});
 
 describe("getState creative lab decision", () => {
   function handlers(root: string) {

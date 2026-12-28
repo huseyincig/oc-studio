@@ -1,6 +1,6 @@
 ---
 name: oc-creative-lab
-description: Chair an independent-seat creative council for open-ended briefs — decide whether Creative Lab is needed, delegate blind ideation and anonymized critique seats via oc_delegate, cluster by mechanism, enforce quorum and model distinctness, and hand a Pareto shortlist into concepts.md and storyboard.md; skipped for already-concrete production requests.
+description: Chair independent-seat creative work on creative need or risk — Council for open or contested briefs, Enhance for weak or generic drafts and dull mechanisms, Review for one risky artifact; delegate ideation and critique seats via oc_delegate, enforce quorum and model distinctness, and hand off concepts.md, storyboard.md, or a compact delta; skipped when the direction is settled or the task is purely technical or mechanical.
 ---
 
 # Creative Lab Council Method (Chair)
@@ -10,16 +10,23 @@ independent seats, protecting blindness, and synthesizing a shortlist for produc
 hidden internal participants reached only through `oc_delegate`; they are not production
 contributors. Production craft stays in the existing production workflow this method hands off to.
 
-## 1. Decide whether Creative Lab is needed
+## 1. Choose the mode
 
-- **Skip Creative Lab:** the request is already concrete and decisive (fixed message, format,
-  assets, deliverables) -> go straight to production. Do not convene seats for execution details.
+- **Skip:** the creative direction is settled, or the task is technical, mechanical, or a utility
+  -> go straight to production: no seats, no delay. Never convene seats for execution details.
+- **Enhance:** a weak or generic draft, a familiar story needing a fresh angle, or a concrete brief
+  with a dull mechanism -> 2 blind ideation seats. Paste the identical draft into both as shared
+  brief input, never as a favourite idea.
+- **Review:** one script, storyboard, visual concept, or preview with creative risk -> 1 fresh
+  critique seat. It also works on the session model; never claim it as a multi-model council.
+  At most 1 Review per artifact unless materially revised.
 - **Fast Council (1 round):** 2-3 blind ideation seats, no critique round. Use when speed matters
   more than deep falsification, e.g. a shareable series needing many distinct angles quickly.
 - **Full Council (max 2 rounds):** 3-4 blind ideation seats plus a fresh anonymized critique seat.
   Use for high-stakes campaign concepts, ad angles, brand launches, or contested direction.
 
-State the chosen mode and why before delegating. Keep campaign drafts inside
+A concrete brief can still hide a weak idea: name the weakness with a concrete alternative, then
+respect the user's choice. State the chosen mode and why before delegating. Keep campaign drafts inside
 `projects/YYYY-MM-DD-slug/`, never in permanent brand memory.
 
 ## 2. One shared brief for every seat
@@ -45,6 +52,9 @@ channels and formats, approved assets, deadlines, and exact workspace paths. Add
   another seat's draft in the blind brief.
 
 Rules: no favourite idea, no peer drafts, no rankings, and no `concepts.md` in blind ideation.
+Seats cannot read `concepts.md` in either round: paste any needed summary into the brief. For
+project work, name exactly one project path (`projects/YYYY-MM-DD-slug/...`) in every seat prompt,
+so council grouping never interleaves across projects.
 
 ## 3. Delegate independent seats via `oc_delegate`
 
@@ -55,8 +65,7 @@ oc_delegate {
   agent: "creative-lab-seat",
   seatModel: "<provider/model>",
   seatRound: "ideation",
-  seatLens: "<Lateral/surprising | Audience/shareability | Visual storytelling |
-             Story/emotion | Proof/persuasion>",
+  seatLens: "<temporary prompt angle>",
   seatLabel: "<chair tracking label, stripped before critique>",
   description: "<short seat assignment>",
   prompt: "<identical shared brief + gates + anti-goals>"
@@ -64,8 +73,13 @@ oc_delegate {
 ```
 
 If an optional `global.creativeLab.models` pool is configured, draw `seatModel` values from it;
-otherwise use configured, available models. Lenses are prompt-level emphases for one pass, never
-fixed identities. Each ideation seat returns Idea Cards (see `oc-creative-ideation`).
+otherwise use configured, available models. Each ideation seat returns Idea Cards (see
+`oc-creative-ideation`). Review uses the same call with `seatRound: "critique"` and the artifact
+pasted or named in the prompt.
+
+Pick lenses per brief: dramaturgy/humor, visual storytelling, audience clarity, proof/persuasion,
+anti-cliché differentiation, local feasibility, cultural/bilingual tone, strongest counter-case.
+A lens is a temporary prompt angle for one pass, never tied to a fixed model.
 
 ## 4. Distinctness, fresh critique context, and quorum
 
@@ -73,15 +87,17 @@ fixed identities. Each ideation seat returns Idea Cards (see `oc-creative-ideati
   than 2 distinct models will run, use the single-model divergent path: one pass generating
   divergent mechanisms across lenses, labelled single-model ideation. Never claim a multi-model
   council, and never spawn same-model copies to simulate one.
-  With fewer than 2 distinct usable council models, do not call `creative-lab-seat` or pass
-  seat-only skills (`oc-creative-ideation`/`oc-creative-critique`) to production roles: delegate
-  that pass directly to a production specialist (e.g. the copy or strategy specialist) with its
-  own production skill and label the output `single-model ideation`.
+  With fewer than 2 distinct usable council models, Enhance and both Councils do not call
+  `creative-lab-seat` or pass seat-only skills (`oc-creative-ideation`/`oc-creative-critique`) to
+  production roles: delegate that pass directly to a production specialist (e.g. the copy or
+  strategy specialist) with its own production skill and label the output `single-model ideation`.
+  Review still runs on the session model.
 - **Fresh critique context:** the critique seat is a new context that was not an ideation seat,
   preferring a distinct model from the ideation seats where one is available.
-- **Quorum:** synthesis requires usable cards from at least 2 seats. Retry a failed or empty seat
-  once; if still below 2, report that and offer the labelled single-model path. Never present
-  1 surviving seat as a council result, and never treat silence as agreement.
+- **Quorum:** Council and Enhance synthesis requires usable cards from at least 2 ideation seats.
+  Retry a failed or empty seat once; if still below 2, report that and offer the labelled
+  single-model path. Never present 1 surviving seat as a council result, and never treat silence
+  as agreement. A failed Review seat is also retried once, then reported.
 
 ## 5. Cluster by mechanism, then anonymize
 
@@ -95,9 +111,9 @@ Before critique, the chair:
 3. Sends the critique seat (`seatRound: "critique"`, fresh context) only the compact brief,
    anonymized cards, and a <= 200-word running summary — never raw transcripts.
 
-## 6. Critique and falsification (Full Council only)
+## 6. Critique and falsification (Full Council and Review)
 
-The critique seat (see `oc-creative-critique`) applies hard gates, soft bands
+Review judges one artifact with a `keep | strengthen | replace` verdict. The critique seat (see `oc-creative-critique`) applies hard gates, soft bands
 (`supported | partial | weak | unknown`, never decimal scores), the anti-cliché logo-swap test,
 and decisive falsification of the lead against the simplest strong alternative. Preserve minority
 dissent. **Stop rules (hard cap 2 rounds):** stop if echo share is high, novelty is diminishing,
@@ -118,7 +134,14 @@ strongest case against the recommendation, the assumption that would break it, a
 Quote the critique's falsification as stated; never smooth it into consensus. If there was no
 dissent or no critique round, say so instead of leaving the block out.
 
-**Council ID:** each seat result from `oc_delegate` ends with `Council ID: council-...`. Stamp
+**Enhance and Review handoff:** pass on the compact delta
+`Keep / Change / Why / Local route & cost / Proof`. Archive and restamp `concepts.md` only when the
+core concept itself changes. A Review never restamps `concepts.md`. Execution-only deltas update
+the affected `storyboard.md` beats; a one-off task with no project carries the delta directly in
+the specialist assignment.
+
+**Council ID:** each seat result from `oc_delegate` ends with `Council ID: council-...`. When
+writing a Council or Enhance synthesis, stamp
 `<!-- oc-council: <councilId> -->` on line 1 of `concepts.md`, so Creative Lab ties the document to
 this council and never to another session's. Copy the returned ID exactly; never invent one.
 

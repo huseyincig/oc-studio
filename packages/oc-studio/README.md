@@ -182,8 +182,8 @@ installers:
 
 - `skills/oc-creative-direction/SKILL.md` - brief framing, message hierarchy, effort calibration,
   dependency sequencing, synthesis.
-- `skills/oc-creative-lab/SKILL.md` - chair method for the Creative Lab council (Skip / Fast /
-  Full modes, blind independent `creative-lab-seat` ideation via `oc_delegate` with `seatModel`,
+- `skills/oc-creative-lab/SKILL.md` - chair method for the Creative Lab council (Skip / Enhance /
+  Review / Fast / Full modes, blind independent `creative-lab-seat` ideation via `oc_delegate` with `seatModel`,
   `seatRound`, `seatLens`, and `seatLabel`, bare-model distinctness with a labelled single-model
   divergent path below 2 distinct models, mechanism clustering and anonymization, fresh-context
   critique seat, quorum of at least 2 usable seats with one retry, Pareto `concepts.md`, and

@@ -1,12 +1,15 @@
 /** Joins council seats with their decision documents into the latest meetings. */
 import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { getCouncils, rememberCouncilDecision } from "./creative-lab-council.js";
+import { listWorkspaceProjects } from "./client-workspace.js";
+import { getCouncilSeatRows, getCouncils, rememberCouncilDecision } from "./creative-lab-council.js";
 import type { Council } from "./creative-lab-council.js";
 import { readDecisionRecord } from "./creative-lab-record.js";
 import type { DecisionRecord } from "./creative-lab-record.js";
 import { realpathOrUndefined } from "./path-containment.js";
 import type { CreativeLabDecision, CreativeLabMeeting } from "./rpc-creative-lab.js";
+import { resolveSessionWorkspaceRoot } from "./session-workspace.js";
+import type { SessionWorkspaceContextLike } from "./session-workspace.js";
 import type { WorkerDetail } from "./worker-activity.js";
 
 const MAX_MEETINGS = 3;
@@ -80,6 +83,24 @@ function ownerOf(
     if (!ended || document.updatedAt < ended || !accepts(meeting)) return false;
     if (meeting.projectId !== undefined) return meeting.projectId === document.projectId;
     return documents.every((other) => other.updatedAt < ended || other.projectId === document.projectId);
+  });
+}
+
+/** Reads decision documents into the session's councils, so headless runs need no `getState` poll. */
+export async function refreshCouncilDecisions(
+  ctx: SessionWorkspaceContextLike,
+  effortState: object,
+  sessionID: string,
+): Promise<void> {
+  if (getCouncils(effortState, sessionID).length === 0) return;
+  const root = await resolveSessionWorkspaceRoot(ctx, sessionID, ctx.location?.directory ?? "");
+  if (!root) return;
+  const state = effortState as { getWorkerHistory?(sessionID: string): WorkerDetail[] };
+  const history = state.getWorkerHistory?.(sessionID) ?? [];
+  const live = new Set(history.map((row) => row.id));
+  const stored = getCouncilSeatRows(effortState, sessionID).filter((row) => !live.has(row.id));
+  buildCreativeLabMeetings({
+    root, projects: listWorkspaceProjects(root), effortState, sessionID, workers: [...history, ...stored],
   });
 }
 

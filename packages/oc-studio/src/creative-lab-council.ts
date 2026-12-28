@@ -292,22 +292,40 @@ function seatRows(effortState: object, sessionID: string, council: Council): Wor
   return [...live, ...(council.seatSnapshots ?? []).filter((row) => !seen.has(row.id))];
 }
 
-/** Whether an ideation seat begins another meeting instead of joining `council`. */
-function startsNewCouncil(council: Council, rows: WorkerDetail[], modelRef: string | undefined, now: number): boolean {
-  if (council.critiqued) return true;
-  const key = modelRef ? bareModelKey(modelRef) : undefined;
-  // A failed or empty seat is retried within the same meeting; background seats have no excerpt.
-  const delivered = rows.some(
-    (row) =>
-      row.status === "completed" &&
-      (row.resultExcerpt || (row.outputChars ?? 0) > 0) &&
-      row.model !== undefined &&
-      bareModelKey(row.model) === key,
-  );
-  if (delivered) return true;
+/** Background seats have no excerpt, only their output size. */
+function hasResult(row: WorkerDetail): boolean {
+  return row.status === "completed" && Boolean(row.resultExcerpt || (row.outputChars ?? 0) > 0);
+}
+
+function isIdle(council: Council, rows: WorkerDetail[], now: number): boolean {
   if (rows.some((row) => !row.endedAt)) return false;
   const ends = rows.map((row) => Date.parse(row.endedAt!)).filter(Number.isFinite);
   return now - (ends.length > 0 ? Math.max(...ends) : council.assignedAt) > IDLE_MS;
+}
+
+/** Whether a seat begins another meeting instead of joining `council`. */
+function startsNewCouncil(
+  council: Council,
+  rows: WorkerDetail[],
+  round: "ideation" | "critique",
+  modelRef: string | undefined,
+  now: number,
+): boolean {
+  if (round === "critique") {
+    // A draft decision still gets its critique; a later review of a settled one does not reopen it.
+    return (
+      rows.some((row) => row.seatRound === "critique" && hasResult(row)) ||
+      (council.decision !== undefined && isIdle(council, rows, now))
+    );
+  }
+  if (council.critiqued) return true;
+  const key = modelRef ? bareModelKey(modelRef) : undefined;
+  const own = rows.filter((row) => row.model !== undefined && bareModelKey(row.model) === key);
+  const delivered = own.some(hasResult);
+  const idle = isIdle(council, rows, now);
+  // A draft decision must not split a meeting still in progress: a late sibling or a retry joins it.
+  if (!delivered && (rows.some((row) => !row.endedAt) || (own.length > 0 && !idle))) return false;
+  return council.decision !== undefined || delivered || idle;
 }
 
 /** Returns the council a new seat belongs to. Synchronous, so parallel seats share it. */
@@ -324,11 +342,7 @@ export function assignCouncil(
   let council = projectId
     ? councils.findLast((entry) => entry.projectId === undefined || entry.projectId === projectId)
     : councils.at(-1);
-  if (
-    !council ||
-    (seat.round === "ideation" &&
-      startsNewCouncil(council, seatRows(effortState, sessionID, council), modelRef, now))
-  ) {
+  if (!council || startsNewCouncil(council, seatRows(effortState, sessionID, council), seat.round, modelRef, now)) {
     council = { id: `council-${randomUUID()}`, startedAt: new Date(now).toISOString(), assignedAt: now, critiqued: false };
     councils.push(council);
   }

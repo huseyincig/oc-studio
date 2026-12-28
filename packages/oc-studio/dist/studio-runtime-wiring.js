@@ -158,7 +158,8 @@ export function createStudioRuntime(options) {
             ...(detail.startedAt ? { startedAt: detail.startedAt } : {}),
             ...(detail.councilId ? { councilId: detail.councilId } : {}),
         });
-        if (detail.councilId)
+        // A review critiques a campaign's council; it must not replace it.
+        if (detail.councilId && detail.seatRound !== "critique")
             void continuity.setCouncil(root, detail.councilId);
         // A reused child may still be on the switch that was retired when it last finished.
         const switched = fallbacks?.getActiveFallbacks().find((item) => item.sessionID === childSessionID);

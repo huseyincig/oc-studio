@@ -10,8 +10,7 @@ oc_delegate {
   agent: "creative-lab-seat",
   seatModel: "<provider/model>",
   seatRound: "ideation",
-  seatLens: "<Lateral/surprising | Audience/shareability | Visual storytelling |
-             Story/emotion | Proof/persuasion>",
+  seatLens: "<temporary prompt angle: dramaturgy, visual storytelling, audience, proof, anti-cliché, feasibility>",
   seatLabel: "<chair tracking label, stripped before critique>",
   description: "<short seat assignment>",
   prompt: "<identical shared brief for every seat>"
@@ -21,7 +20,7 @@ oc_delegate {
 Shared brief sent with every ideation call:
 
 ```markdown
-Compact brief: <one paragraph: objective, audience, channels, mandatory claims, format>
+Project: projects/YYYY-MM-DD-slug/ | Compact brief: <one paragraph: objective, audience, channels, mandatory claims, format>
 Optional chair inputs (brief text only; do not re-mine): Insight: <viewer tension/decision moment> | Format/Platform: <target + (a)-(d) grounding> | Unknowns: <facts to verify>
 Hard Gates (pass/fail): brief fidelity | brand safety & licensing | local <= 4 GB VRAM producibility
 Soft Criteria: originality | format-appropriate opening | audience resonance | visual/verbal clarity | local effort
@@ -58,7 +57,8 @@ oc_delegate {
 ```
 
 ```markdown
-Running summary (<= 200 words): <mechanisms, collapsed echoes, open risks>
+Project: projects/YYYY-MM-DD-slug/ | Running summary (<= 200 words): <mechanisms, collapsed echoes, open risks>
+For single-artifact Review: skip multi-concept tables; return verdict (`keep | strengthen | replace`) and `Keep / Change / Why / Local route & cost / Proof` in Upgrade idea.
 Submitters, models, lenses, and raw transcripts are withheld.
 
 ### Hard Gates (eliminate on any FAIL; state exact reason)
@@ -91,7 +91,7 @@ Submitters, models, lenses, and raw transcripts are withheld.
 <!-- oc-council: <councilId: the `Council ID` returned by oc_delegate> -->
 # Concept Frontier — <campaign slug>
 
-Brief: <compact brief link or summary> | Council mode: <Fast / Full> | Rounds used: <1 / 2>
+Brief: <compact brief link or summary> | Council mode: <Fast / Full / Enhance> | Rounds used: <1 / 2>
 Distinct bare models: <n> (<2 = labelled single-model divergent path, not a multi-model council)
 
 ## Pareto Frontier (aim for 3-5; fewer is valid — never pad with a dominated concept)

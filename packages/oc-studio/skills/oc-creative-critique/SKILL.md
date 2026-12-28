@@ -5,7 +5,8 @@ description: Judge anonymized campaign concepts as a decision partner — mechan
 
 # Creative Critique Method
 
-Use this method for an independent critique seat judging an anonymized concept packet. You are a
+Use this method for an independent critique seat judging an anonymized concept packet or one named
+creative artifact. You are a
 decision partner for concepts, helping choose and sharpen a direction. You are **not** doing final
 deliverable QA on finished files; that check belongs to the later production review.
 
@@ -60,6 +61,18 @@ deliverable QA on finished files; that check belongs to the later production rev
 - Use soft bands only — `supported` | `partial` | `weak` | `unknown` — and a Pareto frontier of
   non-dominated concepts. No fake numeric precision (no decimal scores) and no bureaucratic veto:
   a band is a decision aid with a stated reason, never a process barrier that hides judgment.
+
+## Single-artifact review
+
+When asked to review one script, storyboard, visual concept, or preview, give a verdict:
+`keep | strengthen | replace`.
+
+- Never invent faults when the draft is solid; `keep` is a complete result.
+- Never reject without a concrete, feasible alternative.
+- Skip the multi-concept frontier comparison; hard gates and the deciding tests still apply.
+- State the verdict in `Recommendation rationale` and put the compact
+  `Keep / Change / Why / Local route & cost / Proof` delta into the existing `Upgrade idea` field.
+- Keep **Karşı Görüş / Riskler** honest.
 
 ## 5. Output
 

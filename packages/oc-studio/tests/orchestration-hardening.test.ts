@@ -538,3 +538,40 @@ describe("Fix G: schema and prompt contract", () => {
     }
   });
 });
+
+describe("Creative Lab modes in the director and seat prompts", () => {
+  const flat = (path: string) =>
+    readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\s+/g, " ");
+  const director = () => flat("prompts/creative-director.md");
+  const council = () => director().split("**Creative Lab Council")[1]!.split("**Upstream skills:**")[0]!;
+  const seat = () => flat("prompts/creative-lab-seat.md");
+
+  it("triggers Creative Lab on creative need or risk, including weak concrete drafts", () => {
+    const row = director().split("| Creative need or risk:")[1]?.split("| Environment setup")[0] ?? "";
+    expect(row).toContain("weak or generic draft/script/storyboard");
+    expect(row).toContain("Council, Enhance, or Review");
+    expect(row).toContain("skip when the idea is settled and only execution remains");
+    expect(council()).toContain("Skip / Enhance / Review / Fast / Full");
+    expect(council()).toContain("concrete brief may still hide a weak idea");
+    expect(council()).toContain("then respect the user's choice");
+    expect(council()).toContain(">=2 usable ideation seats");
+    expect(council()).toContain("Full Council and Review use a fresh critique seat");
+    expect(council()).toContain("`keep/change/proof` delta");
+    expect(director()).toContain("simple, settled, or partial-revision requests");
+    expect(director()).not.toMatch(/already-concrete|open-ended brief/i);
+  });
+
+  it("names only added skills when reusing a session", () => {
+    expect(director()).toContain("on reuse, name only skills the new scope adds");
+    expect(director()).not.toContain("omit `skills` when reusing");
+  });
+
+  it("lets seats strengthen a supplied draft and critique one artifact constructively", () => {
+    expect(seat()).toContain("Strengthen a supplied draft/story");
+    expect(seat()).toContain("keep what works and factual bounds");
+    expect(seat()).toContain("change the mechanism, not adjectives");
+    expect(seat()).toContain("anonymized packet or named artifact");
+    expect(seat()).toContain("Never reject without a concrete alternative");
+    expect(seat()).toContain("force no faults");
+  });
+});
