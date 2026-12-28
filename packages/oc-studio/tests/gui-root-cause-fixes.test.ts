@@ -472,6 +472,29 @@ describe("taskgraph zoom reachability", () => {
   });
 });
 
+describe("narrow-sidebar team text wrapping", () => {
+  const wraps = (tree: any, key: string) => expect(findKey(tree, key)?.props, key).toMatchObject({ wrap: true, minW: 0 });
+
+  it("wraps the offline card title, body and error detail", () => {
+    const env = makeEnv();
+    env.host.state.error = "Server connection refused while loading the team state";
+    const tree = env.load("modules/team-environment.js").offlineCard(env.host, "s1");
+    for (const key of ["team-offline-title", "team-offline-body", "team-offline-detail"]) wraps(tree, key);
+  });
+
+  it("wraps the multi-word empty state and labels in the setup cards", () => {
+    const env = makeEnv();
+    Object.assign(env.host.state, {
+      teamSections: { setup: true, environment: true, roles: true },
+      toolHealth: { mcpServers: [] },
+      roles: [{ id: "mine", label: "Mine", custom: true }],
+    });
+    const tree = env.load("modules/team-environment.js").setupSection(env.host, "s1", { width: 360 });
+    for (const key of ["team-mcp-empty", "team-effort-label", "team-custom-heading", "team-director-label",
+      "team-director-variant-label", "team-config-heading", "team-config-loaded-label"]) wraps(tree, key);
+  });
+});
+
 describe("child session oc_studio_preview routing", () => {
   it("treats a child subagent preview call for the active campaign root as foreground", async () => {
     const env = makeEnv();

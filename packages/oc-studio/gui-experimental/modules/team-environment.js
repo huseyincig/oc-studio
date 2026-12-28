@@ -105,7 +105,7 @@ function mcpCard(host, state, layout) {
     ]),
     snap.servers.length
       ? teamCards.grid("team-mcp-grid", cols, snap.servers.map(function (server, index) { return mcpTile(host, server, index); }))
-      : ui.text(tr(host, "team.mcp.empty", "No MCP servers reported yet."), { key: "team-mcp-empty", size: 12, color: "text-weak" })
+      : ui.text(tr(host, "team.mcp.empty", "No MCP servers reported yet."), { key: "team-mcp-empty", size: 12, color: "text-weak", wrap: true, w: "full", minW: 0 })
   ]);
 }
 
@@ -155,7 +155,7 @@ function brandCard(host, state, sessionId) {
 /** Label above value, so long OS paths never compete with their label for width. @param {string} key @param {string} label @param {string} value @returns {any} */
 function stackedField(key, label, value) {
   return ui.col({ key: key + "-field", gap: 2, w: "full", minW: 0 }, [
-    ui.text(label, { key: key + "-label", size: 11, color: "text-weak" }),
+    ui.text(label, { key: key + "-label", size: 11, color: "text-weak", wrap: true, w: "full", minW: 0 }),
     clippedText(key + "-value", value, { size: 11, mono: true, selectable: true, help: value }, STACKED)
   ]);
 }
@@ -174,17 +174,17 @@ function environmentSection(host, state) {
       var shared = String(state.sharedLibraryDir || "").trim();
       return [
         ui.col({ key: "team-director-col", gap: 6, w: "full", minW: 0 }, [
-          ui.text(tr(host, "team.director", "Creative Director"), { key: "team-director-label", size: 12, weight: "semibold", color: "text-strong" }),
+          ui.text(tr(host, "team.director", "Creative Director"), { key: "team-director-label", size: 12, weight: "semibold", color: "text-strong", wrap: true, w: "full", minW: 0 }),
           stackedField("team-director-variant", tr(host, "team.directorVariant", "Resolved director variant"), String(state.resolvedDirectorVariant || none)),
           stackedField("team-director-id", tr(host, "team.directorId", "Director id"), String(state.directorId || none))
         ]),
         ui.divider({ key: "team-env-divider" }),
         ui.col({ key: "team-config-col", gap: 6, w: "full", minW: 0 }, [
-          ui.text(tr(host, "team.configTitle", "Configuration"), { key: "team-config-heading", size: 12, weight: "semibold", color: "text-strong" }),
+          ui.text(tr(host, "team.configTitle", "Configuration"), { key: "team-config-heading", size: 12, weight: "semibold", color: "text-strong", wrap: true, w: "full", minW: 0 }),
           stackedField("team-config-global", tr(host, "team.configGlobal", "Global config"), String(config.global || none)),
           stackedField("team-config-project", tr(host, "team.configProject", "Project config"), String(config.project || none)),
           ui.col({ key: "team-config-loaded-row", gap: 2, w: "full", minW: 0 }, [
-            ui.text(tr(host, "team.configLoaded", "Loaded config"), { key: "team-config-loaded-label", size: 11, color: "text-weak" })
+            ui.text(tr(host, "team.configLoaded", "Loaded config"), { key: "team-config-loaded-label", size: 11, color: "text-weak", wrap: true, w: "full", minW: 0 })
           ].concat((loaded.length ? loaded : [none]).map(function (/** @type {string} */ path, /** @type {number} */ index) {
             return clippedText(loaded.length ? "team-config-loaded-path-" + index : "team-config-loaded-none", path,
               { size: 11, mono: true, selectable: true, help: path }, STACKED);
@@ -303,7 +303,7 @@ function rolesSection(host, layout) {
       var body = [];
       if (roleRows.length) body.push(teamCards.grid("team-roles-grid", cols, roleRows));
       if (customRows.length) {
-        body.push(ui.text(tr(host, "team.customRoles", "Custom roles"), { key: "team-custom-heading", size: 13, weight: "semibold", color: "text-strong", pt: 6 }));
+        body.push(ui.text(tr(host, "team.customRoles", "Custom roles"), { key: "team-custom-heading", size: 13, weight: "semibold", color: "text-strong", pt: 6, wrap: true, w: "full", minW: 0 }));
         body.push(teamCards.grid("team-custom-grid", cols, customRows));
       }
       return body;
@@ -317,10 +317,10 @@ function offlineCard(host, sessionId) {
   return teamCards.card("team-offline-card", [
     ui.row({ key: "team-offline-head", gap: 8, align: "center", wrap: true }, [
       ui.icon("warning", { key: "team-offline-icon", size: 16 }),
-      ui.text(tr(host, "team.offlineTitle", "Team unavailable"), { key: "team-offline-title", size: 13, weight: "semibold", color: "text-strong" })
+      ui.text(tr(host, "team.offlineTitle", "Team unavailable"), { key: "team-offline-title", size: 13, weight: "semibold", color: "text-strong", wrap: true, shrink: true, minW: 0 })
     ]),
-    ui.text(tr(host, "team.offlineBody", "Could not load roles and team state while offline. Check the server connection and retry."), { key: "team-offline-body", size: 12, color: "text-weak" }),
-    ui.text(state.error, { key: "team-offline-detail", size: 12, color: "text-weak" }),
+    ui.text(tr(host, "team.offlineBody", "Could not load roles and team state while offline. Check the server connection and retry."), { key: "team-offline-body", size: 12, color: "text-weak", wrap: true, w: "full", minW: 0 }),
+    ui.text(state.error, { key: "team-offline-detail", size: 12, color: "text-weak", wrap: true, w: "full", minW: 0 }),
     ui.button({
       key: "team-offline-retry", text: tr(host, "status.retry", "Retry"), icon: "refresh", size: "small", variant: "ghost", loading: Boolean(state.loading),
       onPress: async function () { if (typeof host.refresh === "function") await host.refresh(sessionId); }
@@ -342,7 +342,7 @@ function effortSelector(host, sessionId, layout) {
   };
   if (layout && (layout.isCompact || layout.width < 440)) props.w = "full";
   return teamCards.card("team-effort-col", [
-    ui.text(tr(host, "effort.label", "Effort"), { key: "team-effort-label", size: 13, weight: "semibold", color: "text-strong" }),
+    ui.text(tr(host, "effort.label", "Effort"), { key: "team-effort-label", size: 13, weight: "semibold", color: "text-strong", wrap: true, w: "full", minW: 0 }),
     ui.segmented(props),
     state.appliedModel
       ? clippedText("team-effort-model", state.appliedModel, { size: 11, mono: true, color: "text-weak", help: state.appliedModel }, STACKED)
