@@ -32,20 +32,20 @@ function fixture(files: Record<string, string>): string {
 describe("release package gate", () => {
   const manifest = {
     name: "oc-studio",
-    version: "0.2.3",
+    version: "0.2.4",
     publishConfig: { access: "public" },
     repository: { url: "git+https://github.com/huseyincig/oc-studio.git", directory: PKG },
     files: ["CHANGELOG.md"],
   };
   const toml = (version: string) => `contract = "1.23"\nentry = "init.js"\nversion = "${version}"\n`;
-  const mcpManifest = (override: object = {}) => JSON.stringify({ private: true, version: "0.2.3", ...override });
+  const mcpManifest = (override: object = {}) => JSON.stringify({ private: true, version: "0.2.4", ...override });
   const monorepo: Record<string, string> = {
     "CHANGELOG.md": "# Changelog\n",
     [`${PKG}/CHANGELOG.md`]: "# Changelog\n",
     [`${PKG}/package.json`]: JSON.stringify(manifest),
     [`${PKG}/upstream-manifest.json`]: '{"schemaVersion":1}',
     [`${PKG}/examples/oc-studio.opencode-go.json`]: "{}",
-    [`${PKG}/gui-experimental/plugin.toml`]: toml("0.2.3"),
+    [`${PKG}/gui-experimental/plugin.toml`]: toml("0.2.4"),
     [`${PKG}/gui-experimental/init.js`]: "",
     ...Object.fromEntries(MCPS.map((id) => [`${PKG}/mcps/oc-${id}/dist/index.js`, ""])),
     ...Object.fromEntries(MCPS.map((id) => [`mcps/oc-${id}/package.json`, mcpManifest()])),
@@ -100,10 +100,10 @@ describe("release package gate", () => {
     const studio = readJson(`${PKG}/package.json`);
     expect(studio.author).toBe("Hüseyin Hadi Çığ (https://github.com/huseyincig)");
     expect(studio.files).toContain("CHANGELOG.md");
-    expect(studio.version).toBe("0.2.3");
+    expect(studio.version).toBe("0.2.4");
     expect(studio).not.toHaveProperty("bin");
     expect(studio.repository.url).toBe("git+https://github.com/huseyincig/oc-studio.git");
-    for (const id of MCPS) expect(readJson(`mcps/oc-${id}/package.json`).version).toBe("0.2.3");
+    for (const id of MCPS) expect(readJson(`mcps/oc-${id}/package.json`).version).toBe("0.2.4");
   });
 });
 

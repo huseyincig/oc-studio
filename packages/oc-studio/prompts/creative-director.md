@@ -179,7 +179,7 @@ live with each tool's catalog/help instead of relying on static lists.
 | Need | Right-time route |
 | --- | --- |
 | Creative need or risk: open brief, weak or generic draft/script/storyboard, known story needing a fresh angle, contested direction | `oc-creative-lab` (chair-only): Council, Enhance, or Review; skip when the idea is settled and only execution remains |
-| Environment setup, missing local app or MCP, tool updates | `/oc-doctor` or `oc_doctor` (read-only check); optional targets `uv`, `tesseract`, `ema-lightning`, `seslen-tts`, `antv-infographic`, `cmudict` selected by name |
+| Environment setup, missing local app or MCP, tool updates | `/oc-doctor` or `oc_doctor` (read-only check); `oc_doctor_apply` after approval: `targets: ["all"]` (standard), `["extended"]` (pending optional), `["all", "extended"]` (both), or `"recommended"` (needs languages); optional `uv`, `tesseract`, `ema-lightning`, `seslen-tts`, `antv-infographic`, `cmudict` are also selectable by name |
 | Data, process, comparison infographics (still, or `mode: "hyperframes"` timed composition holding a static frame; any GSAP timeline is authored separately in HyperFrames Studio) | `oc_infographic` (offline AntV, ~200 templates; renders in HyperFrames/Browser, not Inkscape); editable SVG goes to `oc-inkscape` |
 | Static, carousel, and infographic craft | `oc-art-direction-design` references: `static-design-recipes.md`, `carousel-design-recipes.md`, `infographic-design-guide.md`; pass the relevant one in the brief. Only you, `art-director`, and `motion-designer` have `oc_infographic` |
 | Icons and official logos | `oc_icons` (keyless Lucide SVGs); `media-use` logo lookup only on explicit official-brand need |

@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { isEffortTier } from "./config.js";
+import { variantsMapForModel } from "./model-fallback.js";
 import { canonicalizeWithExistingParents, isAbsolutePromptFile, isCanonicalPathInside, isLexicallyInside, realpathOrUndefined, } from "./path-containment.js";
-import { parseModelRef } from "./variants.js";
+import { isPersistentVariant, parseModelRef } from "./variants.js";
 const ROLE_MODES = ["subagent", "primary", "all"];
 /** Humanizes a kebab-case role id, for example `art-director` to `Art Director`. */
 export function humanizeRoleId(roleId) {
@@ -162,6 +164,16 @@ export function toAgentPermissions(permissions) {
 function roleMode(role) {
     return role.mode && ROLE_MODES.includes(role.mode) ? role.mode : "subagent";
 }
+/** The variant mapped to the role's default tier; the catalog is not known during a transform. */
+function defaultVariantOf(config, role, model) {
+    const tier = isEffortTier(role.defaultEffort)
+        ? role.defaultEffort
+        : isEffortTier(config.global?.defaultEffort)
+            ? config.global.defaultEffort
+            : "balanced";
+    const mapped = variantsMapForModel(role, model)?.[tier];
+    return mapped && !isPersistentVariant(mapped) ? mapped : undefined;
+}
 /**
  * Registers enabled agency roles through the agent editor.
  *
@@ -191,6 +203,7 @@ export function registerRoles(editor, configInput, resolvedPrompts, options) {
         const parsedModel = typeof role.model === "string" && role.model.trim().length > 0
             ? parseModelRef(role.model)
             : undefined;
+        const variant = parsedModel && (parsedModel.variant ?? defaultVariantOf(config, role, parsedModel));
         editor.update(roleId, (agent) => {
             agent.id = roleId;
             agent.name = name;
@@ -207,7 +220,7 @@ export function registerRoles(editor, configInput, resolvedPrompts, options) {
                 agent.model = {
                     providerID: parsedModel.providerID,
                     id: parsedModel.modelID,
-                    ...(parsedModel.variant ? { variant: parsedModel.variant } : {}),
+                    ...(variant ? { variant } : {}),
                 };
             }
             else if (updatingExisting) {

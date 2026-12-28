@@ -10,4 +10,6 @@ export interface DoctorChoiceGroup {
     options: DoctorChoiceOption[];
 }
 export declare function buildDoctorChoices(report: DoctorReport): DoctorChoiceGroup[];
+/** The instruction and groups shared by `oc_doctor` and `/oc-doctor`; empty when there is nothing to choose. */
+export declare function formatDoctorChoiceLines(report: DoctorReport): string[];
 //# sourceMappingURL=doctor-choices.d.ts.map

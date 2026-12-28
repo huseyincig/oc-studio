@@ -64,12 +64,19 @@ export async function probeUv(deps) {
     const path = await locateUv(deps);
     const installable = uvAssetFor(deps) !== undefined;
     const unpinned = `No prebuilt uv archive is pinned for ${deps.platform}/${deps.arch ?? process.arch}. ${MANUAL}`;
-    if (!path)
-        return optionalItem("uv", { fixable: installable, summary: installable ? MISSING : unpinned });
+    if (!path) {
+        return optionalItem("uv", {
+            fixable: installable,
+            optionalState: installable ? "not-installed" : "unavailable",
+            summary: installable ? MISSING : unpinned,
+        });
+    }
     const version = await uvVersion(deps, path);
     if (version === undefined && isManaged(deps, path)) {
         const repair = installable ? 'Repair it with oc_doctor_apply targets: ["uv"].' : unpinned;
-        return optionalItem("uv", { fixable: installable, path, summary: `The managed uv does not run. ${repair}` });
+        return optionalItem("uv", {
+            fixable: installable, optionalState: "needs-repair", path, summary: `The managed uv does not run. ${repair}`,
+        });
     }
     const known = version && version !== "unknown" ? version : undefined;
     return optionalItem("uv", {

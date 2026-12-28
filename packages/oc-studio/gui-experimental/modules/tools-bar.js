@@ -128,12 +128,7 @@ function collapsedPill(host, state, surface, showStatus) {
       if (typeof host.fire === "function") host.fire();
       // A dim, non-launchable or busy tool only expands the bar; launching it would just fail or double up.
       if ((dim && !restartable) || notLaunchable || (state.toolSurfaceBusy && state.toolSurfaceBusy[id])) return;
-      try {
-        var result = await openEmbedded(host, surface);
-        if (result && result.ok === false && !result.fallback) {
-          notifyError(host, safeT(host, "tools.launchFailed", "Could not launch {{tool}}", { tool: title }), String(result.error || ""));
-        }
-      } catch (ignored) { /* surface open handled by host */ }
+      try { await openTab(host, surface); } catch (ignored) { /* surface open handled by host */ }
     }
   }, content);
 }
@@ -179,29 +174,19 @@ function notifyError(host, title, description) {
   try { redact.showToast(host, "error", title, description); } catch (ignored) { /* chrome best-effort */ }
 }
 
-/** @param {any} host @param {any} surface @returns {Promise<any>} */
-async function openEmbedded(host, surface) {
+/** "Embedded" means an OpenCode Desktop tab beside Studio; the sidebar is too narrow for an editor.
+ * @param {any} host @param {any} surface @returns {Promise<boolean>} */
+async function openTab(host, surface) {
   var id = String(surface.id || "");
-  if (typeof host.openToolSurface === "function") return host.openToolSurface(id);
-  var embedId = await embedSurface.openToolEmbed(host, surface);
-  var state = host.state || {};
-  if (embedId) {
-    if (typeof host.fire === "function") host.fire();
-    return { ok: true, embedId: embedId };
-  }
-  state.activeToolSurface = id;
-  if (typeof host.fire === "function") host.fire();
-  return {
-    ok: false, fallback: true,
-    error: safeT(host, "tools.embedsUnavailable", "Embedded preview is unavailable on this build. Open the editor in a Browser tab instead.")
-  };
+  if (typeof host.popToolSurfaceToBrowser === "function") return host.popToolSurfaceToBrowser(id);
+  return redact.popToolSurfaceToBrowser(host, id);
 }
 
 /** @param {any} host @param {any} surface @returns {Promise<boolean>} */
-async function openBrowser(host, surface) {
+async function openExternal(host, surface) {
   var id = String(surface.id || "");
-  if (typeof host.popToolSurfaceToBrowser === "function") return host.popToolSurfaceToBrowser(id);
-  return redact.openToolInBrowserTab(host, surface);
+  if (typeof host.openToolSurfaceExternally === "function") return host.openToolSurfaceExternally(id);
+  return redact.openToolSurfaceExternally(host, id);
 }
 
 /** @param {any} host @param {any} surface @returns {Promise<any>} */
@@ -249,27 +234,16 @@ function renderSurfaceRow(host, state, surface, activeId, layout) {
       key: "tool-open-" + id,
       text: safeT(host, "tools.openEmbedded", "Open Embedded"),
       icon: "monitor", size: "small",
-      variant: activeId === id ? "primary" : "ghost",
+      variant: "primary",
       disabled: busy || dim || notLaunchable, loading: busy,
-      onPress: async function () {
-        var result = await openEmbedded(host, surface);
-        if (result && result.ok === false && !result.fallback) {
-          notifyError(host, safeT(host, "tools.launchFailed", "Could not launch {{tool}}", { tool: title }), String(result.error || ""));
-        }
-      }
+      onPress: async function () { await openTab(host, surface); }
     }),
     ui.button({
       key: "tool-browser-" + id,
-      text: safeT(host, "tools.browserTab", "Browser Tab"),
+      text: safeT(host, "tools.externalBrowser", "External Browser"),
       icon: "globe", size: "small", variant: "ghost",
       disabled: busy || dim || notLaunchable,
-      onPress: async function () {
-        var ok = await openBrowser(host, surface);
-        if (!ok) {
-          var detail = host && host.__lastToolSurfaceError ? String(host.__lastToolSurfaceError) : "";
-          notifyError(host, safeT(host, "tools.browserFailed", "Could not open {{tool}} in a browser tab", { tool: title }), detail);
-        }
-      }
+      onPress: async function () { await openExternal(host, surface); }
     })
   ]);
   if (redact.hasCapability(surface, "selection")) {

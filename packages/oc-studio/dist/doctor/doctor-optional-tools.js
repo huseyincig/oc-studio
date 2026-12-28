@@ -124,6 +124,7 @@ export async function probeTesseract(deps) {
     if (!state.path) {
         return optionalItem("tesseract", {
             fixable: true,
+            optionalState: "not-installed",
             summary: 'Optional Tesseract OCR is not installed; install on demand with oc_doctor_apply targets: ["tesseract"] for deterministic text/glyph QA.',
         });
     }
@@ -133,6 +134,7 @@ export async function probeTesseract(deps) {
         return optionalItem("tesseract", {
             ...found,
             fixable: true,
+            optionalState: "needs-repair",
             summary: `${label} is installed but lacks OCR languages: ${state.missingLangs.join(", ")}. Add them with oc_doctor_apply targets: ["tesseract"].`,
         });
     }
@@ -181,12 +183,14 @@ export async function probeAntvInfographic(deps) {
     if (!found) {
         return optionalItem("antv-infographic", {
             fixable: true,
+            optionalState: "not-installed",
             summary: `Optional AntV Infographic (@antv/infographic) is not installed; install on demand ${hint} for ~200 offline HyperFrames/browser infographic templates.`,
         });
     }
     const pinned = found.version === ANTV_INFOGRAPHIC_VERSION;
     return optionalItem("antv-infographic", {
         fixable: !pinned,
+        ...(pinned ? {} : { optionalState: "update-available" }),
         version: found.version,
         path: found.dir,
         summary: pinned
@@ -279,7 +283,7 @@ export async function completeWindowsTesseract(deps, signal) {
 }
 export async function probeEmaLightning(deps) {
     const python = emaVenvPython(deps);
-    const missing = (summary) => optionalItem("ema-lightning", { fixable: true, summary });
+    const missing = (summary, optionalState = "needs-repair") => optionalItem("ema-lightning", { fixable: true, optionalState, summary });
     const installHint = 'install on demand with oc_doctor_apply targets: ["ema-lightning"].';
     const notInstalled = `Optional offline Turkish TTS (EMA Lightning, Apache-2.0) is not installed; ${installHint}`;
     let present = false;
@@ -290,7 +294,7 @@ export async function probeEmaLightning(deps) {
         present = false;
     }
     if (!present)
-        return missing(notInstalled);
+        return missing(notInstalled, "not-installed");
     const result = await run(deps, python, ["-I", "-c", EMA_PROBE_SCRIPT], 60_000, tmpdir());
     if (!result?.ok)
         return missing(`Optional EMA Lightning environment is incomplete (import failed); ${installHint}`);
@@ -304,6 +308,7 @@ export async function probeEmaLightning(deps) {
     const note = newerThanTestedNote(version, tested);
     return optionalItem("ema-lightning", {
         fixable: older,
+        ...(older ? { optionalState: "update-available" } : {}),
         summary: older
             ? `EMA Lightning ${version} is older than the tested ${tested}; upgrade with oc_doctor_apply targets: ["ema-lightning"].`
             : `EMA Lightning ${version} (offline Turkish TTS) is installed${note ? ` (${note})` : ""}.`,

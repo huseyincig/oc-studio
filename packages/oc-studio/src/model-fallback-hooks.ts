@@ -126,13 +126,19 @@ async function resolveModel(
   const selected = selectRoleModel(role, catalog, options.cooldowns);
   // The host only allows swapping to another model of the same provider.
   const swap = selected?.usedFallback && selected.base.providerID.toLowerCase() === model.providerID.toLowerCase();
-  if (!swap && (event.kind !== "primary" || model.variant)) return undefined;
+  const info = findModelInfo(catalog, { providerID: model.providerID, modelID: model.id });
+  // Agent registration cannot see the catalog, so its mapped variant may not exist.
+  const unavailable = !!model.variant && model.variant !== "default" && !!info &&
+    !getAvailableVariantIds(info).includes(model.variant);
+  if (!swap && !unavailable && (event.kind !== "primary" || model.variant)) return undefined;
   const tier = await effectiveTier(options.effortState, event.sessionID, role, model.variant);
   if (swap) {
     return fallbackRefFor(options.effortState, event.sessionID, selected, model.providerID, catalog, tier);
   }
+  if (unavailable) {
+    return formatModelRef(model.providerID, model.id, resolveEffortVariant(info, tier, role.variantsByEffort));
+  }
   const mapped = role.variantsByEffort?.[tier];
-  const info = findModelInfo(catalog, { providerID: model.providerID, modelID: model.id });
   if (!mapped || isPersistentVariant(mapped) || !getAvailableVariantIds(info).includes(mapped)) return undefined;
   return formatModelRef(model.providerID, model.id, mapped);
 }

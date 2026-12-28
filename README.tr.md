@@ -5,7 +5,7 @@
 [![OpenCode: V2 (>=2.6.0)](https://img.shields.io/badge/OpenCode-V2%20(%3E%3D2.6.0)-10b981?logo=terminal&logoColor=white)](https://opencode.ai)
 [![Host baseline: v2.6.7 verified](https://img.shields.io/badge/Host%20baseline-v2.6.7%20verified-10b981?logo=checkmarx&logoColor=white)](#doğrulama-ve-canlı-kabul)
 [![Rune GUI: contract 1.23](https://img.shields.io/badge/Rune%20GUI-contract%201.23-8b5cf6)](packages/oc-studio/gui-experimental/plugin.toml)
-[![Tests: 4,426 Passing](https://img.shields.io/badge/Tests-4426%20Passing-339933?logo=githubactions&logoColor=white)](#doğrulama-ve-canlı-kabul)
+[![Tests: 4,487 Passing](https://img.shields.io/badge/Tests-4487%20Passing-339933?logo=githubactions&logoColor=white)](#doğrulama-ve-canlı-kabul)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20-339933?logo=nodedotjs&logoColor=white)](packages/oc-studio/package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.x-3178c6?logo=typescript&logoColor=white)](packages/oc-studio/tsconfig.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -18,13 +18,13 @@ OC-Studio, tek bir npm paketi (`oc-studio`) olarak sunulan yerli bir OpenCode V2
 
 ## Doğrulama ve Canlı Kabul
 
-![OC-Studio v0.2.3 doğrulama ve çapraz işletim sistemi kabul sonuçları](docs/assets/verification-overview.svg)
+![OC-Studio v0.2.4 otomatik doğrulama ve v0.2.3 çapraz işletim sistemi canlı taban sonuçları](docs/assets/verification-overview.svg)
 
-> **28 Aralık 2026 tarihinde doğrulandı** — OpenCode `v2.6.7` üzerinde, Rune Desktop GUI `contract = "1.23"` sözleşmesiyle: **5 çalışma alanının tümünde 200 dosyada 4,426 geçen / 3 atlanan / 0 başarısız otomatik test** (`oc-studio@0.2.3`, yalnızca npm; GitHub Release yoktur), **23 / 23 paket doğrulama hedefi** (`scripts/check-package.mjs`) ve **671 anahtar** EN/TR yerelleştirme eşitliği. Ubuntu, macOS ve Windows üzerinde canlı 3 işletim sistemi doğrulaması (sürüm öncesi `754f7c1` işlenimi): 3 işletim sisteminin tümünde `oc_doctor` `29/29 ok` (0 eksik, 0 uyarı); GIMP 3.2.2 `curves_spline` (Ubuntu), Inkscape 1.4.3/1.4.4 bitmap izleme (Ubuntu/macOS) ve çevrimdışı Türkçe `seslen-tts` sesiyle `.ass` altyazı denetimi (Windows) canlı ikili denetimleri; uyarlanabilir briefing ve üretim için doğal istemli koşularda 3/3 PASS (net doğrudan brief, devre dışı bırakma seçenekli belirsiz istek ve sıcak oturumda revizyonla eksik fiyat/tarih); Ubuntu (30/30) ve Türkçe arayüzlü Windows (23/23) üzerinde canlı yerli Rune Desktop GUI turları (`--tour deep`). Bu sürüm için dürüstçe **NOT_RUN** olarak bildirilenler: Windows derin turunun 24–30 numaralı kareleri (kaydırma hizalaması), macOS üzerinde etkileşimli canlı Desktop GUI, canlı etkileşimli Krita penceresinde `reload_document` kapatma testi, ücretli bulut TTS/medya API'leri ve üçüncü taraf stok varlıklarının ticari kullanım onayı. Tüm sürüm geçmişi: [CHANGELOG.md](CHANGELOG.md).
+> **28 Aralık 2026 tarihinde doğrulandı** — OpenCode `v2.6.7` üzerinde, Rune Desktop GUI `contract = "1.23"` sözleşmesiyle: **5 çalışma alanının tümünde 203 dosyada 4,487 geçen / 3 atlanan / 0 başarısız otomatik test** (`oc-studio@0.2.4`, yalnızca npm; GitHub Release yoktur), **23 / 23 paket doğrulama hedefi** (`scripts/check-package.mjs`) ve **671 anahtar** EN/TR yerelleştirme eşitliği. `0.2.4` için ek canlı ana uygulama/Desktop doğrulaması **NOT_RUN** durumundadır. Ubuntu, macOS ve Windows üzerinde canlı 3 işletim sistemi doğrulaması en son `0.2.3` için yapıldı (sürüm öncesi `754f7c1` işlenimi): 3 işletim sisteminin tümünde `oc_doctor` `29/29 ok` (0 eksik, 0 uyarı); GIMP 3.2.2 `curves_spline` (Ubuntu), Inkscape 1.4.3/1.4.4 bitmap izleme (Ubuntu/macOS) ve çevrimdışı Türkçe `seslen-tts` sesiyle `.ass` altyazı denetimi (Windows) canlı ikili denetimleri; uyarlanabilir briefing ve üretim için doğal istemli koşularda 3/3 PASS (net doğrudan brief, devre dışı bırakma seçenekli belirsiz istek ve sıcak oturumda revizyonla eksik fiyat/tarih); Ubuntu (30/30) ve Türkçe arayüzlü Windows (23/23) üzerinde canlı yerli Rune Desktop GUI turları (`--tour deep`). Bu `0.2.3` koşusunda dürüstçe **NOT_RUN** olarak bildirilenler: Windows derin turunun 24–30 numaralı kareleri (kaydırma hizalaması), macOS üzerinde etkileşimli canlı Desktop GUI, canlı etkileşimli Krita penceresinde `reload_document` kapatma testi, ücretli bulut TTS/medya API'leri ve üçüncü taraf stok varlıklarının ticari kullanım onayı. Tüm sürüm geçmişi: [CHANGELOG.md](CHANGELOG.md).
 
 ## Öne Çıkanlar
 
-- **Tek npm paketi** — `oc-studio@0.2.3`; sunucu eklentisi, RPC yüzeyi, Rune Desktop Studio, 6 rol, 14 beceri ve 4 MCP sunucusu (50 araç) birlikte gelir. Ayrı MCP npm paketleri yoktur. 4 MCP sunucusunun ve 30 paketlenmiş becerinin tamamı (14 ajans + 16 MCP) yüklü paketten bellek içinde kaydedilir (`ctx.mcp.transform` + `ctx.skill.transform`) — `opencode.jsonc` içine sıfır statik npm önbellek yolu yazılır; böylece `opencode plugin update` tamamen yükseltme güvenli olur, kullanıcı `opencode.json` geçersiz kılmaları ve kullanıcı `.opencode/skills/*` becerileri yine de öncelikli kalır.
+- **Tek npm paketi** — `oc-studio@0.2.4`; sunucu eklentisi, RPC yüzeyi, Rune Desktop Studio, 6 rol, 14 beceri ve 4 MCP sunucusu (50 araç) birlikte gelir. Ayrı MCP npm paketleri yoktur. 4 MCP sunucusunun ve 30 paketlenmiş becerinin tamamı (14 ajans + 16 MCP) yüklü paketten bellek içinde kaydedilir (`ctx.mcp.transform` + `ctx.skill.transform`) — `opencode.jsonc` içine sıfır statik npm önbellek yolu yazılır; böylece `opencode plugin update` tamamen yükseltme güvenli olur, kullanıcı `opencode.json` geçersiz kılmaları ve kullanıcı `.opencode/skills/*` becerileri yine de öncelikli kalır.
 - **Kreatif Lab konseyi** — kreatif ihtiyaç veya risk taşıyan işlerde kör çok modelli fikir üretimi (`Fast` / `Full` Konsey), zayıf taslak ve bilinen hikâye güçlendirme (`Enhance`) ve tekil eser kreatif incelemesi (`Review`); üretim öncesi Pareto `concepts.md` kısa listesi veya hedefli `Keep / Change / Why / Proof` deltası sunar; yönü netleşmiş veya salt teknik/mekanik istekler Lab'ı atlar. Beceri yalıtımı çift yönlü ve güvenli şekilde kapanır: `oc-creative-lab` yalnızca başkan içindir, `oc-creative-ideation` / `oc-creative-critique` yalnızca koltuk turlarına özeldir; uygulama `skill` ve `oc_delegate` üzerinden, harf/isim alanı normalleştirmesiyle ve `extraAllowed` aşılamayacak biçimde çalışır; belirsiz veya tanımlanmamış koltuk turu reddedilir.
 - **Uyarlanabilir kreatif briefing** — net doğrudan brief'ler gereksiz görüşme olmadan ilerler; belirsiz istekler devre dışı bırakma seçeneğiyle kısa öneriler alır; eksik kritik bilgiler düz metinle sorulur; revizyonlarda brief yeniden alınmaz. Kalite denetimi `Technical`, `Fidelity`, `Craft` ve `Impact` boyutlarını kapsar.
 - **Doğal istem yönlendirmesi** — `creative-director.md` içinde kompakt Doğal Niyet -> Rol + `skills[]` tablosu; 6 ajans isteminin, 10 ajans becerisi/referansının ve 4 MCP temel becerisinin tamamında simetrik MakeMyClip öncelikli / HyperFrames / FFmpeg (`loudnorm` tek geçiş) / Inkscape / GIMP / Krita / Seslen TTS (`--sesler`) / Code Mode `search("<sunucu>")` keşfi ve tek geçişli Whisper hizalama koruması (önce `clip timeline silence` ile ölü havayı kırpın, tek transkripsiyon geçişi, transkript/SRT yazım düzeltmelerini doğrudan yapın).
@@ -41,7 +41,7 @@ OC-Studio, tek bir npm paketi (`oc-studio`) olarak sunulan yerli bir OpenCode V2
 
 ### 1. npm üzerinden kurulum (önerilen)
 
-Eklentiyi `opencode plugin add oc-studio` ile ekleyin ya da `~/.config/opencode/opencode.json` (`XDG_CONFIG_HOME` ayarlıysa ona uyulur) veya projenin `.opencode/opencode.json` dosyasına bildirin — en güncel sürüm için düz `"oc-studio"`, sabitlenmiş sürüm için `"oc-studio@0.2.3"`:
+Eklentiyi `opencode plugin add oc-studio` ile ekleyin ya da `~/.config/opencode/opencode.json` (`XDG_CONFIG_HOME` ayarlıysa ona uyulur) veya projenin `.opencode/opencode.json` dosyasına bildirin — en güncel sürüm için düz `"oc-studio"`, sabitlenmiş sürüm için `"oc-studio@0.2.4"`:
 
 ```json
 {
@@ -148,9 +148,9 @@ Güven sınırları: her dosya yolunda symlink kaçış korumalı çalışma ala
 1. `typecheck` — çalışma alanlarında TypeScript
 2. `typecheck:gui` — Rune Desktop Studio yüzeyi
 3. `build` — çalışma alanı derlemeleri ve 4 MCP paketi
-4. `test` — tüm çalışma alanı test takımları (5 çalışma alanının tümünde 200 dosyada 4,426 geçen / 3 atlanan / 0 başarısız otomatik test; canlı doğal istemli koşular ve `oc_doctor` çalıştırmaları Ubuntu, macOS ve Windows üzerinde çalıştırıldı)
+4. `test` — tüm çalışma alanı test takımları (5 çalışma alanının tümünde 203 dosyada 4,487 geçen / 3 atlanan / 0 başarısız otomatik test; canlı doğal istemli koşular ve `oc_doctor` çalıştırmaları Ubuntu, macOS ve Windows üzerinde en son `0.2.3` için yapıldı, `0.2.4` için `NOT_RUN`)
 5. `check:prompts` — istem yapısı denetimleri ve engelleyici olmayan boyut ölçümü
-6. `check:package` — bildirilen dışa aktarımlar/dosyalar doğru paketlenir (`0.2.3` için 23 / 23 hedef)
+6. `check:package` — bildirilen dışa aktarımlar/dosyalar doğru paketlenir (`0.2.4` için 23 / 23 hedef)
 7. `check:secrets` — gizli değer hijyeni
 8. `check:repo` — depo hijyeni, terminoloji, EN/TR yerelleştirme eşitliği
 

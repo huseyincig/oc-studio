@@ -297,6 +297,7 @@ describe("compiled dist artifacts", () => {
     expect(host.tools.has("oc_client_init")).toBe(true);
     expect(host.hooks).toEqual([
       "session:context",
+      "session:prompt",
       "tool:execute.before",
       "tool:execute.after",
       "session:retry",
@@ -336,6 +337,7 @@ describe("compiled dist artifacts", () => {
       "session.hook:retry",
       "tool.hook:execute.after",
       "tool.hook:execute.before",
+      "session.hook:prompt",
       "session.hook:context",
       "command.transform",
       "tool.transform",

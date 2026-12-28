@@ -702,6 +702,7 @@ describe("plugin setup and dispose lifecycle", () => {
     expect(host.tools.has("oc_client_init")).toBe(true);
     expect(host.hooks.map((entry) => `${entry.domain}:${entry.name}`)).toEqual([
       "session:context",
+      "session:prompt",
       "tool:execute.before",
       "tool:execute.after",
       "session:retry",
@@ -722,12 +723,12 @@ describe("plugin setup and dispose lifecycle", () => {
 
     if (typeof cleanup !== "function") throw new Error("setup must return a cleanup function");
     await cleanup();
-    expect(host.disposed).toEqual(["rpc.register", "session.hook:experimental.idle", "session.hook:experimental.model.resolve", "session.hook:retry", "tool.hook:execute.after", "tool.hook:execute.before", "session.hook:context", "command.transform", "tool.transform", "skill.transform", "agent.transform"]);
+    expect(host.disposed).toEqual(["rpc.register", "session.hook:experimental.idle", "session.hook:experimental.model.resolve", "session.hook:retry", "tool.hook:execute.after", "tool.hook:execute.before", "session.hook:prompt", "session.hook:context", "command.transform", "tool.transform", "skill.transform", "agent.transform"]);
   });
 
   it("rolls back partial registrations in reverse order when setup fails", async () => {
     const host = makeHostMock({ failRpc: true });
     await expect(plugin.setup(host.ctx)).rejects.toThrow("rpc boom");
-    expect(host.disposed).toEqual(["session.hook:experimental.idle", "session.hook:experimental.model.resolve", "session.hook:retry", "tool.hook:execute.after", "tool.hook:execute.before", "session.hook:context", "command.transform", "tool.transform", "skill.transform", "agent.transform"]);
+    expect(host.disposed).toEqual(["session.hook:experimental.idle", "session.hook:experimental.model.resolve", "session.hook:retry", "tool.hook:execute.after", "tool.hook:execute.before", "session.hook:prompt", "session.hook:context", "command.transform", "tool.transform", "skill.transform", "agent.transform"]);
   });
 });

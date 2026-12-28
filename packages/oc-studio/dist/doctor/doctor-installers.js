@@ -3,7 +3,7 @@ import { classifyExecFailure, failedAction, failureDetail } from "./doctor-apply
 import { applyCmudictInstall } from "./doctor-cmudict.js";
 import { repoRootOf } from "./doctor-config-patch.js";
 import { applyOpencodeConfig } from "./doctor-opencode-apply.js";
-import { assertRecommendable, validateTargets } from "./doctor-apply-targets.js";
+import { assertRecommendable, isBundleId, validateTargets } from "./doctor-apply-targets.js";
 import { applyStudioIsolation } from "../studio-isolation.js";
 import { isGitMonorepoCheckout } from "./doctor-repo-probe.js";
 import { installKritaBridge } from "./doctor-krita-bridge.js";
@@ -334,7 +334,7 @@ export async function applyDoctor(deps, options) {
     const before = await runDoctor(activeDeps, { scope });
     assertRecommendable(options.includeRecommended, before.languagePlan?.configured);
     const fromAll = validated.includes("all");
-    const explicitTargets = new Set(validated.filter((target) => target !== "all"));
+    const explicitTargets = new Set(validated.filter((target) => !isBundleId(target)));
     const unsupportedSkip = (target) => {
         if (!fromAll || explicitTargets.has(target))
             return undefined;
@@ -353,9 +353,14 @@ export async function applyDoctor(deps, options) {
             }
         }
     }
-    for (const target of validated)
-        if (target !== "all")
-            selected.add(target);
+    if (validated.includes("extended")) {
+        for (const item of before.items) {
+            if (item.target && item.fixable && DOCTOR_OPTIONAL_TARGETS.includes(item.target))
+                selected.add(item.target);
+        }
+    }
+    for (const target of explicitTargets)
+        selected.add(target);
     if (options.includeRecommended) {
         for (const target of before.languagePlan?.recommendedTargets ?? [])
             selected.add(target);

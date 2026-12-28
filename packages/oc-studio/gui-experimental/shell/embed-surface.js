@@ -370,7 +370,7 @@ function renderActiveToolEmbed(host, surface, layout) {
     }));
   }
   toolbar.push(ui.button({
-    key: "tool-embed-browser-" + surfaceId, text: safeT(host, "tools.browserTab", "Browser Tab"), icon: "globe", size: "small", variant: "ghost",
+    key: "tool-embed-browser-" + surfaceId, text: safeT(host, "tools.openBrowserTab", "Open in Browser Tab"), icon: "globe", size: "small", variant: "ghost",
     onPress: async function () {
       var ok = typeof host.popToolSurfaceToBrowser === "function"
         ? await host.popToolSurfaceToBrowser(surfaceId)

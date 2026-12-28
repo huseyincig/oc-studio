@@ -20,6 +20,7 @@ export function registerStudioTools(editor, deps) {
         packageRoot,
         ctx: ctx,
         deps: { listModels, hardwareConfig: () => (deps.getConfig?.() ?? config).global.hardware },
+        ...(deps.syncDirectorSession ? { syncDirectorSession: deps.syncDirectorSession } : {}),
     });
     registerClientWorkspaceTool(editor, {
         workspaceDir,

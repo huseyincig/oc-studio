@@ -77,14 +77,15 @@ export async function probeSeslenTts(deps) {
     if (!exists(deps, python)) {
         const unmanaged = await findUserTool(deps, "seslen-tts");
         if (unmanaged) {
-            return item(true, `An unmanaged Seslen TTS CLI is installed (usable, version not verified); install the managed copy ${HINT}.`, { path: unmanaged });
+            return item(true, `An unmanaged Seslen TTS CLI is installed (usable, version not verified); install the managed copy ${HINT}.`, { path: unmanaged, optionalState: "update-available" });
         }
-        return item(true, `Optional expressive offline Turkish TTS (Seslen TTS) is not installed; install on demand ${HINT}.`);
+        return item(true, `Optional expressive offline Turkish TTS (Seslen TTS) is not installed; install on demand ${HINT}.`, { optionalState: "not-installed" });
     }
     const cli = seslenTtsCliPath(deps);
     const result = exists(deps, cli) ? await run(deps, python, ["-I", "-c", PROBE_SCRIPT], 60_000, tmpdir()) : undefined;
-    if (!result?.ok)
-        return item(true, `Optional Seslen TTS environment is incomplete; repair it ${HINT}.`);
+    if (!result?.ok) {
+        return item(true, `Optional Seslen TTS environment is incomplete; repair it ${HINT}.`, { optionalState: "needs-repair" });
+    }
     const version = result.stdout.trim().split(/\r?\n/).at(-1)?.trim() || "unknown";
     const tested = upstream["seslen-tts"].version;
     const older = isOlderVersion(version, tested);
@@ -95,7 +96,8 @@ export async function probeSeslenTts(deps) {
         : cached
             ? `Seslen TTS ${version} (offline Turkish TTS) is installed (voice weights cached)${suffix}.`
             : `Seslen TTS ${version} (offline Turkish TTS) is installed${suffix}; voice weights (~330 MB) are not cached yet — pre-warm ${HINT}.`;
-    return item(older || !cached, summary, { version, path: cli });
+    const optionalState = older ? "update-available" : cached ? undefined : "needs-repair";
+    return item(older || !cached, summary, { version, path: cli, ...(optionalState ? { optionalState } : {}) });
 }
 /** The single download-only step that fetches the voice weights into the cache. */
 export function planSeslenTtsPrewarm(deps) {

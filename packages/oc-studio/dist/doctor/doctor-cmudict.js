@@ -24,18 +24,21 @@ function isPinnedFile(path, asset) {
 /** `assets` is overridable for tests only. */
 export function probeCmudict(deps, assets = upstream.cmudict.assets) {
     const path = cmudictPath(deps);
-    const item = (fixable, summary) => ({ id: "cmudict", target: "cmudict", title: doctorTargetTitle("cmudict"), status: "ok", fixable, summary });
+    const item = (summary, optionalState) => ({
+        id: "cmudict", target: "cmudict", title: doctorTargetTitle("cmudict"), status: "ok",
+        fixable: optionalState !== undefined, ...(optionalState ? { optionalState } : {}), summary,
+    });
     const hint = 'with oc_doctor_apply targets: ["cmudict"]';
     if (!deps.existsSync(path)) {
-        return item(true, `Optional CMUdict pronunciation dictionary is not installed; install on demand ${hint}.`);
+        return item(`Optional CMUdict pronunciation dictionary is not installed; install on demand ${hint}.`, "not-installed");
     }
     if (!isPinnedFile(path, assets.dict)) {
-        return item(true, `CMUdict dictionary is corrupt or differs from the pinned copy; reinstall it ${hint}.`);
+        return item(`CMUdict dictionary is corrupt or differs from the pinned copy; reinstall it ${hint}.`, "needs-repair");
     }
     if (!isPinnedFile(cmudictLicensePath(deps), assets.license)) {
-        return item(true, `CMUdict license file is missing or differs from the pinned copy; repair it ${hint}.`);
+        return item(`CMUdict license file is missing or differs from the pinned copy; repair it ${hint}.`, "needs-repair");
     }
-    return { ...item(false, "CMUdict pronunciation dictionary is installed."), path };
+    return { ...item("CMUdict pronunciation dictionary is installed."), path };
 }
 /** Downloads to a sibling temp file and renames it into place only after size and digest match. */
 async function installFile(deps, asset, path, signal) {

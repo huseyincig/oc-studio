@@ -102,6 +102,21 @@ function hasCapability(surface, capability) {
   for (var i = 0; i < caps.length; i += 1) if (String(caps[i] || "").trim().toLowerCase() === target) return true;
   return false;
 }
+/**
+ * A launch result only has to name what changed. Empty fields keep the base value,
+ * and a returned URL means the tool is running unless the result says otherwise.
+ * @param {any} base @param {{ url: string, surface?: any }} outcome @returns {any}
+ */
+function launchedSurface(base, outcome) {
+  var given = outcome.surface || {};
+  var next = Object.assign({}, base);
+  Object.keys(given).forEach(function (/** @type {string} */ key) {
+    if (given[key] !== undefined && given[key] !== null && given[key] !== "") next[key] = given[key];
+  });
+  next.url = outcome.url;
+  if (!String(given.status || "").trim()) next.status = "running";
+  return next;
+}
 /** @param {any} host @param {any} raw @returns {any} */
 function upsertToolSurface(host, raw) {
   var normalized = stateHelpers.normalizeToolSurface(raw);
@@ -191,7 +206,7 @@ function raceTimeout(promise, ms) {
 function reportSurfaceError(host, title, message) {
   var text = String(message || "").trim() || safeT(host, "tools.launchFailed", "Could not launch {{tool}}", { tool: title });
   if (host && typeof host === "object") host.__lastToolSurfaceError = text;
-  showToast(host, "error", safeT(host, "tools.browserFailed", "Could not open {{tool}} in a browser tab", { tool: title }), text);
+  showToast(host, "error", safeT(host, "tools.browserFailed", "Could not open {{tool}} in a browser", { tool: title }), text);
   return text;
 }
 /** @param {any} host @param {any} surface @returns {Promise<boolean>} */
@@ -261,7 +276,7 @@ async function launchToolSurface(host, toolId, options) {
       var outcome = resolveLaunchOutcome(raw);
       if (outcome.url || outcome.surface) {
         var base = findToolSurface(host, id) || { id: id, title: defaultSurfaceTitle(host, id) || id };
-        var next = outcome.surface || Object.assign({}, base, { url: outcome.url, status: "running" });
+        var next = !outcome.surface || embedSurface().isAllowedToolUrl(outcome.url) ? launchedSurface(base, outcome) : outcome.surface;
         out.surface = upsertToolSurface(host, next) || next;
       } return out;
     });
@@ -341,34 +356,72 @@ async function sendToolSelection(host, surfaceId) {
   return result;
 }
 
-/** @param {any} host @param {string} toolId @returns {Promise<boolean>} */
-async function popToolSurfaceToBrowser(host, toolId) {
-  var id = String(toolId || "").trim();
-  if (!id) { reportSurfaceError(host, id, safeT(host, "tools.unknown", "Unknown tool surface: {{tool}}", { tool: id })); return false; }
+/**
+ * Launch the surface when needed; reports the failure and returns null when no allowed URL results.
+ * @param {any} host @param {string} id @returns {Promise<{ surface: any, title: string } | null>}
+ */
+async function ensureLaunchedSurface(host, id) {
+  if (!id) { reportSurfaceError(host, id, safeT(host, "tools.unknown", "Unknown tool surface: {{tool}}", { tool: id })); return null; }
   if (host && typeof host === "object") host.__lastToolSurfaceError = "";
   var surface = findToolSurface(host, id), def = findRegistryDef(host, id);
   var title = def && typeof def.title === "string" && def.title.trim() ? def.title.trim() : ((surface && surface.title) || defaultSurfaceTitle(host, id) || id);
-  if (!embedSurface().isAllowedToolUrl(String((surface && surface.url) || ""))) {
-    if (def && typeof def.launch === "function") {
-      try {
-        var outcome = resolveLaunchOutcome(await def.launch(host));
-        if (embedSurface().isAllowedToolUrl(outcome.url)) {
-          var next = outcome.surface || Object.assign({}, surface || { id: id, title: defaultSurfaceTitle(host, id) || id }, { url: outcome.url, status: "running" });
-          surface = upsertToolSurface(host, next) || next;
-        }
-      } catch (ignored) { /* fall back to server launch */ }
+  // Server rows that are not running may still carry the URL of a dead process.
+  var stateRows = stateOf(host).toolSurfaces;
+  var reported = Array.isArray(stateRows) && stateRows.some(function (/** @type {any} */ row) { return row && String(row.id) === id; });
+  var idle = Boolean(reported && surface && surface.status && surface.status !== "running");
+  if (idle || !embedSurface().isAllowedToolUrl(String((surface && surface.url) || ""))) {
+    // launchToolSurface runs a registry tool's own launch, so it must be the only launch call here.
+    var ownsLaunch = Boolean(def && typeof def.launch === "function" && !serverManagedTool(host, id));
+    if (ownsLaunch || ((reported || !def) && host && host.rpc && typeof host.rpc.launchToolSurface === "function")) {
+      var launched = await launchToolSurface(host, id, {});
+      var failed = !launched || (ownsLaunch ? launched.ok === false : !launched.ok || !launched.surface);
+      if (failed) { reportSurfaceError(host, title, launched && launched.error ? String(launched.error) : ""); return null; }
+      surface = launched.surface || surface;
     }
     if (!surface) surface = { id: id, title: title, status: "available", url: def && typeof def.url === "string" ? def.url : "" };
-    if (!embedSurface().isAllowedToolUrl(String(surface.url || "")) && host && host.rpc && typeof host.rpc.launchToolSurface === "function") {
-      var launched = await launchToolSurface(host, id, {});
-      if (launched && launched.ok && launched.surface) surface = launched.surface;
-      else { reportSurfaceError(host, title, launched && launched.error ? String(launched.error) : ""); return false; }
-    }
   }
-  if (!surface || !embedSurface().isAllowedToolUrl(String(surface.url || ""))) { reportSurfaceError(host, title, ""); return false; }
-  var opened = await openToolInBrowserTab(host, surface);
-  if (!opened) reportSurfaceError(host, title, "");
-  return opened;
+  if (!surface || !embedSurface().isAllowedToolUrl(String(surface.url || ""))) { reportSurfaceError(host, title, ""); return null; }
+  return { surface: surface, title: title };
+}
+
+/** A repeated press while an open is pending would otherwise produce a second tab.
+ * @param {any} host @param {string} key @param {() => Promise<boolean>} work @returns {Promise<boolean>} */
+function onceWhilePending(host, key, work) {
+  if (!host || typeof host !== "object") return work();
+  var pending = host.__toolOpenPending = host.__toolOpenPending || {};
+  if (pending[key]) return pending[key];
+  var promise = pending[key] = work();
+  var release = function () { delete pending[key]; };
+  promise.then(release, release);
+  return promise;
+}
+
+/** @param {any} host @param {string} toolId @returns {Promise<boolean>} */
+function popToolSurfaceToBrowser(host, toolId) {
+  var id = String(toolId || "").trim();
+  return onceWhilePending(host, "tab:" + stateOf(host).sessionId + ":" + id, async function () {
+    var ready = await ensureLaunchedSurface(host, id);
+    if (!ready) return false;
+    var opened = await openToolInBrowserTab(host, ready.surface);
+    if (!opened) reportSurfaceError(host, ready.title, "");
+    return opened;
+  });
+}
+
+/** @param {any} host @param {string} toolId @returns {Promise<boolean>} */
+function openToolSurfaceExternally(host, toolId) {
+  var id = String(toolId || "").trim();
+  return onceWhilePending(host, "external:" + stateOf(host).sessionId + ":" + id, async function () {
+    var ready = await ensureLaunchedSurface(host, id);
+    if (!ready) return false;
+    var url = String(ready.surface.url), sys = svcOf(host, "System");
+    try {
+      if (sys && typeof sys.OpenExternal === "function" && sys.OpenExternal(url) !== false) return true;
+    } catch (ignored) { /* reported below */ }
+    // The address is the one thing that still lets the user open the editor by hand.
+    reportSurfaceError(host, ready.title, url);
+    return false;
+  });
 }
 
 /** @param {any} value @returns {{ url: string, surface?: any }} */
@@ -409,7 +462,7 @@ async function openToolSurface(host, toolId, options) {
     try {
       var launchOutcome = resolveLaunchOutcome(await def.launch(host));
       if (embedSurface().isAllowedToolUrl(launchOutcome.url)) {
-        var nextSurface = launchOutcome.surface || Object.assign({}, surface, { url: launchOutcome.url, status: "running" });
+        var nextSurface = launchedSurface(surface, launchOutcome);
         surface = upsertToolSurface(host, nextSurface) || nextSurface;
         url = String(surface.url || launchOutcome.url);
       }
@@ -474,6 +527,7 @@ module.exports = {
   stopToolSurface: stopToolSurface,
   readToolSurfaceContext: readToolSurfaceContext,
   popToolSurfaceToBrowser: popToolSurfaceToBrowser,
+  openToolSurfaceExternally: openToolSurfaceExternally,
   openToolSurface: openToolSurface,
   closeToolSurface: closeToolSurface
 };

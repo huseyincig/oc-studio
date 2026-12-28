@@ -1,15 +1,19 @@
 import { normalizeProductionLanguages } from "../language-config.js";
-import { buildDoctorChoices } from "./doctor-choices.js";
+import { formatDoctorChoiceLines } from "./doctor-choices.js";
+import { sanitizeApplyResult, sanitizeReport } from "./doctor-sanitize.js";
 import { withSkillEngineCoexistence } from "./doctor-coexistence.js";
 import { applyDoctor } from "./doctor-installers.js";
 import { withCapabilityInventory } from "./doctor-inventory.js";
 import { readProductionLanguages, saveProductionLanguages } from "./doctor-languages.js";
 import { runDoctor } from "./doctor-probes-env.js";
 import { languageChoiceLines } from "./language-plan.js";
-import { DOCTOR_OPTIONAL_TARGETS, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, createDoctorDeps } from "./doctor-types.js";
+import {
+  DOCTOR_OPTIONAL_STATES, DOCTOR_OPTIONAL_TARGETS, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, createDoctorDeps,
+} from "./doctor-types.js";
 import type {
   DoctorApplyResult,
   DoctorDeps,
+  DoctorItem,
   DoctorReport,
   DoctorScope,
 } from "./doctor-types.js";
@@ -20,6 +24,7 @@ export const OC_DOCTOR_APPLY_TOOL_NAME = "oc_doctor_apply";
 const MAX_PRODUCTION_LANGUAGES = 12;
 const EXPLICIT_ONLY = ["repo-update", "oc-studio-models", "studio-isolation", ...DOCTOR_OPTIONAL_TARGETS];
 const RECOMMENDED = "recommended";
+const EXTENDED = "extended";
 const EXPLICIT_ONLY_TEXT = `${EXPLICIT_ONLY.slice(0, -1).join(", ")}, and ${EXPLICIT_ONLY.at(-1)}`;
 const STRINGS = { type: "array", items: { type: "string" } } as const;
 const OBJECTS = { type: "array", items: { type: "object" } } as const;
@@ -54,6 +59,7 @@ const REPORT_ITEM_SCHEMA = {
     installCommand: { type: "string" },
     replaceable: { type: "boolean" },
     replaceScope: { type: "string", enum: ["global", "project"] },
+    optionalState: { type: "string", enum: [...DOCTOR_OPTIONAL_STATES] },
   },
   required: ["id", "title", "status", "summary", "fixable"],
 } as const;
@@ -158,8 +164,8 @@ export const OC_DOCTOR_APPLY_INPUT_SCHEMA = {
     targets: {
       type: "array",
       minItems: 1,
-      items: { type: "string", enum: ["all", RECOMMENDED, ...DOCTOR_TARGET_IDS] },
-      description: `One or more target ids, "all" for every missing/outdated target except explicit-only ${EXPLICIT_ONLY_TEXT}, or "recommended" for the tools the saved production languages call for ("all" sent with productionLanguages includes them).`,
+      items: { type: "string", enum: ["all", RECOMMENDED, EXTENDED, ...DOCTOR_TARGET_IDS] },
+      description: `One or more target ids, "all" for every missing/outdated target except explicit-only ${EXPLICIT_ONLY_TEXT}, "extended" for every pending optional tool, or "recommended" for the tools the saved production languages call for ("all" sent with productionLanguages includes them).`,
     },
     productionLanguages: {
       type: "array",
@@ -249,6 +255,7 @@ export interface RegisterDoctorToolsOptions {
   packageRoot: string;
   ctx?: DoctorToolHostContextLike;
   deps?: Partial<DoctorDeps>;
+  syncDirectorSession?: (sessionID: string) => Promise<string | undefined>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -295,7 +302,7 @@ function validateApplyInput(input: unknown): ApplyInput {
   if (!isRecord(input) || input.confirm !== true) {
     throw new TypeError("confirmation-required: oc_doctor_apply requires confirm: true.");
   }
-  const allowed = new Set<string>(["all", RECOMMENDED, ...DOCTOR_TARGET_IDS]);
+  const allowed = new Set<string>(["all", RECOMMENDED, EXTENDED, ...DOCTOR_TARGET_IDS]);
   const productionLanguages = validateLanguages(input.productionLanguages);
   const targets = input.targets === undefined && productionLanguages ? [] : input.targets;
   if (!Array.isArray(targets) || (targets.length === 0 && !productionLanguages)) {
@@ -326,8 +333,13 @@ function saveOnlyResult(scope: DoctorScope, report: DoctorReport): DoctorApplyRe
   return { ok: true, scope, requested: [], actions: [], before: report, after: report, diff };
 }
 
+/** An optional tool stays `ok` in the data, so the text has to say what is wrong with it. */
+const itemLabel = (item: DoctorItem): string =>
+  item.optionalState ? `optional: ${item.optionalState.replace("-", " ")}` : item.status;
+
 /** Formats a doctor report for tool content and synthetic command turns. */
-export function formatDoctorReport(report: DoctorReport): string {
+export function formatDoctorReport(raw: DoctorReport): string {
+  const report = sanitizeReport(raw);
   const headline =
     report.section === "hardware"
       ? `oc_doctor (${report.platform}): hardware profile only; other environment checks were not run`
@@ -336,7 +348,7 @@ export function formatDoctorReport(report: DoctorReport): string {
   if (report.capabilityInventoryPath) lines.push(`capabilityInventoryPath: ${report.capabilityInventoryPath}`);
   for (const item of report.items) {
     const version = item.version ? ` ${item.version}` : "";
-    lines.push(`- [${item.status}] ${item.title}${version}: ${item.summary}`);
+    lines.push(`- [${itemLabel(item)}] ${item.title}${version}: ${item.summary}`);
     if (item.path) lines.push(`  path: ${item.path}`);
     if (item.hint) lines.push(`  hint: ${item.hint}`);
   }
@@ -354,9 +366,14 @@ export function formatDoctorReport(report: DoctorReport): string {
     for (const note of plan.notes) lines.push(`language note: ${note}`);
   }
   lines.push(...languageChoiceLines(report));
-  if (buildDoctorChoices(report).length > 0) {
-    lines.push("choices: offer them with the native question tool when available (multiple: true where several apply), else as one numbered list; apply nothing if dismissed.");
-  }
+  lines.push(...formatDoctorChoiceLines(report));
+  const optionalIds = (unavailable: boolean): string => report.items
+    .filter((item) => item.optionalState && (item.optionalState === "unavailable") === unavailable)
+    .map((item) => item.target)
+    .join(", ");
+  const [pending, unavailable] = [optionalIds(false), optionalIds(true)];
+  if (pending) lines.push(`optional (not installed/pending): ${pending}`);
+  if (unavailable) lines.push(`optional (unavailable): ${unavailable}`);
   if (report.missing.length > 0) lines.push(`missing targets: ${report.missing.join(", ")}`);
   if (report.outdated.length > 0) lines.push(`outdated/unsupported targets: ${report.outdated.join(", ")}`);
   if (report.warnings.length > 0) lines.push(`warnings: ${report.warnings.join(" | ")}`);
@@ -364,7 +381,8 @@ export function formatDoctorReport(report: DoctorReport): string {
 }
 
 /** Formats an apply result for tool content. */
-export function formatDoctorApplyResult(result: DoctorApplyResult): string {
+export function formatDoctorApplyResult(raw: DoctorApplyResult): string {
+  const result = sanitizeApplyResult(raw);
   const lines = [
     `oc_doctor_apply (scope=${result.scope}): ${result.ok ? "ok" : "completed with issues"}`,
     `requested: ${result.requested.join(", ") || "(none)"}`,
@@ -461,13 +479,18 @@ export function registerDoctorTools(
     {
       name: OC_DOCTOR_APPLY_TOOL_NAME,
       description:
-        `Install or fix selected oc-studio environment targets silently after explicit user approval, and/or save the production languages. Requires confirm: true plus targets (target ids or "all"; "all" excludes explicit-only ${EXPLICIT_ONLY_TEXT}) and/or productionLanguages (saved before any install). uv is optional, but uv is also added automatically when it is missing and a Python-backed target (seslen-tts, edge-tts, rembg, scenedetect, Linux yt-dlp) is being installed. Runs targets sequentially, then re-probes and returns before/after diff.`,
+        `Install or fix selected oc-studio environment targets silently after explicit user approval, and/or save the production languages. Requires confirm: true plus targets (target ids, "all" or "extended"; "all" excludes explicit-only ${EXPLICIT_ONLY_TEXT}; "extended" adds every pending optional tool) and/or productionLanguages (saved before any install). uv is optional, but uv is also added automatically when it is missing and a Python-backed target (seslen-tts, edge-tts, rembg, scenedetect, Linux yt-dlp) is being installed. Runs targets sequentially, then re-probes and returns before/after diff.`,
       input: OC_DOCTOR_APPLY_INPUT_SCHEMA,
       output: OC_DOCTOR_APPLY_OUTPUT_SCHEMA,
       options: { codemode: false },
       execute: async (input: unknown, context?: DoctorToolContextLike) => {
         const parsed = validateApplyInput(input);
-        const deps = depsFor(context);
+        const sessionID = context?.sessionID;
+        const sync = options.syncDirectorSession;
+        const deps = {
+          ...depsFor(context),
+          ...(sessionID && sync ? { syncDirectorSession: () => sync(sessionID) } : {}),
+        };
         // Saved first so language-dependent installs see the new list.
         const saved = parsed.productionLanguages
           ? saveProductionLanguages(deps, parsed.scope, parsed.productionLanguages)

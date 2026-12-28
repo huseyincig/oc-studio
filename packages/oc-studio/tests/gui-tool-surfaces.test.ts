@@ -640,20 +640,17 @@ describe("host tool-surface actions and Live Editors tools bar", () => {
     expect(byKey(tree, "tool-selection-makemyclip")).toBeUndefined();
     expect(byKey(tree, "tool-selection-hyperframes")).toBeTruthy();
 
+    expect(byKey(tree, "tool-open-hyperframes").props).toMatchObject({ text: "Open Embedded", variant: "primary" });
     await byKey(tree, "tool-open-hyperframes").props.onPress();
-    expect(host.state.toolEmbeds.hyperframes).toBeTruthy();
-    expect(host.state.activeToolSurface).toBe("hyperframes");
-    const rendered = barMod.renderToolsBar({}, host, "s1", { width: 620 });
-    expect(findNode(rendered, (n: any) => n.kind === "embed").props.embed).toBe(host.state.toolEmbeds.hyperframes);
-
-    await byKey(tree, "tool-browser-hyperframes").props.onPress();
-    expect(calls.browserOpen[0]).toEqual({ url: HF_SURFACE.url, pane: "split" });
+    expect(calls.browserOpen).toEqual([{ url: HF_SURFACE.url, pane: "split" }]);
+    expect(findNode(barMod.renderToolsBar({}, host, "s1", { width: 620 }), (n: any) => n.kind === "embed")).toBeUndefined();
 
     await byKey(tree, "tool-selection-hyperframes").props.onPress();
     expect(calls.pills).toEqual([["tool-context-hyperframes", "Selected layer: Headline"]]);
 
     await byKey(tree, "tool-open-third").props.onPress();
-    expect(calls.embedsCreate.some((o: any) => o.url === "https://third.example/live" && o.title === "Third Party")).toBe(true);
+    expect(calls.browserOpen[1]).toEqual({ url: "https://third.example/live", pane: "split" });
+    expect(calls.embedsCreate).toEqual([]);
 
     await byKey(tree, "tool-stop-hyperframes").props.onPress();
     expect(calls.rpc.some((c: any[]) => c[1] === "stopToolSurface")).toBe(true);
@@ -745,14 +742,77 @@ describe("host tool-surface actions and Live Editors tools bar", () => {
     expect(statusAt(433)).toBeTruthy();
   });
 
-  it("launches from a collapsed pill in one press", async () => {
+  it("opens a collapsed pill in an OpenCode tab in one press, never in the sidebar", async () => {
     const env = makeToolHost(), { host, load, calls } = env;
     host.state.toolSurfaces = [{ ...HF_SURFACE }, { ...CLIP_SURFACE }];
     const barMod = load("modules/tools-bar.js");
     await byKey(barMod.renderToolsBar({}, host, "s1", {}), "studio-tools-pill-hyperframes").props.onPress();
-    expect(calls.embedsCreate).toHaveLength(1);
-    expect(host.state.activeToolSurface).toBe("hyperframes");
-    expect(findNode(barMod.renderToolsBar({}, host, "s1", {}), (n: any) => n.kind === "embed")).toBeTruthy();
+    expect(calls.browserOpen).toEqual([{ url: HF_SURFACE.url, pane: "split" }]);
+    expect(calls.embedsCreate).toEqual([]);
+    expect(calls.rpc).toEqual([]);
+    expect(findNode(barMod.renderToolsBar({}, host, "s1", {}), (n: any) => n.kind === "embed")).toBeUndefined();
+  });
+
+  it.each(["studio-tools-pill-makemyclip", "tool-open-makemyclip", "tool-browser-makemyclip"])(
+    "launches a not yet running surface before opening it from %s", async (key) => {
+      const external: string[] = [];
+      const env = makeToolHost({ System: { Now: () => 1000, OpenExternal: (url: string) => { external.push(url); } } });
+      const { host, load, calls } = env;
+      host.state.toolSurfaces = [{ ...CLIP_SURFACE }];
+      host.state.toolsBarOpen = key.startsWith("tool-");
+      await byKey(load("modules/tools-bar.js").renderToolsBar({}, host, "s1", {}), key).props.onPress();
+      expect(calls.rpc.filter((c: any[]) => c[1] === "launchToolSurface")).toHaveLength(1);
+      const opened = key.startsWith("tool-browser-") ? external : calls.browserOpen.map((spec: any) => spec.url);
+      expect(opened).toEqual(["http://127.0.0.1:4173"]);
+      expect(calls.embedsCreate).toEqual([]);
+    });
+
+  it("opens one tab when the open button is pressed again while the first open is pending", async () => {
+    const env = makeToolHost(), { host, load, calls } = env;
+    host.state.toolSurfaces = [{ ...HF_SURFACE }];
+    host.state.toolsBarOpen = true;
+    const button = byKey(load("modules/tools-bar.js").renderToolsBar({}, host, "s1", {}), "tool-open-hyperframes");
+    await Promise.all([button.props.onPress(), button.props.onPress()]);
+    expect(calls.browserOpen).toHaveLength(1);
+    await button.props.onPress();
+    expect(calls.browserOpen).toHaveLength(2);
+  });
+
+  it("opens the external browser from the secondary button without opening a tab", async () => {
+    const external: string[] = [];
+    const env = makeToolHost({ System: { Now: () => 1000, OpenExternal: (url: string) => { external.push(url); } } });
+    const { host, load, calls } = env;
+    host.state.toolSurfaces = [{ ...HF_SURFACE }];
+    host.state.toolsBarOpen = true;
+    const button = byKey(load("modules/tools-bar.js").renderToolsBar({}, host, "s1", {}), "tool-browser-hyperframes");
+    expect(button.props.text).toBe("External Browser");
+    await button.props.onPress();
+    expect(external).toEqual([HF_SURFACE.url]);
+    expect(calls.browserOpen).toEqual([]);
+    expect(calls.toasts).toEqual([]);
+  });
+
+  it("shows one error toast with the address when no external browser service exists", async () => {
+    const env = makeToolHost(), { host, load, calls } = env;
+    host.state.toolSurfaces = [{ ...HF_SURFACE }];
+    host.state.toolsBarOpen = true;
+    await byKey(load("modules/tools-bar.js").renderToolsBar({}, host, "s1", {}), "tool-browser-hyperframes").props.onPress();
+    expect(calls.browserOpen).toEqual([]);
+    expect(calls.toasts).toEqual([["error", "Could not open HyperFrames Studio in a browser", HF_SURFACE.url]]);
+  });
+
+  it("never hands a non-loopback http URL to the external browser", async () => {
+    const external: string[] = [];
+    const env = makeToolHost({ System: { Now: () => 1000, OpenExternal: (url: string) => { external.push(url); } } });
+    const { host, load, calls } = env;
+    host.registry.registerToolSurface({ id: "bad", title: "Bad", url: "http://evil.example:3000" });
+    host.state.toolsBarOpen = true;
+    const tree = load("modules/tools-bar.js").renderToolsBar({}, host, "s1", {});
+    await byKey(tree, "tool-browser-bad").props.onPress();
+    await byKey(tree, "tool-open-bad").props.onPress();
+    expect(external).toEqual([]);
+    expect(calls.browserOpen).toEqual([]);
+    expect(calls.toasts.filter((t: any[]) => t[0] === "error")).toHaveLength(2);
   });
 
   it("expands for an open embed, and collapsing hides it without closing or stopping it", () => {
@@ -854,6 +914,84 @@ describe("host tool-surface actions and Live Editors tools bar", () => {
     expect(calls.rpc).toEqual([]);
   });
 
+  it.each(["tool-open-ext-hook", "tool-browser-ext-hook"])(
+    "relaunches a stopped launch-only registry tool exactly once from %s", async (key) => {
+      const external: string[] = [];
+      const env = makeToolHost({ System: { Now: () => 1000, OpenExternal: (url: string) => { external.push(url); } } });
+      const { host, load, calls } = env;
+      let launches = 0;
+      host.registry.registerToolSurface({
+        id: "ext-hook", title: "Ext Hook",
+        launch: () => `http://127.0.0.1:${4200 + ++launches}`,
+        stop: () => true
+      });
+      host.state.toolsBarOpen = true;
+      const press = () => byKey(load("modules/tools-bar.js").renderToolsBar({}, host, "s1", {}), key).props.onPress();
+      await press();
+      await host.stopToolSurface("ext-hook");
+      await press();
+      expect(launches).toBe(2);
+      const opened = key.startsWith("tool-browser-") ? external : calls.browserOpen.map((spec: any) => spec.url);
+      expect(opened).toEqual(["http://127.0.0.1:4201", "http://127.0.0.1:4202"]);
+      expect(calls.rpc).toEqual([]);
+    });
+
+  it("calls a failing registry relaunch once and reports its reason", async () => {
+    const env = makeToolHost(), { host, calls } = env;
+    let launches = 0;
+    host.registry.registerToolSurface({
+      id: "ext-hook", title: "Ext Hook",
+      launch: () => ++launches === 1 ? "http://127.0.0.1:4201" : { ok: false, error: "Port busy" },
+      stop: () => true
+    });
+    expect(await host.popToolSurfaceToBrowser("ext-hook")).toBe(true);
+    await host.stopToolSurface("ext-hook");
+    expect(await host.popToolSurfaceToBrowser("ext-hook")).toBe(false);
+    expect(launches).toBe(2);
+    expect(calls.browserOpen).toHaveLength(1);
+    expect(calls.toasts).toEqual([["error", "Could not open Ext Hook in a browser", "Port busy"]]);
+  });
+
+  it("treats a launched registry surface without a status as running and does not relaunch it", async () => {
+    const external: string[] = [];
+    const env = makeToolHost({ System: { Now: () => 1000, OpenExternal: (url: string) => { external.push(url); } } });
+    const { host, load, calls } = env;
+    let launches = 0;
+    host.registry.registerToolSurface({
+      id: "my-tool", title: "My Tool",
+      launch: () => { launches += 1; return { surface: { id: "my-tool", url: "http://127.0.0.1:4123" } }; },
+      stop: () => true
+    });
+    host.state.toolsBarOpen = true;
+    const bar = () => load("modules/tools-bar.js").renderToolsBar({}, host, "s1", {});
+    await byKey(bar(), "tool-open-my-tool").props.onPress();
+    await byKey(bar(), "tool-browser-my-tool").props.onPress();
+    expect(launches).toBe(1);
+    expect(calls.browserOpen.map((spec: any) => spec.url)).toEqual(["http://127.0.0.1:4123"]);
+    expect(external).toEqual(["http://127.0.0.1:4123"]);
+    expect(host.state.toolSurfaces.find((s: any) => s.id === "my-tool").status).toBe("running");
+    expect(byKey(bar(), "tool-stop-my-tool")).toBeTruthy();
+  });
+
+  it.each(["launchToolSurface", "openToolSurface"])(
+    "defaults an omitted or empty status to running and keeps an explicit one in %s", async (method) => {
+      for (const [status, expected] of [[undefined, "running"], ["", "running"], ["unavailable", "unavailable"]]) {
+        const { host } = makeToolHost();
+        host.registry.registerToolSurface({
+          id: "my-tool", title: "My Tool",
+          launch: () => ({ surface: { id: "my-tool", url: "http://127.0.0.1:4123", status } }),
+          stop: () => true
+        });
+        // The second round starts from a stored "stopped" row, which must not survive the relaunch.
+        for (let round = 0; round < 2; round += 1) {
+          await host[method]("my-tool");
+          const row = host.state.toolSurfaces.find((s: any) => s.id === "my-tool");
+          expect(row).toMatchObject({ title: "My Tool", status: expected });
+          await host.stopToolSurface("my-tool");
+        }
+      }
+    });
+
   it("reports unknown tools and prefers browser fallback when embeds are unavailable", async () => {
     const env = makeToolHost({ Embeds: { Available: () => false, CreateAsync: async () => { throw new Error("no"); }, Close: () => undefined, PostMessage: () => true } });
     const { host, calls } = env;
@@ -919,7 +1057,7 @@ describe("tool Browser Tab fallback and error reporting", () => {
     };
     expect(await mod.popToolSurfaceToBrowser(host, "hyperframes")).toBe(false);
     expect(host.__lastToolSurfaceError).toBe("No HyperFrames composition in workspace yet");
-    expect(toasts).toEqual([["Could not open HyperFrames Studio in a browser tab", "No HyperFrames composition in workspace yet"]]);
+    expect(toasts).toEqual([["Could not open HyperFrames Studio in a browser", "No HyperFrames composition in workspace yet"]]);
   });
 });
 
@@ -1102,7 +1240,7 @@ describe("EN/TR locale parity for tool surfaces", () => {
     const tr = JSON.parse(readFileSync(join(base, "tr.json"), "utf8"));
     expect(Object.keys(en).sort()).toEqual(Object.keys(tr).sort());
     const required = [
-      "tools.liveEditors", "tools.openEmbedded", "tools.browserTab", "tools.openBrowserTab",
+      "tools.liveEditors", "tools.openEmbedded", "tools.externalBrowser", "tools.openBrowserTab",
       "tools.sendSelection", "tools.reload", "tools.stop", "tools.close", "tools.embedsUnavailable",
       "tools.invalidUrl", "tools.selectionTitle", "tools.noSelection", "tools.contextFailed",
       "tools.launchFailed", "tools.stopFailed", "tools.browserFailed", "tools.unknown", "tools.staleBadge",

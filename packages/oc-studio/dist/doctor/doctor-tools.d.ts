@@ -85,6 +85,10 @@ export declare const OC_DOCTOR_OUTPUT_SCHEMA: {
                         readonly type: "string";
                         readonly enum: readonly ["global", "project"];
                     };
+                    readonly optionalState: {
+                        readonly type: "string";
+                        readonly enum: readonly ["not-installed", "update-available", "needs-repair", "unavailable"];
+                    };
                 };
                 readonly required: readonly ["id", "title", "status", "summary", "fixable"];
             };
@@ -284,9 +288,9 @@ export declare const OC_DOCTOR_APPLY_INPUT_SCHEMA: {
             readonly minItems: 1;
             readonly items: {
                 readonly type: "string";
-                readonly enum: readonly ["all", "recommended", "uv", "inkscape", "gimp", "krita", "krita-bridge", "ffmpeg", "hyperframes", "hyperframes-skills", "yt-dlp", "realesrgan", "rembg", "edge-tts", "tesseract", "ema-lightning", "seslen-tts", "cmudict", "antv-infographic", "scenedetect", "makemyclip", "makemyclip-skills", "whisper-cpp", "whisper-model", "opencode-config", "oc-studio-models", "studio-isolation", "repo-update"];
+                readonly enum: readonly ["all", "recommended", "extended", "uv", "inkscape", "gimp", "krita", "krita-bridge", "ffmpeg", "hyperframes", "hyperframes-skills", "yt-dlp", "realesrgan", "rembg", "edge-tts", "tesseract", "ema-lightning", "seslen-tts", "cmudict", "antv-infographic", "scenedetect", "makemyclip", "makemyclip-skills", "whisper-cpp", "whisper-model", "opencode-config", "oc-studio-models", "studio-isolation", "repo-update"];
             };
-            readonly description: `One or more target ids, "all" for every missing/outdated target except explicit-only ${string}, or "recommended" for the tools the saved production languages call for ("all" sent with productionLanguages includes them).`;
+            readonly description: `One or more target ids, "all" for every missing/outdated target except explicit-only ${string}, "extended" for every pending optional tool, or "recommended" for the tools the saved production languages call for ("all" sent with productionLanguages includes them).`;
         };
         readonly productionLanguages: {
             readonly type: "array";
@@ -427,6 +431,10 @@ export declare const OC_DOCTOR_APPLY_OUTPUT_SCHEMA: {
                             readonly replaceScope: {
                                 readonly type: "string";
                                 readonly enum: readonly ["global", "project"];
+                            };
+                            readonly optionalState: {
+                                readonly type: "string";
+                                readonly enum: readonly ["not-installed", "update-available", "needs-repair", "unavailable"];
                             };
                         };
                         readonly required: readonly ["id", "title", "status", "summary", "fixable"];
@@ -682,6 +690,10 @@ export declare const OC_DOCTOR_APPLY_OUTPUT_SCHEMA: {
                             readonly replaceScope: {
                                 readonly type: "string";
                                 readonly enum: readonly ["global", "project"];
+                            };
+                            readonly optionalState: {
+                                readonly type: "string";
+                                readonly enum: readonly ["not-installed", "update-available", "needs-repair", "unavailable"];
                             };
                         };
                         readonly required: readonly ["id", "title", "status", "summary", "fixable"];
@@ -971,11 +983,12 @@ export interface RegisterDoctorToolsOptions {
     packageRoot: string;
     ctx?: DoctorToolHostContextLike;
     deps?: Partial<DoctorDeps>;
+    syncDirectorSession?: (sessionID: string) => Promise<string | undefined>;
 }
 /** Formats a doctor report for tool content and synthetic command turns. */
-export declare function formatDoctorReport(report: DoctorReport): string;
+export declare function formatDoctorReport(raw: DoctorReport): string;
 /** Formats an apply result for tool content. */
-export declare function formatDoctorApplyResult(result: DoctorApplyResult): string;
+export declare function formatDoctorApplyResult(raw: DoctorApplyResult): string;
 /** Registers `oc_doctor` (read-only) and `oc_doctor_apply` (explicit confirmed batch apply). */
 export declare function registerDoctorTools(editor: DoctorToolEditorLike, options: RegisterDoctorToolsOptions): string[];
 //# sourceMappingURL=doctor-tools.d.ts.map

@@ -4,6 +4,21 @@ All notable changes to **OC-Studio** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.4] - 2026-12-28
+
+Seventh npm release of OC-Studio as a single package (`oc-studio@0.2.4`, npm-only; no GitHub Release) on OpenCode `v2.6.7` with Rune Desktop GUI contract `1.23`, with **4,487 passed / 3 skipped / 0 failed automated tests across 203 files in 5 workspaces** (`oc-studio` 157 files / 3,924 passed; `oc-gimp` 11 files / 151 passed, 1 skipped; `oc-inkscape` 15 files / 211 passed, 1 skipped; `oc-krita` 16 files / 158 passed, 1 skipped; `oc-pixabay` 4 files / 43 passed) and **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`), with EN/TR locale parity at **671 keys**. Live 3-OS host/Desktop verification was last run on `0.2.3` (`754f7c1`); incremental live host/Desktop verification for `0.2.4` is `NOT_RUN`.
+
+### Changed
+
+- Final `opencode-go` preset for role and Creative Lab models and variants (`examples/oc-studio.opencode-go.json`).
+- `/oc-doctor` and direct `oc_doctor` must present an interactive two-checkbox bundle setup, Standard (`all`) and Extended (`extended`), when both have pending items.
+- `oc_doctor` labels optional tools honestly (`not installed`, `update available`, `needs repair`, `unavailable`) and shares one output sanitization path.
+- Live Editors **Open Embedded** (`Gömülü Aç`) and the collapsed pill open the editor in an OpenCode Desktop split Browser tab, with **External Browser** as a secondary button and single-launch deduplication.
+
+### Fixed
+
+- Director model selection: role default variants are registered, a live catalog guard skips models the catalog does not list, applying `oc-studio-models` switches the active director session immediately (`switchModel`), and a persisted one-shot recovery aligns the director on a session's first message (`ctx.session.hook("prompt")`).
+
 ## [0.2.3] - 2026-12-28
 
 Sixth npm release of OC-Studio as a single package (`oc-studio@0.2.3`, npm-only; no GitHub Release): a native OpenCode V2 multi-agent media production studio on OpenCode `v2.6.7` with Rune Desktop GUI contract `1.23`, with **4,426 passed / 3 skipped / 0 failed automated tests across 200 files in 5 workspaces** (`oc-studio` 154 files / 3,863 passed; `oc-gimp` 11 files / 151 passed, 1 skipped; `oc-inkscape` 15 files / 211 passed, 1 skipped; `oc-krita` 16 files / 158 passed, 1 skipped; `oc-pixabay` 4 files / 43 passed) and **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`), with EN/TR locale parity at **671 keys**. Live 3-OS verification ran on pre-release commit `754f7c1` across Ubuntu, macOS, and Windows with OpenCode `v2.6.7`:
@@ -212,6 +227,7 @@ First npm release of OC-Studio as a single package (`oc-studio@0.1.0`, npm-only;
 - Fail-closed classification: authentication, quota, payment and permission errors never trigger model fallback, silent downgrade or unapproved installs; doctor installs require explicit `confirm: true`.
 
 [Unreleased]: https://github.com/huseyincig/oc-studio/commits/main
+[0.2.4]: https://www.npmjs.com/package/oc-studio/v/0.2.4
 [0.2.3]: https://www.npmjs.com/package/oc-studio/v/0.2.3
 [0.2.2]: https://www.npmjs.com/package/oc-studio/v/0.2.2
 [0.2.1]: https://www.npmjs.com/package/oc-studio/v/0.2.1

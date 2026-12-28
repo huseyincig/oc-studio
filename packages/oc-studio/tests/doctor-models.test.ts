@@ -201,9 +201,11 @@ describe("declarative role model preset", () => {
   });
 
   it("pins the recommended model distribution", () => {
-    const tiers = { low: "low", balanced: "high", deep: "max" };
-    const museBackup = { model: MUSE, variantsByEffort: tiers };
-    const deepseekBackup = { model: DEEPSEEK, variantsByEffort: tiers };
+    const museTiers = { low: "low", balanced: "high", deep: "xhigh" };
+    const deepseekTiers = { low: "low", balanced: "high", deep: "max" };
+    const hy4Tiers = { low: "none", balanced: "high", deep: "high" };
+    const museBackup = { model: MUSE, variantsByEffort: museTiers };
+    const deepseekBackup = { model: DEEPSEEK, variantsByEffort: deepseekTiers };
     const role = (model: string, extra: Record<string, unknown>) => ({ model, defaultEffort: "balanced", ...extra });
     expect(preset).toEqual({
       global: {
@@ -212,21 +214,21 @@ describe("declarative role model preset", () => {
         creativeLab: {
           models: [MUSE, DEEPSEEK, MIMO, HY4],
           variantsByModel: {
-            [MUSE]: tiers,
-            [DEEPSEEK]: tiers,
-            [HY4]: { low: "none", balanced: "high", deep: "high" },
+            [MUSE]: museTiers,
+            [DEEPSEEK]: deepseekTiers,
+            [HY4]: hy4Tiers,
           },
         },
       },
       roles: {
-        "creative-director": role(MUSE, { variantsByEffort: tiers, fallback: deepseekBackup }),
+        "creative-director": role(MUSE, { variantsByEffort: museTiers, fallback: deepseekBackup }),
         "brand-strategist": role(MIMO, { fallback: museBackup }),
-        copywriter: role(HY4, {
-          variantsByEffort: { low: "none", balanced: "none", deep: "high" },
-          fallback: museBackup,
+        copywriter: role(MUSE, {
+          variantsByEffort: { low: "low", balanced: "medium", deep: "high" },
+          fallback: { model: HY4, variantsByEffort: hy4Tiers },
         }),
-        "art-director": role(MUSE, { variantsByEffort: tiers, fallback: deepseekBackup }),
-        "motion-designer": role(DEEPSEEK, { variantsByEffort: tiers, fallback: { model: MIMO } }),
+        "art-director": role(DEEPSEEK, { variantsByEffort: deepseekTiers, fallback: museBackup }),
+        "motion-designer": role(DEEPSEEK, { variantsByEffort: deepseekTiers, fallback: { model: MIMO } }),
         "brand-guardian": role(MIMO, { fallback: museBackup }),
       },
     });
@@ -344,7 +346,8 @@ describe("oc-studio-models doctor target", () => {
     for (const roleId of ["copywriter", "creative-director", "brand-guardian"]) {
       expect(written.roles[roleId]).toEqual(expectedRole(roleId, ADVERTISED_VARIANTS));
     }
-    expect((written.roles.copywriter?.variantsByEffort as Record<string, string>).low).toBeUndefined();
+    const backup = written.roles.copywriter?.fallback as { variantsByEffort: Record<string, string> };
+    expect(backup.variantsByEffort.low).toBeUndefined();
 
     const after = await runDoctor(fx.deps, { scope: "project" });
     const afterItem = after.items.find((entry) => entry.target === "oc-studio-models");
@@ -512,9 +515,9 @@ describe("oc-studio-models fallback and Creative Lab", () => {
     expect(written.roles["brand-strategist"]).toEqual({
       model: MIMO,
       defaultEffort: "balanced",
-      fallback: { model: MUSE, variantsByEffort: tiers },
+      fallback: { model: MUSE, variantsByEffort: { low: "low", balanced: "high", deep: "xhigh" } },
     });
-    expect(written.roles.copywriter?.variantsByEffort).toEqual({ low: "none", balanced: "none", deep: "high" });
+    expect(written.roles.copywriter?.variantsByEffort).toEqual({ low: "low", balanced: "medium", deep: "high" });
     expect(written.roles["motion-designer"]?.fallback).toEqual({ model: MIMO });
     expect(written.global?.creativeLab).toEqual(preset.global.creativeLab);
     const loaded = loadConfig({
@@ -608,7 +611,7 @@ describe("oc-studio-models fallback and Creative Lab", () => {
     expect(line).toBeDefined();
     expect(line).not.toContain("fallback");
     const env = await applyTo({ existingProject });
-    expect(env.read().roles.copywriter).toMatchObject({ model: HY4, fallback: "example-vendor/backup" });
+    expect(env.read().roles.copywriter).toMatchObject({ model: MUSE, fallback: "example-vendor/backup" });
   });
 
   it.each([

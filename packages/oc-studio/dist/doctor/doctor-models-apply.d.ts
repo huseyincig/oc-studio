@@ -1,4 +1,4 @@
 import type { DoctorApplyAction, DoctorDeps, DoctorScope } from "./doctor-types.js";
-/** Applies the role model preset, then reloads agents so the change takes effect. */
+/** Applies the role model preset, reloads agents, then moves the director session onto it. */
 export declare function applyModelsWithReload(deps: DoctorDeps, scope: DoctorScope, overwriteModels: boolean): Promise<DoctorApplyAction>;
 //# sourceMappingURL=doctor-models-apply.d.ts.map

@@ -20,22 +20,25 @@ const SEPARATE: readonly DoctorTargetId[] = ["oc-studio-models", "studio-isolati
 const option = (id: string, label: string): DoctorChoiceOption => ({ id, label });
 
 function installGroup(report: DoctorReport): DoctorChoiceGroup | undefined {
-  const recommended = new Set(report.languagePlan?.recommendedTargets ?? []);
   const offered = (item: DoctorItem, target: DoctorTargetId): boolean => {
     if (!item.fixable || SEPARATE.includes(target)) return false;
-    if (DOCTOR_OPTIONAL_TARGETS.includes(target)) return recommended.has(target);
+    if (DOCTOR_OPTIONAL_TARGETS.includes(target)) return true;
     return item.status !== "ok" && item.status !== "skipped";
   };
   const targets = [...new Set(report.items.flatMap((item) =>
     item.target && offered(item, item.target) ? [item.target] : []))];
   if (targets.length === 0) return undefined;
+  const extended = DOCTOR_OPTIONAL_TARGETS.filter((target) => targets.includes(target));
   return {
     id: "installs",
     title: "Install or fix",
     multiple: true,
     options: [
       ...(targets.some((target) => DOCTOR_ALL_TARGETS.includes(target))
-        ? [option("all", "All actionable targets")]
+        ? [option("all", "Standard bundle (core apps, multilingual Edge TTS, Whisper, HyperFrames, MakeMyClip)")]
+        : []),
+      ...(extended.length > 0
+        ? [option("extended", `Extended bundle (all remaining optional/TR tools: ${extended.join(", ")})`)]
         : []),
       ...targets.map((target) => option(target, doctorTargetTitle(target))),
     ],
@@ -82,4 +85,15 @@ export function buildDoctorChoices(report: DoctorReport): DoctorChoiceGroup[] {
     });
   }
   return groups;
+}
+
+/** The instruction and groups shared by `oc_doctor` and `/oc-doctor`; empty when there is nothing to choose. */
+export function formatDoctorChoiceLines(report: DoctorReport): string[] {
+  const groups = buildDoctorChoices(report);
+  if (groups.length === 0) return [];
+  return [
+    "choices: you MUST invoke the native question tool for these groups (multiple: true checkboxes where marked); only if the native question tool is unavailable, use one numbered text list. Preselect nothing, and make no apply call if dismissed or nothing is selected.",
+    ...groups.map((group) =>
+      `- ${group.id}${group.multiple ? " (multiple: true)" : ""}: ${group.options.map((entry) => `${entry.id} = ${entry.label}`).join("; ")}`),
+  ];
 }

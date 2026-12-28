@@ -3,13 +3,13 @@
 Pure OpenCode V2 AI creative agency orchestration plugin, Rune Desktop Studio, and bundled local
 media MCP servers.
 
-Current npm release: **`0.2.3`** (`oc-studio@0.2.3`, npm-only — no GitHub Release). Release history is
+Current npm release: **`0.2.4`** (`oc-studio@0.2.4`, npm-only — no GitHub Release). Release history is
 kept in the root [CHANGELOG.md](https://github.com/huseyincig/oc-studio/blob/main/CHANGELOG.md).
 
 ## Quick start (single npm package)
 
 Install from npm with `opencode plugin add oc-studio`, or add bare `"oc-studio"` (latest) or pinned
-`"oc-studio@0.2.3"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
+`"oc-studio@0.2.4"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
 **Node.js `>=20` on `PATH` is a runtime prerequisite** for npm installs (not only for building).
 
 Add the plugin to a project's `.opencode/opencode.json` or global
@@ -373,7 +373,13 @@ manager) is one of the six optional explicit-only targets (`uv`, `tesseract`, `e
 `seslen-tts` (primary Turkish TTS), `cmudict` (CMUdict English pronunciation dictionary for
 Turkish TTS), and `antv-infographic`); the other five are installed only when selected by
 name (or via `"recommended"` / `"all"` with `productionLanguages` for the language-recommended
-subset), never via plain `"all"`. When `uv` is missing, `oc_doctor_apply` automatically
+subset), never via plain `"all"`. `targets: ["extended"]` installs every pending optional tool, and
+`targets: ["all", "extended"]` installs the standard and extended sets in one approval. When the
+doctor has pending items in both, `/oc-doctor` and direct `oc_doctor` require the native `question`
+tool to offer them as two bundle checkboxes, Standard and Extended (alongside individual targets;
+numbered text list only if the tool is unavailable). Optional tools are reported with their actual
+state (`not installed`, `update available`, `needs repair`, or `unavailable`), never as installed
+while pending. When `uv` is missing, `oc_doctor_apply` automatically
 installs it first in the same batch as a prerequisite for Python-backed targets (`seslen-tts`,
 `edge-tts`, `rembg`, `scenedetect`, and Linux `yt-dlp`), falling back to `pipx` / system Python
 if the `uv` install is unavailable. The explicit-only `studio-isolation`
@@ -396,6 +402,15 @@ the catalog. Apply it explicitly with
 `.opencode/oc-studio.json` when `scope: "project"` is passed; existing global settings, custom
 roles, already-configured role models, and any `fallback` (including `null`) are preserved.
 `"all"` never includes `oc-studio-models`.
+
+The current preset assigns `opencode-go/muse-ember-1.1` to `creative-director` and `copywriter`,
+`opencode-go/deepseek-v4.1-flash` to `art-director` and `motion-designer`, and
+`opencode-go/mimo-v2.6-flash` to `brand-strategist` and `brand-guardian`, with per-role fallbacks and
+a four-model Creative Lab pool. The preset file is authoritative for variants and fallbacks. After
+an `oc-studio-models` apply, the active director session switches to the configured model
+immediately. A director session is also aligned once on its first message (remembered across plugin
+reloads), so later manual model choices are left alone. Models missing from the live catalog are not
+switched to.
 
 The probe also reports configured models that are missing from the live catalog and neutral
 preset drift (model, `variantsByEffort`, and `fallback` differences against the current preset;
@@ -615,6 +630,9 @@ the repository root. The **Live Editors** strip (`tools-bar.js`) shows HyperFram
 editor state with distinct semantic status dots, borders, and responsive short labels across
 all 5 states (`running` green, `available` blue/`accent`, `stopped` / `noComposition` neutral
 gray, `unavailable` orange/`warning`) at narrow/medium/wide widths (`320 / 380 / 520px`).
+**Open Embedded** opens the editor in an OpenCode Desktop split Browser tab beside Studio, with
+**External Browser** as the secondary button; if the split tab cannot be opened, the system browser
+is used, and the same page is not launched twice.
 
 ## Development scripts
 

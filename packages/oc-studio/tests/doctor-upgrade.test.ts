@@ -29,7 +29,7 @@ const MIMO = "opencode-go/mimo-v2.6-flash";
 const catalog = (refs = [MUSE, DEEPSEEK, HY4, MIMO]): ModelInfoLike[] =>
   refs.map((ref) => {
     const [providerID, modelID] = ref.split("/") as [string, string];
-    const variants = ref === MIMO ? [] : ["none", "low", "high", "max"];
+    const variants = ref === MIMO ? [] : ["none", "low", "medium", "high", "xhigh", "max"];
     return { providerID, id: modelID, modelID, variants: variants.map((id) => ({ id })) };
   });
 
@@ -86,11 +86,11 @@ describe("model states", () => {
     const item = await probeOcStudioModels(fx.deps, "project");
     expect(item).toMatchObject({ status: "ok", fixable: false });
     expect(item.hint).toContain("differs from current preset");
-    expect(item.hint).toContain(`copywriter model ${MIMO} -> ${HY4}`);
+    expect(item.hint).toContain(`copywriter model ${MIMO} -> ${MUSE}`);
     expect(item.hint).toContain("overwriteModels: true");
     expect(item.hint).not.toContain("art-director");
     expect(item.hint).not.toContain("brand-guardian");
-    expect(formatDoctorReport(await runDoctor(fx.deps, { scope: "project" }))).toContain(`${MIMO} -> ${HY4}`);
+    expect(formatDoctorReport(await runDoctor(fx.deps, { scope: "project" }))).toContain(`${MIMO} -> ${MUSE}`);
   });
 
   it("adds no hint when the configuration matches the preset", async () => {
@@ -120,17 +120,17 @@ describe("overwriteModels", () => {
     expect(fx.read().roles.copywriter?.model).toBe("old/copy");
     const action = await fx.apply(true);
     expect(action.status).toBe("fixed");
-    expect(action.message).toContain(`copywriter model old/copy -> ${HY4}`);
+    expect(action.message).toContain(`copywriter model old/copy -> ${MUSE}`);
     expect(action.message).toContain(`brand-strategist model old/brand -> ${MIMO}`);
     const written = fx.read();
     expect(written.roles.copywriter).toEqual({
       ...custom.roles.copywriter,
-      model: HY4,
-      variantsByEffort: { low: "none", balanced: "none", deep: "high" },
+      model: MUSE,
+      variantsByEffort: { low: "low", balanced: "medium", deep: "high" },
     });
     expect(written.roles["brand-strategist"]).toEqual({
       model: MIMO,
-      fallback: { model: MUSE, variantsByEffort: { low: "low", balanced: "high", deep: "max" } },
+      fallback: { model: MUSE, variantsByEffort: { low: "low", balanced: "high", deep: "xhigh" } },
     });
     expect(written.roles["art-director"]).toEqual(custom.roles["art-director"]);
     expect(written.roles.helper).toEqual(custom.roles.helper);
@@ -141,7 +141,7 @@ describe("overwriteModels", () => {
   });
 
   it("leaves a role alone when its preset model is not in the catalog", async () => {
-    const fx = models({ roles: { copywriter: { model: "old/copy" } } }, () => catalog([MUSE]));
+    const fx = models({ roles: { copywriter: { model: "old/copy" } } }, () => catalog([HY4]));
     await fx.apply(true);
     expect(fx.read().roles.copywriter).toEqual({ model: "old/copy" });
   });
@@ -226,7 +226,7 @@ describe("overwriteModels", () => {
     }
     expect(fx.read().roles.copywriter?.model).toBe("old/copy");
     await fx.run({ ...base, targets: ["oc-studio-models"], overwriteModels: true });
-    expect(fx.read().roles.copywriter?.model).toBe(HY4);
+    expect(fx.read().roles.copywriter?.model).toBe(MUSE);
   });
 });
 
@@ -311,7 +311,7 @@ describe("choice groups", () => {
   const group = (value: DoctorReport, id: string) => buildDoctorChoices(value).find((entry) => entry.id === id);
   const ids = (value: DoctorReport, id: string) => group(value, id)?.options.map((entry) => entry.id);
 
-  it("offers all, each actionable target and only relevant optional tools", () => {
+  it("offers both bundles, each actionable target and each pending optional tool", () => {
     const value = report([
       item("gimp"),
       item("krita", { status: "ok", fixable: false }),
@@ -320,7 +320,7 @@ describe("choice groups", () => {
       item("oc-studio-models", { status: "warning" }),
     ], true);
     expect(group(value, "installs")?.multiple).toBe(true);
-    expect(ids(value, "installs")).toEqual(["all", "gimp", "cmudict"]);
+    expect(ids(value, "installs")).toEqual(["all", "extended", "gimp", "cmudict", "seslen-tts"]);
     expect(JSON.stringify(buildDoctorChoices(value))).not.toContain("EVIL");
   });
 

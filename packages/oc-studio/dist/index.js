@@ -18,6 +18,7 @@ import { registerCommands } from "./commands.js";
 import { OcStudioRpc } from "./rpc.js";
 import { createServerHandlers } from "./server-handlers.js";
 import { resolveDirectorVariant } from "./server-state.js";
+import { DirectorModelAlignment } from "./director-model-sync.js";
 import { createToolSurfaceManager } from "./tool-surfaces.js";
 import { loadModelCatalog } from "./variants.js";
 import { registerDoctorCommand } from "./doctor/doctor-command.js";
@@ -163,6 +164,10 @@ export default Plugin.define({
                     // Auxiliary RPC events are best-effort observability only.
                 }
             };
+            const cooldowns = new ModelCooldownStore();
+            const directorModel = new DirectorModelAlignment({
+                ctx: commandCtx, getConfig, effortState, getModelCatalog, emitState, storage: storageAdapter,
+            });
             // The manager reports every surface change, including crashes, so the
             // handlers are not given a second emitter.
             toolSurfaces = createToolSurfaceManager({
@@ -191,6 +196,7 @@ export default Plugin.define({
                     config: getConfig(), getConfig, effortState, onSteered: (sessionID) => void emitState(sessionID),
                     listModels: listDoctorModels,
                     seatSummary: seats.summary(),
+                    syncDirectorSession: (sessionID) => directorModel.resync(sessionID),
                 });
             }));
             handles.push(await ctx.command.transform((editor) => {
@@ -213,7 +219,6 @@ export default Plugin.define({
                     workspaceDir,
                 });
             }));
-            const cooldowns = new ModelCooldownStore();
             const hardware = createHardwareBudget({ deps: createDoctorDeps({ workspaceDir, packageRoot }), getConfig, signal: controller.signal });
             runtime = createStudioRuntime({
                 ctx, getConfig, effortState, storage: storageAdapter, workspaceDir, cooldowns, hardware, getModelCatalog,
@@ -228,6 +233,12 @@ export default Plugin.define({
                 getCouncilModels: seats.councilModels,
             };
             handles.push(await ctx.session.hook("context", hardware.withDirectorHint(createContextHook(getConfig))));
+            try {
+                handles.push(await ctx.session.hook("prompt", (event) => directorModel.alignOnce(event.sessionID)));
+            }
+            catch {
+                console.warn("[oc-studio] The host does not support the prompt hook; director model recovery is off.");
+            }
             handles.push(await ctx.tool.hook("execute.before", runtime.wrapBefore(createBeforeExecuteHook(delegationOptions))));
             handles.push(await ctx.tool.hook("execute.after", runtime.wrapAfter(createAfterExecuteHook(delegationOptions))));
             await runtime.registerHooks(delegationOptions, handles);
@@ -259,6 +270,10 @@ export default Plugin.define({
                 watchdog,
                 onWorkerChange,
                 ...runtime.lifecycleOptions,
+                onSessionDeleted: (sessionID) => {
+                    directorModel.forget(sessionID);
+                    runtime?.lifecycleOptions.onSessionDeleted(sessionID);
+                },
                 onMcpStatusChanged: () => { invalidateToolHealth?.(); void runtime?.refreshMcps(); return emitState(""); },
                 reconnect: true,
             });

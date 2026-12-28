@@ -39,7 +39,10 @@ export const DOCTOR_TARGET_IDS = [
 
 export type DoctorTargetId = (typeof DOCTOR_TARGET_IDS)[number];
 
-/** Opt-in tools: a missing one is reported `ok` + `fixable` and is installed only when named. */
+/**
+ * Opt-in tools: a missing one is reported `ok` + `fixable` and is installed only when named, through
+ * `targets: ["extended"]`, or through `recommended`.
+ */
 export const DOCTOR_OPTIONAL_TARGETS: readonly DoctorTargetId[] = ["uv", "tesseract", "ema-lightning", "seslen-tts", "cmudict", "antv-infographic"];
 
 /** Targets expanded from `"all"`: every actionable target except the explicit-only ones. */
@@ -79,7 +82,12 @@ export type DoctorErrorCode =
   | "command-failed"
   | "unknown";
 
+/** Why an opt-in tool is not ready; its `status` stays `ok` so it never fails the report. */
+export const DOCTOR_OPTIONAL_STATES = ["not-installed", "update-available", "needs-repair", "unavailable"] as const;
+export type DoctorOptionalState = (typeof DOCTOR_OPTIONAL_STATES)[number];
+
 export interface DoctorItem {
+  optionalState?: DoctorOptionalState;
   id: string;
   target?: DoctorTargetId;
   title: string;
@@ -233,6 +241,8 @@ export interface DoctorDeps {
   reloadMcp?: () => Promise<void> | void;
   reloadSkill?: () => Promise<void> | void;
   reloadAgent?: () => Promise<void>;
+  /** Bound to the calling session; resolves to the model ref it was switched to. */
+  syncDirectorSession?: () => Promise<string | undefined>;
   hardwareConfig?: () => HardwareConfig | undefined;
   /** The host's plugin options, the last config layer `loadConfig` applies. */
   pluginOptions?: Record<string, unknown>;
@@ -306,6 +316,7 @@ export function createDoctorDeps(overrides: Partial<DoctorDeps> = {}): DoctorDep
     ...(overrides.reloadMcp ? { reloadMcp: overrides.reloadMcp } : {}),
     ...(overrides.reloadSkill ? { reloadSkill: overrides.reloadSkill } : {}),
     ...(overrides.reloadAgent ? { reloadAgent: overrides.reloadAgent } : {}),
+    ...(overrides.syncDirectorSession ? { syncDirectorSession: overrides.syncDirectorSession } : {}),
     ...(overrides.hardwareConfig ? { hardwareConfig: overrides.hardwareConfig } : {}),
     ...(overrides.system ? { system: overrides.system } : {}),
     ...(typeof overrides.pluginOptions === "object" && overrides.pluginOptions !== null

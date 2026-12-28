@@ -482,6 +482,7 @@ function createHost(ctx) {
     closeToolSurface: function (/** @type {string} */ toolId) { return toolSurfaces.closeToolSurface(host, toolId); },
     readToolSurfaceContext: function (/** @type {string} */ toolId) { return toolSurfaces.readToolSurfaceContext(host, toolId); },
     popToolSurfaceToBrowser: function (/** @type {string} */ toolId) { return toolSurfaces.popToolSurfaceToBrowser(host, toolId); },
+    openToolSurfaceExternally: function (/** @type {string} */ toolId) { return toolSurfaces.openToolSurfaceExternally(host, toolId); },
     classifyPath: classifyPath,
     dispose: function () {
       if (contractHandle) {

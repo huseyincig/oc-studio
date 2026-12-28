@@ -584,6 +584,7 @@ describe("plugin wiring", () => {
     const cleanup = await plugin.setup(host.ctx);
     expect(host.hooks).toEqual([
       "session:context",
+      "session:prompt",
       "tool:execute.before",
       "tool:execute.after",
       "session:retry",

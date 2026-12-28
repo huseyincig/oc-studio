@@ -77,6 +77,22 @@ function overrideWarning(deps, resolved) {
     });
     return ` Warning: another config layer still overrides the preset: ${parts.join("; ")}.`;
 }
+/** Why an apply that writes nothing still leaves roles off the preset. */
+async function keptDriftNote(deps, preset) {
+    const catalog = await loadLiveCatalog(deps).catch(() => []);
+    const roles = effectiveConfigFor(deps).config.roles;
+    const { differences } = classifyRoleModels(roles, preset, catalog);
+    if (differences.length === 0)
+        return "";
+    const resolved = Object.entries(preset.roles)
+        .map(([roleId, role]) => resolvePresetRole(roleId, role, catalog))
+        .filter((entry) => entry !== undefined);
+    const sources = driftSources(roles, resolved, overridingLayers(deps));
+    const scope = sources.has("project") ? ' and scope: "project" (the project config overrides global)' : "";
+    const options = sources.has("plugin options") ? " Values set in plugin options can only be changed in your OpenCode config." : "";
+    return ` Nothing was changed: existing roles differ from the current preset (${differences.join("; ")}). ` +
+        `To apply the preset, rerun with overwriteModels: true${scope}.${options}`;
+}
 function acceptsPresetFallback(targetRole, effectiveFallback) {
     // Any fallback, including `null` or a malformed one, is the user's choice.
     return effectiveFallback === undefined && !(isRecord(targetRole) && targetRole.fallback !== undefined);
@@ -274,8 +290,9 @@ export async function applyOcStudioModels(deps, scope = "all", options = {}) {
         status: "already_ok",
         message: `All agency roles already have explicit model assignments in ${targetPath}.`,
     };
-    if (!overwrite && unconfigured.length === 0)
-        return alreadyAssigned;
+    if (!overwrite && unconfigured.length === 0) {
+        return { ...alreadyAssigned, message: `${alreadyAssigned.message}${await keptDriftNote(deps, preset)}` };
+    }
     const catalog = await loadLiveCatalog(deps);
     const resolve = (entries) => entries
         .map(([roleId, role]) => resolvePresetRole(roleId, role, catalog))

@@ -3,7 +3,10 @@ import type { HardwareReport } from "./hardware-profile.js";
 /** Every concrete target accepted by `oc_doctor_apply` (plus `"all"` at the tool boundary). */
 export declare const DOCTOR_TARGET_IDS: readonly ["uv", "inkscape", "gimp", "krita", "krita-bridge", "ffmpeg", "hyperframes", "hyperframes-skills", "yt-dlp", "realesrgan", "rembg", "edge-tts", "tesseract", "ema-lightning", "seslen-tts", "cmudict", "antv-infographic", "scenedetect", "makemyclip", "makemyclip-skills", "whisper-cpp", "whisper-model", "opencode-config", "oc-studio-models", "studio-isolation", "repo-update"];
 export type DoctorTargetId = (typeof DOCTOR_TARGET_IDS)[number];
-/** Opt-in tools: a missing one is reported `ok` + `fixable` and is installed only when named. */
+/**
+ * Opt-in tools: a missing one is reported `ok` + `fixable` and is installed only when named, through
+ * `targets: ["extended"]`, or through `recommended`.
+ */
 export declare const DOCTOR_OPTIONAL_TARGETS: readonly DoctorTargetId[];
 /** Targets expanded from `"all"`: every actionable target except the explicit-only ones. */
 export declare const DOCTOR_ALL_TARGETS: readonly DoctorTargetId[];
@@ -12,7 +15,11 @@ export declare const DOCTOR_SCOPES: readonly ["all", "project", "global"];
 export type DoctorScope = (typeof DOCTOR_SCOPES)[number];
 export type DoctorStatus = "ok" | "missing" | "outdated" | "unsupported" | "warning" | "error" | "skipped";
 export type DoctorErrorCode = "confirmation-required" | "invalid-targets" | "invalid-scope" | "aborted" | "permission-denied" | "node-too-old" | "git-dirty" | "not-a-checkout" | "source-missing" | "config-invalid" | "config-io-error" | "timeout" | "not-found" | "unsupported" | "command-failed" | "unknown";
+/** Why an opt-in tool is not ready; its `status` stays `ok` so it never fails the report. */
+export declare const DOCTOR_OPTIONAL_STATES: readonly ["not-installed", "update-available", "needs-repair", "unavailable"];
+export type DoctorOptionalState = (typeof DOCTOR_OPTIONAL_STATES)[number];
 export interface DoctorItem {
+    optionalState?: DoctorOptionalState;
     id: string;
     target?: DoctorTargetId;
     title: string;
@@ -145,6 +152,8 @@ export interface DoctorDeps {
     reloadMcp?: () => Promise<void> | void;
     reloadSkill?: () => Promise<void> | void;
     reloadAgent?: () => Promise<void>;
+    /** Bound to the calling session; resolves to the model ref it was switched to. */
+    syncDirectorSession?: () => Promise<string | undefined>;
     hardwareConfig?: () => HardwareConfig | undefined;
     /** The host's plugin options, the last config layer `loadConfig` applies. */
     pluginOptions?: Record<string, unknown>;
