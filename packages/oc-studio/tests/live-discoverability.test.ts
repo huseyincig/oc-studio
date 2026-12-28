@@ -83,7 +83,31 @@ describe("live validation discoverability", () => {
 
   const flat = (path: string) => read(path).replace(/\s+/g, " ");
 
-  it("bounds static QA to one parallel read and at most one batched spot-check sheet", () => {
+  it("reads QA images one per turn and never loops on frame re-extraction", () => {
+    const skill = flat("skills/oc-brand-guardian-qa/SKILL.md");
+    const still = skill.split("**Bounded still pass:**")[1]!.split("**Anti-slop craft lens")[0]!;
+    const video = skill.split("**Batch the frame pass:**")[1]!.split("**Re-check after targeted fixes:**")[0]!;
+    for (const section of [still, video]) {
+      expect(section).toContain("one image per `Read` turn");
+      expect(section).not.toMatch(/read them in parallel/i);
+    }
+    expect(still).not.toContain("deliverable PNG in parallel");
+    expect(still).toContain("non-image reads (`oc_qa_check`, the brief, the source SVG) stay parallel");
+    expect(video).toContain("never issue parallel multi-image `Read` calls");
+    expect(video).toContain("single labeled contact sheet");
+    expect(video).toContain("non-image reads (`oc_qa_check`, `brief.md`, source metadata) stay parallel");
+    expect(video).not.toContain("qa-report.json");
+    for (const name of ["hook", "caption", "final"]) {
+      expect(video).toContain(`-ss <t> -frames:v 1 ${name}.jpg`);
+    }
+    expect(video).toContain("re-read that same file once on its own or cross-check it against the labeled sheet");
+    expect(video).toContain("if still unresolved, mark that check unverified");
+    expect(video).toContain("never loop into `frames2`/`frames3`/`frames4` re-extractions");
+    const review = flat("prompts/brand-guardian.md").split("2. Verify glyph coverage")[1]!.split("3. Check copy")[0]!;
+    expect(review).toContain("Read one image per turn");
+  });
+
+  it("bounds static QA to one bounded pass and at most one batched spot-check sheet", () => {
     const skill = flat("skills/oc-brand-guardian-qa/SKILL.md");
     const section = skill.split("### Static, carousel, and infographic checks")[1]!.split("### Video")[0]!;
     expect(section).toContain("**Bounded still pass:**");
@@ -103,7 +127,6 @@ describe("live validation discoverability", () => {
     expect(section.indexOf("**Bounded video pass:**")).toBeGreaterThan(section.indexOf("**Batch the frame pass:**"));
     expect(rule).toContain("Pair `oc_qa_check` with one batched frame pass");
     expect(rule).toContain("hook, midpoints, captions, and final frame");
-    expect(rule).toContain("in parallel");
     expect(rule).toContain("never extract frames one-by-one");
     expect(rule).toContain("`identify`/`convert`");
     expect(rule).toContain("`tblend`");

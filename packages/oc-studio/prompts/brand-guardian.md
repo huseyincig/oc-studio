@@ -34,7 +34,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 2. Verify glyph coverage for the real copy in the target script with
    `oc_fonts { action: "list", checkText: "<real copy>" }` (install a covered family via
    `oc_fonts { action: "install", ... }` if needed) instead of assuming system-font coverage.
-   Review each asset at its intended viewing size and aspect ratio; verify WCAG AA contrast
+   Review each asset at its intended viewing size and aspect ratio. Read one image per turn. Verify WCAG AA contrast
    (`>= 4.5:1` for body/proof copy, `>= 3:1` for large display text and UI elements/icons) on
    rendered frames. Use `oc_studio_preview { path, mode: "compare", compareWith }`
    (workspace-relative paths) beside the brief, a reference, or an earlier version; if the GUI

@@ -106,8 +106,9 @@ inspected, unless one named defect needs a single batched source comparison.
   every page at real size (or exported page PNGs); check page size, bleed, and fonts once from
   producer export receipts or existing PDF/Inkscape metadata, not multi-script loops. Record
   essential unknowns as unverified (blocking approval).
-- **Bounded still pass:** read the full-resolution deliverable PNG in parallel with `oc_qa_check`, the
-  brief, and the source SVG. When a thumbnail or contrast spot-check is needed, run at most one batched
+- **Bounded still pass:** read the full-resolution deliverable PNG, one image per `Read` turn (also
+  across several deliverables or PDF page PNGs); non-image reads (`oc_qa_check`, the brief, the source
+  SVG) stay parallel. When a thumbnail or contrast spot-check is needed, run at most one batched
   command or script that writes at most one combined sheet (combining thumbnails, contrast samples,
   and glyph or safe-zone crops; report any essential check that stays unresolved instead of approving
   it). Never loop over per-word or per-region micro-crop passes, and never re-render an SVG through a
@@ -165,15 +166,22 @@ For rendered video, verify the technical container before visual sign-off (see
   (PySceneDetect).
 - Extract representative frames (hook, midpoints, subtitle samples, final frame) and spot-check
   legibility, script glyphs, UI safe zones, and clean endings.
-- **Batch the frame pass:** in one FFmpeg command, write one contact sheet plus usually 3-4 targeted full-size beat stills, then read them in parallel instead of one frame per turn:
-  `ffmpeg -i delivery.mp4 -vf "fps=1,scale=270:-2,tile=4x4" -fps_mode vfr -frames:v 1 sheet.jpg -ss 1 -frames:v 1 hook.jpg -ss <t> -frames:v 1 beat.jpg`
+- **Batch the frame pass:** in one FFmpeg command, write a single labeled contact sheet plus only the
+  necessary targeted full-size stills (hook, captions, final frame), then read them one image per
+  `Read` turn: never issue parallel multi-image `Read` calls in the same turn (multimodal attachment
+  mis-indexing can return a different image than the one requested). Label by filename and by tile
+  timestamp (burnt in, or counted in row-major order from the `fps` value); non-image reads
+  (`oc_qa_check`, `brief.md`, source metadata) stay parallel.
+  `ffmpeg -i delivery.mp4 -vf "fps=1,scale=270:-2,tile=4x4" -fps_mode vfr -frames:v 1 sheet.jpg -ss <t> -frames:v 1 hook.jpg -ss <t> -frames:v 1 caption.jpg -ss <t> -frames:v 1 final.jpg`
   (`fps=1` covers 16 s; for longer clips use `fps=16/<duration>` so the sheet spans the whole video).
 - **Bounded video pass:** Pair `oc_qa_check` with one batched frame pass, or reuse the producer's QA
   keyframes/contact sheet named in the brief when they were extracted from the current deliverable
   file (not a pre-rerender cut) and cover hook, midpoints, captions, and final frame. A contact sheet
   alone never replaces real-size inspection: also read full-size stills of hook, captions, and final
-  frame, extracting only missing stills in one batched command. Read them in parallel and never
-  extract frames one-by-one. Once `oc_qa_check` and visual frame inspection settle the verdict, do not
+  frame, extracting only missing stills in one batched command. Read one image per `Read` turn and never
+  extract frames one-by-one. If an image looks ambiguous or shifted, re-read that same file once on its
+  own or cross-check it against the labeled sheet; if still unresolved, mark that check unverified;
+  never loop into `frames2`/`frames3`/`frames4` re-extractions. Once `oc_qa_check` and visual frame inspection settle the verdict, do not
   loop through ImageMagick `identify`/`convert` contrast-crop probes, `tblend` pixel-diff sweeps,
   multi-frame `tesseract` OCR sweeps, or source HTML/GSAP code audits; only unresolved or `+N more`
   spans get one further batched, targeted extraction. Run `hyperframes check` only when the producer did not report a passing check
