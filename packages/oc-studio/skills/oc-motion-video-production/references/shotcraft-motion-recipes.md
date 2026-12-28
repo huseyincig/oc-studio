@@ -10,6 +10,8 @@ a frame review.
 
 ## Shared rules
 
+These recipes are for shots/effects that serve the chosen editorial sequence. Use vector-carry, impact spacing, beat residual and brand holds only when relevant to that motion/placement. A motivated hard cut, fixed camera, long action hold, dialogue pause, no music or deliberately different direction can be correct; do not apply a music-driven measurement to quiet editorial work.
+
 - One paused GSAP timeline per composition, registered last.
 - Motion depends only on timeline time: no `requestAnimationFrame`, `setTimeout`, or `setInterval`.
 - Pure HTML/CSS/GSAP: never Remotion or React, and never port the upstream TSX demos; write from the

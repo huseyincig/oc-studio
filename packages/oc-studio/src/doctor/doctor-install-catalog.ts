@@ -11,7 +11,7 @@ import {
   planRembgInstall,
   planUvPipxToolInstall,
 } from "./doctor-local-tools.js";
-import { planAntvInfographicInstall, planEmaLightningInstall } from "./doctor-optional-tools.js";
+import { planAntvInfographicInstall } from "./doctor-optional-tools.js";
 import { planSeslenTtsInstall } from "./doctor-seslen-tts.js";
 import {
   planMakeMyClipInstall, planMakeMyClipSkillsInstall, planScenedetectInstall,
@@ -298,10 +298,6 @@ export async function planInstallTarget(
       steps: await resolveWindowsExecutables(deps, plan.steps),
       manualCommand: plan.manualCommand,
     };
-  }
-  if (target === "ema-lightning") {
-    const plan = await planEmaLightningInstall(deps);
-    return { target, kind: "command", steps: plan.steps, manualCommand: plan.manualCommand };
   }
   if (target === "seslen-tts") {
     const plan = await planSeslenTtsInstall(deps);

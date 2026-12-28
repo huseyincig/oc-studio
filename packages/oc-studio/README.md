@@ -257,7 +257,7 @@ capabilities:
   `oc_doctor_apply` is available in primary sessions (including `build` and `creative-director`)
   and blocked only for delegated non-director studio subagents (both context-hook hiding and
   execution-time refusal). Explicit-only targets (`repo-update`, `oc-studio-models`,
-  `studio-isolation`, and the optional `uv`, `tesseract`, `ema-lightning`, `seslen-tts`,
+  `studio-isolation`, and the optional `uv`, `tesseract`, `seslen-tts`,
   `cmudict`, `antv-infographic`) are never included in `"all"` except that `"all"` sent together with
   `productionLanguages` also installs the language-recommended tools in the same approval.
 - `tools.browser.*`: the built-in side Browser for client and competitor websites, public social
@@ -293,7 +293,7 @@ capabilities:
 | Pre-edit scene boundaries, shot rhythm, reference keyframes | PySceneDetect (`scenedetect-headless`) via bundled `oc-scene-analysis`; outputs in `research/scenes/<video-slug>/` or `assets/scenes/<video-slug>/` |
 | Talking-head / multi-source video editing, transcript edits, silence/retake removal, J/L-cuts, word-highlighted captions, NLE XML | MakeMyClip Editor (`@makemyclip/editor`, upstream `editor` skill / `makemyclip-editor` MCP, Node >= 24) with `clip ui` browser timeline; system FFmpeg and central `whisper.cpp` reuse |
 | Programmatic motion graphics, kinetic typography, Reels scenes | Upstream HyperFrames CLI + upstream skills |
-| Voiceover, narration, spoken Reels, synced captions, multilingual transcription (TR/DE/EN examples) | Turkish `seslen-tts` (optional doctor target `"seslen-tts"`) when `oc_doctor` reports it installed, else `edge-tts`; `edge-tts` for other languages (free online; no API key); optional offline `hyperframes tts` (Kokoro-82M) or EMA Lightning (Turkish); paid cloud TTS strictly opt-in; central `whisper.cpp` (`whisper-cli` + `ggml-small.bin`) via bundled `oc-voiceover-captions` |
+| Voiceover, narration, spoken Reels, synced captions, multilingual transcription (TR/DE/EN examples) | Turkish `seslen-tts` (optional doctor target `"seslen-tts"`) when `oc_doctor` reports it installed, else `edge-tts`; `edge-tts` for other languages (free online; no API key); optional offline `hyperframes tts` (Kokoro-82M); paid cloud TTS strictly opt-in; central `whisper.cpp` (`whisper-cli` + `ggml-small.bin`) via bundled `oc-voiceover-captions` |
 | Custom filters (`blackdetect`/`freezedetect`), bespoke audio mixing, transcoding, `ffprobe` QA | System FFmpeg/ffprobe CLI + bundled `oc-ffmpeg-production` |
 | Hybrid social/video research, brand memory, growth formats, long-form repurposing | Desktop Browser (`tools.browser.*`) + `yt-dlp` + bundled `oc-social-growth-research` |
 | 4x raster upscale and background removal (<= 4 GB VRAM, 0 API keys) | `realesrgan-ncnn-vulkan` then `rembg` + bundled `oc-local-image-prep` |
@@ -375,10 +375,10 @@ Doctor-managed local CLI targets also include `yt-dlp` (public metadata and auth
 `scenedetect-headless` (CPU-only PySceneDetect in an isolated Python environment), central
 `whisper.cpp` (`whisper-cli` + single `ggml-small.bin`), and `@makemyclip/editor` (Node >= 24).
 `edge-tts` is the doctor-managed online TTS CLI. `uv` (optional fast isolated Python
-manager) is one of the six optional explicit-only targets (`uv`, `tesseract`, `ema-lightning`,
+manager) is one of the five optional explicit-only targets (`uv`, `tesseract`,
 `seslen-tts` (primary Turkish TTS), `cmudict` (CMUdict English pronunciation dictionary for
 Turkish TTS), and `antv-infographic`). In `oc_doctor_apply`, plain `"all"` does not include the
-other five: they are selected by name, via `targets: ["extended"]` (every pending optional tool),
+other four: they are selected by name, via `targets: ["extended"]` (every pending optional tool),
 or via `"recommended"` / `"all"` with `productionLanguages` (the language-recommended subset). A
 doctor setup run names every pending target, optional ones included, so no separate choice is
 needed. Optional tools are reported with their actual
@@ -629,7 +629,7 @@ decision comparison:
 
 Studio capabilities are declared in `gui-experimental/plugin.toml` (which publishes the
 `oc-studio.studio.v1` cross-plugin contract, with fallback `oc-studio.studio`; EN/TR locale
-parity is **685 keys**), and the Studio's types are checked with `npm run typecheck:gui` from
+parity is **686 keys**), and the Studio's types are checked with `npm run typecheck:gui` from
 the repository root. The **Live Editors** strip (`tools-bar.js`) shows HyperFrames/MakeMyClip
 editor state with distinct semantic status dots, borders, and responsive short labels across
 all 5 states (`running` green, `available` blue/`accent`, `stopped` / `noComposition` neutral

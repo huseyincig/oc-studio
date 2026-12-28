@@ -454,6 +454,113 @@ describe("prepare-tts-text with CMUdict", () => {
   });
 });
 
+describe("voiceover performance and timing contract", () => {
+  const flat = (path: string): string =>
+    readFileSync(join(dirname(SCRIPT), "../../..", path), "utf8").replace(/\s+/g, " ");
+  const VOICEOVER = "skills/oc-voiceover-captions/SKILL.md";
+  const SCRIPT_CRAFT = "skills/oc-advertising-copywriting/references/video-and-animation-script-craft.md";
+  const MOTION = "skills/oc-motion-video-production/SKILL.md";
+  const EDITORIAL = "skills/oc-motion-video-production/references/editorial-shot-and-animation-craft.md";
+  const FFMPEG = "skills/oc-ffmpeg-production/SKILL.md";
+  const DESIGNER = "prompts/motion-designer.md";
+  const DIRECTOR = "prompts/creative-director.md";
+  const contract = (): string =>
+    flat(VOICEOVER).split("## Voiceover Performance & Timing Contract")[1]?.split("## 1.")[0] ?? "";
+
+  it("keeps tone independent from speed on every engine", () => {
+    expect(contract()).toMatch(/emotion, tone or style never changes speaking speed/i);
+    for (const engine of ["`seslen-tts` (`-t`/`-u` vs `--hiz`)", "`edge-tts`", "`hyperframes tts`"]) {
+      expect(contract()).toContain(engine);
+    }
+    expect(flat(VOICEOVER)).not.toMatch(/ema[- ]lightning/i);
+    for (const path of [SCRIPT_CRAFT, DESIGNER, DIRECTOR]) {
+      expect(flat(path), path).toMatch(/(emotion|tone)[^.]{0,60}independent[^.]{0,40}speed/i);
+    }
+  });
+
+  it("never turns energetic delivery into faster speech", () => {
+    expect(contract()).toMatch(
+      /lively or promotional delivery comes from wording, phrasing, voice\/tone selection and visual pacing, never from an automatic speed-up/i,
+    );
+    expect(flat(SCRIPT_CRAFT)).toMatch(/excited or energetic[^.]{0,80}never[^.]{0,40}faster speech/i);
+  });
+
+  it("keeps each engine's default natural speed unless the user asks", () => {
+    expect(contract()).toMatch(
+      /default natural speaking rate \(`1\.0x`, default `--hiz`, default `--rate`\) unless the user explicitly asks for faster or slower speech/i,
+    );
+    for (const path of [SCRIPT_CRAFT, DESIGNER, DIRECTOR]) {
+      expect(flat(path), path).toMatch(/default natural (speech |speaking )?(rate|speed)/i);
+    }
+    const voiceover = flat(VOICEOVER);
+    expect(voiceover).not.toMatch(/excessive speedups/i);
+    expect(voiceover).not.toContain("loudness and tempo");
+    expect(flat(SCRIPT_CRAFT)).not.toContain("slower delivery");
+  });
+
+  it("forbids a second-pass speed shift on synthesized speech", () => {
+    expect(contract()).toMatch(
+      /never apply FFmpeg `atempo`, MakeMyClip speed\/time-stretch or HyperFrames `playbackRate`\/time-stretch to synthesized TTS audio unless the user explicitly requested a speed change/i,
+    );
+    expect(flat(FFMPEG)).toMatch(
+      /never apply `atempo` or any speed\/tempo filter to synthesized TTS speech to cram lines into a duration unless the user explicitly requested a speed change/i,
+    );
+    for (const path of [MOTION, EDITORIAL]) {
+      expect(flat(path), path).toMatch(
+        /unsolicited post-synthesis speed-up or slow-down[^.]{0,80}HyperFrames, MakeMyClip or FFmpeg/i,
+      );
+    }
+    for (const path of [DESIGNER, DIRECTOR]) expect(flat(path), path).toMatch(/post-synthesis speed-up or slow-down/i);
+  });
+
+  it("budgets script words over total scene time without counting pauses twice", () => {
+    const craft = flat(SCRIPT_CRAFT).split("## Calibrate speech")[1]?.split("## Example C")[0] ?? "";
+    expect(craft).toMatch(/average words per second of total scene time \(including pauses and visual holds\)/i);
+    expect(craft).toMatch(/natural default speaking rate/i);
+    expect(craft).toMatch(/pause and hold density, not engine speed/i);
+    expect(craft).toContain("Provisional word budget = scene span × selected average.");
+    expect(craft).not.toMatch(/actual speaking time|available speech seconds|budget separately/i);
+  });
+
+  it("treats a script's pace note as writing direction, not engine speed", () => {
+    expect(flat(VOICEOVER)).toContain(
+      "For authored speech, use the script's speaker, tone, language, phrasing, and pauses; a script's pace note shapes wording and pauses, not engine speed, unless the user explicitly asked for a different rate.",
+    );
+  });
+
+  it("drives timing from measured voice and rewrites editable copy on overflow", () => {
+    expect(contract()).toMatch(/measure the real duration[^.]{0,80}build scene and video timing from it/i);
+    expect(contract()).toMatch(/rewrite or trim the editable text[^.]{0,120}never accelerate the voice/i);
+    expect(flat(SCRIPT_CRAFT)).toMatch(/measured voice duration drives scene timing/i);
+    expect(flat(SCRIPT_CRAFT)).toMatch(/rewrite or trim editable copy[^.]{0,120}never speed up the audio/i);
+    expect(flat(MOTION)).toMatch(/measured TTS duration[\s\S]{0,400}back for rewrite/i);
+    expect(flat(EDITORIAL)).toMatch(/measured TTS duration[\s\S]{0,300}rewrite/i);
+    expect(flat(DESIGNER)).toMatch(/measured TTS (duration|timing)/i);
+    expect(flat(DIRECTOR)).toMatch(/real voice duration[^.]{0,80}rewrit/i);
+  });
+
+  it("does not read the HyperFrames 0.85x–1.15x tolerance as permission", () => {
+    for (const path of [VOICEOVER, MOTION]) {
+      expect(flat(path), path).toMatch(
+        /HyperFrames upstream's `0\.85x–1\.15x` speech-rate tolerance is not permission to automatically speed up or slow down synthesized speech/,
+      );
+    }
+    expect(flat(DESIGNER)).toMatch(/`0\.85x–1\.15x` tolerance as automatic permission/);
+  });
+
+  it("never counts technical checks as listening", () => {
+    for (const check of ["`ffprobe`", "loudness", "decode", "Whisper transcript"]) expect(contract()).toContain(check);
+    expect(contract()).toMatch(/never auditory performance verification/i);
+    expect(contract()).toMatch(/including audio-only work[^.]{0,80}`Listening check: NOT_RUN`/);
+  });
+
+  it("keeps the owning skills role-agnostic and the designer opening genre-neutral", () => {
+    const role = /(?<!oc-)\b(creative.director|brand.strategist|copywriter|art.director|motion.designer|brand.guardian)\b/i;
+    for (const path of [VOICEOVER, SCRIPT_CRAFT, MOTION, EDITORIAL, FFMPEG]) expect(flat(path), path).not.toMatch(role);
+    expect(flat(DESIGNER)).not.toContain("Lead with the hook");
+  });
+});
+
 describe("oc-voiceover-captions/SKILL.md", () => {
   it("documents the Turkish TTS preparation, leak gate, licensing and disclosure contract", () => {
     const voiceover = readFileSync(join(dirname(SCRIPT), "..", "SKILL.md"), "utf8");

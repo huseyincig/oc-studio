@@ -1,12 +1,16 @@
 ---
 name: oc-advertising-copywriting
-description: Develop campaign concepts, taglines, headlines, social post and carousel copy, short video scripts, hooks, and calls to action that stay truthful, readable, and consistent with the brief.
+description: Write creative, editorial, narrative, educational and advertising content across personal and brand media, including scripts, dialogue, sequential copy, captions, headlines and truthful persuasive copy.
 ---
 
-# Advertising Copywriting Method
+# Editorial and Advertising Copywriting Method
 
-Use this method when words must carry a campaign idea across ads, social formats, and short scripts.
-It focuses on message strategy and language; visual and video production follow their own methods.
+Use this method when language carries a story, explanation, message, identity or commercial offer. It owns literal copy and script meaning, not final graphics or rendering.
+
+**Choose craft by intent, not placement. Read the relevant reference before drafting substantial original content:**
+- [Editorial writing and voice](references/editorial-writing-craft.md): noncommercial, personal, factual, brand, cultural, instructional or mixed copy, including authored carousels, comics, brochures and series.
+- [Video and animation script craft](references/video-and-animation-script-craft.md): unsupplied narrative/script/dialogue, explainer, demo, cartoon, and timed audiovisual beats.
+Use only relevant references, not all of them; for an exact supplied line or point edit preserve scope. The persuasion-specific angle, proof, awareness and CTA methods below apply only when appropriate. No new approval, variants or sections for their own sake.
 
 ## 1. Start from the brief, not from a blank page
 
@@ -19,7 +23,7 @@ Read `brand/profile.md`, `brand/brand-voice.md`, and `brand/brand-kit.json` (esp
 - Mandatory disclosures from `brand/brand-kit.json` `disclosures` and the brief.
 - Placement, length limits, and whether the copy is read, heard, or both.
 
-Write a single sentence stating what the reader should think or do after seeing the piece.
+Write a single sentence stating what the audience should know, feel, experience or do after seeing the piece. Brand/offer fields apply when relevant; a personal or narrative brief may not have them.
 
 **Intake diagnosis (state in one line before drafting):** `Intake: A`, `Intake: B`, or `Intake: C`.
 A means blank or generic input, so draft fresh from the brief and proof. B means real brand voice
@@ -28,7 +32,7 @@ a point-edit only, so preserve scope and change only the named lines or claims.
 
 ## 2. Find the angle
 
-Generate two or three distinct angles before committing to lines:
+When exploration is useful, generate two or three distinct angles before committing. The four below are persuasive options; use the editorial reference for other purposes:
 
 - **Outcome-led:** lead with the concrete result the audience wants.
 - **Problem-led:** name the friction the audience recognizes, then resolve it.
@@ -44,7 +48,7 @@ packet, or dropped.
 
 ### Decompose-and-lock + 3-question gate (headlines and hooks)
 
-Decompose a candidate headline or hook into audience, promise, proof, and action, then lock the
+For persuasive headlines/hooks, decompose into audience, promise, proof and action as applicable, then lock the
 brief-approved claim and proof wording: variants may change order, emphasis, and rhythm, but never
 weaken, widen, or swap a locked element. Run every candidate through three questions before it
 leads:
@@ -56,14 +60,13 @@ leads:
 
 ### Carousel angle briefing
 
-A carousel carries a single argument. When the angle is open, brief 2-3 options drawn from:
+A carousel carries a coherent editorial thread; it may be narrative, educational, documentary, a collection or an argument. For persuasive work with an open angle, brief 2-3 options drawn from:
 counterintuitive stat, customer proof, practical checklist, or deadline/compliance. For each, give
 the literal slide-1 hook, why it earns attention, and its explicit weakness, then recommend one.
 
 ## 3. Build the message structure
 
-Most short-form copy works as a four-part arc. Use the arc and a CTA when the brief or goal needs
-them; one sharp line can be complete when restraint serves the ad.
+For persuasive short-form copy, a four-part arc is one option. Use the arc and a CTA when the brief or goal needs them; one sharp line can be complete when restraint serves the ad. For other purposes choose a relationship and ending from the relevant references; do not omit orientation or payoff.
 
 1. **Hook:** stop the scroll or frame the value in a few words.
 2. **Benefit:** translate the feature into an outcome for this audience.
@@ -80,15 +83,12 @@ of offers.
 
 ## 4. Adapt to each format
 
-- **Short post:** sharp first line, concise benefit, one clear CTA.
-- **Carousel:** a slide-by-slide arc with a teaser, progressive value across slides, and a closing
-  CTA; each slide should make sense on its own while rewarding the sequence.
+- **Short post:** useful first line, meaningful body and appropriate close; benefit/CTA only when relevant.
+- **Carousel:** literal slide-by-slide copy, visual job and coherent progression; context on later slides when useful, not at the expense of sequential storytelling. CTA only when the objective needs it.
 - **Ad copy:** headline, primary text, description, and CTA aligned with the landing page promise;
   for static ads the headline must add to the visual rather than captioning it.
 - **Short video script:** timestamped beats authored as three distinct, non-duplicating jobs —
-  visual action, spoken line, and on-screen punch text — with brief visual cues for the production
-  team; design the first seconds to work without sound. Verbatim accessible subtitles are
-  accessibility, not headline duplication.
+  visual action, spoken line, and optional display text — with orientation, development, literal dialogue/narrator as needed, relation to next beat, and timing/holds. Make actual content intelligible; when sound-off matters use accessible captions/visual context. Verbatim accessible subtitles are accessibility, not headline duplication.
 - **Tagline:** compact, repeatable, and free of category filler; test it without the logo.
 
 ### Carousel slide copy structures
@@ -125,7 +125,7 @@ Pick only what the argument needs; judge length on the laid-out slide.
 
 ### Revision pass: 5-sweep sequence
 
-Run revision as five separate sweeps, in order, and do not merge them into one rushed edit:
+For substantial persuasive or factual copy use the five editing lenses below; simple edits need only the affected lenses. For narrative/editorial work also check orientation, progression, source truth, voice, and medium fit:
 
 1. **Clarity:** one reading, one meaning; cut words that force a second parse.
 2. **So What:** every line answers why this audience should care now.
@@ -163,7 +163,7 @@ not hold).
 
 ### Awareness-stage tag and variant hypothesis
 
-Tag each piece with its awareness stage: `problem-aware`, `solution-aware`, or `product-aware`, and
+For marketing pieces where useful, tag the awareness stage: `problem-aware`, `solution-aware`, or `product-aware`, and
 write to that stage instead of arguing further back than the audience already is. State a falsifiable
 variant hypothesis only when the brief itself names a metric: name the audience segment, the
 audience motivation tested, the metric, the control or sibling variant, and the expected direction
@@ -183,7 +183,6 @@ questions or claims awaiting verification.
 - One central message per piece, with a single CTA when the brief or goal needs one.
 - First line or first seconds earn attention honestly.
 - Claims are specific, truthful, and supportable; declined claims follow the unlock path with no leakage.
-- Intake diagnosis, decompose-and-lock gate, 5-sweep revision, awareness tag, and (only where the
-  brief states a metric) a falsifiable variant hypothesis are applied.
+- Apply the relevant craft and revision lenses; marketing-only tactics (including awareness and variant hypotheses) are conditional. A script or sequence is usable without hidden assumptions, exact literal copy is supplied, and actual timing/space has a plausible fit.
 - Voice and key terms match the brand across all variants.
 - Copy reads cleanly at the intended size and without sound where applicable.

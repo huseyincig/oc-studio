@@ -112,6 +112,8 @@ function renderTeam(view, host, sessionId, layout) {
   var side = [
     teamTelemetry.usageCard(host, columnLayout, teamData.rootStateOf(host, sessionId), measuredRows, split),
     teamResourceGrid.render(host),
+    // Urgent continuity already leads the status card.
+    teamTelemetry.isContinuityUrgent(host) ? null : teamTelemetry.continuityBar(host),
     teamEnvironment.setupSection(host, sessionId, split ? columnLayout : layout)
   ];
   var gap = compact ? 8 : 10;

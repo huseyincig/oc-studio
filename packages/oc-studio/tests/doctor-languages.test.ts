@@ -203,12 +203,11 @@ describe("buildLanguageInstallPlan", () => {
   });
 
   it("still discloses first-run voice weights after the packages are installed", () => {
-    const installed = [item("seslen-tts", true), item("ema-lightning", true)];
+    const installed = [item("seslen-tts", true)];
     const plan = buildLanguageInstallPlan(["tr"], memory(4096), installed);
     expect(plan.firstUseDownloads.map((entry) => [entry.target, entry.approxMB]))
-      .toEqual([["seslen-tts", 330], ["seslen-tts", 360], ["ema-lightning", 34]]);
+      .toEqual([["seslen-tts", 330], ["seslen-tts", 360]]);
     expect(plan.firstUseDownloads.every((entry) => entry.label.includes("unless already cached"))).toBe(true);
-    expect(plan.upfrontDownloads.map((entry) => entry.target)).not.toContain("ema-lightning");
   });
 
   it("does not promise an offline Kokoro voice for German", () => {
@@ -272,23 +271,10 @@ describe("buildLanguageInstallPlan", () => {
     expect(buildLanguageInstallPlan(["en"], undefined, done).recommendedTargets).not.toContain("uv");
   });
 
-  it("hints EMA Lightning only for Turkish on low memory hosts", () => {
-    const low = buildLanguageInstallPlan(["tr"], memory(4608), []);
-    expect(low.deferredTargets).toContain("ema-lightning");
-    expect(low.recommendedTargets).not.toContain("ema-lightning");
-    expect(low.notes.join("\n")).toMatch(/CPU PyTorch.*34 MB.*not measured/);
-    expect(low.upfrontDownloads.find((entry) => entry.target === "ema-lightning")!.approxMB).toBeNull();
-    expect(low.firstUseDownloads.find((entry) => entry.target === "ema-lightning")!.approxMB).toBe(34);
-    for (const plan of [
-      buildLanguageInstallPlan(["tr"], memory(4609), []),
-      buildLanguageInstallPlan(["tr"], undefined, []),
-      buildLanguageInstallPlan(["en"], memory(4096), []),
-    ]) {
-      expect(plan.deferredTargets).not.toContain("ema-lightning");
-      expect(plan.firstUseDownloads.map((entry) => entry.target)).not.toContain("ema-lightning");
-    }
-    const installed = buildLanguageInstallPlan(["tr"], memory(4096), [item("ema-lightning", true)]);
-    expect(installed.deferredTargets).not.toContain("ema-lightning");
+  it("never suggests the removed EMA Lightning voice, even on low memory hosts", () => {
+    const plan = buildLanguageInstallPlan(["tr"], memory(4096), []);
+    expect(JSON.stringify(plan)).not.toMatch(/ema[- ]lightning|torch/i);
+    expect(plan).toEqual(buildLanguageInstallPlan(["tr"], undefined, []));
   });
 
   it("notes languages without a pinned OCR pack and Kokoro for en", () => {

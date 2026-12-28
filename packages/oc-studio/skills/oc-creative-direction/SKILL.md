@@ -71,14 +71,15 @@ migrate them. Pass exact paths inside the active project in handoffs and preview
 
 ## 1. Frame the objective
 
+For substantive original or adapted content, read [editorial direction](references/editorial-direction.md) before settling the brief or routing work. Distinguish purpose, editorial form, subject, audience, placement and tone; decide what the audience must understand or feel and how the piece earns its resolution. Use the actual intent, not an advertising template. For simple scoped utilities preserve the incoming intent and proceed.
+
 Decide goal before tool: what the viewer should understand or feel, then the creative mechanism, then
 the visual approach, and only then the medium and tool.
 
 Write a one-paragraph working statement before proposing ideas:
 
 - **Audience:** who the work is for, and what they already believe or need.
-- **Objective:** the observable outcome the campaign wants (awareness, consideration, conversion,
-  retention), plus the action the viewer should take.
+- **Objective:** the observable change in understanding, experience, feeling, identity or action; choose a commercial action only when relevant.
 - **Constraint set:** mandatory copy or disclosures, deadlines, channels, formats, approved assets,
   and anything that must be avoided.
 - **Success signal:** how the team will recognize a strong result before publishing.
@@ -115,9 +116,9 @@ illustration?") onto a non-expert unless the format materially changes the deliv
 Good creative work is reducible to one sentence. Define:
 
 1. The single promise or insight the audience should remember.
-2. The proof that makes the promise credible.
+2. The evidence or observable detail that makes the meaning credible, when needed.
 3. The emotional register (for example, confident, warm, urgent, playful).
-4. The hierarchy: primary message, supporting points, and the call to action.
+4. The hierarchy: primary message or experience, supporting elements, and action only when useful.
 
 If two ideas compete, choose one as the lead and keep the other as a documented alternate rather
 than blending them into an unfocused message.
@@ -154,7 +155,7 @@ Map dependencies before starting:
   as it finishes, in parallel with remaining production, rather than waiting for the slowest
   sibling; isolate each report at `projects/YYYY-MM-DD-slug/qa/<deliverable>/qa-report.json`,
   route revisions to the producing session right away, and finish with a brief
-  cross-deliverable coherence check (palette, type, message, CTA).
+  cross-deliverable coherence check (palette, type, message, CTA where applicable).
 
 For every handoff, pass a self-contained package: objective, audience, key message, tone, exact
 format and dimensions, supplied assets, references, and the deliverable expected back — preserving
@@ -176,12 +177,12 @@ formats. Alternatives are fallbacks, not parallel duplicates.
 | 4 | Cinematic brand promo | HyperFrames + `hyperframes media-treatment --capabilities --json` for grade/treatment | MakeMyClip timeline with presets for a footage-led promo | Grade proven with before/after frames; no HDR claims |
 | 5 | Kinetic typography | HyperFrames HTML/CSS/GSAP type; `hyperframes beats` / `audio --quality=local --json` for timing | MakeMyClip preset word captions for simple text hits | Type held readable at phone size; beats snapped locally |
 | 6 | Beat-synced short | HyperFrames beat analysis + MakeMyClip snap cuts | FFmpeg `adelay` + `amix` mix for a simple cutdown | Audio-only mix review before the full render |
-| 7 | Competitor / reference analysis | `oc-scene-analysis` (PySceneDetect) + `hyperframes measure <cuts\|events\|curve\|look\|face>` | Desktop Browser + `yt-dlp` metadata scan (see `oc-social-growth-research`) | Structure only — no copied footage, branding, or scripts |
+| 7 | Competitor / reference analysis | Desktop Browser + `yt-dlp` metadata and actual content (see `oc-social-growth-research`); `oc-scene-analysis` + local HyperFrames measure only for permitted local video | Accessible public observations when metrics/media unavailable | Structure only — no copied footage, branding, or scripts |
 | 8 | SaaS / product screen demo | `hyperframes capture <url> --skip-vision --json` for production assets | Desktop Browser screenshots for research-only views | Seeded demo data only; deterministic waits, no real secrets |
-| 9 | Social carousel | Visual specialist in the design tool that fits the chosen approach (photo, illustration, vector, or mixed); `oc_fonts` / `oc_icons` | `oc_infographic` templates when the content is data-led | Slides 1-2 and the CTA checked at thumbnail size |
+| 9 | Social carousel | Visual specialist in the design tool that fits the chosen approach (photo, illustration, vector, or mixed); `oc_fonts` / `oc_icons` | `oc_infographic` templates when the content is data-led | Slides 1-2 and ending checked at thumbnail size |
 | 10 | Single ad / poster | Tool follows the chosen approach: raster for photo composites, illustration for original artwork, vector for type/shape-led or print work | One simple layout in a single tool | Supplied copy kept exact; safe zones + thumbnail legibility |
 | 11 | Product photo retouch / mockup | `oc-local-image-prep` (`realesrgan` -> `rembg`) then raster retouch/packshot work | Vector mockup when no photo compositing is needed | Alpha edges checked on light + dark; never ad-hoc Python/PIL drawing |
-| 12 | Multi-format brand campaign | Coordinator sequences parallel/dependent work per §4 around one central message | Single-format fast path for one-off requests | Cross-deliverable coherence check (palette, type, CTA) |
+| 12 | Multi-format brand campaign | Coordinator sequences parallel/dependent work per §4 around one central message | Single-format fast path for one-off requests | Cross-deliverable coherence check (palette, type, message and applicable CTA) |
 | 13 | Company brochure / flyer | Vector master -> print PDF export (text to paths on the export copy) | Raster layout for photo-heavy pages | Print profile and margins verified on the exported file |
 | 14 | Infographic | `oc_infographic { action: "templates" }` discovery -> render (static or HyperFrames) | Hand-built vector SVG for a custom topology | Evidence pack traced; every number verified before render |
 | 15 | Multilingual TR/DE/EN video & visual | `seslen-tts --sesler` (TR) / `edge-tts` (DE/EN); re-author per language, re-fit cues | Recorded human stems when offline DE voiceover is unavailable | Native re-fit per language; UTF-8 glyphs + register check |

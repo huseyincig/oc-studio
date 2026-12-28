@@ -1,4 +1,4 @@
-/** Opt-in doctor targets (Tesseract OCR, EMA Lightning TTS, AntV Infographic) and their shared helpers. */
+/** Opt-in doctor targets (Tesseract OCR, AntV Infographic) and their shared helpers. */
 import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,7 +10,7 @@ import { extraPathDirs, managedNpmPrefixDir, parseVersionParts, probeBinary, win
 import { findOnPath, getEnvValue } from "./doctor-proc.js";
 import { doctorTargetTitle } from "./doctor-types.js";
 import { downloadBufferWithPolicy } from "./doctor-video-download.js";
-import { installSpec, isOlderVersion, newerThanTestedNote, upstream } from "./upstream-manifest.js";
+import { installSpec, upstream } from "./upstream-manifest.js";
 export const TESSERACT_LANGS = ["tur", "deu", "eng"];
 /** The pinned packs the saved production languages call for. */
 const requiredLangs = (deps) => tesseractLangsFor(readProductionLanguages(deps));
@@ -22,22 +22,8 @@ export const TESSDATA_SHA256 = {
 };
 export const TESSDATA_HOST = "raw.githubusercontent.com";
 export const MAX_TESSDATA_BYTES = 32 * 1024 * 1024;
-export const EMA_TORCH_SPEC = installSpec("torch");
-export const PYTORCH_CPU_INDEX_URL = "https://download.pytorch.org/whl/cpu";
 export const ANTV_INFOGRAPHIC_VERSION = upstream["antv-infographic"].version;
 const ANTV_PACKAGE = installSpec("antv-infographic");
-const EMA_PACKAGE = installSpec("ema-lightning");
-const EMA_PROBE_SCRIPT = [
-    "import torch, ema_lightning",
-    "from importlib.metadata import version",
-    "try:",
-    '    found = version("ema-lightning")',
-    "except Exception:",
-    '    found = getattr(ema_lightning, "__version__", "unknown")',
-    "print(found)",
-    "print(torch.__version__)",
-].join("\n");
-const PIP_TIMEOUT_MS = 1_800_000;
 export function basePathApi(platform, base) {
     if (platform === "win32")
         return isWindowsRootedPath(base) ? win32 : posix;
@@ -57,12 +43,6 @@ export function inDataDir(deps, ...parts) {
     return basePathApi(deps.platform, base).join(base, ...parts);
 }
 export const tessdataUserDir = (deps) => inDataDir(deps, "tessdata");
-export const emaLightningVenvDir = (deps) => inDataDir(deps, "venvs", "ema-lightning");
-function emaVenvPython(deps) {
-    const dir = emaLightningVenvDir(deps);
-    const api = basePathApi(deps.platform, dir);
-    return deps.platform === "win32" ? api.join(dir, "Scripts", "python.exe") : api.join(dir, "bin", "python");
-}
 export async function run(deps, file, args, timeoutMs, cwd) {
     try {
         return await deps.exec(file, args, {
@@ -281,41 +261,6 @@ export async function completeWindowsTesseract(deps, signal) {
         };
     }
 }
-export async function probeEmaLightning(deps) {
-    const python = emaVenvPython(deps);
-    const missing = (summary, optionalState = "needs-repair") => optionalItem("ema-lightning", { fixable: true, optionalState, summary });
-    const installHint = 'install on demand with oc_doctor_apply targets: ["ema-lightning"].';
-    const notInstalled = `Optional offline Turkish TTS (EMA Lightning, Apache-2.0) is not installed; ${installHint}`;
-    let present = false;
-    try {
-        present = deps.existsSync(python);
-    }
-    catch {
-        present = false;
-    }
-    if (!present)
-        return missing(notInstalled, "not-installed");
-    const result = await run(deps, python, ["-I", "-c", EMA_PROBE_SCRIPT], 60_000, tmpdir());
-    if (!result?.ok)
-        return missing(`Optional EMA Lightning environment is incomplete (import failed); ${installHint}`);
-    const [version = "unknown", torchVersion = ""] = result.stdout.trim().split(/\r?\n/).map((line) => line.trim());
-    const torch = parseVersionParts(torchVersion);
-    if (torch && isOlderVersion(torch.version, upstream.torch.min)) {
-        return missing(`Optional EMA Lightning uses torch ${torchVersion}, older than the required ${EMA_TORCH_SPEC}; ${installHint}`);
-    }
-    const tested = upstream["ema-lightning"].version;
-    const older = isOlderVersion(version, tested);
-    const note = newerThanTestedNote(version, tested);
-    return optionalItem("ema-lightning", {
-        fixable: older,
-        ...(older ? { optionalState: "update-available" } : {}),
-        summary: older
-            ? `EMA Lightning ${version} is older than the tested ${tested}; upgrade with oc_doctor_apply targets: ["ema-lightning"].`
-            : `EMA Lightning ${version} (offline Turkish TTS) is installed${note ? ` (${note})` : ""}.`,
-        path: python,
-        version,
-    });
-}
 /** Finds a Python 3.11 to 3.14 interpreter (the `py` launcher is included on Windows). */
 export async function findVenvPython(deps) {
     const names = ["python3.13", "python3.12", "python3.11", "python3.14", "python3", "python"];
@@ -343,32 +288,5 @@ export async function findVenvPython(deps) {
             return { file, prefix };
     }
     return undefined;
-}
-/** Plans the isolated CPU-only venv; torch is installed first so no CUDA wheel is pulled. */
-export async function planEmaLightningInstall(deps) {
-    const venvDir = emaLightningVenvDir(deps);
-    const venvPython = emaVenvPython(deps);
-    const index = deps.platform === "darwin" ? [] : ["--index-url", PYTORCH_CPU_INDEX_URL];
-    const torchArgs = ["-I", "-m", "pip", "install", EMA_TORCH_SPEC, ...index];
-    // The torch floor is repeated so the resolver cannot downgrade it; no --upgrade keeps the CPU wheel.
-    const packageArgs = ["-I", "-m", "pip", "install", EMA_PACKAGE, EMA_TORCH_SPEC];
-    const manualCommand = [
-        `python3.12 -I -m venv "${venvDir}"`,
-        `"${venvPython}" -I -m pip install "${EMA_TORCH_SPEC}"${index.length > 0 ? ` ${index.join(" ")}` : ""}`,
-        `"${venvPython}" -I -m pip install ${EMA_PACKAGE} "${EMA_TORCH_SPEC}"`,
-    ].join(" && ");
-    const python = await findVenvPython(deps);
-    if (!python) {
-        return { steps: [], manualCommand: `Install Python 3.11-3.14, then run: ${manualCommand}` };
-    }
-    const cwd = tmpdir();
-    return {
-        steps: [
-            { file: python.file, args: [...python.prefix, "-I", "-m", "venv", "--clear", venvDir], timeoutMs: 120_000, cwd },
-            { file: venvPython, args: torchArgs, timeoutMs: PIP_TIMEOUT_MS, cwd },
-            { file: venvPython, args: packageArgs, timeoutMs: PIP_TIMEOUT_MS, cwd },
-        ],
-        manualCommand,
-    };
 }
 //# sourceMappingURL=doctor-optional-tools.js.map

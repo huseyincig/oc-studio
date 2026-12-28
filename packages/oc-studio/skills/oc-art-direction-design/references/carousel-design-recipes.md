@@ -7,7 +7,7 @@ as a legibility judgment on the rendered slide, not a character cap.
 
 ## 1. Single-argument angle briefing
 
-One carousel makes one argument. When the angle is open, brief 2-3 options:
+One carousel has a coherent thread (story, explanation, journey, portfolio, reflection, comparison or argument). For persuasive work with an open angle, brief 2-3 options:
 
 | Angle pattern | Opens with |
 | --- | --- |
@@ -43,8 +43,7 @@ Use only the archetypes the argument needs.
 
 ## 3. Swipe rhythm and visual variety
 
-- Alternate card themes: `ink`, `light`, `tint`, `accent`. Do not repeat the same card skeleton
-  back-to-back.
+- Vary composition and card treatment when the content changes; repeated stable layouts can be ideal for comparisons, photo essays or a coherent sequence. Never alternate colors merely to satisfy a recipe.
 - Background treatments: `none`, `blobs`, `grid`, `lines`, `paper`, `noise`, `bignumber`
   (watermark), `glow`. Keep them behind the text and quiet enough to preserve contrast.
 - Compose the style on three axes, **font × color × purpose** (for example editorial serif × warm

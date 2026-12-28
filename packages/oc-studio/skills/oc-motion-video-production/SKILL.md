@@ -28,26 +28,36 @@ outside the workspace and do not duplicate `oc-pixabay`'s central deduplicated s
 
 ## 1. Plan the beat sheet
 
-Translate the script or objective into a timed sequence before producing frames:
+Translate the actual script, source or objective into a meaningful sequence before producing
+frames. For story, narration, education, documentary, demonstrations, animation, or complex edits,
+read [editorial shot and animation craft](references/editorial-shot-and-animation-craft.md).
+For original writing not yet supplied, obtain literal content before dependent visual/timing work
+(the writing method owns scripts); simple visuals, supplied scripts and mechanical edits need no
+extra writing stage. Inspect existing competent script/storyboard without rewriting it.
 
-- **1.5 s visual hook (a starting default within the 0–3 s spoken-hook window; brief or arc may override):** present the promise, tension, or visual surprise immediately; make frame 1 work
-  as a thumbnail and keep the <= 6-word on-screen hook (a starting default) distinct from the
-  spoken hook.
-- **Promise → first proof/payoff:** name the frame-1 promise and the first beat that pays it
-  (result, demo, stat, or mechanism); a result/proof-first frame 1 is allowed when the proof reads
-  alone. Assign this span to the §6 sole owner.
-- **Shot rhythm variety (establish -> kinetic callout -> product zoom/detail -> CTA):** alternate
-  wide establishing frames, bold kinetic text, tight product detail, and a held closing call to
-  action. Treat 2–4 s resets as a starting default: hold longer whenever narrative function
-  requires it (proof comprehension, emotional turn, demo step, stillness before climax); no cut
-  interval is pass/fail.
-- **Development:** show the value proposition or demonstration in one clear idea per beat.
-- **Proof:** add a concrete detail, comparison, or result that supports the claim.
-- **Close:** land the call to action inside 9:16 safe zones and hold long enough to be read.
+- Opening: orient the viewer, raise a question or present a truthful visual promise. A 1.5 s visual
+  hook and <= 6-word display hook are starting defaults for suitable ads/shorts, not requirements.
+- **Promise → first proof/payoff:** identify the opening promise or question and the first
+  meaningful answer, progress, proof or payoff. For a persuasive opening show credible proof
+  early (result/demo/detail) and assign this span to the §6 sole owner. For narrative mystery
+  the first progress earns the eventual payoff; do not spoil it.
+- Development: use the selected relationship — narrative cause, chronology, explanation,
+  comparison, demonstration, visual mood or other coherent relation. Each shot or hold advances it.
+- Resolution: fulfill the premise with a result, answer, emotional turn, punchline, visual hold,
+  loop or CTA only when relevant. Do not omit an essential action or setup.
+- Allocate actual spoken words, on-screen anchors, access captions, scene/shot time, holds,
+  movement and sound; measure real voice timing where used. Avoid forcing every piece into
+  establish → kinetic callout → product zoom → CTA or 2–4 s resets. Some educational, documentary
+  or dramatic sequences deliberately hold a wider shot or reaction longer.
 
-Assign an approximate duration to each beat and note which words must appear on screen. Note the
-intended emotional shift (`open → turn → close`) on story-led beats, and keep verbatim accessible
-captions distinct from punch headlines.
+For energetic ad/launch, music-led promo or rhythmic social work lacking a user-selected treatment,
+start from the existing lively shot rhythm (establish → kinetic callout → product detail → held
+action), local beat grid, ducked bed for speech and purposeful SFX; adapt to the actual offer and
+proof. For documentary, science, personal reflection, dialogue or silent work select rhythm from
+the intended experience, not that ad arc. A deliberate quiet luxury ad can also override the
+lively default. Record the treatment in the plan. For complex work check the proposed sequence or lightweight animatic before the full render;
+for simple work use the existing preview. Choose cuts for meaning; beat sync when musically
+appropriate.
 
 ## 2. Design for the viewing environment
 
@@ -66,12 +76,11 @@ Most short-form video is watched on a phone, often without sound:
 Adapted as a conceptual motion discipline for HyperFrames, MakeMyClip, and FFmpeg (no external
 renderer framework required):
 
-- **Beat-locked cuts and kinetic transitions:** derive `beats`, `downbeats`, `bpm`, `sections`,
+- **Beat-locked cuts and kinetic transitions (when music-driven):** derive `beats`, `downbeats`, `bpm`, `sections`,
   `onsets`, `loudness`, and `silence` locally with HyperFrames and snap cuts, kinetic text
   reveals, camera moves, and transitions to those JSON timestamps rather than guessing frame
   numbers. Reserve the biggest visual resets for downbeats or energy drops.
-- **Layered sound design:** build a three-stem mix — voiceover, ducked music bed, and subtle SFX
-  snapped to `beats`/`downbeats`/`onsets` timestamps. Place them as `<audio>` elements in the
+- **Layered sound design:** choose needed stems — speech, ambience, optional music ducked under speech, and/or purposeful SFX. When music-driven, time hits to `beats`/`downbeats`/`onsets` timestamps; otherwise time them to meaning, action or phrasing. Place them as `<audio>` elements in the
   HyperFrames composition HTML, or with FFmpeg `adelay` + `amix` (sidechain ducking via
   `oc-ffmpeg-production`). Keep speech intelligible; never let music or SFX fight the narration.
 - **Music and SFX sources:** HyperFrames' bundled royalty-free SFX
@@ -80,8 +89,7 @@ renderer framework required):
   FFmpeg-synthesized cues when no library file exists. `oc-pixabay` has images and videos only.
 - **Intentional pacing and camera choreography:** match tempo and easing to the brand character
   (measured for calm identities, brisk for energetic launches); vary scale, angle, and framing
-  across establish -> kinetic callout -> product zoom/detail -> CTA; give every cut a story
-  reason. Match pacing, transitions, and camera language to genre, brand, and story beat — never
+  according to the content: orientation/detail/reaction, holds, demos, montage, or commercial arcs. Give every cut a story reason. Match pacing, transitions, and camera language to genre, brand, and story beat — never
   repeat identical zooms or transitions beat after beat, and never pile on gratuitous effects
   that fight the message.
 - **Restraint is a choice:** a hard cut, fixed camera, sparse sound, or intentional silence can be
@@ -95,16 +103,16 @@ renderer framework required):
 
 ### Sound design craft
 
-1. Lay the voiceover first; it sets timing and stays on top.
-2. Add the music bed, ducked under speech.
-3. Snap a few purposeful SFX to beats and visual hits (transition, reveal, CTA); leave silence too.
+1. Lay voice or source audio first when speech leads; otherwise choose the appropriate timing source.
+2. For music-led or energetic promotional work, use a suitable licensed music bed and duck under speech by default. For speech/action-led or quiet work, use ambience, silence or a bed chosen in the plan.
+3. Time purposeful SFX to action, phrases or music-driven hits; use restrained accents by default for energetic promotional work.
 4. Run an audio-only QA pass with `hyperframes audio --export-mix review.m4a` before the full video
    render: check intelligibility, ducking, SFX level, and the tail.
 5. Finish with one two-pass `loudnorm` on the final mix (single owner, §6).
 
 ### Craft depth pointers (dense detail in the reference)
 
-Read `references/shotcraft-motion-recipes.md` for the full craft rules behind these pointers:
+Read `references/shotcraft-motion-recipes.md` for applicable effects and technical recipes; its beat-grid, impact, hold and seam examples are scoped to relevant motion styles, never a reason to break editorial meaning:
 
 - **Audio mixing hooks:** author stems as submix buses with automation and effects chains, and duck
   the music lane to 0.3-0.4 under speech.
@@ -174,7 +182,7 @@ copying static block/effect lists into briefs.
 
 ### Upstream skills: local reading vs paid workflows
 
-This section is the single authority. Keep upstream skills intact (never fork or delete them), so
+This section is the single authority for local-vs-paid policy. Choose the 1-2 actual installed craft references that match the source and treatment; use renderer/CLI contracts as written, but do not restart an approved brief, force alternative storylines, or override the selected editorial plan because an upstream example does so. Keep upstream skills intact (never fork or delete them), so
 `hyperframes skills` never reports a missing core skill.
 
 **Reading free local craft references is allowed.** Read the 1-2 files a job needs with native
@@ -242,11 +250,11 @@ the full chain instead of treating audio as optional:
 2. **Caption alignment:** `edge-tts --write-subtitles` or a single central `whisper-cli`
    (`ggml-small.bin`) pass (not the English-only `hyperframes transcribe` default for other
    languages); deliver UTF-8 `.srt`/`.ass` inside 9:16 safe zones.
-3. **Beat sync:** `hyperframes beats <audio> --json` or
-   `hyperframes audio <file> --only beats,downbeats,bpm,sections,onsets,loudness,silence --quality=local --json`;
-   snap visual cuts, kinetic type, and SFX to `beats`/`downbeats`/`onsets`.
-4. **Ducked music + SFX mix:** combine the three stems as described in §3, with one final-mix
-   loudness owner (§6).
+3. **Editorial timing:** build scene and video timing from the measured TTS duration, plus holds and actions; if music-driven, use the local beat/audio analysis commands in §4 to sync chosen hits.
+   Send over-budget editable copy back for rewrite instead of accelerating the voice.
+   Keep the engine's default speaking rate and add no unsolicited post-synthesis speed-up or slow-down in HyperFrames, MakeMyClip or FFmpeg (`oc-voiceover-captions` timing contract).
+   HyperFrames upstream's `0.85x–1.15x` speech-rate tolerance is not permission to automatically speed up or slow down synthesized speech.
+4. **Appropriate mix:** speech and any chosen licensed music/ambience/SFX as described in §3, duck music under speech when present; one final-mix loudness owner (§6).
 5. **`ffprobe` QC:** confirm an audible voice stream, correct codec/duration/sample rate, caption
    timing, loudness, and clean tail (see `oc-ffmpeg-production` and `oc-brand-guardian-qa`).
 
@@ -365,7 +373,7 @@ Check every rendered or live preview before delivery:
 - Every element the brief or beat sheet calls for (hook at planned timing, captions, proof, CTA)
   appears and is legible.
 - Safe zones are clear of platform UI and edge cropping.
-- Spoken deliverables contain an audible voiceover over a ducked bed, with captions carrying the
+- Spoken deliverables contain audible intelligible voiceover (duck any chosen bed), with captions carrying the
   message when muted; audio does not conflict with the visual beats.
 - For HyperFrames outputs, `hyperframes check` (plus `compare` / `grade-compare` when there are
   variants or grades to choose between) backs up the visual and `ffprobe` review.
@@ -382,13 +390,10 @@ previous cut so reviewers can judge pacing and legibility directly.
 
 ## Quality checklist
 
-- Opening hook lands at the planned timing. When the brief calls for them, shot rhythm varies across
-  establish -> kinetic callout -> product zoom/detail -> CTA and the closing action is clear.
-- Cuts and kinetic transitions snap to local `beats`/`downbeats`/`onsets` JSON timestamps
-  (`--quality=local`, no cloud upload, no Librosa).
-- VO + ducked music + subtle licensed SFX layered on visual beats (`<audio>` elements or FFmpeg).
-- Spoken chain executed (TTS -> caption alignment -> beat sync -> ducked mix -> `ffprobe` QC)
-  unless silent video was explicitly requested.
+- Opening/context, progression, action and resolution serve the intended experience; no fixed cut pattern. When the brief calls for them (for example a product offer), establish -> kinetic callout -> product zoom/detail -> CTA is one optional sequence, not a baseline for other genres.
+- When music-driven, chosen cuts/hits use local `beats`/`downbeats`/`onsets` timestamps (`--quality=local`).
+- Speech, ambience, music and/or SFX fit the brief; preserve intentional silence and duck any bed.
+- For requested or planned speech, execute voice → caption alignment → editorial timing → appropriate mix → `ffprobe` QC. Visual-only work does not acquire a speech requirement.
 - Only local HyperFrames commands used (no unapproved paid cloud generation calls); zero-telemetry
   guard honored (no events/feedback/auth/generate, local-only resolve defaults, SDR-only grading
   claims proven with contact sheets).

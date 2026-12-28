@@ -468,11 +468,102 @@ describe("live validation discoverability", () => {
       "oc-brand-guardian-qa/references/craft-blockers.md", "oc-creative-direction/SKILL.md",
       "oc-brand-strategy-research/SKILL.md", "oc-motion-video-production/SKILL.md",
       "oc-advertising-copywriting/SKILL.md", "oc-creative-lab/SKILL.md",
+      "oc-advertising-copywriting/references/editorial-writing-craft.md",
+      "oc-advertising-copywriting/references/video-and-animation-script-craft.md",
+      "oc-brand-strategy-research/references/editorial-and-reference-research.md",
+      "oc-creative-direction/references/editorial-direction.md",
+      "oc-motion-video-production/references/editorial-shot-and-animation-craft.md",
+      "oc-scene-analysis/references/source-footage-editorial-mining.md",
+      "oc-social-growth-research/references/content-intelligence.md",
     ]) {
       const text = read(`skills/${path}`);
       expect(text, path).not.toMatch(role);
       if (path !== "oc-creative-lab/SKILL.md") expect(text, path).not.toContain("creative-lab-seat");
     }
+  });
+
+  it("resolves every relative references link in the agency skills", () => {
+    const skills = (readdirSync(resolve(PACKAGE_ROOT, "skills"), { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+    expect(skills).toHaveLength(14);
+    const links = skills.flatMap((skill) =>
+      [...read(`skills/${skill}/SKILL.md`).matchAll(/\]\((references\/[^)#\s]+\.md)(?:#[^)]*)?\)/g)]
+        .map((match) => `skills/${skill}/${match[1]}`),
+    );
+    expect(links.length).toBeGreaterThan(0);
+    expect(links.filter((path) => !existsSync(resolve(PACKAGE_ROOT, path)))).toEqual([]);
+  });
+
+  it("keeps both review anchors in the guardian prompt", () => {
+    const prompt = flat("prompts/brand-guardian.md");
+    expect(prompt.split("2. Verify glyph coverage")).toHaveLength(2);
+    expect(prompt.split("3. Check copy")).toHaveLength(2);
+    expect(prompt.indexOf("3. Check copy")).toBeGreaterThan(prompt.indexOf("2. Verify glyph coverage"));
+  });
+
+  it("names missing meaning and audible evidence in the guardian severity list", () => {
+    const severity = between("prompts/brand-guardian.md", "6. Classify each finding", "7. Return a concise review");
+    expect(severity).toMatch(/missing essential context or meaning/);
+    expect(severity).toMatch(/visible evidence, or audible evidence/);
+  });
+
+  it("lets audio-only work pass without listening but never claims it was heard", () => {
+    const section = between(
+      "skills/oc-brand-guardian-qa/SKILL.md", "### Audio-only delivery checks", "### Video and motion",
+    );
+    const prompt = flat("prompts/brand-guardian.md");
+    for (const text of [section, prompt]) {
+      expect(text).toContain('`visual: "not_applicable"`');
+      expect(text).toContain("`Listening check: NOT_RUN`");
+      expect(text).toMatch(/never (present|proof).*technical or transcript|technical or transcript.*never/i);
+      expect(text).toMatch(/block audio-only approval only on observed defects or when the brief explicitly requires human.{0,3}listening sign-off/i);
+    }
+    expect(section).toMatch(/may support a `pass` only with an explicit `Listening check: NOT_RUN` note/);
+    expect(section).not.toContain("unverified listening prevents approval");
+  });
+
+  it("keeps a promotional copy default beside the editorial forms", () => {
+    expect(flat("prompts/copywriter.md")).toContain("For promotional work, default to hook, benefit, proof, one CTA.");
+  });
+
+  it("limits the multiple-hooks condition to the hook rule in the copywriter prompt", () => {
+    const sentences = flat("prompts/copywriter.md").split(/(?<=\.) (?=[A-Z])/);
+    const conditional = sentences.find((s) => s.includes("When using multiple promotional hooks"))!;
+    const always = sentences.find((s) => s.includes("AI-slop cleanup"))!;
+    expect(conditional).toContain("distinct visual/spoken/punch hooks");
+    expect(always).not.toBe(conditional);
+    expect(always).toContain("`oc-social-growth-research`");
+    expect(always).toMatch(/always apply.{0,20}where relevant/i);
+    for (const rule of [
+      "DE/TR/EN AI-slop cleanup", "UTF-8 diacritics", "`Sie`/`du` or `siz`/`sen` register",
+      "content-sized carousels", "YouTube title + thumbnail pairing",
+    ]) {
+      expect(always).toContain(rule);
+      expect(conditional).not.toContain(rule);
+    }
+  });
+
+  it("points the general unverified-check blocker to the audio-only exception", () => {
+    const exception = "(unavailable audio-only playback follows **Audio-only delivery checks**";
+    const skill = between(
+      "skills/oc-brand-guardian-qa/SKILL.md", "**No custom measurement scripts", "### Static",
+    );
+    expect(skill).toContain(`an essential unverified check blocks approval ${exception}`);
+    expect(flat("prompts/brand-guardian.md")).toContain(`essential unverified checks block approval ${exception}`);
+  });
+
+  it("exempts Enhance replacement excerpts from the Idea Card length limit", () => {
+    for (const path of [IDEATION, TEMPLATES]) {
+      expect(flat(path), path).toMatch(/literal replacement excerpt.{0,60}(exempt from|outside) the `?50-250 words/i);
+    }
+  });
+
+  it("names scene analysis once per source-mining sentence", () => {
+    const step = between(
+      "skills/oc-social-growth-research/SKILL.md", "**Select self-contained clips:**", "4. **Reframe",
+    );
+    expect(step.split(". ")[0]!.match(/oc-scene-analysis/g)).toHaveLength(1);
   });
 
   it("carries actionable production fields in the storyboard handoff", () => {

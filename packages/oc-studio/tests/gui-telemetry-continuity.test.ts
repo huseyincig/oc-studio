@@ -213,6 +213,77 @@ describe("overview telemetry", () => {
   });
 });
 
+describe("continuity placement", () => {
+  const gate = { heavy: { active: 1, queued: 0, limit: 3 }, krita: { active: 0, queued: 0, limit: 1 }, static: { active: 0, limit: 4 } };
+  const childKeys = (node: any): string[] => node.children.filter(Boolean).map((child: any) => child.props.key);
+  const cards = (tree: any) => findAll(tree, (node) => node.props?.key === "team-continuity-card");
+  const failure = continuity.directorFailure;
+  const stopped = [{ childSessionID: "c1", agent: "copywriter", reason: "restart", producedFiles: [] }];
+
+  it.each([
+    ["a Director failure", { directorFailure: failure }],
+    ["an interrupted count", { interruptedCount: 2 }],
+    ["listed interrupted workers", { interruptedWorkers: stopped }]
+  ])("leads the Overview with %s", (_name, data) => {
+    const env = makeEnv();
+    env.apply({ continuity: data, resourceGate: gate });
+    for (const width of [360, 960]) {
+      const tree = env.render(width);
+      expect(childKeys(byKey(tree, "team-status-stack"))).toEqual(["team-continuity-card", "team-status-card"]);
+      expect(cards(tree)).toHaveLength(1);
+      if (width === 960) expect(cards(byKey(tree, "team-overview-side"))).toEqual([]);
+    }
+  });
+
+  const passive = {
+    verifiedCount: 3, interruptedCount: 0, reconciledAt: "2026-12-26T10:00:00Z",
+    verifiedDeliverables: [{ path: "out/cover.png" }], interruptedWorkers: [],
+    completedWorkers: [{ childSessionID: "c2", agent: "art-director", reason: "done", producedFiles: [] }]
+  };
+
+  it("moves passive history beside the work, between resources and setup", () => {
+    const env = makeEnv();
+    env.apply({ continuity: passive, resourceGate: gate });
+    const before = JSON.stringify(env.host.state);
+
+    const wide = env.render(960);
+    expect(byKey(wide, "team-status-stack")).toBeUndefined();
+    expect(childKeys(byKey(wide, "team-overview-main"))[0]).toBe("team-status-card");
+    expect(childKeys(byKey(wide, "team-overview-side"))).toEqual(["team-gate-card", "team-continuity-card", "team-setup"]);
+
+    const narrow = env.render(360);
+    expect(byKey(narrow, "team-status-stack")).toBeUndefined();
+    const stacked = childKeys(byKey(narrow, "team-overview"));
+    expect(stacked[0]).toBe("team-status-card");
+    expect(stacked.slice(-3)).toEqual(["team-gate-card", "team-continuity-card", "team-setup"]);
+
+    for (const tree of [wide, narrow]) {
+      expect(cards(tree)).toHaveLength(1);
+      expect(cards(tree)[0].props).toMatchObject({ w: "full", minW: 0, clip: true });
+    }
+    expect(env.calls).toEqual({ fired: 0, effects: 0 });
+    expect(JSON.stringify(env.host.state)).toBe(before);
+  });
+
+  it("keeps the fallback notice on top while passive history stays aside", () => {
+    const env = makeEnv();
+    env.apply({ fallback, continuity: passive });
+    const tree = env.render(960);
+    expect(childKeys(byKey(tree, "team-status-stack"))).toEqual(["team-fallback-card", "team-status-card"]);
+    expect(childKeys(byKey(tree, "team-overview-side"))).toContain("team-continuity-card");
+    expect(cards(tree)).toHaveLength(1);
+  });
+
+  it("never calls an unrefreshed session urgent", () => {
+    const env = makeEnv();
+    env.apply({ continuity });
+    const strip = env.load("modules/team-telemetry-strip.js");
+    expect(strip.isContinuityUrgent(env.host)).toBe(true);
+    env.host.state.refreshedAt = 0;
+    expect(strip.isContinuityUrgent(env.host)).toBe(false);
+  });
+});
+
 describe("worker telemetry", () => {
   it("shows the worker's figures on its card and in the inspector", () => {
     const env = makeEnv({ teamSelection: { kind: "worker", id: "w1" } });

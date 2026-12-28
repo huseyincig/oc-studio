@@ -10,7 +10,7 @@ import { applyDoctor } from "../src/doctor/doctor-installers.js";
 import { cmudictPath, probeCmudict } from "../src/doctor/doctor-cmudict.js";
 import { applyOcStudioModels } from "../src/doctor/doctor-models.js";
 import {
-  findAntvInfographic, probeAntvInfographic, probeEmaLightning, probeTesseract,
+  findAntvInfographic, probeAntvInfographic, probeTesseract,
 } from "../src/doctor/doctor-optional-tools.js";
 import { probeSeslenTts } from "../src/doctor/doctor-seslen-tts.js";
 import { probeUv } from "../src/doctor/doctor-uv.js";
@@ -97,9 +97,7 @@ describe("optional tool states from the real probes", () => {
     expect((await line(probeCmudict, fx.deps)).label).toBe("optional: needs repair");
     // A venv interpreter that exists but cannot import anything.
     const broken = makeRepoFixture({ existsSync: (path) => path.includes("venvs") }).deps;
-    for (const probe of [probeEmaLightning, probeSeslenTts]) {
-      expect((await line(probe, broken)).label).toBe("optional: needs repair");
-    }
+    expect((await line(probeSeslenTts, broken)).label).toBe("optional: needs repair");
     const noLanguages = makeRepoFixture({
       existsSync: (path) => path === "/usr/bin/tesseract",
       exec: async (file, args) => execResult(file, args, {
@@ -151,12 +149,12 @@ describe("detected findings are applied directly", () => {
       item("opencode-config", { status: "warning" }),
       item("whisper-model", { status: "error" }),
       item("uv", { status: "ok", optionalState: "not-installed" }),
-      item("ema-lightning", { status: "ok", optionalState: "not-installed" }),
+      item("antv-infographic", { status: "ok", optionalState: "not-installed" }),
       item("seslen-tts", { status: "ok", optionalState: "update-available" }),
       item("cmudict", { status: "ok", optionalState: "needs-repair" }),
     ]);
     expectDirect(value, [
-      "gimp", "ffmpeg", "opencode-config", "whisper-model", "uv", "ema-lightning", "seslen-tts", "cmudict",
+      "gimp", "ffmpeg", "opencode-config", "whisper-model", "uv", "antv-infographic", "seslen-tts", "cmudict",
     ]);
     expect(buildDoctorChoices(value)).toEqual([]);
     expect(formatDoctorReport(value)).not.toMatch(/Standard bundle|Extended bundle/);
@@ -193,17 +191,17 @@ describe("detected findings are applied directly", () => {
   it("asks only about the models, first, and then applies everything", () => {
     const value = report([
       item("krita-bridge", { status: "outdated" }),
-      item("ema-lightning", { status: "ok", optionalState: "not-installed" }),
+      item("seslen-tts", { status: "ok", optionalState: "not-installed" }),
       item("oc-studio-models", { status: "warning" }),
     ]);
-    expect(autoFixableDoctorTargets(value)).toEqual(["krita-bridge", "ema-lightning"]);
+    expect(autoFixableDoctorTargets(value)).toEqual(["krita-bridge", "seslen-tts"]);
     expect(buildDoctorChoices(value)).toMatchObject([
       { id: "models", multiple: false, options: [{ id: "keep" }, { id: "apply" }] },
     ]);
     const text = outside(value);
     expect(text).toMatch(/before sending any chat text, invoke the native `question` tool/);
-    expect(text).toContain("on keep or dismissal: oc_doctor_apply({ confirm: true, targets: [\"krita-bridge\",\"ema-lightning\"] })");
-    expect(text).toContain("on apply: oc_doctor_apply({ confirm: true, targets: [\"krita-bridge\",\"ema-lightning\",\"oc-studio-models\"], overwriteModels: true })");
+    expect(text).toContain("on keep or dismissal: oc_doctor_apply({ confirm: true, targets: [\"krita-bridge\",\"seslen-tts\"] })");
+    expect(text).toContain("on apply: oc_doctor_apply({ confirm: true, targets: [\"krita-bridge\",\"seslen-tts\",\"oc-studio-models\"], overwriteModels: true })");
     expect(text).not.toContain("apply directly now");
     expect(text).not.toContain("numbered");
     expect(text.indexOf("`question` tool")).toBeLessThan(text.indexOf("final summary"));

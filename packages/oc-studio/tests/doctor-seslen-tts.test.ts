@@ -65,7 +65,8 @@ const cachedFiles = voiceFiles(linuxSnapshot);
 
 describe("seslen-tts registration", () => {
   it("is explicit-only and never reported as missing", async () => {
-    expect(DOCTOR_TARGET_IDS.indexOf("seslen-tts")).toBe(DOCTOR_TARGET_IDS.indexOf("ema-lightning") + 1);
+    expect(DOCTOR_TARGET_IDS.indexOf("seslen-tts")).toBe(DOCTOR_TARGET_IDS.indexOf("tesseract") + 1);
+    expect(DOCTOR_TARGET_IDS).not.toContain("ema-lightning");
     expect(DOCTOR_OPTIONAL_TARGETS).toContain("seslen-tts");
     expect(DOCTOR_ALL_TARGETS).not.toContain("seslen-tts");
     expect(doctorTargetTitle("seslen-tts")).toBe("Seslen TTS expressive Turkish voiceover (optional)");

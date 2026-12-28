@@ -11,11 +11,13 @@ sake.
 
 ## 1. Define the research question
 
+For unfamiliar factual subject matter, current claims, an explicit research request or source-dependent content, read [editorial and reference research](references/editorial-and-reference-research.md). Research facts, audience entry knowledge, source/visual authenticity and transferable content mechanisms matched to the actual purpose, not always buying intent.
+
 Before collecting material, write down what the campaign needs to know:
 
-- What is being offered, to whom, and in what buying context?
+- What is being communicated, to whom, and in what situation (including buying context only when relevant)?
 - What does the audience currently believe, fear, or compare against?
-- What must the work prove for the audience to act?
+- What must the audience understand, feel, or verify? What proof/action is relevant?
 - Which channels and formats will carry the message?
 
 A focused question prevents an unfocused audit.
@@ -98,10 +100,10 @@ Keep the brief short enough to be read before starting work, and save it at
 Open the brief with the user's verbatim request, quoted, and label anything you propose beyond it
 explicitly as recommendations. Include:
 
-1. **Objective and action:** what should change, and what the viewer should do.
+1. **Objective and intended outcome:** what should change in understanding, feeling, experience or action.
 2. **Audience and insight:** the primary audience and the chosen insight.
-3. **Positioning and proof:** the differentiation and the evidence that supports it.
-4. **Message hierarchy:** primary message, supporting points, and call to action.
+3. **Positioning/subject and evidence:** the specific content and verification it needs, including differentiation when applicable.
+4. **Message hierarchy:** primary message/experience, supporting points and CTA only where useful.
 5. **Tone and identity notes:** voice attributes and visual constants to preserve.
 6. **Constraints:** mandatory claims, required disclosures, deadlines, formats, and ratios.
 7. **References:** specific examples worth studying and what to take from each.

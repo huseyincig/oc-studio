@@ -26,7 +26,12 @@ Choose the one or two mechanisms that fit this brief and audience. Do not force 
 every concept, and do not present the same mechanism twice under new adjectives.
 
 Optional repertoire: inversion; visual metaphor; contrast; concrete demo; unexpected context; scale
-shift; micro-story; problem-solution; before/after; humor; curiosity; social proof; rhythm/form shift.
+shift; micro-story; problem-solution; before/after; humor; curiosity; social proof; rhythm/form shift;
+cause-and-effect reveal, observer journey, character choice/consequence, comparison on common
+criteria, setup/turn/reaction, meaningful visual juxtaposition, identity motif, or serial question.
+Pick by intended experience, not sector; a quiet reflection may need no pitch, a rigorous lesson
+needs real explanatory value, an energetic ad needs credible proof. A single emblem or image
+needs a strong visual relationship, not an invented story.
 
 - Name the mechanism in one plain sentence a viewer could retell after seeing the work once.
 - Combine mechanisms only when the second one sharpens the first; otherwise keep one clear engine.
@@ -39,13 +44,19 @@ shift; micro-story; problem-solution; before/after; humor; curiosity; social pro
 ## 3. Beat clichés without banning proven formats
 
 - Avoid the brief's named cliché anti-goals and the first obvious category tropes for this audience.
-- Ask: could any brand swap its logo onto this unchanged? If yes, the concept needs a brand-true
-  detail, proof, or turn — or it should be discarded.
+- For brand work, could any rival swap its logo onto this unchanged? If yes, add a brand-true
+  detail, proof or turn or discard it. For non-brand work, does the actual subject, experience
+  or insight distinguish the concept from interchangeable generic content? If no, add a
+  subject-specific detail, meaningful relationship or turn, or discard it.
 - A simple proven format (before/after, problem-solution, demo) is allowed when the brief justifies
   it and the execution adds a specific, ownable detail. Judge the execution, not the format label.
-- **Supplied draft:** when the brief includes a draft or story to improve, preserve verified facts,
-  brand constants, and what already works. Upgrade the creative engine or mechanism instead of
-  swapping adjectives; when a local production limit hits, offer a feasible recovery route.
+- **Supplied draft:** preserve verified facts, brand constants, and what already works; keep the locked core and exact user constraints.
+  Return a usable revised excerpt or sequence inside Visual & verbal flow: actual new lines for
+  a script or post; actual reordered panels and literal copy for sequential work; specific visual
+  arrangement, asset action or edit order for visual/motion work. Enrich context, connection,
+  detail, tension, meaning, proof, voice or payoff according to the defect. A generic instruction
+  such as "add emotion" is not an upgrade. Keep the existing mechanism if it works; a distinct
+  new treatment of open material can improve it without replacing the locked core. For a local production limit, offer a feasible recovery route.
 - Put the compact `Keep / Change / Why / Local route & cost / Proof` delta inside the existing Idea
   Card fields: route and cost under `Local production route & assets`, the rest under
   `Why it stands out`. Add no new fields.
@@ -92,7 +103,9 @@ tiers and upgrades included. Seat samples are illustrative unless the user suppl
 them. When production must select items, state the selection rule and mark only the open items. An
 approved storyboard is the spec.
 
-Return compact Idea Cards (about 50-250 words each), no ranking, no favourite:
+Return compact Idea Cards (about 50-250 words each), no ranking, no favourite. In Enhance mode the
+literal replacement excerpt (actual lines, dialogue, panels or beats) is exempt from the
+`50-250 words` limit; never truncate a usable rewrite to fit it.
 
 ```markdown
 ### Idea Card <n>
@@ -102,6 +115,6 @@ Return compact Idea Cards (about 50-250 words each), no ranking, no favourite:
   intro clarity / thumbnail legibility, as applicable>
 - Visual & verbal flow: <how image, motion, copy, and sound carry the mechanism>
 - Local production route & assets: <free local route on 4 GB VRAM; existing or needed assets>
-- Why it stands out: <brand-true detail; why a logo swap would weaken it>
+- Why it stands out: <specific subject/experience or brand-true proof; why a generic substitution weakens it>
 - Strongest self-objection & unknowns: <how it could fail; facts or assets to verify>
 ```

@@ -55,6 +55,8 @@ the repeated brand elements so slides stay consistent.
 
 ## Thumb-stopping visual hierarchy (3-second mobile scan)
 
+Hierarchy below is a persuasive-ad option. For educational, personal, editorial, identity or artistic graphics, arrange actual subject, necessary context and meaningful reading order; only include proof/CTA if purpose needs them. A sparse or comparison layout can be complete. Color ratios and scan timing are starting aids, not pass/fail rules. Follow the upstream studio art-direction plan and check actual size.
+
 A phone user decides in roughly three seconds. Build one unambiguous reading order:
 
 1. **Hero visual** — one clear focal point occupying the strongest value contrast; it earns the
@@ -173,8 +175,8 @@ transparent layers:
 - Default 5% per-axis safe margin, preset-specific margin, or 72-90px breathing room; for static 9:16
   Story / Reels Cover Graphics, top 250px / bottom 380px / right 140px / left 54px overlay zones
   clear of essential elements (distinct from burned-in video caption clearance).
-- Hero -> headline -> proof -> CTA hierarchy survives the 3-second mobile scan.
-- 60-30-10 color balance; contrast >= 4.5:1 body and >= 3:1 large text.
+- The intended reading hierarchy survives the mobile scan (hero -> headline -> proof -> CTA is only one ad option).
+- Intentional color roles (60-30-10 is one starting option); contrast >= 4.5:1 body and >= 3:1 large text.
 - Minimum mobile font sizes met; multilingual glyphs and long compounds verified.
 - Semantic layers and IDs intact; guide groups set to `display: none`; `doc_history` before/after
   reviewed; exports visually checked.

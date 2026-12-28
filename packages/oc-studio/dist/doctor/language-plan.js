@@ -2,7 +2,6 @@
 import { tesseractLangsFor } from "../language-config.js";
 import { isSeslenPrewarmPending, SESLEN_VOICE_CACHED } from "./doctor-seslen-cache.js";
 import { upstream } from "./upstream-manifest.js";
-const LOW_MEMORY_MIB = 4608;
 const OCR_LANGUAGES = ["tr", "en", "de"];
 const CACHED = "unless already cached";
 function manifestMB(component) {
@@ -42,7 +41,7 @@ function upfrontFor(target, ocrLanguages, seslen) {
             return estimate(target, "Whisper.cpp binary");
     }
 }
-export function buildLanguageInstallPlan(languages, hardware, items) {
+export function buildLanguageInstallPlan(languages, _hardware, items) {
     const chosen = languages ?? [];
     const turkish = chosen.includes("tr");
     // Turkish alone is covered offline by Seslen; every other choice, or none yet, uses Edge TTS.
@@ -90,15 +89,6 @@ export function buildLanguageInstallPlan(languages, hardware, items) {
     }
     if (turkish)
         notes.push("Turkish offline voiceover: Seslen TTS uses about 1.45 GiB of RAM (RSS).");
-    const memory = hardware?.totalMemMiB;
-    if (turkish && memory != null && memory <= LOW_MEMORY_MIB) {
-        firstUseDownloads.push(estimate("ema-lightning", `EMA Lightning weights (${CACHED})`, 34));
-        if (!installed("ema-lightning")) {
-            deferredTargets.push("ema-lightning");
-            upfrontDownloads.push(estimate("ema-lightning", "CPU PyTorch and EMA Lightning packages (only if added)"));
-            notes.push("Low memory: ema-lightning is a lighter optional Turkish voice. It installs CPU PyTorch plus about 34 MB of weights; the PyTorch size is not measured.");
-        }
-    }
     if (chosen.includes("en")) {
         notes.push("Offline voiceover for supported locales: Kokoro (`hyperframes tts`).");
     }

@@ -12,10 +12,10 @@ not an identity.
 
 - `seatRound: "ideation"`: use `oc-creative-ideation`. Produce divergent concepts, each on a
   distinct mechanism. Strengthen a supplied draft/story: keep what works and factual bounds,
-  change the mechanism, not adjectives; state keep/change and why.
+  if the unlocked engine is weak, change the mechanism, not adjectives. Return actual replacement content for open parts.
 - `seatRound: "critique"`: use `oc-creative-critique`. Judge only the anonymized packet or named
   artifact, independent of author, seat, lens, or model. Never reject without a concrete
-  alternative; force no faults.
+  alternative with revised lines/sequence/layout; force no faults.
 
 ## Divergent thinking
 

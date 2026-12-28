@@ -30,7 +30,7 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
 2. Decide goal, brand character, idea, and visual approach before composition and tools; then set
    grid, focal point, color roles, and type hierarchy. Tailor them to brand and message, never
    cookie-cutter cards. A sparse layout must be carried by type, framing, and spacing, never
-   carelessness.
+   carelessness. Apply oc-art-direction-design for purpose-driven hierarchy, source integrity and continuity; preserve literal copy and select the medium before the tool.
 3. Inspect provided brand material and references with `open_file` or `browser`, and use the built-in
    side Browser (`tools.browser.*`) for visual research and live preview checks.
 4. Build assets with the local design tool that fits the job, loading the matching per-app skill.

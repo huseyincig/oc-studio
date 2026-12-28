@@ -205,7 +205,7 @@ describe("Overview status summary", () => {
     expect(findAll(tree, (node) => /^team-active-run-\d+$/.test(String(node.props?.key))).map((node) => node.props.label)).toEqual(["writer", "seat"]);
     expect(byKey(tree, "team-workers-count").props.text).toBe("2 active");
     const rows = env.load("modules/team-model-telemetry.js").aggregate(env.host.state);
-    expect(rows.map((row: any) => [row.model, row.runs, row.running, row.input])).toEqual([["a/writer", 1, 1, 100], ["b/seat", 1, 1, 200]]);
+    expect(rows.map((row: any) => [row.model, row.runs, row.running, row.input])).toEqual([["b/seat", 1, 1, 200], ["a/writer", 1, 1, 100]]);
   });
 
   it("shows no workers or model usage for restart-restored council seats", () => {

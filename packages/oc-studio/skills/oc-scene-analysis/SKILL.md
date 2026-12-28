@@ -98,6 +98,12 @@ scenedetect -i projects/YYYY-MM-DD-slug/assets/raw/broadcast.mp4 \
 
 ## 4. Visual review before handoff
 
+When the request is to discover the best moments, extract shorts from uncut footage, understand a
+reference sequence, or select story-bearing material, read
+[source footage and reference mining](references/source-footage-editorial-mining.md) before selecting.
+A cut detector supplies boundaries and visual evidence, not semantic highlights. Reuse the one
+existing transcript and scene map; distinguish observed reach, replay and editorial selection.
+
 Inspect the extracted keyframes and the `list-scenes` CSV before any editing starts:
 
 - **Opening hook:** does frame 1 carry a visual surprise, clear subject, or readable on-screen hook?

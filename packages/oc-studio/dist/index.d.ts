@@ -44,7 +44,7 @@ export { MAX_ICONS_PER_INSTALL, installIcons, listLocalIcons } from "./icons/ico
 export type { IconLibraryOptions, InstallIconsResult, InstalledIcon, LocalIconRecord } from "./icons/icons-install.js";
 export { OC_INFOGRAPHIC_INPUT_SCHEMA, OC_INFOGRAPHIC_OUTPUT_SCHEMA, OC_INFOGRAPHIC_TOOL_NAME, registerInfographicTool, } from "./infographic/infographic-tool.js";
 export type { InfographicToolEditorLike, RegisterInfographicToolOptions } from "./infographic/infographic-tool.js";
-export { ANTV_INFOGRAPHIC_VERSION, EMA_TORCH_SPEC, antvInfographicModulePath, emaLightningVenvDir, planAntvInfographicInstall, probeAntvInfographic, planEmaLightningInstall, probeEmaLightning, probeTesseract, tessdataUserDir, } from "./doctor/doctor-optional-tools.js";
+export { ANTV_INFOGRAPHIC_VERSION, antvInfographicModulePath, planAntvInfographicInstall, probeAntvInfographic, probeTesseract, tessdataUserDir, } from "./doctor/doctor-optional-tools.js";
 export { checkTextGlyphs, detectRequiredSubsets, inspectFontBuffer, } from "./fonts/fonts-cmap.js";
 export type { ParsedFontInfo, TextGlyphCoverage } from "./fonts/fonts-cmap.js";
 export { ALLOWED_FONT_HOSTS, DEFAULT_INSTALL_WEIGHTS, MAX_CATALOG_BYTES, MAX_CSS_BYTES, MAX_WEIGHTS_PER_INSTALL, assertAllowedFontUrl, clearFontCatalogCache, normalizeInstallWeights, resolveGoogleFontTtfUrls, searchFontCatalog, } from "./fonts/fonts-catalog.js";

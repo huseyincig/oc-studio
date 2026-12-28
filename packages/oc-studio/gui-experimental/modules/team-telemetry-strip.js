@@ -333,6 +333,14 @@ function drawerBody(host, continuity) {
   );
 }
 
+/** A failure or interruption leads the Overview; delivered history does not. @param {any} host @returns {boolean} */
+function isContinuityUrgent(host) {
+  var continuity = reported(host, "continuity");
+  if (!continuity) return false;
+  return Boolean(continuity.directorFailure || continuity.interruptedCount > 0 ||
+    (Array.isArray(continuity.interruptedWorkers) && continuity.interruptedWorkers.length > 0));
+}
+
 /** @param {any} host @returns {any} */
 function continuityBar(host) {
   var continuity = reported(host, "continuity");
@@ -373,4 +381,4 @@ function continuityBar(host) {
   return teamCards.card("team-continuity-card", children, { gap: 4, border: failure ? "status-danger" : "border-weak" });
 }
 
-module.exports = { usageCard: usageCard, fallbackNotice: fallbackNotice, continuityBar: continuityBar, proofOf: proofOf, proofLabel: proofLabel };
+module.exports = { usageCard: usageCard, fallbackNotice: fallbackNotice, continuityBar: continuityBar, isContinuityUrgent: isContinuityUrgent, proofOf: proofOf, proofLabel: proofLabel };

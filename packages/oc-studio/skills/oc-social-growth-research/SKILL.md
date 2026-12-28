@@ -12,6 +12,9 @@ assuming who writes, designs, or edits the final assets.
 
 ## 1. Hybrid Discovery Matrix
 
+For any requested competitor/channel/content audit or series opportunity analysis, read
+[content intelligence and comparative research](references/content-intelligence.md) before sampling or ranking.
+
 Use the built-in OpenCode Desktop Browser (`tools.browser.*` / the Desktop browser extension) for
 live visual surfaces, and `yt-dlp` for public video metadata and transcripts. Neither path requires
 API keys; `yt-dlp` uses 0 VRAM and the Desktop Browser uses the user's authorized view.
@@ -59,7 +62,9 @@ yt-dlp --flat-playlist --playlist-end 40 -J "<public-channel-or-playlist-url>" \
   > projects/YYYY-MM-DD-slug/research/channel_meta.json
 ```
 
-From the JSON entries, compute the median view count for the sampled uploads and flag outliers:
+Flat playlist entries may omit dates, durations and counts; obtain missing relevant detail from
+accessible public pages/metadata, never treat unknowns as zero. Only for comparable groups with
+known positive median and enough observed counts, compute the median and flag exploratory outliers:
 
 ```text
 outlier_multiple = views / median_views
@@ -244,6 +249,8 @@ no-verbatim-duplication rule above applies only between the spoken hook and the 
 
 ### Beat structure
 
+The table below is an illustrative persuasive/value-led arc only. Use the actual editorial form: orientation and punchline for humor, a question and mechanism for education, ordered steps for a tutorial, observation/route for documentary, or reflection/visual rhythm when appropriate. Format defaults do not require opening titles, music, narration, cut intervals, or CTA. Use the writing and motion craft references for literal structure and timing.
+
 | Time | Beat | Starting default |
 | --- | --- | --- |
 | 0-3 s | Hook | Spoken hook + separate <= 6 word on-screen hook; visual surprise in frame 1 |
@@ -267,7 +274,7 @@ brief paperwork on simple one-off tasks).
 
 Design for feed occupation and the tap decision, not for a slide deck read on a monitor.
 
-Before slide-shape selection, choose the argument arc. The five narrative arcs are: `Value-Stack`
+Before slide-shape selection, choose the content relationship. Narrative, education, photo essay, comparison, reflection, comic and reference sequences are valid. Five commercial/useful-content arc options are: `Value-Stack`
 (accumulate benefit and proof layers toward one payoff), `Problem-Proof` (name the problem, then
 evidence and resolution), `Hack List` (independent saveable tactics, one per slide), `Rant Callout`
 (a pointed callout of a category bad practice, then the corrective), and `Demo Walkthrough`
@@ -281,9 +288,9 @@ template every carousel must repeat.
 | 2 | The Stake | Acts as a **second cover** when re-served by the feed; zero throat-clearing, no "In this post..." |
 | 3..N | One idea per slide | 3-7 word headline + <= 25 words of body; one visual focus |
 | N+1 | Recap | Screenshot-ready list of the key points (compact, no new claims) |
-| Final | Single CTA | One action, matched to the campaign objective and any required disclosure |
+| Final | Resolution or CTA | Pay off the opening; one action only when the objective calls for it |
 
-For a 6-slide set: 1 Cover, 2 Stake, 3-5 Value, 6 CTA (fold the recap into slide 5 when space is
+For a persuasive 6-slide set: 1 Cover, 2 Stake, 3-5 Value, 6 CTA (fold the recap into slide 5 when space is
 tight). For a 10-slide set: 1 Cover, 2 Stake, 3-8 Value, 9 Recap, 10 CTA. These counts are `(d)`
 starting-default examples only: 3 slides suffice if 3 slides carry the argument, and the slide
 count follows the arc rather than a platform mandate. Verify slides 1, 2, and the
@@ -343,7 +350,9 @@ final slide at thumbnail size in the Desktop Browser before export.
      (`.srt` / `.vtt` / `.json3`) or manual timecode cueing, state which caption source was used,
      and do not claim word-level transcription ran. If `scenedetect` is missing,
      `oc-scene-analysis` provides a labeled FFmpeg `select='gt(scene,0.3)'` keyframe fallback.
-3. **Select self-contained clips:** choose 20-55 s segments (the `(d)` starting default for
+3. **Select self-contained clips:** before choosing intervals, load oc-scene-analysis and apply its source-footage-editorial-mining.md
+   procedure to the whole accessible source (transcript, sampled visuals and
+   other observed signals); record candidate source intervals and context. Choose 20-55 s segments (the `(d)` starting default for
    Reels/Shorts, unless the brief or arc specifies otherwise) with a complete thought and their own
    opening hook. Reject clips with dangling back-references ("as I said earlier", "this one here")
    or an unresolved setup. For talking-head clips, MakeMyClip Editor (upstream `editor` skill /
@@ -419,15 +428,15 @@ language can overflow a card or overrun its beat in another.
   safe zones; campaign studies stay in `projects/YYYY-MM-DD-slug/`.
 - Shared library assets are copied into the active campaign `assets/` with attribution, never linked
   or duplicated into a second stock archive.
-- Spoken and on-screen hooks are distinct, with the on-screen hook at the `(d)` starting default
+- When both hooks are used, spoken and on-screen hooks are distinct, with the on-screen hook at the `(d)` starting default
   of <= 6 words unless the brief or arc overrides it.
-- Carousel argument arc is chosen before slide shapes; covers, recap where the arc needs it, and
-  single CTA follow the arc-led structure (`6-10` slides is a `(d)` starting default; 3 slides
-  suffice if they carry the argument), with per-language length and timing re-fit applied.
+- Carousel content relationship is chosen before slide shapes; cover, progression, recap/CTA
+  when called for by purpose, and ending fit the arc (`6-10` slides is a `(d)` default,
+  not a quota); every language gets real-length layout re-fit.
 - YouTube title + thumbnail pair is complementary and mobile-legible; title <= 55-60 characters and
   thumbnail <= 4 words are `(d)` starting defaults the brief may override.
 - Repurposed clips are self-contained, at the `(d)` starting default of 20-55 s for Reels/Shorts
-  unless the brief or arc specifies otherwise, 9:16, captioned, and mastered to -14 LUFS /
+  unless the brief or arc specifies otherwise, re-composed to requested ratio (9:16 default), captioned for required speech, and audio mastered when present to -14 LUFS /
   <= -1.0 dBTP; transcription runs once with the single central `whisper.cpp` model (no second
   Whisper pass in MakeMyClip) and any shot breakdown is stored in
   `research/scenes/<video-slug>/` or `assets/scenes/<video-slug>/`.

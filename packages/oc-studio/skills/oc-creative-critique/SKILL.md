@@ -22,9 +22,10 @@ deliverable QA on finished files; that check belongs to the later production rev
 
 ## 2. Tests that decide
 
-- **Anti-cliché / brand-swap test:** swap the name and logo for a rival and list what breaks.
-  Could any brand swap its logo onto this unchanged? If nothing breaks, say what brand-true
-  detail, proof, or turn is missing — originality cannot lead on this concept.
+- **Anti-cliché / specificity test:** for brand work, swap the name/logo for a rival and name
+  what breaks; if nothing, name the missing brand-true detail. For non-brand work, remove the
+  subject-specific detail and test whether meaning changes; if not, name the missing context,
+  insight, relationship or experience. Never penalize the absence of a brand in personal work.
 - **Stripped-sentence distinctiveness:** remove brand and format words and restate each
   mechanism in one sentence. Two concepts with identical stripped engines are one mechanism —
   collapse and compare once; do not double-count wording variants.
@@ -34,8 +35,11 @@ deliverable QA on finished files; that check belongs to the later production rev
   a video opening rule on static work.
 - **Promise/reward alignment:** does the opening promise match the actual reward or payoff
   delivered? Flag any gap where the hook promises more than the concept pays off.
-- **Audience impact and clarity:** does the intended viewer get the tension, promise, and next step
-  without explanation? Favor a retellable mechanism over decorative novelty.
+- **Audience impact and clarity:** what can a newcomer actually infer before reading the brief?
+  Test the concept's purpose-specific context, progression, essential action, credible proof and
+  earned conclusion. Static work uses spatial hierarchy; a sequence uses meaningful links;
+  a lesson needs an explainable result; a joke needs an earned turn. Missing required context
+  is a real flaw, absence of a nonrequired sale, narrator, music or rapid cut is not.
 - **Brand fit:** tone, mandatory claims, disclosures, and visual constants stay intact.
 - **Local feasibility and cost:** can free local tools on 4 GB VRAM produce it at realistic effort?
   Flag paid APIs, unavailable assets, or heavy renders as costs, not surprises.
@@ -70,7 +74,11 @@ When asked to review one script, storyboard, visual concept, or preview, give a 
 `keep | strengthen | replace`.
 
 - Never invent faults when the draft is solid; `keep` is a complete result.
-- Never reject without a concrete, feasible alternative.
+- Never reject without a concrete, feasible alternative. For strengthen/replace, the Upgrade idea
+  includes the actual revised text, affected panel/beat order, or executable visual treatment
+  plus how it solves the stated defect. Prioritize meaningful changes over a list of polish.
+  For factual errors mark the exact questionable claim and require sourced correction or removal;
+  do not invent its replacement. Preserve locks and demonstrate why the alternative is stronger.
 - Skip the multi-concept frontier comparison; hard gates and the deciding tests still apply.
 - State the verdict in `Recommendation rationale` and put the compact
   `Keep / Change / Why / Local route & cost / Proof` delta into the existing `Upgrade idea` field.

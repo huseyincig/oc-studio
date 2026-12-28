@@ -38,6 +38,9 @@ const sameContent = (a: DecisionRecord, b: DecisionRecord) =>
 const newestFirst = (a: { updatedAt?: string }, b: { updatedAt?: string }): number =>
   (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
 
+const isRunningSeat = (row: WorkerDetail): boolean =>
+  !row.endedAt && /running|active|working/i.test(String(row.status ?? ""));
+
 function archiveNames(directory: string): string[] {
   try {
     return readdirSync(directory)
@@ -226,5 +229,15 @@ export function buildCreativeLabMeetings(input: {
   const slug = input.projectSlug;
   const scoped =
     !slug || slug === "all" ? result : result.filter(({ projectId }) => !projectId || projectId === slug);
-  return scoped.sort(newestFirst).slice(0, MAX_MEETINGS);
+  const running = new Set(
+    meetings.filter(({ rows }) => rows.some(isRunningSeat)).map(({ council }) => council.id),
+  );
+  // A live meeting must not lose its slot to one that finished or was written later.
+  return scoped
+    .sort((a, b) => {
+      const live = Number(running.has(b.id)) - Number(running.has(a.id));
+      if (live !== 0 || !running.has(a.id)) return live || newestFirst(a, b);
+      return (b.startedAt || b.updatedAt || "").localeCompare(a.startedAt || a.updatedAt || "");
+    })
+    .slice(0, MAX_MEETINGS);
 }

@@ -13,6 +13,7 @@ const MAX_SEATS = 24;
 const ARCHIVE = /^concepts-.+\.md$/i;
 const sameContent = (a, b) => a.contentHash === b.contentHash && a.councilId === b.councilId;
 const newestFirst = (a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
+const isRunningSeat = (row) => !row.endedAt && /running|active|working/i.test(String(row.status ?? ""));
 function archiveNames(directory) {
     try {
         return readdirSync(directory)
@@ -185,6 +186,15 @@ export function buildCreativeLabMeetings(input) {
     // Scoped like the GUI, and before the cap so other projects cannot use it up.
     const slug = input.projectSlug;
     const scoped = !slug || slug === "all" ? result : result.filter(({ projectId }) => !projectId || projectId === slug);
-    return scoped.sort(newestFirst).slice(0, MAX_MEETINGS);
+    const running = new Set(meetings.filter(({ rows }) => rows.some(isRunningSeat)).map(({ council }) => council.id));
+    // A live meeting must not lose its slot to one that finished or was written later.
+    return scoped
+        .sort((a, b) => {
+        const live = Number(running.has(b.id)) - Number(running.has(a.id));
+        if (live !== 0 || !running.has(a.id))
+            return live || newestFirst(a, b);
+        return (b.startedAt || b.updatedAt || "").localeCompare(a.startedAt || a.updatedAt || "");
+    })
+        .slice(0, MAX_MEETINGS);
 }
 //# sourceMappingURL=creative-lab-meetings.js.map

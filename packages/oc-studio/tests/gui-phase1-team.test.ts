@@ -104,8 +104,8 @@ describe("two-column Overview", () => {
     expect(overview.kind).toBe("row");
     expect(childKeys(overview)).toEqual(["team-overview-main", "team-overview-side"]);
     for (const column of overview.children) expect(column.props).toMatchObject({ grow: 1, shrink: true, minW: 0, clip: true });
-    expect(childKeys(byKey(tree, "team-overview-main"))).toEqual(["team-status-stack", "team-workers-col", "team-result-card", "team-results-card"]);
-    expect(childKeys(byKey(tree, "team-overview-side"))).toEqual(["team-usage-card", "team-gate-card", "team-setup"]);
+    expect(childKeys(byKey(tree, "team-overview-main"))).toEqual(["team-status-card", "team-workers-col", "team-result-card", "team-results-card"]);
+    expect(childKeys(byKey(tree, "team-overview-side"))).toEqual(["team-usage-card", "team-gate-card", "team-continuity-card", "team-setup"]);
     expect(byKey(tree, "team-models-head").props.role).toBe("button");
     expect(byKey(tree, "team-models-list")).toBeTruthy();
   });
@@ -114,7 +114,7 @@ describe("two-column Overview", () => {
     const tree = full().render(440);
     const overview = byKey(tree, "team-overview");
     expect(overview.kind).toBe("col");
-    expect(childKeys(overview)).toEqual(["team-status-stack", "team-workers-col", "team-result-card", "team-results-card", "team-usage-card", "team-gate-card", "team-setup"]);
+    expect(childKeys(overview)).toEqual(["team-status-card", "team-workers-col", "team-result-card", "team-results-card", "team-usage-card", "team-gate-card", "team-continuity-card", "team-setup"]);
     expect(byKey(tree, "team-models-list")).toBeUndefined();
   });
 
@@ -208,14 +208,14 @@ describe("model cards and scatter", () => {
 
   it("labels four figures, the run count and a proportional output rate", () => {
     const { tree } = open(600);
-    const card = byKey(tree, "team-models-card-1");
-    expect(textOf(card, "team-models-card-1-runs")).toBe("1 run");
-    expect(textOf(card, "team-models-card-1-subtitle")).toBe("go · high");
-    expect(["input", "output", "ttft", "tps"].map((id) => textOf(card, "team-models-card-1-" + id + "-value")))
+    const card = byKey(tree, "team-models-card-0");
+    expect(textOf(card, "team-models-card-0-runs")).toBe("1 run");
+    expect(textOf(card, "team-models-card-0-subtitle")).toBe("go · high");
+    expect(["input", "output", "ttft", "tps"].map((id) => textOf(card, "team-models-card-0-" + id + "-value")))
       .toEqual(["6.2k", "9.7k", "1.2 s", "122 tok/s"]);
-    expect(byKey(card, "team-models-card-1-kpis").props.cols).toBe(4);
-    expect(byKey(card, "team-models-card-1-bar").props.value).toBe(50);
-    expect(textOf(card, "team-models-card-1-share")).toBe("Output rate: 50% of the fastest");
+    expect(byKey(card, "team-models-card-0-kpis").props.cols).toBe(4);
+    expect(byKey(card, "team-models-card-0-bar").props.value).toBe(50);
+    expect(textOf(card, "team-models-card-0-share")).toBe("Output rate: 50% of the fastest");
     card.props.onPress();
   });
 
@@ -238,8 +238,8 @@ describe("model cards and scatter", () => {
     const ys = findAll(tree, (node) => /^team-models-ytick-\d+$/.test(String(node.props?.key))).map((node) => node.props.text);
     expect(xs).toEqual(["0", "70", "140", "210", "280"]);
     expect(ys).toEqual(["0", "350 ms", "700 ms", "1.1 s", "1.4 s"]);
-    expect(textOf(tree, "team-models-point-0")).toBe("Ember");
-    expect(textOf(tree, "team-models-point-1")).toBe("Deepseek");
+    expect(textOf(tree, "team-models-point-0")).toBe("Deepseek");
+    expect(textOf(tree, "team-models-point-1")).toBe("Ember");
     expect(textOf(tree, "team-models-frontier")).toContain("Not a quality ranking");
     const plot = byKey(tree, "team-models-plot").props;
     const boxes = [0, 1].map((i) => byKey(tree, "team-models-point-" + i + "-box").props);
@@ -247,6 +247,86 @@ describe("model cards and scatter", () => {
       expect(box.pin.left).toBeGreaterThanOrEqual(0);
       expect(box.pin.left + box.w).toBeLessThanOrEqual(plot.w);
     }
+  });
+});
+
+describe("per-model priority", () => {
+  const run = (id: string, status: string) => worker(id, { status, model: "go/" + id, inputTokens: 100 });
+  const rows = [
+    run("done1", "completed"), run("fail1", "failed"), run("live1", "running"),
+    run("done2", "completed"), run("live2", "running"), run("fail2", "interrupted"),
+    run("mixed", "failed"), worker("mixed2", { status: "running", model: "go/mixed", inputTokens: 1 })
+  ];
+  const expected = ["live1", "live2", "mixed", "fail1", "fail2", "done1", "done2"];
+
+  it("orders running, then failed, then finished models, by name within each", () => {
+    const env = makeEnv();
+    const out = env.load("modules/team-model-telemetry.js").aggregate(env.host.state, { id: "", busy: false, used: false }, rows);
+    expect(Array.from(out, (row: any) => row.model)).toEqual(expected.map((id) => "go/" + id));
+  });
+
+  it("renders the model cards in the same order", () => {
+    const env = makeEnv({ teamSections: { models: true } });
+    env.apply({ workerDetails: rows });
+    const tree = env.render(600);
+    expect(expected.map((_id, index) => textOf(tree, "team-models-card-" + index + "-name"))).toEqual(expected);
+  });
+});
+
+describe("per-model grouping and variants", () => {
+  const run = (model: string, variant: string, status = "completed") =>
+    worker([model, variant, status].join("-"), { model, variant, status, inputTokens: 100 });
+  const labels = (out: any) => Array.from(out, (row: any) => [row.model, row.variant, row.session ? "session" : ""].filter(Boolean).join(" "));
+  const sorted = (rows: unknown[], root = { id: "", busy: false, used: false }, state: Record<string, unknown> = {}) => {
+    const env = makeEnv(state);
+    return labels(env.load("modules/team-model-telemetry.js").aggregate(env.host.state, root, rows));
+  };
+
+  it("keeps every active model, the busy Director included, above failed and finished ones", () => {
+    const rows = [run("go/alpha", ""), run("go/beta", "", "failed"), run("go/zulu", "", "running"), run("go/gamma", ""), run("go/delta", "", "running")];
+    expect(sorted(rows, { id: "root", busy: true, used: true }, { usage: { ...usage, lastModel: "go/omega" } }))
+      .toEqual(["go/delta", "go/omega session", "go/zulu", "go/beta", "go/alpha", "go/gamma"]);
+  });
+
+  it.each(["completed", "running"])("groups variants of one model in effort order among %s rows", (status) => {
+    const variants = ["max", "turbo", "high", "", "xhigh", "Eco", "medium", "low", "balanced"];
+    const rows = variants.flatMap((variant, index) => [run("go/muse", variant, status), run("go/other-" + index, "high", status)]);
+    const out = sorted(rows);
+    expect(out.slice(0, variants.length)).toEqual(
+      ["go/muse", "go/muse low", "go/muse medium", "go/muse balanced", "go/muse high", "go/muse xhigh", "go/muse max", "go/muse Eco", "go/muse turbo"]);
+    expect(out.slice(variants.length)).toEqual(variants.map((_variant, index) => "go/other-" + index + " high"));
+  });
+
+  it.each(["default", "none"])("ranks the %s variant below low", (variant) => {
+    expect(sorted([run("go/muse", "low"), run("go/muse", variant)])).toEqual(["go/muse " + variant, "go/muse low"]);
+  });
+
+  it("compares names without the provider or case, keeping one provider's variants together", () => {
+    const rows = [run("b/Muse", "high"), run("z/apex", ""), run("a/muse", "medium"), run("b/Muse", "low")];
+    expect(sorted(rows)).toEqual(["z/apex", "a/muse medium", "b/Muse low", "b/Muse high"]);
+  });
+
+  it("puts a worker row before the session row of the same model and variant", () => {
+    expect(sorted([run("go/muse", "high")], { id: "root", busy: false, used: true }, { usage: { ...usage, lastModel: "go/muse#high" } }))
+      .toEqual(["go/muse high", "go/muse high session"]);
+  });
+
+  it.each([["en", "This session"], ["tr", "Bu oturum"]])("splits the #variant suffix of the session model (%s)", (lang, session) => {
+    const env = makeEnv({ teamSections: { models: true } });
+    const strings = locale(lang);
+    env.host.t = (key: string, params?: Record<string, unknown>) =>
+      (strings[key] ?? key).replace(/\{\{(\w+)\}\}/g, (match, name) => String(params?.[name] ?? match));
+    env.apply({ usage: { ...usage, lastModel: "opencode-go/muse-ember-1.1#high" } });
+    const [row] = env.load("modules/team-model-telemetry.js").aggregate(env.host.state);
+    expect(row).toMatchObject({ id: "session|opencode-go/muse-ember-1.1#high", model: "opencode-go/muse-ember-1.1", variant: "high" });
+    const tree = env.render(360);
+    expect(textOf(tree, "team-models-card-0-name")).toBe("muse-ember-1.1 · high · " + session);
+    expect(textOf(tree, "team-models-card-0-subtitle")).toMatch(/^opencode-go · high · /);
+  });
+
+  it("merges a worker's #variant suffix with the same reported variant and prefers the reported one", () => {
+    expect(sorted([run("go/muse#high", ""), run("go/muse", "high")])).toEqual(["go/muse high"]);
+    expect(sorted([run("go/muse#high", "low")])).toEqual(["go/muse low"]);
   });
 });
 

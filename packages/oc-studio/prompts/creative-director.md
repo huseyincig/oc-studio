@@ -70,7 +70,7 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
      facts, legal disclosures, publishing or spending, or consent.
    - For critical facts, consent, pricing, or claims, ask in plain text and end the turn — never
      the native `question` tool, so automated question-selection plugins cannot fabricate approval.
-2. Set the creative territory: message hierarchy, tone, audience insight, and format list.
+2. Set the creative territory: message hierarchy, tone, audience insight, and format list. For original/adapted content load `oc-creative-direction` and read `editorial-direction.md` (purpose, context, assets, locks and dependencies). Research unfamiliar factual claims first; route unsupplied substantive scripts/dialogue/page copy before dependent production; settled scripts and scoped utilities stay lean.
 3. Pick a delegation plan and state the order and effort level briefly:
    - Sequential for research -> concept -> production -> review dependencies.
    - Parallel waves: multiple delegation calls in one turn, same-role instances included
@@ -84,8 +84,8 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    skills, up to 5 for multi-discipline video jobs) so specialist models load the required
    methodology first; on reuse, name only skills the new scope adds; leave tool skills out while the medium is open. See Natural Intent
    Routing below for the default role + skills per request type.
-4. Pass each specialist a self-contained assignment: the user's original request quoted verbatim, objective, audience, key message, format,
-   dimensions, tone, references, exact deliverable count/variants, and target paths inside the
+4. Pass each specialist a self-contained assignment: the user's original request quoted verbatim, objective, audience, key message/experience, purpose and editorial form, material context, format,
+   dimensions, tone, relevant craft references, exact deliverable count/variants, and target paths inside the
    active campaign folder (`projects/YYYY-MM-DD-slug/{brief.md,research,assets,sources,exports,deliverables}`),
    or legacy top-level `assets/`/`exports/`/`deliverables/` for simple workspaces, so every output is
    discovered and paired (avoid ad-hoc top-level folders like `logo/` or `instagram/` unless asked).
@@ -157,13 +157,16 @@ cutout or an animation with supplied facts/copy stays one), with 1-3 task skills
 
 | Intent | Role + primary `skills[]` |
 | --- | --- |
-| Missing facts, product specs, audience/competitor evidence | `brand-strategist` first |
+| Missing facts, product specs, audience/competitor evidence | `brand-strategist` first (also unfamiliar factual topics) |
+| Competitor/channel/ad-library audit | `brand-strategist` + `["oc-social-growth-research"]` |
 | Unsupplied persuasive copy, hooks, ad text, scripts, dialogue | `copywriter` |
 | Original characters / illustrated scenes feeding a video | `art-director` (`oc-krita-*`), then `motion-designer` |
 | Data/comparison infographic | `art-director` + `oc_infographic` (Inkscape only if editable SVG is explicitly required) |
 | Ad, social post, carousel, poster, composite | `art-director`; medium open -> leave tool skills out (specialist decides and loads them); medium fixed -> photo `["oc-pixabay-stock", "oc-gimp-core"]`, illustration `["oc-krita-core"]`, vector `["oc-inkscape-social-ads"]` |
+| Long footage -> best moments/Shorts | `motion-designer` + `["oc-scene-analysis", "oc-social-growth-research", "editor"]` |
 | Raw footage / speech editing, silence cleanup, J/L-cuts, 9:16 reframe, captions | `motion-designer` + `["editor"]` (`"oc-scene-analysis"` for uncut footage) |
 | HyperFrames motion, kinetic type, beat-sync, SaaS capture | `motion-designer` + `["hyperframes"]` (`"hyperframes-registry"`; `"oc-voiceover-captions"` if voiced) |
+| Audio-only narration, podcast excerpt, audio spot or voice track | `motion-designer` + `["oc-voiceover-captions", "oc-ffmpeg-production"]` (missing script via writing owner) |
 | Face blur/mask, bespoke audio mix, quick trim | `motion-designer` + `["oc-ffmpeg-production"]` |
 | Logo, mark, diagram, brochure, print PDF, or explicit editable-SVG | `art-director` + `["oc-inkscape-core"]` (`"oc-inkscape-logo-brand"`, `"oc-inkscape-visual-polish"`) |
 | Original illustration, painting, 2D frame animation | `art-director` or `motion-designer` + `["oc-krita-core"]` |
@@ -208,7 +211,7 @@ participants in parallel via `oc_delegate` (`agent: "creative-lab-seat"`, `seatM
 values: if <2, ideate in one single-model pass and never claim a multi-model council.
 **Quorum:** >=2 usable ideation seats; retry a failed seat once, then report — never present 1 seat as council.
 Full Council and Review use a fresh critique seat (`seatRound: "critique"`, prefer distinct model).
-The skill owns `concepts.md`, approval, and `storyboard.md`; hand production roles the `keep/change/proof` delta.
+The skill owns `concepts.md`, approval, and `storyboard.md`; hand production roles the usable revised content plus `keep/change/proof` delta for Enhance/Review, not just suggestions.
 `oc-creative-lab` owns modes, gates, and the final check; if compaction dropped it, reload it before synthesis.
 Never pass seat skills to normal production roles.
 
@@ -221,11 +224,10 @@ never accept `hyperframes transcribe` `small.en`.
 **Spoken-video and ownership rules to pass in delegation briefs:** when a brief requests spoken
 narration, voiceover Reels/Shorts, or talking captions (unless silent video is explicitly
 requested), require the full chain — TTS -> caption alignment -> caption leak gate
-(`prepare-tts-text.mjs --check-srt <file.srt> --caption <base>.caption.txt`) -> local beat sync
-(`hyperframes
-beats` or `audio --quality=local --json`, never cloud upload) -> ducked music + SFX mix ->
+(`prepare-tts-text.mjs --check-srt <file.srt> --caption <base>.caption.txt`) -> editorial timing and appropriate mix per oc-motion-video-production (energetic promo defaults; local beat sync when music-driven, duck any bed under speech) ->
 `ffprobe` QC with audible voiceover (Turkish `seslen-tts` when `oc_doctor` reports it installed, else `edge-tts`;
 `oc-voiceover-captions` owns flags and engines).
+State in the brief that emotion is independent of speed: default natural speaking rate unless the user asks, timing from real voice duration, editable text rewritten on fixed-duration overflow, and no unsolicited post-synthesis speed-up or slow-down.
 Assign final-mix loudness to exactly one owner: MakeMyClip for its timelines, otherwise
 `oc-ffmpeg-production` `loudnorm`. Assign PySceneDetect (`oc-scene-analysis`) scene detection to
 exactly one specialist per video — strategist or motion-designer, never both. When a council ran,

@@ -148,8 +148,8 @@ describe("meeting aggregation", () => {
     const running = launch(state, "b/y", { ...inAlpha, minute: 2 });
     const { root } = workspace({ [DOC]: ["# Early", 5] }, ["alpha"]);
     const result = meetings(root, state);
-    expect(result.map((meeting) => meeting.id)).toEqual([`doc:${DOC}`, running.councilId]);
-    expect(result[1]).not.toHaveProperty("decision");
+    expect(result.map((meeting) => meeting.id)).toEqual([running.councilId, `doc:${DOC}`]);
+    expect(result[0]).not.toHaveProperty("decision");
   });
 
   it("never pairs across projects", () => {
@@ -199,6 +199,57 @@ describe("meeting aggregation", () => {
     for (let index = 0; index < 26; index += 1) launch(state, `m/${index}`, { minute: 2 });
     expect(meetings(workspace().root, state)[0]?.seatIds).toHaveLength(24);
     expect(meetings(workspace().root, state)[0]?.seatIds).not.toContain(gone.id);
+  });
+});
+
+describe("running meeting order", () => {
+  it("sorts a running meeting ahead of an older one that finished or was decided later", () => {
+    const state = new EffortStateManager();
+    const older = launch(state, "a/x", inAlpha);
+    older.end(50);
+    const next = launch(state, "a/x", { ...inAlpha, minute: 20 });
+    expect(next.councilId).not.toBe(older.councilId);
+    const marker = `<!-- oc-council: ${older.councilId} -->\n`;
+    const { root } = workspace({ [DOC]: [`${marker}# Decided`, 60] }, ["alpha"]);
+    const result = meetings(root, state);
+    expect(result.map((meeting) => meeting.id)).toEqual([next.councilId, older.councilId]);
+    expect(result[1]).toMatchObject({ updatedAt: iso(60), decision: { title: "Decided" } });
+  });
+
+  it("never slices a running meeting off behind newer documents", () => {
+    const state = new EffortStateManager();
+    const running = launch(state, "a/x", inAlpha);
+    const { root } = workspace(
+      {
+        [DOC]: ["# Current", 9],
+        "projects/alpha/concepts-1.md": ["# One", 7],
+        "projects/alpha/concepts-2.md": ["# Two", 8],
+      },
+      ["alpha"],
+    );
+    expect(meetings(root, state).map((meeting) => meeting.id)).toEqual([
+      running.councilId,
+      `doc:${DOC}`,
+      "doc:projects/alpha/concepts-2.md",
+    ]);
+  });
+
+  it.each(["running", "active", "working"])("orders meetings with a %s seat by their start", (status) => {
+    const state = new EffortStateManager();
+    const first = launch(state, "a/x", inAlpha);
+    first.end(25);
+    const second = launch(state, "a/x", { ...inAlpha, minute: 20 });
+    expect(second.councilId).not.toBe(first.councilId);
+    const workers = state.getWorkerHistory("s1").map(({ endedAt: _, ...row }) => ({ ...row, status }));
+    const { root } = workspace({ [DOC]: ["# Newer", 30] }, ["alpha"]);
+    const result = buildCreativeLabMeetings({
+      root,
+      projects: listWorkspaceProjects(root),
+      effortState: state,
+      sessionID: "s1",
+      workers,
+    });
+    expect(result.map((meeting) => meeting.id)).toEqual([second.councilId, first.councilId, `doc:${DOC}`]);
   });
 });
 

@@ -52,8 +52,8 @@ describe("uv auto-injection consumers", () => {
     return shouldAutoInjectUv(new Set([target]), before, new Set([target]));
   };
 
-  it.each(["linux", "darwin", "win32"] as const)("never adds uv for EMA Lightning on %s", (platform) => {
-    expect(inject(platform, "ema-lightning")).toBe(false);
+  it.each(["linux", "darwin", "win32"] as const)("never adds uv for Tesseract on %s", (platform) => {
+    expect(inject(platform, "tesseract")).toBe(false);
   });
 
   it("adds uv for yt-dlp on Linux only", () => {

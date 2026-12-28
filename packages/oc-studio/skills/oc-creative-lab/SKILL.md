@@ -43,6 +43,13 @@ State the chosen mode and why before delegating. Keep campaign drafts inside
 
 ## 2. One shared brief for every seat
 
+Include purpose, target viewer's entry knowledge and intended exit experience; quote locked facts,
+exact user constraints and what is open. For Enhance identify the precise shortcoming in the
+kept draft and request independently authored replacement content in each card, not advice.
+For Review provide the actual artifact or faithful permitted evidence and ask for a concrete fix
+to each substantive flaw. For Council ask for executable alternative mechanisms, not production
+tips. Research findings are sourced brief inputs, not a preferred concept; seats remain isolated.
+
 Send every ideation seat the **identical** compact brief: objective, audience, mandatory claims,
 channels and formats, approved assets, deadlines, and exact workspace paths. Add:
 
@@ -55,7 +62,7 @@ channels and formats, approved assets, deadlines, and exact workspace paths. Add
   front. A concept whose only engine is a named category cliché (or brief-forbidden/fabricated
   proof) is invalid, not merely lower-scored. A proven simple format (before/after,
   problem-solution, product demo, comparison) is not automatically invalid when execution adds
-  a specific, ownable, brand-true detail — judge the execution, not the format label
+  a specific brand-true detail (brand work) or a subject-specific insight/turn (non-brand work) — judge the execution, not the format label
   (aligning with `oc-creative-ideation`).
 - **Soft Criteria:** originality, format-appropriate opening strength (see seat skill; never a
   universal duration rule), audience resonance, visual/verbal clarity, local production effort.
@@ -130,7 +137,7 @@ Before critique, the chair:
 ## 6. Critique and falsification (Full Council and Review)
 
 Review judges one artifact with a `keep | strengthen | replace` verdict. The critique seat (see `oc-creative-critique`) applies hard gates, soft bands
-(`supported | partial | weak | unknown`, never decimal scores), the anti-cliché logo-swap test,
+(`supported | partial | weak | unknown`, never decimal scores), the appropriate brand-swap or non-brand specificity test,
 and decisive falsification of the lead against the simplest strong alternative. Preserve minority
 dissent. **Stop rules (hard cap 2 rounds):** stop if echo share is high, novelty is diminishing,
 or a clear Pareto frontier has emerged. Do not run a third round to chase consensus.
@@ -159,7 +166,15 @@ strongest case against the recommendation, the assumption that would break it, a
 Quote the critique's falsification as stated; never smooth it into consensus. If there was no
 dissent or no critique round, say so instead of leaving the block out.
 
-**Enhance and Review handoff:** pass on the compact delta
+**Enhance and Review handoff:** the chair must convert the strongest allowed contributions into
+a coherent, usable improvement (revised actual lines/panels/beats, visual treatment, editorial
+order or decision), with provenance to the chosen anonymized cards/critique and the exact
+scope kept. Do not merely concatenate ideas or return suggestions when the user requested
+an improved artifact. Compare the revised version to the original aim and locks; test the
+critic's strongest objection. If Review found no material fault, keep the artifact. If the user
+asked for critique only, return the concrete recommendations without applying changes.
+For production, delegate the revised content or exact change instructions to the existing owner;
+do not make a second council or claim rendered improvement without verification. Pass on the compact delta
 `Keep / Change / Why / Local route & cost / Proof`. Archive and restamp `concepts.md` only when the
 core concept itself changes. A Review never restamps `concepts.md`. Execution-only deltas update
 the affected `storyboard.md` beats; a one-off task with no project carries the delta directly in
@@ -176,11 +191,11 @@ this council and never to another session's. Copy the returned ID exactly; never
 meetings finish in the same second) so same-minute council archives never collide and earlier
 council syntheses remain visible in Creative Lab history.
 
-**Pause for user selection (or blend)** unless the user asked to proceed straight through. Then
+**Pause for user selection (or blend)** unless the user asked to proceed straight through or delegated the choice ("you decide"); then choose the recommendation and proceed within locks. Then
 expand the chosen concept into `projects/YYYY-MM-DD-slug/storyboard.md` — beat-by-beat for video,
 slide-by-slide for a carousel, or part-by-part for a series, always with a format-appropriate
 opening — and hand off to production without duplicating production steps. Carry the chosen
-concept's core mechanism, its opening promise -> proof/payoff function, and its concrete
+concept's core mechanism, its opening promise -> proof/payoff function (or equivalent question/progress/resolution for noncommercial work), and its concrete
 visual/audio intent intact into `storyboard.md` for specialist execution. Give every
 storyboard beat/row an `Owner` (specialist function — e.g. coordinator, researcher, visual
 specialist, video specialist, reviewer) so the approved concept transfers into concrete

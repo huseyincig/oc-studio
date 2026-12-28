@@ -394,6 +394,7 @@
   "team.lab.seats.showSettled": "+{{count}} completed seats",
   "team.lab.seatsUnavailable": "This meeting's participant cards are not available in this session.",
   "team.lab.selectProject": "Select a project to see its Creative Lab result.",
+  "team.lab.synthesisPending": "Seats completed — Chair synthesis not written yet.",
   "team.lab.synthesis": "Chair synthesis",
   "team.lab.title": "Creative Lab",
   "team.lab.truncated": "Excerpt shortened. Open the document to read the rest.",

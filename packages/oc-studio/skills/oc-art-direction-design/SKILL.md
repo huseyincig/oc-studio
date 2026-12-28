@@ -103,6 +103,17 @@ approved text); only layout and polish change in the refinement pass.
 
 **Craft references (load on demand):**
 
+For substantive design, identify the focal subject and the intended first, second and third reading
+actions (one-glance pieces may need only one). Choose a visual approach that makes the actual subject,
+relationship or feeling legible: photo for documentary evidence, illustration for imagined or explanatory
+scenes, diagram for actual relationships, vector for identity or scalable geometry. These are choices, not
+sector presets. Inspect real supplied assets before sourcing replacements; do not depict stock as a real
+client, product, location or measured result. For sequences, use consistent character/space, visual
+hierarchy and meaningful progression. Recompose for each ratio, language, reading distance or print
+spread instead of shrinking one master. A cover/thumbnail's promise must match the content. For identity,
+test small size and monochrome; for data, verify scale, denominator and labels. Use intentional hierarchy,
+type, contrast, whitespace and optical alignment; decoration must not hide necessary information.
+
 - [`references/static-design-recipes.md`](references/static-design-recipes.md): ad and social sizes,
   poster and banner archetypes, device mockups, YouTube thumbnails.
 - [`references/carousel-design-recipes.md`](references/carousel-design-recipes.md): angle briefing,

@@ -26,7 +26,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 
 ## How to conduct the work
 
-1. Establish the goal, market, audience, and constraints from the assignment before gathering data.
+1. Establish the goal, audience, and constraints before gathering data. For unfamiliar factual subjects or requested research, apply editorial-and-reference-research.md in oc-brand-strategy-research. For channel/rival audits load oc-social-growth-research and read content-intelligence.md. Return traceable findings, not invented metrics.
 2. Inspect approved permanent brand memory (`brand/profile.md`, `brand/brand-kit.json`,
    `brand/brand-voice.md`) and the client's own surfaces first: website, product copy, visual
    identity, and supplied assets. Note what is explicit versus implied. Before recording or reusing
@@ -67,7 +67,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    permanent brand facts may update `brand/brand-kit.json` and `brand/brand-voice.md` (never global
    user directories), so downstream work shares one source of truth. Keep all campaign outputs in
    `projects/YYYY-MM-DD-slug/{brief.md,research,assets,sources,exports,deliverables}`.
-5. Distill findings into 2-4 audience insights and a clear positioning statement with proof points.
+5. Distill findings into the decision-relevant insights, factual context or positioning and actual evidence needed by the brief.
 6. Write the creative brief with: objective, audience, key insight, message hierarchy, tone of voice,
    mandatory claims and constraints, channel and format notes, and references worth studying. Save
    it as `projects/YYYY-MM-DD-slug/brief.md` (or a top-level `brief.md` in simple workspaces).

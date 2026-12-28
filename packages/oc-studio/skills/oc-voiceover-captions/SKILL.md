@@ -12,18 +12,59 @@ MakeMyClip Editor, or `oc-ffmpeg-production`.
 
 **Spoken-video rule:** when a brief requests spoken narration, voiceover Reels/Shorts, or talking
 captions (unless silent video is explicitly requested), execute the full chain in §4 — TTS ->
-caption alignment -> beat sync -> ducked music + SFX mix -> `ffprobe` QC. Never deliver an
+caption alignment -> editorial timing (local beat sync where music-driven) -> appropriate mix (duck any bed under speech) -> `ffprobe` QC. Never deliver an
 accidentally silent "spoken" video.
 
+**Audio-only work:** for requested standalone voice track, podcast excerpt or audio spot, author
+or preserve the literal spoken content, fit voice/pauses/ambience, edit the real source or synthesize
+only missing planned speech. Use existing FFmpeg mixing/encoding and one loudness owner; deliver
+the requested audio container, not a compulsory video. Captions are a separate transcript/SRT
+only when requested or needed for a downstream visual asset. Check actual audio, duration, speech
+intelligibility and tail; no video frame, 9:16 or visual hook requirement.
+
+## Voiceover Performance & Timing Contract
+
+Applies to every engine and to every later edit, mix or render step:
+
+1. **Tone and speed are independent.** Choosing an emotion, tone or style never changes speaking
+   speed: `seslen-tts` (`-t`/`-u` vs `--hiz`), `edge-tts` (voice choice vs `--rate`),
+   and `hyperframes tts` (voice choice vs its speed setting).
+2. **Energetic is not faster.** Lively or promotional delivery comes from wording, phrasing,
+   voice/tone selection and visual pacing, never from an automatic speed-up.
+3. **Default rate.** Keep each engine's default natural speaking rate (`1.0x`, default `--hiz`,
+   default `--rate`) unless the user explicitly asks for faster or slower speech.
+4. **No second-pass speed shift.** Never apply FFmpeg `atempo`, MakeMyClip speed/time-stretch or
+   HyperFrames `playbackRate`/time-stretch to synthesized TTS audio unless the user explicitly
+   requested a speed change.
+5. **Measured duration leads.** Synthesize, measure the real duration (`ffprobe`), then build scene
+   and video timing from it. When copy overflows a fixed duration and editing is allowed, rewrite
+   or trim the editable text, or split/extend within the allowed scope; never accelerate the voice.
+   If neither text nor duration may change, report the conflict.
+6. **Upstream tolerance is not permission.** HyperFrames upstream's `0.85x–1.15x` speech-rate
+   tolerance is not permission to automatically speed up or slow down synthesized speech.
+7. **Honest listening status.** Technical verification (`ffprobe`, loudness, decode, Whisper
+   transcript) is never auditory performance verification. When listening cannot be performed,
+   including audio-only work, report `Listening check: NOT_RUN`.
+
 ## 1. Engine selection and the `seslen-tts 0.3.18` command block
+
+For authored speech, use the script's speaker, tone, language, phrasing, and pauses; a script's
+pace note shapes wording and pauses, not engine speed, unless the user explicitly asked for a
+different rate. Choose and listen
+to a short real sample before committing to a long render; check names, numbers, acronym
+pronunciation, speaker distinction, natural stress and sentence breaks. Measure actual voice
+duration (not text-only estimates) against each beat; when it does not fit, follow the timing
+contract above. Keep comprehension holds and do not animate lip-sync without
+verifying it. Keep original spelling in visible captions and pronunciation aliases only in the
+speech track. Preserve clean speech and room tone; select licensed music/SFX when the direction
+calls for them. No engine is assumed to support arbitrary emotional control or voice cloning.
 
 Choose the smallest suitable engine; do not install multiple TTS stacks for one job. For Turkish,
 use `seslen-tts` when `oc_doctor` reports it installed (optional doctor target "seslen-tts");
 otherwise use the doctor-managed `edge-tts` Turkish voices when online synthesis is permitted.
 For English, German, and other languages use `edge-tts` by default. Offline alternatives when the
 script must stay local or `edge-tts` is unavailable: `hyperframes tts` (Kokoro-82M) for its
-supported locales, EMA Lightning (`ema-lightning`, Turkish only, ~34 MB) as a compact Turkish
-fallback, and `pocket-tts-turkish` only when its extra size and consent terms are accepted. Paid
+supported locales, and `pocket-tts-turkish` only when its extra size and consent terms are accepted. Paid
 cloud TTS (Azure AI Speech, ElevenLabs) is strictly opt-in: only when the client explicitly
 requests an SLA-backed vendor or commercial voice cloning and approves vendor, voice, and cost.
 
@@ -32,18 +73,12 @@ other engine without approval. Optional Python engines go in isolated `uv tool` 
 `pipx` / managed venvs only — never global system Python and never the Python bundled with GIMP or
 Krita, which can break the host applications and their MCP bridges.
 
-**`ema-lightning` footprint (weights are not the runtime):** model weights are ~34 MB, but the
-runtime requires Python 3.11–3.14 plus PyTorch `>= 2.6`; on Linux the default CUDA wheel pulls
-~1.5 GB unless a CPU-only package index is used, and the weights download on first run. Judge
-`ema-lightning` by its full runtime footprint and first-run download, never by the ~34 MB weights
-alone, before choosing it as the compact fallback.
-
 **`edge-tts` honesty (EN/DE and every other locale):** `edge-tts` is an unofficial Microsoft online
 service — the script leaves the machine to an online endpoint with no SLA and no offline guarantee,
 and voices or endpoints can change or disappear without notice. Use it only when online synthesis
 is permitted, and name a concrete offline fallback per locale before relying on it: EN —
 `hyperframes tts` (Kokoro) when the installed build covers the voice; TR — `seslen-tts`, else
-`ema-lightning` subject to the footprint above; DE — an installed offline voice only when the
+`pocket-tts-turkish` subject to the size and consent terms above; DE — an installed offline voice only when the
 doctor report and `hyperframes tts --help` confirm German coverage, otherwise a recorded human
 stem or explicitly approved online synthesis, reporting offline DE as unavailable instead of
 implying a guarantee.
@@ -78,8 +113,8 @@ Exact supported `seslen-tts 0.3.18` CLI flags:
   `uzgun`, `kizgin`, `fisilti`.
 - `-u` — style: `otomatik` (default) or `haber`, `bilgi`, `talimat`, `deneme`, `anlati`, `masal`,
   `sohbet`.
-- `--hiz` — speaking speed; `--perde` — pitch. Keep the rate natural rather than forcing
-  excessive speedups for timing.
+- `--hiz` — speaking speed; `--perde` — pitch. Leave `--hiz` at its default unless the user asks
+  for a different speed.
 - `-o` — output WAV path.
 - `--sesler` — list available voices.
 - `-d` / `--dosya` — read UTF-8 input text directly from a file (e.g. `-d vo_tr.tts.txt`); always prefer this over shell command substitution (`$(cat ...)`) so Turkish diacritics stay intact across Linux, macOS, and Windows PowerShell.
@@ -112,9 +147,9 @@ edge-tts --voice tr-TR-EmelNeural --text "Onaylanmış metin." \
 
 - Turkish online fallback: `edge-tts --voice tr-TR-EmelNeural`, only when online synthesis is
   permitted (the script is sent to Microsoft's online speech service; no API key or local weights).
-  Keep the rate natural rather than forcing excessive speedups.
-- Full English sentences may use an English voice segment matched in loudness and tempo to the
-  Turkish stem. Short English terms inside Turkish copy should first be tested in the Turkish
+  Keep the default `--rate` unless the user asks for a different speed.
+- Full English sentences may use an English voice segment matched in loudness to the Turkish stem,
+  choosing a voice whose default pace fits it. Short English terms inside Turkish copy should first be tested in the Turkish
   voice for natural flow before reaching for a separate segment.
 - Optional offline Kokoro (`hyperframes tts`): text is positional, `--voice` is a voice id such as
   `af_heart`, `--lang` is a language code such as `en-us`. Confirm flags with
@@ -178,8 +213,7 @@ alone. Once cached, offline synthesis without network checks can set `HF_HUB_OFF
 `SESLEN_TTS_MODEL=<cached-dir>`). The optional `--denetim` recognizer (~360 MB, opt-in) still
 downloads on first use. On compact or low-RAM machines (for example <=4 GB
 RAM or tight free memory), pass `--denetimsiz`, run one synthesis at a time, and fall back to
-`edge-tts` (when online synthesis is permitted) or `ema-lightning` (weights ~34 MB; full runtime
-footprint per §1) if RAM is insufficient.
+`edge-tts` (when online synthesis is permitted) if RAM is insufficient.
 
 **German and English (brief):** expand abbreviations and symbols before synthesis (`z. B.` ->
 "zum Beispiel", `MwSt.` -> "Mehrwertsteuer", `19,90 €` -> "neunzehn Euro neunzig"), respect the
@@ -256,13 +290,12 @@ or publish cue text taken directly from ASR output or the `.tts.txt` speech file
 
 **Mandatory chain for spoken deliverables** (unless silent video is explicitly requested):
 
-1. **Synthesize** per §1-§2 (Turkish: `seslen-tts` when installed, else permitted `edge-tts` or a
-   compact offline fallback; other languages: `edge-tts`).
+1. **Synthesize** per §1-§2 (Turkish: `seslen-tts` when installed, else permitted `edge-tts` or an
+   accepted offline fallback; other languages: `edge-tts`).
 2. **Align captions** from `--write-subtitles` or one central `whisper-cli` pass; restore cue text
    from `<base>.caption.txt`, pass the §3 leak gate, and write UTF-8 `.srt`/`.ass` in 9:16 zones.
-3. **Beat sync:** run `hyperframes beats <audio> --json` (100% local, never a cloud upload); snap
-   cuts and kinetic text to `beats`, `downbeats`, and `onsets` timestamps.
-4. **Mix:** voiceover stem + ducked music bed + subtle SFX snapped to beat timestamps, as audio
+3. **Timing:** use actual voice phrases, action, silence and reaction holds; when a music-driven section calls for beat sync, run `hyperframes beats <audio> --json` locally and time the intended hits.
+4. **Mix:** voiceover stem plus appropriate optional ambience, ducked music and/or subtle SFX; time music-driven hits to beats, other cues to action or speech, as audio
    elements in the HyperFrames composition or with FFmpeg `adelay` + `amix`. Source SFX from
    HyperFrames' bundled royalty-free assets, workspace/shared audio libraries, or subtle
    FFmpeg-synthesized cues when no file exists.
@@ -282,7 +315,7 @@ Prepare every voiceover as a clean, unnormalized stem before mixing: high-pass a
 the single owner can land at -14 LUFS integrated and <= -1.0 dBTP in the final container in one
 pass. Export stems at 48 kHz stereo PCM (48 kHz stereo AAC 192 kbps on final delivery).
 
-**Handoff:** pass the approved voice stem, music stem, gated caption file, and beat/word timing
+**Handoff:** pass the approved voice stem, any chosen music/ambience stem, gated caption file, and relevant beat/word timing
 JSON to the HyperFrames composition, the MakeMyClip timeline (16 kHz WAV + cached word timestamps
 + `.srt` for transcript-driven edits), or `oc-ffmpeg-production` (ducking, muxing, burn-in,
 encoding, `ffprobe` QC) as applicable. Keep source scripts, `.caption.txt`, map files, and clean
@@ -310,8 +343,9 @@ ffmpeg -ss 00:00:02 -i delivery.mp4 -frames:v 1 glyph_check.png
 | Caption layout | 2-4 words/beat, max 2 lines, <= 20 chars/s, inside 9:16 safe zones, clear of the rail |
 | Leak gate | `--check-srt` passes against `<base>.caption.txt` before burn-in |
 
-> **Honesty rule:** *A written WAV, `ffprobe` pass, or matching Whisper transcript is not auditory
-> verification. If nobody listened to the audio, report `Listening check: NOT_RUN`.*
+> **Honesty rule:** *A written WAV, `ffprobe` pass, loudness reading, clean decode or matching
+> Whisper transcript is not auditory verification. If nobody listened to the audio, report
+> `Listening check: NOT_RUN`.*
 
 ## 6. Licensing, compliance, and delivery notes
 
@@ -327,7 +361,7 @@ ffmpeg -ss 00:00:02 -i delivery.mp4 -frames:v 1 glyph_check.png
   implies a real person said something they did not say, without that person's explicit consent
   and a lawful basis. Third-party or cloned voices require documented consent.
 - **Other engines:** `edge-tts` sends the script to Microsoft's online service (online permission
-  required, no API key); `ema-lightning` and `FreyaTTS-small` are Apache-2.0; `pocket-tts-turkish`
+  required, no API key); `FreyaTTS-small` is Apache-2.0; `pocket-tts-turkish`
   is CC-BY-4.0 with attribution and voice consent. Paid cloud TTS (Azure/ElevenLabs) only when
   explicitly opted in, approved, and recorded; it is never required for delivery.
 - **Final gate:** verify audible voiceover, the honesty-rule listening status, loudness (single
@@ -336,8 +370,8 @@ ffmpeg -ss 00:00:02 -i delivery.mp4 -frames:v 1 glyph_check.png
 
 ## Quality checklist
 
-- Engine chosen per §1 (Turkish: `seslen-tts` when installed, else permitted `edge-tts` or a
-  compact offline fallback); synthesis run through the prepared `.tts.txt`, never raw script copy.
+- Engine chosen per §1 (Turkish: `seslen-tts` when installed, else permitted `edge-tts` or an
+  accepted offline fallback); synthesis run through the prepared `.tts.txt`, never raw script copy.
 - Turkish text prepared in the §2 order: caption source frozen, tags stripped, project map before
   brand map, `V1`-`V5` expanded, built-in dictionary respected, CamelCase/foreign terms resolved
   via CMUdict (`unresolvedTerms` researched only), numbers and acronyms normalized once by the
@@ -346,7 +380,7 @@ ffmpeg -ss 00:00:02 -i delivery.mp4 -frames:v 1 glyph_check.png
   central `whisper-cli`); `hafıza` and `OpenCode V2` regressions explicitly checked.
 - Resource limits respected: `--denetimsiz` and one synthesis at a time on <=4 GB RAM machines,
   with the documented fallbacks when memory is insufficient.
-- Spoken-video chain executed end to end (TTS -> gated captions -> beat sync -> ducked mix ->
+- Spoken-video chain executed end to end (voice -> gated captions -> editorial timing / beat sync when music-driven -> appropriate mix ->
   `ffprobe` QC) unless silent video was explicitly requested.
 - Captions restored from `<base>.caption.txt`, leak gate passed, UTF-8 without BOM, <= 20 chars/s,
   max 2 lines, inside 9:16 safe zones; preview frames checked for glyphs and rail clearance.

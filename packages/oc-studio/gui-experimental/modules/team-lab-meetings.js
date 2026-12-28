@@ -75,6 +75,27 @@ function countText(host, count) {
   return teamCards.tr(host, "team.lab.seatCount", "Participants: {{count}}", { count: count });
 }
 
+/** @param {{ seats: any[] }} group @returns {boolean} */
+function isRunning(group) {
+  return group.seats.some(function (worker) { return worker.phase === "running"; });
+}
+
+/** Running meetings first, then the newest start; ties keep their order. @param {any} a @param {any} b @returns {number} */
+function byPriority(a, b) {
+  /** @param {any} group @returns {number} */
+  function time(group) { return Date.parse(group.meeting.startedAt || group.meeting.updatedAt) || 0; }
+  return Number(isRunning(b)) - Number(isRunning(a)) || time(b) - time(a);
+}
+
+/** @param {any} host @param {any} meeting @returns {any} the project badge, only while all projects are shown */
+function projectBadge(host, meeting) {
+  var active = host.state.activeProject;
+  if ((active && active !== "all") || !meeting.projectId) return null;
+  var project = (host.state.projects || []).filter(function (/** @type {any} */ entry) { return entry && entry.id === meeting.projectId; })[0];
+  var label = (project && (project.title || project.label)) || meeting.projectId;
+  return ui.badge({ key: "team-lab-meeting-project-" + meeting.id, text: teamCards.capText(label, 22), help: meeting.projectId, variant: "subtle", shrink: false });
+}
+
 /**
  * One meeting. An archived one shows its seats only while expanded from its
  * header; a running seat keeps them open and leaves nothing to toggle.
@@ -83,7 +104,8 @@ function countText(host, count) {
  */
 function meetingFrame(host, group, cols, parts, archived) {
   var meeting = group.meeting, id = meeting.id;
-  var collapsible = Boolean(archived) && !group.seats.some(function (worker) { return worker.phase === "running"; });
+  var running = isRunning(group);
+  var collapsible = Boolean(archived) && group.seats.length > 0 && !running;
   var expanded = !collapsible || host.state.labExpandedMeetingId === id;
   var stamp = meetingStamp(host, meeting);
   var count = countText(host, group.count);
@@ -107,29 +129,31 @@ function meetingFrame(host, group, cols, parts, archived) {
         badge
       ])]
     : [teamCards.clippedText(dateKey, stamp, dateStyle), badge];
+  var project = projectBadge(host, meeting);
+  if (project) head.push(project);
   if (group.seats.length >= 2) head.push(labCompare.toggleButton(host, id));
   /** @type {any[]} */
   var children = [ui.row({ key: "team-lab-meeting-head-" + id, gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, head)];
   if (meeting.decision) children.push(parts.decisionCard(host, meeting.decision, id, meeting.documentReplaced));
-  else if (archived) children.push(ui.text(teamCards.tr(host, "team.lab.noResult", "No Creative Lab result yet."), {
-    key: "team-lab-meeting-pending-" + id, size: 11, color: "text-weak", w: "full", minW: 0
-  }));
-  if (!expanded) return teamCards.card("team-lab-meeting-" + id, children, { pad: 8, gap: 6 });
-  if (group.seats.length) children = children.concat(foldSeats(host, group.seats, cols, id, parts.seatGrid));
-  else children.push(ui.text(teamCards.tr(host, "team.lab.seatsUnavailable", "This meeting's participant cards are not available in this session."), {
-    key: "team-lab-meeting-empty-" + id, size: 11, color: "text-weak", w: "full", minW: 0
-  }));
+  else if (!running && (group.seats.length || archived)) {
+    var note = group.seats.length
+      ? teamCards.tr(host, "team.lab.synthesisPending", "Seats completed — Chair synthesis not written yet.")
+      : teamCards.tr(host, "team.lab.noResult", "No Creative Lab result yet.");
+    children.push(ui.text(note, { key: "team-lab-meeting-pending-" + id, size: 11, color: "text-weak", w: "full", minW: 0 }));
+  }
+  if (expanded && group.seats.length) children = children.concat(foldSeats(host, group.seats, cols, id, parts.seatGrid));
   return teamCards.card("team-lab-meeting-" + id, children, { pad: 8, gap: 6 });
 }
 
 /**
- * The newest meeting in full, then older ones with their seats collapsed.
+ * The running or newest meeting in full, then the others with their seats collapsed.
  * @param {any} host @param {any[]} meetings @param {any[]} seats @param {number} cols
  * @param {{ decisionCard: Function, seatGrid: Function }} parts
  * @returns {any[]}
  */
 function renderMeetings(host, meetings, seats, cols, parts) {
   var grouped = groupSeats(meetings, seats);
+  grouped.groups.sort(byPriority);
   var frames = grouped.groups.slice(0, 1).map(function (group) { return meetingFrame(host, group, cols, parts); });
   if (grouped.others.length) {
     frames.push(teamCards.card("team-lab-others", [

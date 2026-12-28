@@ -14,15 +14,18 @@ import {
   completeWindowsTesseract,
   probeAntvInfographic,
   downloadTessdata,
-  emaLightningVenvDir,
-  probeEmaLightning,
   probeTesseract,
   tessdataUserDir,
 } from "../src/doctor/doctor-optional-tools.js";
+import * as optionalTools from "../src/doctor/doctor-optional-tools.js";
+import { probeSeslenTts, seslenTtsCliPath, seslenTtsVenvPython } from "../src/doctor/doctor-seslen-tts.js";
 import { probeHyperframesSkills, HYPERFRAMES_ALLOWED_SKILLS } from "../src/doctor/doctor-probes-apps.js";
 import { runDoctor } from "../src/doctor/doctor-probes-env.js";
-import { DOCTOR_ALL_TARGETS, DOCTOR_TARGET_IDS, doctorTargetTitle } from "../src/doctor/doctor-types.js";
+import {
+  DOCTOR_ALL_TARGETS, DOCTOR_OPTIONAL_TARGETS, DOCTOR_TARGET_IDS, doctorTargetTitle,
+} from "../src/doctor/doctor-types.js";
 import type { DoctorDeps, DoctorExec } from "../src/doctor/doctor-types.js";
+import * as publicApi from "../src/index.js";
 import { cleanupTempDirs, execFail, execResult, makeRepoFixture } from "./doctor-fixtures.js";
 
 afterEach(cleanupTempDirs);
@@ -73,23 +76,30 @@ const hasIsolatedPython = (() => {
 
 describe("optional doctor targets", () => {
   it("registers explicit-only targets", () => {
-    for (const target of ["tesseract", "ema-lightning"] as const) {
-      expect(DOCTOR_TARGET_IDS).toContain(target);
-      expect(DOCTOR_ALL_TARGETS).not.toContain(target);
+    expect(DOCTOR_TARGET_IDS).toContain("tesseract");
+    expect(DOCTOR_ALL_TARGETS).not.toContain("tesseract");
+  });
+
+  it("no longer ships the EMA Lightning target or its helpers", () => {
+    expect(DOCTOR_TARGET_IDS).not.toContain("ema-lightning");
+    expect(DOCTOR_OPTIONAL_TARGETS).toEqual(["uv", "tesseract", "seslen-tts", "cmudict", "antv-infographic"]);
+    for (const name of ["EMA_TORCH_SPEC", "emaLightningVenvDir", "planEmaLightningInstall", "probeEmaLightning"]) {
+      expect(publicApi).not.toHaveProperty(name);
+      expect(optionalTools).not.toHaveProperty(name);
     }
+    expect(optionalTools).not.toHaveProperty("PYTORCH_CPU_INDEX_URL");
   });
 
   it("reports missing tools as non-blocking and installable", async () => {
     const deps = fakeDeps("linux");
-    for (const item of [await probeTesseract(deps), await probeEmaLightning(deps)]) {
-      expect(item).toMatchObject({ status: "ok", fixable: true });
-      expect(item.summary).toContain("oc_doctor_apply");
-    }
+    const item = await probeTesseract(deps);
+    expect(item).toMatchObject({ status: "ok", fixable: true });
+    expect(item.summary).toContain("oc_doctor_apply");
     const report = await runDoctor(makeRepoFixture().deps, { scope: "project" });
-    const optional = report.items.filter((item) => item.target === "tesseract" || item.target === "ema-lightning");
-    expect(optional.map((item) => item.status)).toEqual(["ok", "ok"]);
+    const optional = report.items.filter((entry) => entry.target === "tesseract");
+    expect(optional.map((entry) => entry.status)).toEqual(["ok"]);
     expect(report.missing).not.toContain("tesseract");
-    expect(report.missing).not.toContain("ema-lightning");
+    expect(report.items.map((entry) => entry.id)).not.toContain("ema-lightning");
   });
 
   it("checks tesseract languages", async () => {
@@ -174,32 +184,17 @@ describe("optional doctor targets", () => {
     expect(failed).toMatchObject({ status: "failed", errorCode: "command-failed" });
   });
 
-  it.each([
-    ["linux", ["--index-url", "https://download.pytorch.org/whl/cpu"]],
-    ["win32", ["--index-url", "https://download.pytorch.org/whl/cpu"]],
-    ["darwin", []],
-  ] as const)("plans a CPU-only EMA venv with torch>=2.10 on %s", async (platform, index) => {
-    const python = platform === "win32" ? "C:\\Py\\python.exe" : "/usr/bin/python3.12";
-    const deps = fakeDeps(platform, [python], async (file, args) => execResult(file, args, { stdout: "Python 3.12.4" }));
-    deps.env.PATH = platform === "win32" ? "C:\\Py" : "/usr/bin";
-    const plan = await planInstallTarget("ema-lightning", deps);
-    expect(plan.steps).toHaveLength(3);
-    expect(plan.steps[0]?.args).toEqual(["-I", "-m", "venv", "--clear", emaLightningVenvDir(deps)]);
-    expect(plan.steps[1]?.args).toEqual(["-I", "-m", "pip", "install", "torch>=2.10", ...index]);
-    expect(plan.steps[2]?.args).toEqual(["-I", "-m", "pip", "install", "ema-lightning==1.3.0", "torch>=2.10"]);
-    expect(plan.steps.map((step) => step.cwd)).toEqual([tmpdir(), tmpdir(), tmpdir()]);
-  });
-
   it("runs every Python probe isolated from the workspace cwd", async () => {
     const calls: Array<{ args: string[]; cwd: string | undefined }> = [];
-    const venvPython = "/home/u/.local/share/oc-studio/venvs/ema-lightning/bin/python";
-    const deps = fakeDeps("linux", [venvPython, "/usr/bin/python3"], async (file, args, options) => {
+    const venv = "/home/u/.local/share/oc-studio/venvs/seslen-tts/bin";
+    const files = [`${venv}/python`, `${venv}/seslen-tts`, "/usr/bin/python3"];
+    const deps = fakeDeps("linux", files, async (file, args, options) => {
       calls.push({ args, cwd: options?.cwd });
       return execResult(file, args, { stdout: "Python 3.12.4" });
     });
     deps.env.PATH = "/usr/bin";
-    await probeEmaLightning(deps);
-    await planInstallTarget("ema-lightning", deps);
+    await probeSeslenTts(deps);
+    await planInstallTarget("seslen-tts", deps);
     const python = calls.filter((call) => call.args.includes("-c") || call.args.includes("--version"));
     expect(python).toHaveLength(2);
     for (const call of python) {
@@ -209,15 +204,15 @@ describe("optional doctor targets", () => {
     }
   });
 
-  it.skipIf(!hasIsolatedPython)("does not import a torch.py planted in the working directory", async () => {
+  it.skipIf(!hasIsolatedPython)("does not import a numpy.py planted in the working directory", async () => {
     const fx = makeRepoFixture();
     const marker = join(fx.workspaceDir, "imported");
-    writeFileSync(join(fx.workspaceDir, "torch.py"), `open(${JSON.stringify(marker)}, "w").close()\n`);
-    const venvPython = join(emaLightningVenvDir(fx.deps), "bin", "python");
+    writeFileSync(join(fx.workspaceDir, "numpy.py"), `open(${JSON.stringify(marker)}, "w").close()\n`);
+    const managed = [seslenTtsVenvPython(fx.deps), seslenTtsCliPath(fx.deps)];
     let probeArgs: string[] = [];
-    await probeEmaLightning({
+    await probeSeslenTts({
       ...fx.deps,
-      existsSync: (candidate) => candidate === venvPython,
+      existsSync: (candidate) => managed.includes(candidate),
       exec: async (file, args) => {
         probeArgs = args;
         return execFail(file, args);
@@ -227,30 +222,12 @@ describe("optional doctor targets", () => {
     const python = (args: string[]): void => {
       try {
         execFileSync("python3", args, { cwd: fx.workspaceDir, stdio: "ignore" });
-      } catch { /* torch or ema_lightning is normally absent */ }
+      } catch { /* the probed packages are normally absent */ }
     };
     python(probeArgs);
     expect(existsSync(marker)).toBe(false);
     python(probeArgs.filter((arg) => arg !== "-I"));
     expect(existsSync(marker)).toBe(true);
-  });
-
-  it("refuses unsupported Python versions", async () => {
-    const deps = fakeDeps("linux", ["/usr/bin/python3"], async (file, args) =>
-      execResult(file, args, { stdout: "Python 3.10.12" }));
-    deps.env.PATH = "/usr/bin";
-    const plan = await planInstallTarget("ema-lightning", deps);
-    expect(plan.steps).toEqual([]);
-    expect(plan.manualCommand).toContain("Python 3.11-3.14");
-  });
-
-  it("probes the isolated venv and rejects old torch", async () => {
-    const python = "/home/u/.local/share/oc-studio/venvs/ema-lightning/bin/python";
-    const probe = (stdout: string) => probeEmaLightning(fakeDeps("linux", [python], async (file, args) =>
-      execResult(file, args, { stdout })));
-    expect(await probe("1.3.0\n2.10.0+cpu\n")).toMatchObject({ status: "ok", fixable: false, version: "1.3.0" });
-    expect(await probe("1.3.0\n2.9.1\n")).toMatchObject({ status: "ok", fixable: true });
-    expect(await probeEmaLightning(fakeDeps("linux", [python]))).toMatchObject({ status: "ok", fixable: true });
   });
 
   it("installs when named explicitly and is never pulled in by all", async () => {
@@ -272,7 +249,6 @@ describe("optional doctor targets", () => {
     };
     const all = await applyDoctor(deps, { confirm: true, targets: ["all"] });
     expect(all.requested).not.toContain("tesseract");
-    expect(all.requested).not.toContain("ema-lightning");
     installed = false;
     const result = await applyDoctor(deps, { confirm: true, targets: ["tesseract"] });
     expect(result.actions).toMatchObject([{ target: "tesseract", status: "installed" }]);

@@ -166,7 +166,7 @@ describe("Creative Lab cards", () => {
     });
     const frame = byKey(env.lab(), "team-lab-meeting-old");
     expect(textOf(frame, "team-lab-meeting-count-old")).toBe("Participants: 1");
-    expect(textOf(frame, "team-lab-meeting-pending-old")).toBe("No Creative Lab result yet.");
+    expect(textOf(frame, "team-lab-meeting-pending-old")).toBe("Seats completed — Chair synthesis not written yet.");
     expect(byKey(frame, "team-lab-decision-old")).toBeUndefined();
     expect(byKey(frame, "team-lab-seat-c")).toBeUndefined();
   });
@@ -177,6 +177,90 @@ describe("Creative Lab cards", () => {
     const tree = makeEnv(state).lab();
     expect(byKey(byKey(tree, "team-lab-meeting-old"), "team-lab-seat-c")).toBeTruthy();
     expect(byKey(tree, "team-lab-previous-row-old")).toBeUndefined();
+  });
+});
+
+describe("Creative Lab meeting clarity", () => {
+  const order = (tree: any) => matching(tree, /^team-lab-meeting-(?!head-|date-|count-|project-|pending-|empty-)[^:]+$/).map((n) => n.props.key.slice("team-lab-meeting-".length));
+  const running = (id: string) => seat(id, { status: "running", endedAt: "" });
+
+  it("keeps a running meeting out of Previous meetings despite a later update elsewhere", () => {
+    const env = makeEnv({
+      creativeLabMeetings: [
+        meeting("done", ["a"], { startedAt: "2026-12-26T11:00:00Z", updatedAt: "2026-12-26T12:00:00Z" }),
+        meeting("live", ["b"], { startedAt: "2026-12-26T08:00:00Z", updatedAt: "2026-12-26T08:30:00Z" })
+      ],
+      workerDetails: [seat("a"), running("b")]
+    });
+    const tree = env.lab();
+    expect(order(tree)).toEqual(["live", "done"]);
+    expect(byKey(byKey(tree, "team-lab-previous"), "team-lab-meeting-live")).toBeUndefined();
+    expect(byKey(byKey(tree, "team-lab-previous"), "team-lab-meeting-done")).toBeTruthy();
+  });
+
+  it("orders finished meetings by start, then update, keeping ties", () => {
+    const env = makeEnv({
+      creativeLabMeetings: [
+        meeting("tie1", [], { startedAt: "2026-12-26T08:00:00Z" }),
+        meeting("tie2", [], { startedAt: "2026-12-26T08:00:00Z" }),
+        meeting("doc", [], { startedAt: "", updatedAt: "2026-12-26T09:00:00Z" }),
+        meeting("late", [], { startedAt: "2026-12-26T10:00:00Z", updatedAt: "2026-12-26T10:00:00Z" })
+      ]
+    });
+    expect(order(env.lab())).toEqual(["late", "doc", "tie1", "tie2"]);
+  });
+
+  it("labels each meeting's project only while all projects are shown", () => {
+    const state = () => ({
+      projects: [{ id: "p1", title: "A very long campaign project title" }, { id: "p2" }],
+      creativeLabMeetings: [meeting("new", ["a"], { projectId: "p1" }), meeting("old", ["c"], { projectId: "p2" }), meeting("free", [])],
+      workerDetails: [seat("a"), seat("c")]
+    });
+    for (const activeProject of ["all", ""]) {
+      const tree = makeEnv({ ...state(), activeProject }).lab();
+      const badge = byKey(byKey(tree, "team-lab-meeting-head-new"), "team-lab-meeting-project-new");
+      expect(badge.props).toMatchObject({ help: "p1", variant: "subtle", shrink: false });
+      expect(badge.props.text.length).toBeLessThanOrEqual(22);
+      expect(badge.props.text.startsWith("A very long")).toBe(true);
+      expect(textOf(byKey(tree, "team-lab-meeting-head-old"), "team-lab-meeting-project-old")).toBe("p2");
+      expect(byKey(byKey(tree, "team-lab-previous-row-old"), "team-lab-meeting-project-old")).toBeUndefined();
+      expect(byKey(tree, "team-lab-meeting-project-free")).toBeUndefined();
+    }
+    const scoped = makeEnv({ ...state(), activeProject: "p1" }).lab();
+    expect(matching(scoped, /^team-lab-meeting-project-/)).toHaveLength(0);
+  });
+
+  it("shows a meeting without seat cards as header and synthesis only", () => {
+    const id = "doc:projects/p1/concepts.md";
+    const env = makeEnv({ creativeLabMeetings: [meeting("new", ["a"]), meeting(id, [], { startedAt: "", updatedAt: "2026-12-26T01:00:00Z" })], workerDetails: [seat("a")] });
+    const frame = byKey(env.lab(), "team-lab-meeting-" + id);
+    expect(textOf(frame, "team-lab-meeting-date-" + id)).toBeTruthy();
+    expect(textOf(frame, "team-lab-meeting-count-" + id)).toBe("Participants: 0");
+    expect(byKey(frame, "team-lab-decision-" + id)).toBeTruthy();
+    expect(byKey(frame, "team-lab-previous-row-" + id)).toBeUndefined();
+    expect(byKey(frame, "team-lab-previous-chevron-" + id)).toBeUndefined();
+    expect(byKey(frame, "team-lab-meeting-empty-" + id)).toBeUndefined();
+    expect(byKey(frame, "team-lab-meeting-pending-" + id)).toBeUndefined();
+  });
+
+  it("shows no missing-synthesis note while seats still run", () => {
+    const env = makeEnv({
+      creativeLabMeetings: [meeting("new", ["a"], { decision: undefined }), meeting("old", ["c", "d"], { decision: undefined })],
+      workerDetails: [running("a"), running("c"), seat("d")]
+    });
+    expect(matching(env.lab(), /^team-lab-meeting-pending-/)).toHaveLength(0);
+  });
+
+  it("says the synthesis is pending once seats finish, on the main and archived meetings", () => {
+    const env = makeEnv({
+      creativeLabMeetings: [meeting("new", ["a"], { decision: undefined }), meeting("old", ["c"], { decision: undefined })],
+      workerDetails: [seat("a"), seat("c")]
+    });
+    const tree = env.lab();
+    for (const id of ["new", "old"]) expect(textOf(tree, "team-lab-meeting-pending-" + id)).toBe("Seats completed — Chair synthesis not written yet.");
+    for (const name of ["en", "tr"]) {
+      expect(JSON.parse(readFileSync(join(guiDir, "locales", name + ".json"), "utf8"))["team.lab.synthesisPending"], name).toBeTruthy();
+    }
   });
 });
 

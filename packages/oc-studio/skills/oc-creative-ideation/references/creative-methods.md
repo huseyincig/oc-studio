@@ -81,5 +81,5 @@ simplify it before returning. Do not add fields, rounds, or scores to apply thes
 
 - One card, one clean axis shift. Do not stack methods to disguise a weak engine.
 - Keep the retellable mechanism in one plain sentence a viewer could repeat once.
-- A proven simple format with an ownable, brand-true detail stays valid; judge
+- A proven simple format with a brand-true detail (brand work) or a subject-specific insight (non-brand work) stays valid; judge
   the execution, not the format label (see `oc-creative-ideation` section 3).

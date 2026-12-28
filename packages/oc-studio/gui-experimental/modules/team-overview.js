@@ -89,7 +89,7 @@ function statusCard(host, workers, layout, sessionId) {
     activityChart(host, host.state)
   ]);
   // Notices lead. Without any of them the card stands alone.
-  var notices = [telemetry.fallbackNotice(host, layout), telemetry.continuityBar(host)].filter(Boolean);
+  var notices = [telemetry.fallbackNotice(host, layout), telemetry.isContinuityUrgent(host) ? telemetry.continuityBar(host) : null].filter(Boolean);
   if (!notices.length) return status;
   return ui.col({ key: "team-status-stack", gap: layout && layout.isCompact ? 8 : 10, w: "full", minW: 0, clip: true },
     notices.concat([status]));

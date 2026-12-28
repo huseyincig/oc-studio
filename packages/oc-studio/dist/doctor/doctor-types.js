@@ -19,7 +19,6 @@ export const DOCTOR_TARGET_IDS = [
     "rembg",
     "edge-tts",
     "tesseract",
-    "ema-lightning",
     "seslen-tts",
     "cmudict",
     "antv-infographic",
@@ -37,7 +36,7 @@ export const DOCTOR_TARGET_IDS = [
  * Opt-in tools: a missing one is reported `ok` + `fixable` and is installed only when named, through
  * `targets: ["extended"]`, or through `recommended`.
  */
-export const DOCTOR_OPTIONAL_TARGETS = ["uv", "tesseract", "ema-lightning", "seslen-tts", "cmudict", "antv-infographic"];
+export const DOCTOR_OPTIONAL_TARGETS = ["uv", "tesseract", "seslen-tts", "cmudict", "antv-infographic"];
 /** Targets expanded from `"all"`: every actionable target except the explicit-only ones. */
 export const DOCTOR_ALL_TARGETS = DOCTOR_TARGET_IDS.filter((id) => id !== "repo-update" && id !== "oc-studio-models" && id !== "studio-isolation" &&
     !DOCTOR_OPTIONAL_TARGETS.includes(id));
@@ -132,7 +131,6 @@ export function doctorTargetTitle(target) {
         rembg: "rembg (Background Removal)",
         "edge-tts": "Edge TTS (multilingual voiceover & captions)",
         tesseract: "Tesseract OCR + tessdata (optional)",
-        "ema-lightning": "EMA Lightning offline Turkish TTS (optional)",
         "seslen-tts": "Seslen TTS expressive Turkish voiceover (optional)",
         cmudict: "CMUdict English pronunciation dictionary",
         "antv-infographic": "AntV Infographic (@antv/infographic)",

@@ -6,7 +6,6 @@ const ROLLING = { policy: "rolling" };
 const REQUIRED = {
     hyperframes: { policy: "tested", fields: PINNED_FIELDS },
     makemyclip: { policy: "tested", fields: PINNED_FIELDS },
-    "ema-lightning": { policy: "tested", fields: PINNED_FIELDS },
     "seslen-tts": { policy: "tested", fields: PINNED_FIELDS },
     uv: {
         policy: "artifact", fields: ["version", "source", "releasePage"],
@@ -26,7 +25,6 @@ const REQUIRED = {
     inkscape: FLOOR,
     gimp: FLOOR,
     krita: FLOOR,
-    torch: { policy: "floor", fields: ["min", "spec"] },
     "edge-tts": { policy: "floor", fields: ["min", "spec"] },
     "yt-dlp": ROLLING,
     scenedetect: { policy: "rolling", fields: ["spec"] },

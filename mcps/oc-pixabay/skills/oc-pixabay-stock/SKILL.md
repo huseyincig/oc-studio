@@ -51,6 +51,8 @@ the client's target language (`de`, `tr`, `en`, or as briefed); never translate 
 
 ## Stage 2 — Token-lean search discipline
 
+Search by the actual editorial visual job (subject/action/place/model/count, framing, mood and authenticity) rather than generic category nouns. Inspect candidate content, not just tags; never present a generic location/product/person as the named real subject. If exact evidence unavailable, use a transparently illustrative alternative only within brief or surface the gap.
+
 Start narrow, shortlist from slim hits, and spend detail calls only on candidates.
 
 1. Pick the right endpoint: `pixabay_search_images` for stills, `pixabay_search_videos` for B-roll.

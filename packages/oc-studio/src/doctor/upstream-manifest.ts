@@ -38,7 +38,6 @@ interface RollingComponent {
 export interface UpstreamComponents {
   hyperframes: PinnedComponent;
   makemyclip: PinnedComponent;
-  "ema-lightning": PinnedComponent;
   "seslen-tts": PinnedComponent;
   uv: ArtifactComponent<"win32-x64" | "win32-arm64" | "darwin-x64" | "darwin-arm64" | "linux-x64" | "linux-arm64">
     & { releasePage: string };
@@ -53,7 +52,6 @@ export interface UpstreamComponents {
   inkscape: FloorComponent;
   gimp: FloorComponent;
   krita: FloorComponent;
-  torch: FloorComponent;
   "edge-tts": FloorComponent;
   "yt-dlp": RollingComponent;
   scenedetect: RollingComponent;
@@ -84,7 +82,6 @@ const ROLLING: Requirement = { policy: "rolling" };
 const REQUIRED: Record<keyof UpstreamComponents, Requirement> = {
   hyperframes: { policy: "tested", fields: PINNED_FIELDS },
   makemyclip: { policy: "tested", fields: PINNED_FIELDS },
-  "ema-lightning": { policy: "tested", fields: PINNED_FIELDS },
   "seslen-tts": { policy: "tested", fields: PINNED_FIELDS },
   uv: {
     policy: "artifact", fields: ["version", "source", "releasePage"],
@@ -104,7 +101,6 @@ const REQUIRED: Record<keyof UpstreamComponents, Requirement> = {
   inkscape: FLOOR,
   gimp: FLOOR,
   krita: FLOOR,
-  torch: { policy: "floor", fields: ["min", "spec"] },
   "edge-tts": { policy: "floor", fields: ["min", "spec"] },
   "yt-dlp": ROLLING,
   scenedetect: { policy: "rolling", fields: ["spec"] },

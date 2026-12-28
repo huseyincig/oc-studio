@@ -22,7 +22,6 @@ export const DOCTOR_TARGET_IDS = [
   "rembg",
   "edge-tts",
   "tesseract",
-  "ema-lightning",
   "seslen-tts",
   "cmudict",
   "antv-infographic",
@@ -43,7 +42,7 @@ export type DoctorTargetId = (typeof DOCTOR_TARGET_IDS)[number];
  * Opt-in tools: a missing one is reported `ok` + `fixable` and is installed only when named, through
  * `targets: ["extended"]`, or through `recommended`.
  */
-export const DOCTOR_OPTIONAL_TARGETS: readonly DoctorTargetId[] = ["uv", "tesseract", "ema-lightning", "seslen-tts", "cmudict", "antv-infographic"];
+export const DOCTOR_OPTIONAL_TARGETS: readonly DoctorTargetId[] = ["uv", "tesseract", "seslen-tts", "cmudict", "antv-infographic"];
 
 /** Targets expanded from `"all"`: every actionable target except the explicit-only ones. */
 export const DOCTOR_ALL_TARGETS: readonly DoctorTargetId[] = DOCTOR_TARGET_IDS.filter(
@@ -341,7 +340,6 @@ export function doctorTargetTitle(target: DoctorTargetId): string {
     rembg: "rembg (Background Removal)",
     "edge-tts": "Edge TTS (multilingual voiceover & captions)",
     tesseract: "Tesseract OCR + tessdata (optional)",
-    "ema-lightning": "EMA Lightning offline Turkish TTS (optional)",
     "seslen-tts": "Seslen TTS expressive Turkish voiceover (optional)",
     cmudict: "CMUdict English pronunciation dictionary",
     "antv-infographic": "AntV Infographic (@antv/infographic)",

@@ -202,13 +202,9 @@ export {
 export type { InfographicToolEditorLike, RegisterInfographicToolOptions } from "./infographic/infographic-tool.js";
 export {
   ANTV_INFOGRAPHIC_VERSION,
-  EMA_TORCH_SPEC,
   antvInfographicModulePath,
-  emaLightningVenvDir,
   planAntvInfographicInstall,
   probeAntvInfographic,
-  planEmaLightningInstall,
-  probeEmaLightning,
   probeTesseract,
   tessdataUserDir,
 } from "./doctor/doctor-optional-tools.js";

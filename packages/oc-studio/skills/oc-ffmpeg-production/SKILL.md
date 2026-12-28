@@ -151,6 +151,11 @@ ffmpeg -i voiceover.wav -i music.wav -filter_complex \
   with `-c:v copy` when the video stream is already final.
 - Verify the result with `ffmpeg -i delivery.mp4 -af "loudnorm=I=-14:TP=-1:LRA=11:print_format=json" -f null -`.
 
+**No tempo fitting of synthesized speech:** never apply `atempo` or any speed/tempo filter to
+synthesized TTS speech to cram lines into a duration unless the user explicitly requested a speed
+change. Return over-long lines for rewrite or retime the picture (`oc-voiceover-captions` timing
+contract).
+
 ### Voice cleanup and silence gaps
 
 For raw voice recordings, apply light FFT denoise before compression and mixing:

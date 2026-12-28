@@ -394,6 +394,7 @@
   "team.lab.seats.showSettled": "+{{count}} tamamlanan katılımcı",
   "team.lab.seatsUnavailable": "Bu toplantının katılımcı kartları bu oturumda yok.",
   "team.lab.selectProject": "Kreatif Lab sonucunu görmek için bir proje seçin.",
+  "team.lab.synthesisPending": "Katılımcılar tamamlandı — Başkan sentezi henüz yazılmadı.",
   "team.lab.synthesis": "Başkan sentezi",
   "team.lab.title": "Kreatif Lab",
   "team.lab.truncated": "Özet kısaltıldı. Devamı için belgeyi açın.",

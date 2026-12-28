@@ -20,7 +20,7 @@ oc_delegate {
 Shared brief sent with every ideation call:
 
 ```markdown
-Project: projects/YYYY-MM-DD-slug/ | Compact brief: <one paragraph: objective, audience, channels, mandatory claims, format>
+Project: projects/YYYY-MM-DD-slug/ | Compact brief: <one paragraph: purpose, audience entry knowledge and outcome, channels, mandatory claims, format>
 Optional chair inputs (brief text only; do not re-mine): Insight: <viewer tension/decision moment> | Format/Platform: <target + (a)-(d) grounding> | Unknowns: <facts to verify>
 Hard Gates (pass/fail): brief fidelity | brand safety & licensing | local <= 4 GB VRAM producibility
 Task-Specific Invariant (omit when none): <one yes/no test for every element, including harder tiers and upgrades>
@@ -38,13 +38,14 @@ Do not read concepts.md, storyboard.md, earlier drafts, prior deliverables in th
 - Audience insight & promise: <tension or decision moment; what the viewer gains>
 - Format-appropriate opening: <static glance / cover + swipe pull / video hook + payoff /
   intro clarity / thumbnail legibility, as applicable>
-- Visual & verbal flow: <how image, motion, copy, and sound carry the mechanism>
+- Visual & verbal flow: <how the relevant media carry the mechanism; for Enhance actual replacement lines, panels, beats or visual arrangement in open parts>
 - Local production route & assets: <free local route on 4 GB VRAM; existing or needed assets>
-- Why it stands out: <brand-true detail; why a logo swap would weaken it>
+- Why it stands out: <subject-specific insight or brand-true detail; why a generic substitution weakens it>
 - Strongest self-objection & unknowns: <how it could fail; facts or assets to verify>
 ```
 
 Return only the cards. No ranking, no favourite, no reference to other seats.
+In Enhance mode the literal replacement excerpt (actual lines, dialogue, panels or beats) is exempt from the `50-250 words` Idea Card limit; never truncate a usable rewrite to fit it.
 Seat samples are illustrative unless the user supplied or approved them. When production must select items, state the selection rule and mark only the open items. An approved storyboard is the spec.
 
 ## 2. Anonymized critique packet (fresh critique seat)
@@ -85,7 +86,7 @@ Task-Specific Invariant (omit when none): <the same yes/no test sent to ideation
 - Settling evidence: <the specific observation, test, source, or brief fact that would resolve the disagreement>
 - Strengths: <per surviving concept>
 - Weaknesses: <exact gate failures; cliché, clarity, fit, feasibility gaps>
-- Upgrade idea / synthesis: <concrete strengthening move or blend of two strong elements>
+- Upgrade idea / synthesis: <revised actual content or visual/sequence treatment solving the identified defect; coherent blend only if justified>
 - Recommendation rationale: <lead or simpler alternative, and why non-dominated>
 - Valuable dissenting view: <minority position worth preserving, with its condition>
 - Unknowns: <unverified claims, assets, or platform constraints>
@@ -117,7 +118,7 @@ Gate check: <removed or replaced element and reason | no failures>
 | Hybrid (optional — only if critique proposed this blend) | <blend of A + C> | <mechanism> | <edge> | pass | <bands> |
 
 ## Recommendation / Hybrid
-<Chosen direction and why; note any user selection or blend.>
+<Chosen direction and why; note any user selection or blend. For Enhance/Review carry the usable open-part revision and Keep / Change / Why / Local route & cost / Proof delta; preserve locked parts.>
 
 ## Strongest Rejected & Why
 <Best discarded concept, its mechanism, and the exact gate, anti-goal, or falsification reason.>
@@ -146,24 +147,22 @@ Source: `concepts.md` -> <Concept label> | Format: <static / carousel / short-fo
 Mechanism carried through: <one-sentence engine from chosen concept>
 Selection rule (only when production must select items): <rule; mark only the open items below> | An approved storyboard is the spec.
 
-## Beat-by-beat short-form video (when video is the chosen format)
-| Beat | Owner | Time | Range | Spoken | On-screen | Action / Demo | Captions/Safe-Zones | Sound Design | Local Tool Route | Source master | Derivative |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Opening beat (format-appropriate) | <specialist function> | <format timing> | <start-end s> | <spoken hook> | <short on-screen hook, distinct from spoken> | <hook frame> | <9:16 safe zone> | <music hit / SFX> | <tool> | <`sources/` path> | <export path> |
-| Development | <specialist function> | <timing> | <start-end s> | <one spoken idea> | <on-screen keyword or none> | <visual reset> | <short captions/beat> | <ducked bed> | <tool> | <master> | <export> |
-| Proof | <specialist function> | <timing> | <start-end s> | <spoken claim> | <proof detail on screen> | <concrete detail shown> | <UTF-8, readable at phone size> | <beat-locked SFX> | <tool> | <master> | <export> |
-| Close / CTA | <specialist function> | <timing> | <start-end s> | <spoken call to action> | <held CTA wording> | <held closing frame> | <clear of UI bands> | <resolve> | <tool> | <master> | <export> |
+## Sequence plan (when moving or sequential content is chosen)
+Adapt the number of rows and phases to the actual editorial form; not a fixed opening/proof/CTA
+arc. Use orientation, development relationship and resolution if the piece needs them.
+| Beat / page / panel | Owner | Range / order | Viewer job and link | Visual / action / continuity | Literal speech (speaker) or page copy | Display text / captions / safe zones | Sound / hold | Local route | Source master | Derivative |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| <first meaningful unit> | <specialist function> | <time or order> | <what becomes clear> | <actual setting/action/composition> | <actual words or none> | <actual anchors or none> | <intentional sound/silence or none> | <tool> | <source path> | <export path> |
+| <next units as needed> | <specialist function> | <range> | <meaning and relation> | <actual visual> | <actual words> | <display/access> | <hold> | <route> | <master> | <export> |
 
 `Owner` is the beat's specialist function (coordinator, researcher, visual specialist, video specialist, reviewer) — never a person or tool.
-Spoken word budget / real TTS check: count spoken words per beat, measure real TTS duration against Range before locking timings, and keep spoken VO and on-screen display copy as separate non-competing tracks.
-
-## Static / carousel / intro variant (when selected)
-| Slide / frame | Owner | Range | Visual/Motion | Copy | Captions/Safe-Zones | Local Tool Route | Source master | Derivative |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Opening (glance / cover / intro clarity) | <specialist function> | <slide or frame range> | <focal hierarchy or cover frame> | <promise the viewer gets at once> | <title safe area> | <tool> | <`sources/` path> | <export path> |
-| 2..N | <specialist function> | <slide or frame range> | <progression, one idea per slide> | <supporting point or payoff> | <margins, ratio> | <tool> | <master> | <export> |
-
-For a thumbnail deliverable, specify the single focal subject and fewest words legible at small size instead of a timed opening.
+Spoken word budget / real TTS check: measure actual voice timing and holds against Range before
+locking timings. Keep spoken words, accessible captions and display text distinct in function.
+For still/reference/thumbnail/identity deliverables use a single visual plan when sufficient:
+focal subject, literal copy if needed, reading hierarchy, visual meaning, route and source/export.
+For a carousel, brochure or comic use one row per meaningful page/panel. Ending may be a
+punchline, conclusion, result, reflection, clean loop, purposeful hold, or CTA when relevant.
+Do not turn a simple still or mechanical job into a mandatory storyboard.
 
 ## Local Tool Handoff
 - Hero subject: <what must be recognized> | Composition / framing: <focal placement, crop, ratio>

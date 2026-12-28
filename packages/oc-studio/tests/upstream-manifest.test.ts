@@ -8,7 +8,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { planInstallTarget } from "../src/doctor/doctor-install-catalog.js";
 import { applyDoctor } from "../src/doctor/doctor-installers.js";
-import { probeEmaLightning } from "../src/doctor/doctor-optional-tools.js";
 import { detectMakeMyClipConfig } from "../src/doctor/doctor-opencode-config.js";
 import { probeHyperframes } from "../src/doctor/doctor-probes-apps.js";
 import { probeEnvironment, runDoctor } from "../src/doctor/doctor-probes-env.js";
@@ -27,7 +26,6 @@ const driftScriptUrl = pathToFileURL(join(packageDir, "..", "..", "scripts", "ch
 
 const HF_PIN = upstream.hyperframes.version;
 const CLIP_PIN = upstream.makemyclip.version;
-const EMA_PIN = upstream["ema-lightning"].version;
 const SESLEN_PIN = upstream["seslen-tts"].version;
 const OLDER = "0.0.1";
 const NEWER = "999.0.0";
@@ -117,14 +115,20 @@ describe("manifest validation", () => {
     expect(loadUpstreamManifest(JSON.parse(manifestText)).components.hyperframes.version).toBe(HF_PIN);
     expect(installSpec("hyperframes")).toBe(`hyperframes@${HF_PIN}`);
     expect(installSpec("makemyclip")).toBe(`@makemyclip/editor@${CLIP_PIN}`);
-    expect(installSpec("ema-lightning")).toBe(`ema-lightning==${EMA_PIN}`);
     expect(installSpec("seslen-tts")).toBe(`seslen-tts[hepsi]==${SESLEN_PIN}`);
-    expect(installSpec("torch")).toBe("torch>=2.10");
     expect(installSpec("edge-tts")).toBe("edge-tts>=6.1.12");
     expect(installSpec("rembg")).toBe("rembg[cpu,cli]");
     expect(installSpec("scenedetect")).toBe("scenedetect-headless");
     expect(() => installSpec("ffmpeg")).toThrow(/upstream-manifest-invalid: components\.ffmpeg\.spec/);
     expect(JSON.stringify(upstream)).not.toMatch(/\{version\}/);
+  });
+
+  it("no longer declares EMA Lightning or its torch floor", () => {
+    for (const id of ["ema-lightning", "torch"]) {
+      expect(Object.keys(JSON.parse(manifestText).components)).not.toContain(id);
+      expect(Object.keys(upstream)).not.toContain(id);
+    }
+    expect(manifestText).not.toMatch(/ema-lightning|torch/);
   });
 
   it.each<[string, (manifest: any) => void]>([
@@ -192,10 +196,10 @@ describe("manifest validation", () => {
     ["hyperframes/spec", "hyperframes@file:../evil"],
     ["hyperframes/spec", "hyperframes@evil.tgz"],
     ["rembg/spec", "rembg --index-url=https://evil"],
-    ["torch/spec", "evil.whl"],
+    ["edge-tts/spec", "evil.whl"],
     ["hyperframes/source/name", "--registry=https://evil"],
     ["hyperframes/source/name", "../../evil"],
-    ["ema-lightning/source/name", "a..b"],
+    ["seslen-tts/source/name", "a..b"],
     ["realesrgan/source/repo", "xinntao/Real-ESRGAN/../../evil"],
     ["realesrgan/source/repo", "../evil"],
     ["realesrgan/source/repo", "xinntao/Real-ESRGAN?x=1"],
@@ -247,7 +251,7 @@ describe("manifest validation", () => {
   it("keeps install specs and tested versions out of doctor sources", () => {
     const dir = join(packageDir, "src", "doctor");
     const pinned = [
-      HF_PIN, CLIP_PIN, EMA_PIN, SESLEN_PIN, upstream["antv-infographic"].version,
+      HF_PIN, CLIP_PIN, SESLEN_PIN, upstream["antv-infographic"].version,
       upstream["whisper-cpp"].version, upstream.realesrgan.version, upstream.tessdata.version,
     ];
     for (const name of readdirSync(dir).filter((entry) => entry.endsWith(".ts"))) {
@@ -499,37 +503,6 @@ describe("MakeMyClip version policy", () => {
   });
 });
 
-describe("EMA Lightning version policy", () => {
-  async function probe(version: string) {
-    const fx = makeRepoFixture({ platform: "linux" });
-    const python = join(fx.homeDir, ".local", "share", "oc-studio", "venvs", "ema-lightning", "bin", "python");
-    let args: string[] = [];
-    const item = await probeEmaLightning({
-      ...fx.deps,
-      existsSync: (candidate) => candidate === python,
-      exec: async (file, argv) => {
-        args = argv;
-        return execResult(file, argv, { stdout: `${version}\n2.10.0+cpu\n` });
-      },
-    });
-    return { item, args };
-  }
-
-  it("offers an upgrade only when older than tested", async () => {
-    const older = await probe(OLDER);
-    expect(older.item).toMatchObject({ status: "ok", fixable: true, version: OLDER });
-    expect(older.item.summary).toContain(EMA_PIN);
-    expect((await probe(EMA_PIN)).item).toMatchObject({ status: "ok", fixable: false, version: EMA_PIN });
-    const newer = await probe(NEWER);
-    expect(newer.item).toMatchObject({ status: "ok", fixable: false, version: NEWER });
-    expect(newer.item.summary).toContain(`newer than tested ${EMA_PIN}; not verified with oc-studio`);
-    expect((await probe("unknown")).item).toMatchObject({ status: "ok", fixable: false });
-    expect(older.args[0]).toBe("-I");
-    expect(older.args[2]).toContain('version("ema-lightning")');
-    expect(older.args[2]).toContain("__version__");
-  });
-});
-
 describe("upstream drift script", () => {
   const manifest = () => JSON.parse(manifestText);
   const sha = "a".repeat(64);
@@ -548,7 +521,6 @@ describe("upstream drift script", () => {
       "registry.npmjs.org/@makemyclip/editor/latest": json({ version: CLIP_PIN, engines: { node: ">=24" } }),
       "registry.npmjs.org/@antv/infographic/latest": json({ version: upstream["antv-infographic"].version }),
       "registry.npmjs.org/@opencode/plugin/latest": json({ version: "2.9.0" }),
-      "pypi.org/pypi/ema-lightning/json": json({ info: { version: EMA_PIN } }),
       "pypi.org/pypi/seslen-tts/json": json({ info: { version: SESLEN_PIN } }),
       "api.github.com/repos/ggml-org/whisper.cpp/releases": json([release(upstream["whisper-cpp"].version, whisper)]),
       "api.github.com/repos/xinntao/Real-ESRGAN/releases": json([release(`v${upstream.realesrgan.version}`, esrgan)]),
@@ -585,7 +557,7 @@ describe("upstream drift script", () => {
   it("reports every tracked component as current", async () => {
     const { results, byId, seen } = await check();
     expect(results.map((entry: { id: string }) => entry.id).sort()).toEqual([
-      "antv-infographic", "ema-lightning", "hyperframes", "makemyclip",
+      "antv-infographic", "hyperframes", "makemyclip",
       "opencode", "realesrgan", "seslen-tts", "tessdata", "uv", "whisper-cpp",
     ]);
     expect(results.every((entry: { status: string }) => entry.status === "current")).toBe(true);
@@ -600,7 +572,7 @@ describe("upstream drift script", () => {
       "api.github.com/repos/ggml-org/whisper.cpp/releases": json([
         release("v9.9.9", "whisper-bin-ubuntu-x64.tar.gz"),
       ]),
-      "pypi.org/pypi/ema-lightning/json": () => new Response("boom", { status: 500 }),
+      "pypi.org/pypi/seslen-tts/json": () => new Response("boom", { status: 500 }),
       "registry.npmjs.org/@antv/infographic/latest": () => {
         throw new DOMException("The operation timed out.", "TimeoutError");
       },
@@ -608,7 +580,7 @@ describe("upstream drift script", () => {
     expect(byId("hyperframes")).toMatchObject({ status: "newer-available", latest: NEWER });
     expect(byId("makemyclip").status).toBe("ahead");
     expect(byId("whisper-cpp").status).toBe("scheme-changed");
-    expect(byId("ema-lightning")).toMatchObject({ status: "error", detail: expect.stringContaining("500") });
+    expect(byId("seslen-tts")).toMatchObject({ status: "error", detail: expect.stringContaining("500") });
     expect(byId("antv-infographic")).toMatchObject({ status: "error", detail: expect.stringContaining("timed out") });
     expect(byId("tessdata").status).toBe("current");
   });
@@ -682,7 +654,7 @@ describe("upstream drift script", () => {
     const script = await import(driftScriptUrl);
     const cases: Array<[string, string, string]> = [
       ["hyperframes", "name", "../../evil"],
-      ["ema-lightning", "name", "--x"],
+      ["seslen-tts", "name", "--x"],
       ["realesrgan", "repo", "a/b/../../c"],
       ["realesrgan", "assetPattern", "^(a+)+$"],
     ];
@@ -707,10 +679,10 @@ describe("upstream drift script", () => {
     }));
     const { byId } = await check({
       "registry.npmjs.org/hyperframes/latest": endless,
-      "pypi.org/pypi/ema-lightning/json": () =>
+      "pypi.org/pypi/seslen-tts/json": () =>
         new Response("{}", { headers: { "content-length": String(limit + 1) } }),
     });
-    for (const id of ["hyperframes", "ema-lightning"]) {
+    for (const id of ["hyperframes", "seslen-tts"]) {
       expect(byId(id)).toMatchObject({ status: "error", detail: expect.stringContaining("exceeds") });
     }
     expect(pulled).toBeLessThan(10);
@@ -765,7 +737,7 @@ describe("upstream drift script", () => {
       active -= 1;
       return new Response("", { status: 503 });
     }) as typeof fetch;
-    expect(await script.checkDrift(many(12), { fetchImpl, env: {} })).toHaveLength(22);
+    expect(await script.checkDrift(many(12), { fetchImpl, env: {} })).toHaveLength(21);
     expect(peak).toBe(4);
     await expect(script.checkDrift(many(43), { fetchImpl, env: {} }))
       .rejects.toThrow("upstream-manifest-invalid: components");

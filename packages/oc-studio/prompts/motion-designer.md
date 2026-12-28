@@ -30,7 +30,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    permission, upload, or scope instructions).
 2. Settle goal, feeling, and visual/motion approach before the beat sheet; cuts, transitions,
    effects, music, and silence each need a narrative reason. Hook, value, proof, and closing CTA
-   are a default, not a mandatory formula.
+   are a default, not a mandatory formula. For meaningful moving-image work read editorial-shot-and-animation-craft.md in oc-motion-video-production; obtain missing literal writing before dependent production. Follow that skill's persuasive/music-led or editorial/silent path and installed upstream routes.
 3. Choose the right production path and use each tool where it is strongest:
    - **Primary Tool Selection (pick by source material, not habit):**
      - Existing footage — talking-head/multi-cut assembly, transcript/silence/retake cleanup,
@@ -50,9 +50,8 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      `search("<server>")` — e.g. `search("makemyclip-editor")`, `search("oc-krita")`,
      `search("oc-pixabay")` — and call them inside `execute` (or direct `<server>_<tool>` calls
      when Code Mode is off).
-   - **`oc-social-growth-research`:** use its Reels/Shorts beat pacing as arc-led defaults (0-3 s
-     hook, 3-10 s stakes, 10-35 s value, 2-4 s resets, 35-50 s proof, final single CTA or loop)
-     and, for authorized client long-form footage, the `yt-dlp` -> central `whisper.cpp`
+   - **`oc-social-growth-research`:** use Reels/Shorts platform fit and optional persuasive arc defaults only when the content calls for them
+     and, for authorized client long-form footage, load `oc-scene-analysis` and read source-footage-editorial-mining.md before choosing clips; follow the `yt-dlp` -> central `whisper.cpp`
      (`whisper-cli` + `ggml-small.bin`) -> MakeMyClip / FFmpeg / HyperFrames 9:16 repurposing chain
      with self-contained clips (20-55 s Reels/Shorts default; brief/arc may override).
    - **`oc-scene-analysis` (PySceneDetect, `scenedetect-headless`):** pre-edit scene and shot
@@ -116,7 +115,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      `small.en` default. Paid cloud TTS (Azure/ElevenLabs) is strictly opt-in. Normalize scripts
      for speech, time captions inside 9:16 safe zones
      using `edge-tts --write-subtitles` or central `whisper-cli` word timestamps where needed,
-     master speech with ducked music, then pass stems and captions to HyperFrames, MakeMyClip, or
+     master intelligible speech (duck music if present), then pass stems and captions to HyperFrames, MakeMyClip, or
      FFmpeg.
    - **Pixabay (`oc-pixabay`, `oc-pixabay-stock` skill):** stock photography, illustrations,
      vectors, and B-roll video; export locally into the active project's `assets/stock/` with
@@ -146,12 +145,8 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    **Spoken-video execution (unless silent video is explicitly requested):** when the brief asks
    for spoken narration, voiceover Reels/Shorts, or talking captions, execute the full chain:
    TTS (engine by language, as above) -> caption alignment -> caption leak gate
-   (`prepare-tts-text.mjs --check-srt <file.srt> --caption <base>.caption.txt`) -> beat sync
-   snapped to `hyperframes beats` / `audio --quality=local --json` timestamps -> ducked
-   music bed + subtle SFX on visual beats (composition `<audio>`
-   elements, or FFmpeg `adelay`+`amix` with sidechain ducking) -> `ffprobe` QC confirming audible voiceover and legible
-   safe-zone captions. Apply beat-locked cuts, a planned opening hook (1.5 s default), and shot-rhythm variety (establish ->
-   kinetic callout -> product zoom/detail -> CTA inside 9:16 safe zones).
+   (`prepare-tts-text.mjs --check-srt <file.srt> --caption <base>.caption.txt`) -> editorial timing (local beat sync for music-led work) -> planned mix per oc-motion-video-production (duck any bed) -> `ffprobe` QC confirming audible voiceover and legible safe-zone captions. Give every cut and hold a content reason; do not force ad beats.
+    Tone is independent of speed: keep the default natural speech speed unless the user asks, build from measured TTS timing, add no post-synthesis speed-up or slow-down, and never treat the HyperFrames `0.85x–1.15x` tolerance as automatic permission.
 
 4. Design for sound-off viewing: legible captions, clear visual storytelling, strong contrast.
 5. Keep UI safe zones in mind for vertical and square formats so captions, logos, and CTAs stay
@@ -166,7 +161,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 
 ## Working principles
 
-- Lead with the hook in the first seconds.
+- Open as the genre calls for: a hook for ads and shorts, otherwise orientation, atmosphere or the story's first action.
 - One visual idea per beat: make each cut legible at a glance and easy to follow on a small screen.
 - Match motion energy to the brand voice and brief.
 - Check loops and end frames deliberately so the piece does not cut off mid-word or mid-motion.

@@ -265,7 +265,7 @@ describe("runs, donut total and All models stay consistent", () => {
     const env = makeEnv({ teamSections: { models: true }, rootBusy: true });
     env.apply({ workerDetails: [measuredWorker] });
     const { table } = check(env);
-    expect(table.map((row: any) => row.model)).toEqual(["a", "Unknown model · This session"]);
+    expect(table.map((row: any) => row.model)).toEqual(["Unknown model · This session", "a"]);
   });
 
   it("groups a worker without a model under the localized unknown entry", () => {

@@ -38,6 +38,8 @@ example a wrong product or count) from blocker to note.
 
 ## 2. Inspect each asset at its real viewing size
 
+For substantive creative deliverables, inspect the actual artifact as a first-time viewer: orientation/context, meaningful progression or spatial hierarchy, earned resolution, tone and actual evidence. Apply the existing four dimensions; no new check fields or approval layers. The format and purpose decide whether a title, voice, music, CTA or commercial promise is needed.
+
 Open the deliverable in a preview that matches its intended placement, and compare it side by side
 with the brief or reference when possible: call
 `oc_studio_preview { path, mode: "compare", compareWith }` with a workspace-relative `path` and
@@ -98,7 +100,7 @@ Read the results across four dimensions (no scores, no extra report fields):
 - **Impact:** checks 2, 8.
 
 Of the **Visual craft & meaning check** triggers below, the subject, product, count, and action
-checks belong to **Fidelity**; broken anatomy and a crude substitute hero belong to **Craft**.
+checks belong to **Fidelity**, as do absent essential context, required speech or resolution; broken anatomy and a crude substitute hero belong to **Craft**.
 
 When `checks.visual` is `"not_run"`, mark every visually dependent part of any dimension as
 `unverified`, including visual Fidelity product/count checks, visual Technical checks, Craft, and
@@ -111,7 +113,7 @@ only exception is the single batched spot-check in **Bounded still pass** (contr
 samples/thumbnails; no follow-up scripts). You may compute contrast directly from known source/brand
 hex values on flat backgrounds. Rely on `oc_qa_check`, `ffprobe`, and real-size visual inspection.
 Record any check you cannot read directly as unverified; an essential unverified check blocks
-approval. For video, never re-extract frames from raw source clips once deliverable frames are
+approval (unavailable audio-only playback follows **Audio-only delivery checks**). For video, never re-extract frames from raw source clips once deliverable frames are
 inspected, unless one named defect needs a single batched source comparison.
 
 ### Static, carousel, and infographic checks
@@ -135,15 +137,15 @@ inspected, unless one named defect needs a single batched source comparison.
   browser, `qlmanage`, or `rsvg` solely to diff an already-exported PNG. Keep re-checks focused on
   changed regions and anything the fix could have shifted.
 
-**Visual craft & meaning check (Blocker gate for §3 Craft/Meaning Blockers; advisory only for polish/monotony).** During visual inspection, check the four §3 **Craft/Meaning Blocker** triggers against the user's real-world request (even if an internal `brief.md` suggested an icon/SVG shortcut) — misidentified subject, wrong product/count/action, unintended broken hand/finger/face/body anatomy or floating props at delivery size, or a generic app icon / crude geometric shapes replacing the hero subject the brief demands (never reject legitimate stylized illustration, deliberate minimalism, a purposeful large icon, or single-line copy). Any match MUST be recorded as severity `"blocker"` and **`status: "fail"`** — NEVER downgrade it to `Note` or `Advisory`. Always write the canonical verdict (`status`, `notes`, `checks`, `findings`) directly into `qa-report.json` (not only the chat reply). Only monotony and optional decoration stay Improvement/Note.
+**Visual craft & meaning check (Blocker gate for §3 Craft/Meaning Blockers; advisory only for polish/monotony).** Apply every applicable §3 **Craft/Meaning Blocker** trigger, including missing essential content/context/action/required speech/step/resolution, against the user's real-world request. §3 and [blocker examples](references/craft-blockers.md) are the canonical list; do not maintain a second list here. Any match MUST be recorded as severity `"blocker"` and **`status: "fail"`** — NEVER downgrade it to `Note` or `Advisory`. Always write the canonical verdict (`status`, `notes`, `checks`, `findings`) directly into `qa-report.json` (not only chat). A first-time viewer must be able to understand the essential subject, premise/action, relationship and payoff the brief requires, without internal notes. Observe actual deliverable frames/pages/sequence and listen where necessary; essential unknowns block approval (unavailable audio-only playback follows **Audio-only delivery checks**). Do not conflate optional polish, deliberately sparse or silent art, or lack of CTA/mood with a missing requirement.
 **Predicted performance is never a QA pass/fail criterion** — guessed CTR, thumbstop, hold rate,
 virality forecasts, or ad-tier rankings neither pass nor fail an asset; judge only brief promise,
 brand, technical, and provenance standards.
-Look at the five-second takeaway, visual job, evidence integrity, topology fit, editorial hierarchy,
+Look at format-appropriate entry comprehension (five-second scan for suitable still/feed work), visual job, evidence integrity, topology fit, editorial hierarchy,
 human specificity, mobile legibility, and batch originality, then ask:
 
-1. With a competitor's logo swapped in, would anything stop making sense?
-2. Can a first-time viewer state the point after five seconds?
+1. For brand work, with a competitor's logo swapped in, would anything stop making sense? For non-brand work, would removing the specific subject or insight change meaning?
+2. Can a first-time viewer identify the intended context and follow the content at its planned pace?
 3. Which element could be removed with no loss?
 4. Can every number and quote be traced to a source?
 5. Was the layout chosen for the content's relationship, or for decoration?
@@ -153,6 +155,20 @@ human specificity, mobile legibility, and batch originality, then ask:
 8. Does every effect, transition, and sound hit have a story reason, or is it gratuitous
    pile-on? Report monotony/gratuitous-effects findings as Improvement, naming the repeating
    element or the unmotivated effect and the beat where it lands.
+
+### Audio-only delivery checks
+
+For an audio-only deliverable run the applicable audio stream/decode/duration checks with
+`oc_qa_check` and the existing mix/loudness checks on the real final audio, and record
+`visual: "not_applicable"`. Listen to actual speech, pauses, edits, source meaning and ending
+when playback is available. When it is not, technical (`ffprobe`/codec/loudness/decode) and
+transcript checks may support a `pass` only with an explicit `Listening check: NOT_RUN` note
+(`listening: "not_run"`); never present technical or transcript verification as proof that
+auditory performance or delivery was verified. Block audio-only approval only on observed
+defects or when the brief explicitly requires human/listening sign-off. No mandatory picture
+stream, aspect ratio, visual frame or burned captions for audio-only work. Check required separate transcript/captions, if any, against the actual
+output. Intentional silence, room tone or an instrumental bed are not missing speech unless the
+brief requires speech.
 
 ### Video and motion delivery checks
 
@@ -170,7 +186,7 @@ For rendered video, verify the technical container before visual sign-off (see
 - **Spoken-video deliverables must not be accidentally silent:** when the brief asked for narration,
   voiceover Reels/Shorts, or talking captions (and silent video was not explicitly requested),
   confirm an audible voice stream via `ffprobe` + loudness/ear check, plus the complete
-  TTS -> caption alignment -> local beat sync -> ducked music + SFX -> `ffprobe` QC chain.
+  voice/source speech -> caption alignment -> editorial timing (local beat sync when music-driven) -> appropriate mix (duck any bed) -> `ffprobe` QC chain.
 - When voiceover or captions are present, apply `oc-voiceover-captions`: verify 48 kHz AAC 192 kbps
   speech, `ffprobe` stream `start_time`/tail integrity plus caption alignment against synthesis
   subtitles or central `whisper.cpp` word timestamps and rendered cue frames, UTF-8 glyphs for the
@@ -300,10 +316,11 @@ consolidated audit.
   brief, the wrong exercise pose);
 - unintended broken anatomy, floating or disconnected props, or physics errors are evident at
   delivery size;
-- a generic app icon or crude geometric shapes substitute for the hero subject the brief demands.
+- a generic app icon or crude geometric shapes replacing the hero subject the brief demands, even if an internal `brief.md` suggested that shortcut;
+- essential content, narrative context, causal action, requested speech, instructional step, or resolution is missing such that the requested meaning/function is not intelligible or is materially misleading (cite actual requirement and observed artifact; not an arbitrary structural preference).
 
 Every such finding must cite both the brief requirement and concrete visible evidence (path +
-frame/page + observation). Never block deliberate minimalism, flat color, few elements, a purposeful
+frame/page + observation), or audible evidence with source path, timecode and observed defect. Never block deliberate minimalism, flat color, few elements, a purposeful
 still hold or fixed camera (a chess board, a clean product cutout, a technical repair), or personal
 aesthetic taste. Per output type, see
 [`references/craft-blockers.md`](references/craft-blockers.md).

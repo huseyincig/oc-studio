@@ -7,7 +7,6 @@ import type {
 import type { HardwareReport } from "./hardware-profile.js";
 import { upstream } from "./upstream-manifest.js";
 
-const LOW_MEMORY_MIB = 4608;
 const OCR_LANGUAGES: readonly string[] = ["tr", "en", "de"];
 const CACHED = "unless already cached";
 
@@ -57,7 +56,7 @@ function upfrontFor(
 
 export function buildLanguageInstallPlan(
   languages: string[] | undefined,
-  hardware: HardwareReport | undefined,
+  _hardware: HardwareReport | undefined,
   items: DoctorItem[],
 ): LanguageInstallPlan {
   const chosen = languages ?? [];
@@ -107,17 +106,6 @@ export function buildLanguageInstallPlan(
     firstUseDownloads.push(estimate("seslen-tts", `Optional --denetim speech recognizer (${CACHED})`, 360));
   }
   if (turkish) notes.push("Turkish offline voiceover: Seslen TTS uses about 1.45 GiB of RAM (RSS).");
-  const memory = hardware?.totalMemMiB;
-  if (turkish && memory != null && memory <= LOW_MEMORY_MIB) {
-    firstUseDownloads.push(estimate("ema-lightning", `EMA Lightning weights (${CACHED})`, 34));
-    if (!installed("ema-lightning")) {
-      deferredTargets.push("ema-lightning");
-      upfrontDownloads.push(estimate("ema-lightning", "CPU PyTorch and EMA Lightning packages (only if added)"));
-      notes.push(
-        "Low memory: ema-lightning is a lighter optional Turkish voice. It installs CPU PyTorch plus about 34 MB of weights; the PyTorch size is not measured.",
-      );
-    }
-  }
   if (chosen.includes("en")) {
     notes.push("Offline voiceover for supported locales: Kokoro (`hyperframes tts`).");
   }

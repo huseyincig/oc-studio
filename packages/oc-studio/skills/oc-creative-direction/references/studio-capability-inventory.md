@@ -69,10 +69,10 @@ Registered in memory from the loaded package (`ctx.mcp.transform`); user
 Doctor-managed (not bundled): the `makemyclip-editor` MCP from `@makemyclip/editor`
 (talking-head/multi-cut editing, transcript edits, captions, NLE XML).
 
-## Doctor targets (26) and pinned components
+## Doctor targets (25) and pinned components
 
 `DOCTOR_TARGET_IDS` in `src/doctor/doctor-types.ts`. `"all"` expands to the 17 core
-targets below; the other 9 targets are explicit-only or excluded from `"all"` (see groups).
+targets below; the other 8 targets are explicit-only or excluded from `"all"` (see groups).
 
 - **Core apps/CLIs (in `"all"`):** `inkscape`, `gimp`, `krita`, `krita-bridge`, `ffmpeg`,
   `hyperframes`, `hyperframes-skills`, `yt-dlp`.
@@ -82,15 +82,15 @@ targets below; the other 9 targets are explicit-only or excluded from `"all"` (s
   `studio-isolation` (explicit only — never in `"all"`; isolation is project-config only);
   `repo-update` (status report, excluded from `"all"`).
 - **Optional explicit-only (named only, never in `"all"`):** `uv`, `tesseract`,
-  `ema-lightning`, `seslen-tts` (pre-warms ~330 MB Turkish voice weights),
-  `cmudict`, `antv-infographic`.
+  `seslen-tts` (pre-warms ~330 MB Turkish voice weights), `cmudict`,
+  `antv-infographic`.
 
 The pinned stack lives solely in `packages/oc-studio/upstream-manifest.json`
-(25 component keys; exact versions, download URLs, and SHA-256 pins are authoritative
+(23 component keys; exact versions, download URLs, and SHA-256 pins are authoritative
 there — never duplicate a second copy or a floating `@latest` in prose):
-`hyperframes`, `makemyclip`, `ema-lightning`, `seslen-tts`, `uv`, `antv-infographic`,
+`hyperframes`, `makemyclip`, `seslen-tts`, `uv`, `antv-infographic`,
 `whisper-cpp`, `realesrgan`, `tessdata`, `whisper-model`, `cmudict`, `node`,
-`node-makemyclip`, `inkscape`, `gimp`, `krita`, `torch`, `edge-tts`, `yt-dlp`,
+`node-makemyclip`, `inkscape`, `gimp`, `krita`, `edge-tts`, `yt-dlp`,
 `scenedetect`, `rembg`, `ffmpeg`, `tesseract`, `opencode`, `gui-contract`.
 
 Version floors/policy (host contract `@opencode/plugin >=2.6.0 <3`, Rune GUI contract
