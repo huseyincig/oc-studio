@@ -4,6 +4,36 @@ All notable changes to **OC-Studio** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.6] - 2026-12-29
+
+Ninth npm release of OC-Studio as a single package (`oc-studio@0.2.6`, npm-only; no GitHub Release), with Rune Desktop GUI contract `1.23`, **4,726 passed / 3 skipped / 0 failed automated tests across 206 files in all 5 workspaces**, **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`), EN/TR locale parity at **686 keys**, and **10 / 10 tracked upstream components `current`**.
+
+Live VM Desktop GUI verification and live Piper/Seslen synthesis and listening checks are `NOT_RUN` for `0.2.6`. The latest live baselines remain the `0.2.5` Ubuntu Desktop GUI run (`--tour deep` 30/30 plus the Embedded Tab) and the `0.2.3` 3-OS host/Desktop run.
+
+### Added
+
+- Offline English, German and French voiceover through `piper-tts` `1.9.3` (GPL-3.0-or-later), installed as an isolated external CLI from wheels only (`--only-binary :all:`), with a clean `unavailable` status on platforms without wheels such as `win32-arm64`.
+- Seven commercially clean, SHA-256-pinned Piper voices (voice revision `b35e8d70`): `en_US-ljspeech-medium`, `en_US-joe-medium`, `de_DE-thorsten-medium`, `de_DE-thorsten_emotional-medium`, `de_DE-kerstin-medium`, `fr_FR-siwis-medium`, and `fr_FR-gilles-medium`, each with its `.onnx`, `.onnx.json`, and `<voice>.MODEL_CARD`.
+- `--lang tr|en|de|fr` in `prepare-tts-text.mjs` (including French non-breaking space and elision support), a `piper` heavy-job resource gate, and `fra`/`fre` language aliases.
+- Seven modular Creative Craft skill references: genre-aware editorial writing, video and animation script craft, editorial research, editorial direction, editorial shot and animation craft, source-footage editorial mining, and content intelligence.
+- The `team.lab.synthesisPending` Creative Lab state string.
+
+### Changed
+
+- Voiceover now uses two offline engines: Turkish through `seslen-tts` `0.3.20` (`turkce-normalize >= 0.1.19`), and English, German and French through `piper-tts`. Caption timing uses a single `whisper-cli -l <lang>` path.
+- `oc-voiceover-captions` merges the method into `SKILL.md`, `references/seslen-turkish-direction.md`, and `references/piper-multilingual-direction.md`, with a 7-clause Voiceover Performance & Timing Contract: `-14 LUFS`; no `--hiz` (including `hiz=1.0`) or `--length-scale` by default; no unsolicited `atempo`, `playbackRate`, or pitch shift; measured duration drives timing; and `Listening check: NOT_RUN` is reported honestly.
+- `Enhance` exempts literal excerpts, DE/TR/EN copy hygiene applies unconditionally, and audio-only QA no longer deadlocks when nobody can listen (`Listening check: NOT_RUN`).
+- `/oc-doctor` and `targets: ["all"]` cover all 22 environment tools in one full setup, and the `"extended"` bundle is removed. Only `oc-studio-models`, `studio-isolation`, and `repo-update` stay explicit-only.
+- Upstream pins: `hyperframes` `0.10.80` and `seslen-tts` `0.3.20`.
+- Campaign Continuity takes the top position only when urgent; passive history moves to the side column.
+- Active (`running`) Creative Lab meetings are pinned first, with compact project badges in `"all"` mode and clean zero-seat document records.
+- Per-model telemetry is stably sorted `running -> failed -> done`, then by model and variant, with consistent `#variant` alignment.
+
+### Removed
+
+- `ema-lightning` (with its exclusive `torch` pin and helpers) and `edge-tts`, including their public doctor exports. Binaries you already installed are not uninstalled.
+- Legacy `pocket-tts-turkish`, `FreyaTTS-small`, and Kokoro voiceover routing.
+
 ## [0.2.5] - 2026-12-28
 
 Eighth npm release of OC-Studio as a single package (`oc-studio@0.2.5`, npm-only; no GitHub Release) on OpenCode `v2.6.7` with Rune Desktop GUI contract `1.23`, with **4,607 passed / 3 skipped / 0 failed automated tests across 205 files in 5 workspaces** (`oc-studio` 159 files / 4,044 passed; `oc-gimp` 11 files / 151 passed, 1 skipped; `oc-inkscape` 15 files / 211 passed, 1 skipped; `oc-krita` 16 files / 158 passed, 1 skipped; `oc-pixabay` 4 files / 43 passed) and **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`), with EN/TR locale parity at **685 keys**, 0 `check:secrets` findings, and 0 `check:repo` errors.
@@ -254,6 +284,7 @@ First npm release of OC-Studio as a single package (`oc-studio@0.1.0`, npm-only;
 - Fail-closed classification: authentication, quota, payment and permission errors never trigger model fallback, silent downgrade or unapproved installs; doctor installs require explicit `confirm: true`.
 
 [Unreleased]: https://github.com/huseyincig/oc-studio/commits/main
+[0.2.6]: https://www.npmjs.com/package/oc-studio/v/0.2.6
 [0.2.5]: https://www.npmjs.com/package/oc-studio/v/0.2.5
 [0.2.4]: https://www.npmjs.com/package/oc-studio/v/0.2.4
 [0.2.3]: https://www.npmjs.com/package/oc-studio/v/0.2.3

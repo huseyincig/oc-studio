@@ -76,15 +76,10 @@ describe("Fix C: recommended targets", () => {
     }
   });
 
-  it("keeps a plain \"all\" free of optional recommendations", async () => {
-    const fx = makeRepoFixture();
+  it("covers the language tools with a plain \"all\", without saved languages", async () => {
+    const fx = makeRepoFixture({ arch: "x64" });
     const result = await applyDoctor(fx.deps, { confirm: true, targets: ["all"] });
-    expect(result.requested).not.toContain("cmudict");
-    const saved = join(fx.homeDir, ".config", "opencode", "oc-studio.json");
-    mkdirSync(dirname(saved), { recursive: true });
-    writeFileSync(saved, '{"global":{"productionLanguages":["tr"]}}');
-    const included = await applyDoctor(fx.deps, { confirm: true, targets: ["all"], includeRecommended: true });
-    expect(included.requested).toContain("cmudict");
+    expect(result.requested).toEqual(expect.arrayContaining(RECOMMENDED));
   });
 });
 

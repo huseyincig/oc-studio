@@ -1,14 +1,14 @@
 import type { HardwareConfig } from "../hardware-config.js";
 import type { HardwareReport } from "./hardware-profile.js";
 /** Every concrete target accepted by `oc_doctor_apply` (plus `"all"` at the tool boundary). */
-export declare const DOCTOR_TARGET_IDS: readonly ["uv", "inkscape", "gimp", "krita", "krita-bridge", "ffmpeg", "hyperframes", "hyperframes-skills", "yt-dlp", "realesrgan", "rembg", "edge-tts", "tesseract", "seslen-tts", "cmudict", "antv-infographic", "scenedetect", "makemyclip", "makemyclip-skills", "whisper-cpp", "whisper-model", "opencode-config", "oc-studio-models", "studio-isolation", "repo-update"];
+export declare const DOCTOR_TARGET_IDS: readonly ["uv", "inkscape", "gimp", "krita", "krita-bridge", "ffmpeg", "hyperframes", "hyperframes-skills", "yt-dlp", "realesrgan", "rembg", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic", "scenedetect", "makemyclip", "makemyclip-skills", "whisper-cpp", "whisper-model", "opencode-config", "oc-studio-models", "studio-isolation", "repo-update"];
 export type DoctorTargetId = (typeof DOCTOR_TARGET_IDS)[number];
 /**
- * Opt-in tools: a missing one is reported `ok` + `fixable` and is installed only when named, through
- * `targets: ["extended"]`, or through `recommended`.
+ * Add-on tools: a read-only probe reports a missing one as `ok` + `fixable`, so it never fails the
+ * report. A full setup (`"all"` or `/oc-doctor`) installs them like any other tool.
  */
 export declare const DOCTOR_OPTIONAL_TARGETS: readonly DoctorTargetId[];
-/** Targets expanded from `"all"`: every actionable target except the explicit-only ones. */
+/** Targets expanded from `"all"`: every environment tool; the rest are explicit-only. */
 export declare const DOCTOR_ALL_TARGETS: readonly DoctorTargetId[];
 /** Which OpenCode config file(s) a doctor run inspects or patches. */
 export declare const DOCTOR_SCOPES: readonly ["all", "project", "global"];

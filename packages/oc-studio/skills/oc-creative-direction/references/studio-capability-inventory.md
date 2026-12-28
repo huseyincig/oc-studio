@@ -71,26 +71,26 @@ Doctor-managed (not bundled): the `makemyclip-editor` MCP from `@makemyclip/edit
 
 ## Doctor targets (25) and pinned components
 
-`DOCTOR_TARGET_IDS` in `src/doctor/doctor-types.ts`. `"all"` expands to the 17 core
-targets below; the other 8 targets are explicit-only or excluded from `"all"` (see groups).
+`DOCTOR_TARGET_IDS` in `src/doctor/doctor-types.ts`. `"all"` (and a `/oc-doctor` setup)
+expands to all **22** environment targets; only **3** targets remain explicit-only. Nothing
+installs without a user-started doctor/setup.
 
 - **Core apps/CLIs (in `"all"`):** `inkscape`, `gimp`, `krita`, `krita-bridge`, `ffmpeg`,
   `hyperframes`, `hyperframes-skills`, `yt-dlp`.
-- **Media/audio/video tools (in `"all"`):** `realesrgan`, `rembg`, `edge-tts`, `scenedetect`,
-  `makemyclip`, `makemyclip-skills`, `whisper-cpp`, `whisper-model`.
-- **OpenCode/Studio config:** `opencode-config` (in `"all"`); `oc-studio-models` and
-  `studio-isolation` (explicit only — never in `"all"`; isolation is project-config only);
-  `repo-update` (status report, excluded from `"all"`).
-- **Optional explicit-only (named only, never in `"all"`):** `uv`, `tesseract`,
-  `seslen-tts` (pre-warms ~330 MB Turkish voice weights), `cmudict`,
-  `antv-infographic`.
+- **Media/audio/video/voice/OCR/infographic tools (in `"all"`):** `uv`, `realesrgan`, `rembg`,
+  `scenedetect`, `makemyclip`, `makemyclip-skills`, `whisper-cpp`, `whisper-model`,
+  `tesseract`, `seslen-tts` (pre-warms ~330 MB Turkish voice weights), `piper-tts`
+  (English/German/French with pinned `piper-voices`), `cmudict`, `antv-infographic`.
+- **OpenCode config (in `"all"`):** `opencode-config`.
+- **Explicit-only (not in `"all"`):** `oc-studio-models`, `studio-isolation` (project-config
+  only), `repo-update` (checkout update / status report).
 
 The pinned stack lives solely in `packages/oc-studio/upstream-manifest.json`
-(23 component keys; exact versions, download URLs, and SHA-256 pins are authoritative
+(24 component keys; exact versions, download URLs, and SHA-256 pins are authoritative
 there — never duplicate a second copy or a floating `@latest` in prose):
-`hyperframes`, `makemyclip`, `seslen-tts`, `uv`, `antv-infographic`,
+`hyperframes`, `makemyclip`, `seslen-tts`, `piper-tts`, `piper-voices`, `uv`, `antv-infographic`,
 `whisper-cpp`, `realesrgan`, `tessdata`, `whisper-model`, `cmudict`, `node`,
-`node-makemyclip`, `inkscape`, `gimp`, `krita`, `edge-tts`, `yt-dlp`,
+`node-makemyclip`, `inkscape`, `gimp`, `krita`, `yt-dlp`,
 `scenedetect`, `rembg`, `ffmpeg`, `tesseract`, `opencode`, `gui-contract`.
 
 Version floors/policy (host contract `@opencode/plugin >=2.6.0 <3`, Rune GUI contract
@@ -134,9 +134,9 @@ HyperFrames Pro, and like all paid/cloud/telemetry workflows need explicit opt-i
 - **3-layer workspace:** `sharedLibraryDir` (optional read-only shared pool) -> client/
   channel workspace (`brand/`, `assets/`) -> `projects/YYYY-MM-DD-slug/` per campaign.
 - **Hardware stance:** free/local tools first-class on <= 4 GB VRAM; no local LLM and no
-  paid media API is ever required. Heavy/optional tools are never required or installed silently:
-  they arrive only through a user-started `/oc-doctor` setup (which applies all pending core and
-  optional tools directly) or an explicit request.
+  paid media API is ever required. Heavy tools are never required or installed silently:
+  they arrive only through a user-started `/oc-doctor` setup (which applies all pending
+  environment tools directly) or an explicit request.
 
 ## Overlap & anti-duplication matrix
 
@@ -148,15 +148,15 @@ Check this table before suggesting anything external — the built-in path is li
 | Font bundles or CDN font packs | `oc_fonts` (`list`/`search`/`install` with `checkText` glyph coverage) |
 | Another video editor/NLE | MakeMyClip (talking-head/transcript edits) **or** HyperFrames (motion graphics) **or** FFmpeg (custom filters/final encode) — one owner per job |
 | Playwright/browser automation for media QA | `oc_qa_check` + `brand-guardian`; HyperFrames `snapshot`/`check`/`measure`/`compare`/`diff`; Desktop Browser for live web/viewport checks only |
-| Extra Python/pip managers or ad-hoc venvs | `uv` doctor target and doctor-managed isolated tools (`scenedetect-headless`, `rembg`, `edge-tts`, `seslen-tts`) |
+| Extra Python/pip managers or ad-hoc venvs | `uv` doctor target and doctor-managed isolated tools (`scenedetect-headless`, `rembg`, `seslen-tts`, `piper-tts`) |
 | Stock photo/B-roll scraper | `oc-pixabay` (search/download/attribution, workspace export, no hotlinking) |
 | Music/SFX scraper or audio library site | HyperFrames bundled SFX, workspace/shared libraries, or FFmpeg-synthesized cues (Pixabay has no audio) |
 | Second Whisper install or model download | Central `whisper.cpp`: literal `whisper-model` path reported by `oc_doctor`; one transcription owner per source |
 | Duplicate scene detection | `oc-scene-analysis` assigned to exactly one specialist per video; reuse cached CSV/keyframes |
-| Generic TTS/caption cloud service | `seslen-tts` (Turkish, explicit) / `edge-tts` / offline `hyperframes tts` via `oc-voiceover-captions`, including its caption leak gate |
+| Generic TTS/caption cloud service | `seslen-tts` (Turkish) / `piper-tts` (English, German, French), both offline, via `oc-voiceover-captions`, including its caption leak gate |
 | Separate upscaler/cutout utilities | `oc-local-image-prep`: `realesrgan` -> `rembg` -> GIMP masks |
-| OCR add-on service | `tesseract` doctor target (explicit, advisory in QA; packs per `oc_doctor`) |
-| Standalone infographic generator | `oc_infographic` (AntV explicit target `antv-infographic`); Inkscape only when an editable SVG master is required |
+| OCR add-on service | `tesseract` doctor target (advisory in QA; packs per `oc_doctor`) |
+| Standalone infographic generator | `oc_infographic` (AntV doctor target `antv-infographic`); Inkscape only when an editable SVG master is required |
 
 ## Sources of truth
 

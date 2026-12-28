@@ -7,11 +7,11 @@ import { findOnPath } from "./doctor-proc.js";
 import { findHyperframesBinary } from "./doctor-probes-apps.js";
 import {
   REALESRGAN_RELEASE_PAGE_URL,
-  planEdgeTtsInstall,
   planRembgInstall,
   planUvPipxToolInstall,
 } from "./doctor-local-tools.js";
 import { planAntvInfographicInstall } from "./doctor-optional-tools.js";
+import { planPiperTtsInstall } from "./doctor-piper-tts.js";
 import { planSeslenTtsInstall } from "./doctor-seslen-tts.js";
 import {
   planMakeMyClipInstall, planMakeMyClipSkillsInstall, planScenedetectInstall,
@@ -290,14 +290,9 @@ export async function planInstallTarget(
     const plan = await planRembgInstall(deps);
     return { target, kind: "command", steps: plan.steps, manualCommand: plan.manualCommand };
   }
-  if (target === "edge-tts") {
-    const plan = await planEdgeTtsInstall(deps);
-    return {
-      target,
-      kind: "command",
-      steps: await resolveWindowsExecutables(deps, plan.steps),
-      manualCommand: plan.manualCommand,
-    };
+  if (target === "piper-tts") {
+    const plan = await planPiperTtsInstall(deps);
+    return { target, kind: "command", steps: plan.steps, manualCommand: plan.manualCommand };
   }
   if (target === "seslen-tts") {
     const plan = await planSeslenTtsInstall(deps);

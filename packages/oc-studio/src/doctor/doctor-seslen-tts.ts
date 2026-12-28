@@ -4,9 +4,9 @@ import { lstatSync, mkdirSync, realpathSync, renameSync, symlinkSync, unlinkSync
 import { tmpdir } from "node:os";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { DoctorInstallStep } from "./doctor-install-catalog.js";
-import { basePathApi, findVenvPython, inDataDir, optionalItem, run } from "./doctor-optional-tools.js";
-import { extraPathDirs } from "./doctor-probe-helper.js";
-import { findOnPath, getEnvValue } from "./doctor-proc.js";
+import {
+  basePathApi, findUserTool, inDataDir, optionalItem, planManagedVenvInstall, run,
+} from "./doctor-optional-tools.js";
 import { findSeslenVoiceCache, SESLEN_VOICE_CACHED, SESLEN_VOICE_MISSING } from "./doctor-seslen-cache.js";
 import type { DoctorApplyAction, DoctorDeps, DoctorItem } from "./doctor-types.js";
 import { installSpec, isOlderVersion, newerThanTestedNote, upstream } from "./upstream-manifest.js";
@@ -55,22 +55,6 @@ export const seslenTtsCliPath = (deps: DoctorDeps): string => venvBinary(deps, "
 
 function exists(deps: DoctorDeps, candidate: string): boolean {
   try { return deps.existsSync(candidate); } catch { return false; }
-}
-
-/** PATH lookup that also covers the per-user bin directories of uv and cargo; spawns nothing. */
-async function findUserTool(deps: DoctorDeps, name: string): Promise<string | undefined> {
-  const home = (deps.platform === "win32" && getEnvValue(deps.env, "USERPROFILE")?.trim()) || deps.homeDir;
-  const api = basePathApi(deps.platform, home);
-  try {
-    return await findOnPath(name, {
-      platform: deps.platform, env: deps.env, existsSync: deps.existsSync, exec: deps.exec,
-      extraDirs: [...extraPathDirs(deps), api.join(home, ".local", "bin"), api.join(home, ".cargo", "bin")],
-      includeWindowsRegistryRefresh: false,
-      ...(deps.signal ? { signal: deps.signal } : {}),
-    });
-  } catch {
-    return undefined;
-  }
 }
 
 export async function probeSeslenTts(deps: DoctorDeps): Promise<DoctorItem> {
@@ -140,27 +124,10 @@ export async function planSeslenTtsInstall(
 ): Promise<{ steps: DoctorInstallStep[]; manualCommand: string }> {
   if (options.prewarmOnly) return planSeslenTtsPrewarm(deps);
   const warm = findSeslenVoiceCache(deps).cached ? [] : planSeslenTtsPrewarm(deps).steps;
-  const venvDir = seslenTtsVenvDir(deps);
-  const venvPython = seslenTtsVenvPython(deps);
-  const cwd = tmpdir();
-  const pipStep = { file: venvPython, args: [...PIP_ARGS, PACKAGE], timeoutMs: 1_800_000, cwd };
-  // The spec is quoted so shells such as zsh do not expand the extras brackets.
-  const manualPip = `"${venvPython}" ${PIP_ARGS.join(" ")} "${PACKAGE}"`;
-  const uvArgs = ["venv", "--no-config", "--allow-existing", "--seed", "--python", "3.12"];
-  const uv = await findUserTool(deps, "uv");
-  if (uv) {
-    return {
-      steps: [{ file: uv, args: [...uvArgs, venvDir], timeoutMs: 600_000, cwd }, pipStep, ...warm],
-      manualCommand: `uv ${uvArgs.join(" ")} "${venvDir}" && ${manualPip}`,
-    };
-  }
-  const manualCommand = `python3.12 -I -m venv "${venvDir}" && ${manualPip}`;
-  const python = await findVenvPython(deps);
-  if (!python) {
-    return { steps: [], manualCommand: `Install uv or Python 3.11-3.14, then run: ${manualCommand}` };
-  }
-  const venvArgs = [...python.prefix, "-I", "-m", "venv", "--clear", venvDir];
-  return { steps: [{ file: python.file, args: venvArgs, timeoutMs: 120_000, cwd }, pipStep, ...warm], manualCommand };
+  const plan = await planManagedVenvInstall(deps, {
+    dir: seslenTtsVenvDir(deps), python: seslenTtsVenvPython(deps), pipArgs: PIP_ARGS, spec: PACKAGE,
+  });
+  return plan.steps.length === 0 ? plan : { ...plan, steps: [...plan.steps, ...warm] };
 }
 
 /** Best-effort links the managed `seslen-tts` CLI into `~/.local/bin` on POSIX. */

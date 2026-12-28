@@ -96,11 +96,12 @@ function validateSchema(value: unknown, schema: Record<string, unknown>, path = 
 }
 
 describe("cmudict doctor target", () => {
-  it("is registered after seslen-tts as a titled, explicit-only optional target", () => {
-    expect(DOCTOR_TARGET_IDS.indexOf("cmudict")).toBe(DOCTOR_TARGET_IDS.indexOf("seslen-tts") + 1);
+  it("is registered after seslen-tts as a titled optional target in all", () => {
+    expect(DOCTOR_TARGET_IDS.indexOf("cmudict")).toBe(DOCTOR_TARGET_IDS.indexOf("piper-tts") + 1);
+    expect(DOCTOR_TARGET_IDS).not.toContain("edge-tts");
     expect(DOCTOR_OPTIONAL_TARGETS).toContain("cmudict");
-    expect(DOCTOR_ALL_TARGETS).not.toContain("cmudict");
-    expect(doctorTargetTitle("cmudict")).toBe("CMUdict English pronunciation dictionary");
+    expect(DOCTOR_ALL_TARGETS).toContain("cmudict");
+    expect(doctorTargetTitle("cmudict")).toBe("CMUdict pronunciation dictionary (English loanwords in Turkish voiceover)");
   });
 });
 

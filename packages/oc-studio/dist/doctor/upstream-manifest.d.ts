@@ -34,10 +34,22 @@ interface RollingComponent {
     policy: "rolling";
     spec?: string;
 }
+declare const PIPER_VOICES: readonly ["en_US-ljspeech-medium", "en_US-joe-medium", "de_DE-thorsten-medium", "de_DE-thorsten_emotional-medium", "de_DE-kerstin-medium", "fr_FR-siwis-medium", "fr_FR-gilles-medium"];
+declare const PIPER_VOICE_FILES: readonly ["onnx", "onnx.json", "MODEL_CARD"];
+type PiperVoiceAsset = `${typeof PIPER_VOICES[number]}.${typeof PIPER_VOICE_FILES[number]}`;
 export interface UpstreamComponents {
     hyperframes: PinnedComponent;
     makemyclip: PinnedComponent;
     "seslen-tts": PinnedComponent;
+    "piper-tts": PinnedComponent & {
+        license: string;
+        releasePage: string;
+    };
+    "piper-voices": {
+        policy: "exact";
+        version: string;
+        assets: Record<PiperVoiceAsset, Required<UpstreamAsset>>;
+    };
     uv: ArtifactComponent<"win32-x64" | "win32-arm64" | "darwin-x64" | "darwin-arm64" | "linux-x64" | "linux-arm64"> & {
         releasePage: string;
     };
@@ -66,7 +78,6 @@ export interface UpstreamComponents {
     inkscape: FloorComponent;
     gimp: FloorComponent;
     krita: FloorComponent;
-    "edge-tts": FloorComponent;
     "yt-dlp": RollingComponent;
     scenedetect: RollingComponent;
     rembg: RollingComponent;

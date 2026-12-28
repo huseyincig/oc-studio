@@ -166,7 +166,6 @@ copying static block/effect lists into briefs.
 | `hyperframes beats <audio> --json` | Local beat timestamps for beat-locked cuts and kinetic transitions |
 | `hyperframes audio <file> --only beats,downbeats,bpm,sections,onsets,loudness,silence --quality=local --json` | 100% local beat, energy/drop, loudness, and silence analysis; **always `--quality=local`**, never cloud/HeyGen upload; no Librosa needed |
 | `hyperframes audio <file> --place-at <timestamp>` | Analyze audio as if placed at that offset; does **not** add it to a composition |
-| `hyperframes tts "<text or file>" --voice <id> --lang <code>` | Optional offline Kokoro-82M voiceover (e.g. `--voice af_heart`); needs Python `kokoro-onnx` + `soundfile` or `HYPERFRAMES_PYTHON`; check `--help` |
 | `hyperframes normalize-audio --target <audio-element-id> --write` | Adjust one audio clip's volume inside a composition (dry run without `--write`); not final-mix loudness |
 | `hyperframes catalog --type block\|component --tag <tag> --json` / `hyperframes add` | Discover (~452 searchable moves) and add editable registry blocks before hand-building a scene from scratch (first choice; see §3); never paste a static catalog into the brief |
 | `hyperframes media-treatment --capabilities --json` / `--capability <name>` / `--analyze` / `--apply` | Discover capabilities, inspect one treatment, analyze a media file, then apply it locally (SDR whole-media only; prove grades with before/after contact sheets) |
@@ -243,13 +242,13 @@ system-wide desktop screen recorder.
 Whenever a brief requests spoken narration, voiceover Reels/Shorts, or talking captions, execute
 the full chain instead of treating audio as optional:
 
-1. **TTS:** Turkish: `seslen-tts` when `oc_doctor` reports it installed, else `edge-tts`
-   (doctor-managed local CLI, online voices); other languages: `edge-tts`; optional offline
-   `hyperframes tts` (Kokoro locales). Paid cloud TTS (Azure/ElevenLabs) is strictly opt-in.
+1. **TTS:** Turkish: `seslen-tts`; English, German and French: `piper-tts`; both offline, when
+   `oc_doctor` reports them installed. Any other language or a missing engine/voice is a reported
+   blocker, never a silent fallback. Paid cloud TTS (Azure/ElevenLabs) is strictly opt-in.
    See `oc-voiceover-captions` for routing, script normalization, and licensing.
-2. **Caption alignment:** `edge-tts --write-subtitles` or a single central `whisper-cli`
-   (`ggml-small.bin`) pass (not the English-only `hyperframes transcribe` default for other
-   languages); deliver UTF-8 `.srt`/`.ass` inside 9:16 safe zones.
+2. **Caption alignment:** a single central `whisper-cli -l <lang>` (`ggml-small.bin`) pass (not the
+   English-only `hyperframes transcribe` default for other languages); deliver UTF-8 `.srt`/`.ass`
+   inside 9:16 safe zones.
 3. **Editorial timing:** build scene and video timing from the measured TTS duration, plus holds and actions; if music-driven, use the local beat/audio analysis commands in §4 to sync chosen hits.
    Send over-budget editable copy back for rewrite instead of accelerating the voice.
    Keep the engine's default speaking rate and add no unsolicited post-synthesis speed-up or slow-down in HyperFrames, MakeMyClip or FFmpeg (`oc-voiceover-captions` timing contract).
@@ -266,7 +265,7 @@ Pick exactly one primary production path per job, then verify with the owning QA
 | --- | --- | --- |
 | Pre-edit scene detection, shot rhythm, reference keyframes for raw/competitor footage | **`oc-scene-analysis` (PySceneDetect, `scenedetect-headless`)** — CPU-only, isolated Python env via `/oc-doctor`; `detect-adaptive`, `detect-content`, `detect-threshold`, `list-scenes`, `save-images -n 1`/`-n 3`, optional `split-video`; `hyperframes keyframes` only inspects animation keyframes of authored compositions | `research/scenes/<video-slug>/` (competitor/reference) or `assets/scenes/<video-slug>/` (raw client footage) |
 | Talking-head and multi-source editing, transcript edits, silence/retake removal, J/L-cuts, word-highlighted captions, 9:16/1:1/4:5 reframe, -14 LUFS loudness, NLE XML | **MakeMyClip Editor** (upstream `editor` skill / `makemyclip-editor` MCP, `@makemyclip/editor`, Node >= 24) — interactive browser timeline via `clip ui` (previewable in the OpenCode Desktop right Browser pane) or the `clip timeline` CLI (see below); DaVinci Resolve / Premiere Pro / Final Cut Pro XML export | Timelines and NLE XML in `sources/`, drafts in `exports/`, approved finals in `deliverables/` |
-| From-scratch HTML/CSS/SVG motion graphics, product commercials, kinetic typography, local beat/audio analysis, local TTS, registry blocks | **HyperFrames** (upstream CLI + upstream skills, never forked) — commands in §4; inspect live HTML previews in the side Browser | Projects in `sources/`, renders in `exports/`, approved finals in `deliverables/` |
+| From-scratch HTML/CSS/SVG motion graphics, product commercials, kinetic typography, local beat/audio analysis, registry blocks | **HyperFrames** (upstream CLI + upstream skills, never forked) — commands in §4; inspect live HTML previews in the side Browser | Projects in `sources/`, renders in `exports/`, approved finals in `deliverables/` |
 | Ready-made data, process, or comparison infographics (still, or timed HyperFrames composition holding a static frame) | **`oc_infographic`** (AntV, offline), rendered by HyperFrames; any GSAP motion timeline is authored separately in HyperFrames Studio | Compositions in `sources/`, renders in `exports/`, approved finals in `deliverables/` |
 | Hand-drawn frame-by-frame animation (12 fps PNG sequences) | **Krita 5+ (`oc-krita`, `oc-krita-animation-color`)** — `configure_timeline`, `set_current_frame`, `add_blank_frame`, `duplicate_frame`, `export_frame_sequence`; encode numbered PNG frames with FFmpeg | `.kra` master in `sources/`, frame sequences/drafts in `exports/`, approved finals in `deliverables/` |
 | Standalone muxing, sidechain ducking, ASS subtitle burn-in, `blackdetect`/`freezedetect`, transcoding, `ffprobe` QC | **FFmpeg (`oc-ffmpeg-production`)** — system `ffmpeg`/`ffprobe` CLI, H.264/AAC delivery encoding, two-pass `loudnorm` only when FFmpeg owns loudness | Drafts in `exports/`, approved finals in `deliverables/` |
@@ -276,7 +275,7 @@ Pick exactly one primary production path per job, then verify with the owning QA
 `MAKEMYCLIP_WHISPER_PATH` + `MAKEMYCLIP_WHISPER_MODEL` (`~/.cache/oc-studio/whisper/ggml-small.bin`
 with default XDG cache, or the path reported by `oc_doctor`'s `whisper-model` item, managed by
 `/oc-doctor`). Never download duplicate Whisper models. For voiceover and synced captions outside
-the editor, `oc-voiceover-captions` covers local TTS routing, DE/TR/EN text normalization, 9:16
+the editor, `oc-voiceover-captions` covers local TTS routing, TR/EN/DE/FR text normalization, 9:16
 safe zones, ducking, and loudness ownership.
 
 **Single-owner transcription and loudness (CPU / <= 4 GB VRAM):** transcribe each source **once**

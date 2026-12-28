@@ -1,5 +1,6 @@
 /** Pure planner: which tools the chosen production languages and hardware call for. */
 import { tesseractLangsFor } from "../language-config.js";
+import { isPiperVoicesOnlyPending, PIPER_VOICES_CACHED } from "./doctor-piper-tts.js";
 import { isSeslenPrewarmPending, SESLEN_VOICE_CACHED } from "./doctor-seslen-cache.js";
 import type {
   DoctorItem, DoctorReport, DoctorTargetId, LanguageDownloadEstimate, LanguageInstallPlan,
@@ -10,7 +11,11 @@ import { upstream } from "./upstream-manifest.js";
 const OCR_LANGUAGES: readonly string[] = ["tr", "en", "de"];
 const CACHED = "unless already cached";
 
-function manifestMB(component: "whisper-model" | "cmudict"): number {
+/** Production languages with a pinned Piper voice; Turkish is covered by Seslen. */
+const PIPER_LANGUAGES: readonly string[] = ["en", "de", "fr"];
+const UNKNOWN_CHOICE = "undecided";
+
+function manifestMB(component: "whisper-model" | "cmudict" | "piper-voices"): number {
   const assets = Object.values(upstream[component].assets);
   return Math.round(assets.reduce((total, asset) => total + asset.bytes, 0) / 1_000_000);
 }
@@ -21,7 +26,7 @@ const estimate = (target: DoctorTargetId, label: string, approxMB: number | null
 /** Report line shown while no production language is saved. */
 export function languageChoiceLines(report: DoctorReport): string[] {
   return report.languagePlan?.configured === false
-    ? ["production language choice needed (Turkish, English, German, another language, or not sure yet): save the user's answer as productionLanguages with oc_doctor_apply."]
+    ? ["production language choice needed (Turkish, English, German, French, another language, or not sure yet): save the user's answer as productionLanguages with oc_doctor_apply."]
     : [];
 }
 
@@ -33,8 +38,15 @@ function seslenUpfront(item: DoctorItem | undefined): LanguageDownloadEstimate {
   return estimate("seslen-tts", label, 330);
 }
 
+function piperUpfront(item: DoctorItem | undefined): LanguageDownloadEstimate {
+  if (item?.detail === PIPER_VOICES_CACHED) return estimate("piper-tts", "Piper TTS Python packages");
+  const label = isPiperVoicesOnlyPending(item) ? "Piper TTS voices" : "Piper TTS packages and voices";
+  return estimate("piper-tts", label, manifestMB("piper-voices"));
+}
+
 function upfrontFor(
-  target: DoctorTargetId, ocrLanguages: readonly string[], seslen: DoctorItem | undefined,
+  target: DoctorTargetId, ocrLanguages: readonly string[],
+  seslen: DoctorItem | undefined, piper: DoctorItem | undefined,
 ): LanguageDownloadEstimate {
   switch (target) {
     case "uv":
@@ -47,8 +59,8 @@ function upfrontFor(
       return estimate(target, "CMUdict pronunciation dictionary", manifestMB(target));
     case "seslen-tts":
       return seslenUpfront(seslen);
-    case "edge-tts":
-      return estimate(target, "Edge TTS Python package");
+    case "piper-tts":
+      return piperUpfront(piper);
     default:
       return estimate(target, "Whisper.cpp binary");
   }
@@ -61,12 +73,12 @@ export function buildLanguageInstallPlan(
 ): LanguageInstallPlan {
   const chosen = languages ?? [];
   const turkish = chosen.includes("tr");
-  // Turkish alone is covered offline by Seslen; every other choice, or none yet, uses Edge TTS.
-  const needsEdge = !turkish || chosen.some((code) => code !== "tr");
+  const needsPiper = chosen.length === 0 ||
+    chosen.some((code) => code === UNKNOWN_CHOICE || PIPER_LANGUAGES.includes(code));
   const installed = (target: DoctorTargetId): boolean =>
     items.some((item) => item.target === target && item.status === "ok" && item.fixable !== true);
   const candidates: ReadonlyArray<readonly [DoctorTargetId, boolean]> = [
-    ["edge-tts", needsEdge],
+    ["piper-tts", needsPiper],
     ["seslen-tts", turkish],
     ["cmudict", turkish],
     ["whisper-cpp", true],
@@ -75,8 +87,14 @@ export function buildLanguageInstallPlan(
   const recommendedTargets: DoctorTargetId[] = [];
   const deferredTargets: DoctorTargetId[] = [];
   const alreadyInstalled: DoctorTargetId[] = [];
+  const notes: string[] = [];
+  // No wheel on this host: the probe marks it unfixable, so it is neither installed nor installable.
+  const piper = items.find((item) => item.target === "piper-tts");
+  const unavailable = piper?.optionalState === "unavailable";
   for (const [target, needed] of candidates) {
-    if (installed(target)) alreadyInstalled.push(target);
+    if (target === "piper-tts" && unavailable) {
+      if (needed) notes.push("Piper TTS is not available on this platform (no prebuilt wheel).");
+    } else if (installed(target)) alreadyInstalled.push(target);
     else if (needed) recommendedTargets.push(target);
     else deferredTargets.push(target);
   }
@@ -87,17 +105,16 @@ export function buildLanguageInstallPlan(
   }
 
   const seslen = items.find((item) => item.target === "seslen-tts");
-  // uv only helps a fresh Python install; a weight pre-warm reuses the existing venv.
-  const usesUv = recommendedTargets.includes("edge-tts") ||
+  // uv only helps a fresh Python install; a weight or voice download reuses the existing venv.
+  const usesUv = (recommendedTargets.includes("piper-tts") && !isPiperVoicesOnlyPending(piper)) ||
     (recommendedTargets.includes("seslen-tts") && !isSeslenPrewarmPending(seslen));
   if (usesUv && items.some((item) => item.target === "uv" && item.status === "ok" && item.fixable)) {
     recommendedTargets.unshift("uv");
   }
 
   const ocrLanguages = tesseractLangsFor(languages);
-  const upfrontDownloads = recommendedTargets.map((target) => upfrontFor(target, ocrLanguages, seslen));
+  const upfrontDownloads = recommendedTargets.map((target) => upfrontFor(target, ocrLanguages, seslen, piper));
   const firstUseDownloads: LanguageDownloadEstimate[] = [];
-  const notes: string[] = [];
   if (turkish) {
     // A recommended install pre-warms the weights, so they are only first-use when nothing will fetch them.
     if (!recommendedTargets.includes("seslen-tts") && seslen?.detail !== SESLEN_VOICE_CACHED) {
@@ -106,12 +123,8 @@ export function buildLanguageInstallPlan(
     firstUseDownloads.push(estimate("seslen-tts", `Optional --denetim speech recognizer (${CACHED})`, 360));
   }
   if (turkish) notes.push("Turkish offline voiceover: Seslen TTS uses about 1.45 GiB of RAM (RSS).");
-  if (chosen.includes("en")) {
-    notes.push("Offline voiceover for supported locales: Kokoro (`hyperframes tts`).");
-  }
-  if (chosen.includes("de")) {
-    notes.push("German has no offline Kokoro voice; German voiceover uses edge-tts.");
-  }
+  const unvoiced = chosen.filter((code) => code !== UNKNOWN_CHOICE && code !== "tr" && !PIPER_LANGUAGES.includes(code));
+  if (unvoiced.length > 0) notes.push(`No managed offline voice for: ${unvoiced.join(", ")}.`);
   const withoutOcr = chosen.filter((code) => code !== "undecided" && !OCR_LANGUAGES.includes(code));
   if (withoutOcr.length > 0) notes.push(`No pinned OCR language pack for: ${withoutOcr.join(", ")}.`);
 

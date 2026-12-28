@@ -73,7 +73,7 @@ function isHeavyClip(args) {
     return command === "timeline" ? CLIP_TIMELINE_HEAVY.has(action) : CLIP_HEAVY.has(command);
 }
 function isHeavy(name, args) {
-    if (args.some((arg) => HELP_FLAGS.includes(arg)))
+    if (args.some((arg) => HELP_FLAGS.includes(arg) || arg === "--list-voices"))
         return false;
     // `-v` is a log level or verbosity switch for these, not a version request.
     const verbose = ["ffmpeg", "realesrgan-ncnn-vulkan", "scenedetect", "scenedetect-headless"];
@@ -94,6 +94,11 @@ function isHeavy(name, args) {
         case "seslen":
         case "seslen-tts":
             return !args.includes("--sesler") && (operand !== undefined || args.some((arg) => arg.startsWith("--text")));
+        // A bare invocation reads stdin; `python -m piper_tts` reaches here as `piper-tts`.
+        case "piper":
+        case "piper-tts":
+        case "piper_tts":
+            return true;
         case "rembg":
             return operand === "i" || operand === "p" || operand === "b";
         case "scenedetect":

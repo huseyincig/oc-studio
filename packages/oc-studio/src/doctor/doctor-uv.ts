@@ -7,6 +7,7 @@ import {
 import { tmpdir } from "node:os";
 import { failedAction } from "./doctor-apply-results.js";
 import { basePathApi, optionalItem, run } from "./doctor-optional-tools.js";
+import { isPiperVoicesOnlyPending } from "./doctor-piper-tts.js";
 import { extraPathDirs, parseVersionParts, uvBinaryName, uvInstallDir, uvOverride } from "./doctor-probe-helper.js";
 import { findOnPath, getEnvValue } from "./doctor-proc.js";
 import { assertNoSymlinkAncestors, extractSafeZipArchive } from "./doctor-realesrgan-zip.js";
@@ -23,11 +24,11 @@ export { uvBinaryName, uvInstallDir };
 const MAX_UV_DOWNLOAD_BYTES = 64 * 1024 * 1024;
 const MANUAL = "Install uv manually: https://docs.astral.sh/uv/";
 const MISSING =
-  'Optional fast Python environment manager (uv) is not installed; install with oc_doctor_apply targets: ["uv"] (recommended for seslen-tts, edge-tts, rembg, pyscenedetect).';
+  'Optional fast Python environment manager (uv) is not installed; install with oc_doctor_apply targets: ["uv"] (recommended for seslen-tts, piper-tts, rembg, pyscenedetect).';
 
 /** Targets whose installers can use uv; yt-dlp only on Linux, where winget and Homebrew are not the route. */
 export const PYTHON_UV_CONSUMERS: readonly DoctorTargetId[] = [
-  "rembg", "edge-tts", "scenedetect", "seslen-tts", "yt-dlp",
+  "rembg", "scenedetect", "seslen-tts", "piper-tts", "yt-dlp",
 ];
 
 function userHome(deps: DoctorDeps): string {
@@ -240,6 +241,7 @@ function needsInstall(
   const item = before.items.find((entry) => entry.target === target);
   if (!item) return true;
   if (target === "seslen-tts" && isSeslenPrewarmPending(item)) return false;
+  if (target === "piper-tts" && isPiperVoicesOnlyPending(item)) return false;
   if (DOCTOR_OPTIONAL_TARGETS.includes(target)) return item.fixable;
   if (item.status === "unsupported" && !item.fixable) return explicitTargets.has(target);
   return item.status !== "ok" && !(item.status === "warning" && !item.fixable);

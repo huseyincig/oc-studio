@@ -10,6 +10,8 @@ const ALIASES = new Map([
     ["eng", "en"],
     ["deu", "de"],
     ["ger", "de"],
+    ["fra", "fr"],
+    ["fre", "fr"],
 ]);
 /** The pinned tessdata packs, in download order. */
 const OCR_PACKS = [

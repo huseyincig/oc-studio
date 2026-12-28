@@ -8,7 +8,8 @@ import { applyStudioIsolation } from "../studio-isolation.js";
 import { isGitMonorepoCheckout } from "./doctor-repo-probe.js";
 import { installKritaBridge } from "./doctor-krita-bridge.js";
 import { FLATHUB_REPO_URL, planInstallTarget, planNativeLinuxFallback } from "./doctor-install-catalog.js";
-import { applyRealesrganInstall, installEdgeTts, planUvPipxToolInstall } from "./doctor-local-tools.js";
+import { applyRealesrganInstall, planUvPipxToolInstall } from "./doctor-local-tools.js";
+import { installPiperTts } from "./doctor-piper-tts.js";
 import { pathApiFor } from "./doctor-path.js";
 import { scrubInstallerEnv } from "./doctor-proc.js";
 import { applyModelsWithReload } from "./doctor-models-apply.js";
@@ -232,8 +233,8 @@ async function applyInstallTarget(deps, target, before, scope, signal, executedO
         return applyKritaBridge(deps, before);
     if (target === "realesrgan")
         return applyRealesrganInstall(deps, signal);
-    if (target === "edge-tts")
-        return installEdgeTts(deps, signal);
+    if (target === "piper-tts")
+        return installPiperTts(deps, signal);
     if (target === "tesseract" && deps.platform === "win32")
         return applyWindowsTesseract(deps, signal, executedOnce);
     if (target === "whisper-cpp")
@@ -345,18 +346,14 @@ export async function applyDoctor(deps, options) {
     if (fromAll) {
         const allTargets = new Set(DOCTOR_ALL_TARGETS);
         for (const item of before.items) {
-            if (!item.target || !allTargets.has(item.target))
+            if (!item.target || !allTargets.has(item.target) || item.optionalState === "unavailable")
                 continue;
             if (item.status === "missing" || item.status === "outdated" || item.status === "unsupported" ||
-                ((item.status === "warning" || item.status === "error") && item.fixable)) {
+                ((item.status === "warning" || item.status === "error") && item.fixable) ||
+                // Pending add-on tools stay `ok`, so `fixable` alone marks them.
+                (DOCTOR_OPTIONAL_TARGETS.includes(item.target) && item.fixable)) {
                 selected.add(item.target);
             }
-        }
-    }
-    if (validated.includes("extended")) {
-        for (const item of before.items) {
-            if (item.target && item.fixable && DOCTOR_OPTIONAL_TARGETS.includes(item.target))
-                selected.add(item.target);
         }
     }
     for (const target of explicitTargets)
@@ -370,7 +367,10 @@ export async function applyDoctor(deps, options) {
         !(beforeMakeMyClip && isMakeMyClipInstalled(beforeMakeMyClip)) && !unsupportedSkip("makemyclip");
     if (makeMyClipInBatch)
         selected.add("opencode-config");
-    const autoUv = shouldAutoInjectUv(selected, before, explicitTargets);
+    // A uv that only "all" pulled in is still a convenience: its failure must not fail the Python tools.
+    const uvNamed = explicitTargets.has("uv") ||
+        (options.includeRecommended === true && before.languagePlan?.recommendedTargets.includes("uv") === true);
+    const autoUv = shouldAutoInjectUv(new Set([...selected].filter((target) => uvNamed || target !== "uv")), before, explicitTargets);
     if (autoUv)
         selected.add("uv");
     const requested = DOCTOR_TARGET_IDS.filter((target) => selected.has(target));
@@ -397,8 +397,10 @@ export async function applyDoctor(deps, options) {
         const selfChecksOk = target === "repo-update" || target === "oc-studio-models" || target === "studio-isolation" || (target === "uv" && !current?.path);
         const forceOpencodeAfterMakeMyClip = makeMyClipInBatch && target === "opencode-config";
         const optionalPending = DOCTOR_OPTIONAL_TARGETS.includes(target) && current?.fixable === true;
-        if (!selfChecksOk && !optionalPending && !forceOpencodeAfterMakeMyClip && (current?.status === "ok" || (current?.status === "warning" && !current.fixable))) {
-            actions.push({ target, status: "already_ok", message: current?.status === "ok" ? `${doctorTargetTitle(target)} is already up to date.` : `${doctorTargetTitle(target)} needs no automatic change: ${current?.summary}` });
+        // The Piper probe compares voice sizes only; an explicit request lets the installer verify digests.
+        const verifyDigests = target === "piper-tts" && explicitTargets.has(target) && current?.optionalState !== "unavailable";
+        if (!selfChecksOk && !optionalPending && !verifyDigests && !forceOpencodeAfterMakeMyClip && (current?.status === "ok" || (current?.status === "warning" && !current.fixable))) {
+            actions.push({ target, status: "already_ok", message: current?.status === "ok" && current.optionalState !== "unavailable" ? `${doctorTargetTitle(target)} is already up to date.` : `${doctorTargetTitle(target)} needs no automatic change: ${current?.summary}` });
             continue;
         }
         try {

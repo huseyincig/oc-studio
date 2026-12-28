@@ -116,7 +116,7 @@ export async function inspectTesseract(deps: DoctorDeps): Promise<TesseractState
 
 /** Optional items stay `ok` so they never fail the report; `fixable` marks them installable. */
 export function optionalItem(
-  target: "uv" | "tesseract" | "seslen-tts" | "cmudict" | "antv-infographic",
+  target: "uv" | "tesseract" | "seslen-tts" | "piper-tts" | "cmudict" | "antv-infographic",
   fields: Pick<DoctorItem, "summary" | "fixable"> & Partial<DoctorItem>,
 ): DoctorItem {
   return { id: target, target, title: doctorTargetTitle(target), status: "ok", ...fields };
@@ -287,6 +287,48 @@ export async function completeWindowsTesseract(deps: DoctorDeps, signal?: AbortS
       errorCode: "command-failed",
     };
   }
+}
+
+/** PATH lookup that also covers the per-user bin directories of uv and cargo; spawns nothing. */
+export async function findUserTool(deps: DoctorDeps, name: string): Promise<string | undefined> {
+  const home = (deps.platform === "win32" && getEnvValue(deps.env, "USERPROFILE")?.trim()) || deps.homeDir;
+  const api = basePathApi(deps.platform, home);
+  try {
+    return await findOnPath(name, {
+      platform: deps.platform, env: deps.env, existsSync: deps.existsSync, exec: deps.exec,
+      extraDirs: [...extraPathDirs(deps), api.join(home, ".local", "bin"), api.join(home, ".cargo", "bin")],
+      includeWindowsRegistryRefresh: false,
+      ...(deps.signal ? { signal: deps.signal } : {}),
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+/** Plans a managed venv plus one pip install; uv brings its own Python 3.12, otherwise a system Python is used. */
+export async function planManagedVenvInstall(
+  deps: DoctorDeps,
+  venv: { dir: string; python: string; pipArgs: readonly string[]; spec: string },
+): Promise<{ steps: DoctorInstallStep[]; manualCommand: string }> {
+  const cwd = tmpdir();
+  const pipStep = { file: venv.python, args: [...venv.pipArgs, venv.spec], timeoutMs: 1_800_000, cwd };
+  // The spec is quoted so shells such as zsh do not expand the extras brackets.
+  const manualPip = `"${venv.python}" ${venv.pipArgs.join(" ")} "${venv.spec}"`;
+  const uvArgs = ["venv", "--no-config", "--allow-existing", "--seed", "--python", "3.12"];
+  const uv = await findUserTool(deps, "uv");
+  if (uv) {
+    return {
+      steps: [{ file: uv, args: [...uvArgs, venv.dir], timeoutMs: 600_000, cwd }, pipStep],
+      manualCommand: `uv ${uvArgs.join(" ")} "${venv.dir}" && ${manualPip}`,
+    };
+  }
+  const manualCommand = `python3.12 -I -m venv "${venv.dir}" && ${manualPip}`;
+  const python = await findVenvPython(deps);
+  if (!python) {
+    return { steps: [], manualCommand: `Install uv or Python 3.11-3.14, then run: ${manualCommand}` };
+  }
+  const venvArgs = [...python.prefix, "-I", "-m", "venv", "--clear", venv.dir];
+  return { steps: [{ file: python.file, args: venvArgs, timeoutMs: 120_000, cwd }, pipStep], manualCommand };
 }
 
 /** Finds a Python 3.11 to 3.14 interpreter (the `py` launcher is included on Windows). */

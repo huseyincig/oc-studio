@@ -75,14 +75,16 @@ const hasIsolatedPython = (() => {
 })();
 
 describe("optional doctor targets", () => {
-  it("registers explicit-only targets", () => {
-    expect(DOCTOR_TARGET_IDS).toContain("tesseract");
-    expect(DOCTOR_ALL_TARGETS).not.toContain("tesseract");
+  it("covers all 22 environment tools with all, leaving only the explicit-only targets out", () => {
+    expect(DOCTOR_ALL_TARGETS).toHaveLength(22);
+    expect(DOCTOR_TARGET_IDS.filter((target) => !DOCTOR_ALL_TARGETS.includes(target)))
+      .toEqual(["oc-studio-models", "studio-isolation", "repo-update"]);
+    expect(DOCTOR_ALL_TARGETS).toEqual(expect.arrayContaining([...DOCTOR_OPTIONAL_TARGETS]));
   });
 
   it("no longer ships the EMA Lightning target or its helpers", () => {
     expect(DOCTOR_TARGET_IDS).not.toContain("ema-lightning");
-    expect(DOCTOR_OPTIONAL_TARGETS).toEqual(["uv", "tesseract", "seslen-tts", "cmudict", "antv-infographic"]);
+    expect(DOCTOR_OPTIONAL_TARGETS).toEqual(["uv", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic"]);
     for (const name of ["EMA_TORCH_SPEC", "emaLightningVenvDir", "planEmaLightningInstall", "probeEmaLightning"]) {
       expect(publicApi).not.toHaveProperty(name);
       expect(optionalTools).not.toHaveProperty(name);
@@ -230,7 +232,7 @@ describe("optional doctor targets", () => {
     expect(existsSync(marker)).toBe(true);
   });
 
-  it("installs when named explicitly and is never pulled in by all", async () => {
+  it("installs through all and when named explicitly", async () => {
     let installed = false;
     const commands: string[][] = [];
     const fx = makeRepoFixture();
@@ -248,7 +250,7 @@ describe("optional doctor targets", () => {
       },
     };
     const all = await applyDoctor(deps, { confirm: true, targets: ["all"] });
-    expect(all.requested).not.toContain("tesseract");
+    expect(all.actions.find((action) => action.target === "tesseract")).toMatchObject({ status: "installed" });
     installed = false;
     const result = await applyDoctor(deps, { confirm: true, targets: ["tesseract"] });
     expect(result.actions).toMatchObject([{ target: "tesseract", status: "installed" }]);
@@ -258,9 +260,9 @@ describe("optional doctor targets", () => {
     expect(again.actions[0]?.status).toBe("already_ok");
   });
 
-  it("keeps antv-infographic explicit-only and non-blocking when missing", async () => {
+  it("keeps antv-infographic non-blocking when missing", async () => {
     expect(DOCTOR_TARGET_IDS).toContain("antv-infographic");
-    expect(DOCTOR_ALL_TARGETS).not.toContain("antv-infographic");
+    expect(DOCTOR_ALL_TARGETS).toContain("antv-infographic");
     expect(doctorTargetTitle("antv-infographic")).toBe("AntV Infographic (@antv/infographic)");
     const item = await probeAntvInfographic(fakeDeps("linux"));
     expect(item).toMatchObject({ target: "antv-infographic", status: "ok", fixable: true });
@@ -307,7 +309,7 @@ describe("optional doctor targets", () => {
     expect(plan.manualCommand).toContain("@antv/infographic@0.2.20");
   });
 
-  it("installs antv-infographic only when named", async () => {
+  it("installs antv-infographic through all, once", async () => {
     const fx = makeRepoFixture();
     const manifest = join(managedNpmPrefixDir(fx.deps), "node_modules", "@antv", "infographic", "package.json");
     let installs = 0;
@@ -322,11 +324,10 @@ describe("optional doctor targets", () => {
       },
     };
     const all = await applyDoctor(deps, { confirm: true, targets: ["all"] });
-    expect(all.requested).not.toContain("antv-infographic");
-    expect(installs).toBe(0);
+    expect(all.actions.find((action) => action.target === "antv-infographic")).toMatchObject({ status: "installed" });
+    expect(all.diff.fixed).toContain("antv-infographic");
     const result = await applyDoctor(deps, { confirm: true, targets: ["antv-infographic"] });
-    expect(result.actions).toMatchObject([{ target: "antv-infographic", status: "installed" }]);
-    expect(result.diff.fixed).toEqual(["antv-infographic"]);
+    expect(result.actions).toMatchObject([{ target: "antv-infographic", status: "already_ok" }]);
     expect(result.ok).toBe(true);
     expect(installs).toBe(1);
   });

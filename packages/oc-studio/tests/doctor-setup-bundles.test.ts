@@ -61,7 +61,7 @@ describe("honest optional tool reporting", () => {
 
   it("tells /oc-doctor to report core and optional items separately", () => {
     const outside = buildDoctorCommandText(value).split("<<<OC_DOCTOR_REPORT_BEGIN>>>")[0]!;
-    expect(outside).toMatch(/installed core items and uninstalled optional\/extended items separately/);
+    expect(outside).toMatch(/installed core items and uninstalled optional items separately/);
     expect(outside).toMatch(/[Nn]ever claim that everything is installed/);
   });
 });
@@ -319,40 +319,60 @@ describe("detected findings are applied directly", () => {
   });
 });
 
-describe("extended apply keyword", () => {
-  function tool() {
-    const fx = makeRepoFixture();
+describe("all is the full setup", () => {
+  function tool(overrides: Partial<DoctorDeps> = {}) {
+    const fx = makeRepoFixture(overrides);
+    const deps: DoctorDeps = overrides.platform && overrides.platform !== process.platform
+      ? {
+          ...fx.deps,
+          // Keep simulated cross-OS runs from writing backslash-joined paths onto a POSIX cwd.
+          existsSync: (path) => path.endsWith("opencode.json") || fx.deps.existsSync(path),
+          readText: (path) => (path.endsWith("opencode.json") ? '{"plugins":["oc-studio"]}' : fx.deps.readText(path)),
+        }
+      : fx.deps;
     const tools: DoctorToolDefinitionLike[] = [];
     registerDoctorTools({ add: (entry) => { tools.push(entry); } }, {
-      workspaceDir: fx.workspaceDir, packageRoot: fx.packageRoot, deps: fx.deps,
+      workspaceDir: fx.workspaceDir, packageRoot: fx.packageRoot, deps,
     });
     const run = async (input: unknown) =>
       (await tools.find((entry) => entry.name === "oc_doctor_apply")!.execute(input)).output as DoctorApplyResult;
     return { ...fx, run };
   }
 
-  it("expands to every pending optional target without saved languages", async () => {
-    expect(OC_DOCTOR_APPLY_INPUT_SCHEMA.properties.targets.items.enum).toContain("extended");
-    const fx = tool();
-    const pending = (await runDoctor(fx.deps)).items
-      .filter((entry) => entry.target && DOCTOR_OPTIONAL_TARGETS.includes(entry.target) && entry.fixable)
-      .map((entry) => entry.target!);
-    expect(pending.length).toBeGreaterThan(0);
-    const result = await fx.run({ confirm: true, targets: ["extended"] });
-    expect([...result.requested].sort()).toEqual([...pending].sort());
+  it("selects pending core and optional tools without saved languages", async () => {
+    const fx = tool({ arch: "x64" });
+    const result = await fx.run({ confirm: true, targets: ["all"] });
+    expect(result.requested).toEqual(expect.arrayContaining([...DOCTOR_OPTIONAL_TARGETS]));
+    expect(result.requested.some((target) => !DOCTOR_OPTIONAL_TARGETS.includes(target))).toBe(true);
+    expect(result.requested.filter((target) => !DOCTOR_ALL_TARGETS.includes(target))).toEqual([]);
   });
 
-  it("installs core and extended targets in one confirmed run", async () => {
-    const fx = tool();
-    const both = await fx.run({ confirm: true, targets: ["all", "extended"] });
-    const core = await applyDoctor(makeRepoFixture().deps, { confirm: true, targets: ["all"] });
-    expect(core.requested.some((target) => DOCTOR_ALL_TARGETS.includes(target))).toBe(true);
-    expect(both.requested).toEqual(expect.arrayContaining(core.requested));
-    expect(both.requested).toEqual(expect.arrayContaining(["uv", "cmudict"]));
+  it.each([
+    ["piper-tts", { platform: "win32", arch: "arm64" }],
+    ["uv", { arch: "mips" }],
+  ] as const)("leaves an unavailable %s out without failing it", async (target, overrides) => {
+    const result = await tool(overrides).run({ confirm: true, targets: ["all"] });
+    expect(result.before.items.find((entry) => entry.target === target)?.optionalState).toBe("unavailable");
+    expect(result.requested).not.toContain(target);
+    expect(result.actions.map((action) => action.target)).not.toContain(target);
+    expect(result.diff.remaining).not.toContain(target);
+  });
+
+  it("rejects the removed extended bundle and drops it from the tool contract", async () => {
+    expect(OC_DOCTOR_APPLY_INPUT_SCHEMA.properties.targets.items.enum).not.toContain("extended");
+    expect(JSON.stringify(OC_DOCTOR_APPLY_INPUT_SCHEMA)).not.toContain("extended");
+    const tools: DoctorToolDefinitionLike[] = [];
+    registerDoctorTools({ add: (entry) => { tools.push(entry); } }, { ...makeRepoFixture(), packageRoot: "/p" });
+    const description = tools.find((entry) => entry.name === "oc_doctor_apply")!.description;
+    expect(description).not.toContain("extended");
+    expect(description).toContain("all 22");
+    await expect(tool().run({ confirm: true, targets: ["extended"] })).rejects.toThrow(/invalid-targets/);
+    await expect(applyDoctor(makeRepoFixture().deps, { confirm: true, targets: ["extended"] }))
+      .rejects.toThrow(/invalid-targets/);
   });
 
   it("still requires confirmation", async () => {
-    await expect(tool().run({ targets: ["extended"] })).rejects.toThrow(/confirmation-required/);
+    await expect(tool().run({ targets: ["all"] })).rejects.toThrow(/confirmation-required/);
   });
 });
 

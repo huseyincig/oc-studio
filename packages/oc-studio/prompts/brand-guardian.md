@@ -59,9 +59,9 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    `grade-compare --for` with `--grades` or `--luts`), and confirm no paid cloud generation API was invoked without
    explicit user approval. Keep to one bounded video pass: no probe, OCR, or
    source-audit loops once `oc_qa_check` and frames settle it. When voiceover or captions are present, apply the `oc-voiceover-captions`
-   checks (that skill owns engines, flags, and loudness numbers): audible speech at -14 LUFS
+   checks (that skill owns engines, flags, and loudness numbers): audible speech on the destination loudness target,
    normalized once by a single owner (MakeMyClip for its timelines, otherwise two-pass `loudnorm`),
-   `ffprobe` stream/tail integrity, caption cues aligned to synthesis subtitles or central
+   `ffprobe` stream/tail integrity, caption cues aligned to central
    `whisper.cpp` word timestamps in 9:16 safe zones (<= 20 chars/s) with clean UTF-8 glyphs,
    captions encoded once from original-language text (no double-encoding), loudness passed once
    (no double-normalization), phonetic TTS helper spelling never leaked into burned captions,

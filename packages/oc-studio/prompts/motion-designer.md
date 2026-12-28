@@ -109,12 +109,12 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      `oc_fonts { action: "list" | "search" | "install", checkText: "<real copy>" }` so captions and
      kinetic type render with verified local glyph coverage.
    - **Voiceover and synced captions with `oc-voiceover-captions`:** Turkish: `seslen-tts` when
-     `oc_doctor` reports it installed, else `edge-tts`; other languages: `edge-tts` (no API key;
-     online). The skill owns flags, licensing, offline options, and the phonetic TTS copy vs
+     `oc_doctor` reports it installed; English, German and French: `piper-tts` (offline; any missing
+     engine or voice is a blocker, never a silent fallback). The skill owns flags, casting, licensing, and the spoken copy vs
      original caption split. For non-English audio never use the `hyperframes transcribe`
      `small.en` default. Paid cloud TTS (Azure/ElevenLabs) is strictly opt-in. Normalize scripts
      for speech, time captions inside 9:16 safe zones
-     using `edge-tts --write-subtitles` or central `whisper-cli` word timestamps where needed,
+     using central `whisper-cli` word timestamps where needed,
      master intelligible speech (duck music if present), then pass stems and captions to HyperFrames, MakeMyClip, or
      FFmpeg.
    - **Pixabay (`oc-pixabay`, `oc-pixabay-stock` skill):** stock photography, illustrations,

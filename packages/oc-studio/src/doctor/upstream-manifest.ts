@@ -35,10 +35,19 @@ interface RollingComponent {
   spec?: string;
 }
 
+const PIPER_VOICES = [
+  "en_US-ljspeech-medium", "en_US-joe-medium", "de_DE-thorsten-medium", "de_DE-thorsten_emotional-medium",
+  "de_DE-kerstin-medium", "fr_FR-siwis-medium", "fr_FR-gilles-medium",
+] as const;
+const PIPER_VOICE_FILES = ["onnx", "onnx.json", "MODEL_CARD"] as const;
+type PiperVoiceAsset = `${typeof PIPER_VOICES[number]}.${typeof PIPER_VOICE_FILES[number]}`;
+
 export interface UpstreamComponents {
   hyperframes: PinnedComponent;
   makemyclip: PinnedComponent;
   "seslen-tts": PinnedComponent;
+  "piper-tts": PinnedComponent & { license: string; releasePage: string };
+  "piper-voices": { policy: "exact"; version: string; assets: Record<PiperVoiceAsset, Required<UpstreamAsset>> };
   uv: ArtifactComponent<"win32-x64" | "win32-arm64" | "darwin-x64" | "darwin-arm64" | "linux-x64" | "linux-arm64">
     & { releasePage: string };
   "antv-infographic": PinnedComponent;
@@ -52,7 +61,6 @@ export interface UpstreamComponents {
   inkscape: FloorComponent;
   gimp: FloorComponent;
   krita: FloorComponent;
-  "edge-tts": FloorComponent;
   "yt-dlp": RollingComponent;
   scenedetect: RollingComponent;
   rembg: RollingComponent;
@@ -83,6 +91,11 @@ const REQUIRED: Record<keyof UpstreamComponents, Requirement> = {
   hyperframes: { policy: "tested", fields: PINNED_FIELDS },
   makemyclip: { policy: "tested", fields: PINNED_FIELDS },
   "seslen-tts": { policy: "tested", fields: PINNED_FIELDS },
+  "piper-tts": { policy: "tested", fields: [...PINNED_FIELDS, "license", "releasePage"] },
+  "piper-voices": {
+    policy: "exact", fields: ["version"], bytes: true,
+    assets: PIPER_VOICES.flatMap((voice) => PIPER_VOICE_FILES.map((file) => `${voice}.${file}`)),
+  },
   uv: {
     policy: "artifact", fields: ["version", "source", "releasePage"],
     assets: ["win32-x64", "win32-arm64", "darwin-x64", "darwin-arm64", "linux-x64", "linux-arm64"],
@@ -101,7 +114,6 @@ const REQUIRED: Record<keyof UpstreamComponents, Requirement> = {
   inkscape: FLOOR,
   gimp: FLOOR,
   krita: FLOOR,
-  "edge-tts": { policy: "floor", fields: ["min", "spec"] },
   "yt-dlp": ROLLING,
   scenedetect: { policy: "rolling", fields: ["spec"] },
   rembg: { policy: "rolling", fields: ["spec"] },

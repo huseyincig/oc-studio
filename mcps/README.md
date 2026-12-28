@@ -40,8 +40,8 @@ platform-ready video is required.
 ### Missing tools: `/oc-doctor`, `oc_doctor`, `oc_doctor_apply`
 
 For environment setup, missing local applications or MCPs, and updates, `/oc-doctor` checks the
-environment and applies all pending core and optional tool installs/updates directly via
-`oc_doctor_apply` (`confirm: true`), then automatically re-verifies; the only interactive prompt
+environment and applies all pending environment tool installs/updates directly via
+`oc_doctor_apply` (`confirm: true`, covering all 22 environment tools under `targets: ["all"]`), then automatically re-verifies; the only interactive prompt
 is when `oc-studio-models` differs from or lacks the recommended role preset (keeping current
 models or dismissing the prompt still applies all pending tool installs/updates). Direct
 `oc_doctor` checks are read-only on their own and follow the report's directive (apply directly
@@ -108,7 +108,7 @@ See `mcps/_template/README.md` for the template's checklist.
 ## `opencode.json` registration examples
 
 **Primary setup (npm users):** install the single `oc-studio` package (`opencode plugin add
-oc-studio` or `"oc-studio"` / `"oc-studio@0.2.5"` in `plugins`) and run `/oc-doctor`. No
+oc-studio` or `"oc-studio"` / `"oc-studio@0.2.6"` in `plugins`) and run `/oc-doctor`. No
 `opencode.json` wiring is needed or written: the bundled servers (from
 `node_modules/oc-studio/mcps/oc-<name>/dist/index.js`) and their `skills/` directories register in
 memory via `ctx.mcp.transform` + `ctx.skill.transform`, so `opencode plugin update` is

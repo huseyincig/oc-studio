@@ -152,22 +152,22 @@ posixOnly("uv install hardening", () => {
   });
 
   it("quarantines a broken managed uv so the next tool falls back to pipx", async () => {
-    let edge = "";
+    let rembg = "";
     const fx = sandbox(async (file, args) => {
-      if (file === edge) return execResult(file, args, { stdout: "edge-tts 7.2.0" });
+      if (file === rembg) return execResult(file, args, { stdout: "rembg 2.0.67" });
       if (file.endsWith("/pipx") && args[0] === "install") {
-        create(edge);
+        create(rembg);
         return execResult(file, args);
       }
       return execFail(file, args, "Exec format error");
     });
-    edge = join(fx.homeDir, ".local", "bin", "edge-tts");
+    rembg = join(fx.homeDir, ".local", "bin", "rembg");
     const managed = uvInstallDir(fx.deps);
     create(join(managed, "uv"), "broken");
     create(join(fx.binDir, "pipx"));
-    const result = await applyDoctor(fx.deps, { confirm: true, targets: ["edge-tts"] });
+    const result = await applyDoctor(fx.deps, { confirm: true, targets: ["rembg"] });
     expect(result.actions.map((action) => [action.target, action.status]))
-      .toEqual([["uv", "skipped"], ["edge-tts", "installed"]]);
+      .toEqual([["uv", "skipped"], ["rembg", "installed"]]);
     expect(result.ok).toBe(true);
     expect(existsSync(managed)).toBe(false);
     expect(readdirSync(dirname(managed))).toEqual([expect.stringMatching(/^uv\.broken-[0-9a-f]+$/)]);
@@ -185,7 +185,7 @@ describe("oc_doctor_apply disclosure", () => {
     );
     const tool = tools.find((entry) => entry.name === OC_DOCTOR_APPLY_TOOL_NAME)!;
     expect(tool.description).toContain("uv is also added automatically");
-    for (const name of ["seslen-tts", "edge-tts", "rembg", "scenedetect", "Linux yt-dlp"]) {
+    for (const name of ["seslen-tts", "piper-tts", "rembg", "scenedetect", "Linux yt-dlp"]) {
       expect(tool.description).toContain(name);
     }
   });

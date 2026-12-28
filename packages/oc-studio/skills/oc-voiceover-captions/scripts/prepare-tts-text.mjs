@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Splits an approved voiceover script into caption text and engine-only TTS text.
+// --lang en|de|fr applies only studio-tag stripping and explicit maps; the default tr adds Turkish transforms.
 // Exit codes: 0 success, 1 content/bracket/leak failure, 2 usage/I-O/containment error.
 import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync, renameSync, rmSync, statSync, lstatSync, writeFileSync } from "node:fs";
@@ -8,6 +9,7 @@ import { parseArgs } from "node:util";
 import { createResolver, defaultCmudictPath, isForeignWord, loadCmudict } from "./cmudict-tr.mjs";
 
 const MAX_BYTES = 1024 * 1024;
+const LANGS = ["tr", "en", "de", "fr"];
 const TONES = "yavaş yavas hızlı hizli duraklama notr nötr neseli neşeli heyecan uyari uyarı merak ozur özür uzgun üzgün kizgin kızgın fisilti fısıltı";
 const STUDIO_TAGS = new Set(TONES.split(" "));
 const NUMBERED_TAG = /^(?:hız|hiz|duraklama) \d+(?:[.,]\d+)?$/;
@@ -25,6 +27,8 @@ const PY_SCRIPT = [
 
 const START = String.raw`(?<![\p{L}\p{M}\p{N}_])(?<![\p{L}\p{N}]['’])`;
 const END = String.raw`(?![\p{L}\p{M}\p{N}_])`;
+// Also lets a map key follow a French elided word such as d', l' or qu'.
+const FRENCH_START = String.raw`(?:${START}|(?<=(?<![\p{L}\p{M}\p{N}_])(?:[CcDdJjLlMmNnSsTt]|[Qq][Uu]|[Jj][Uu][Ss][Qq][Uu]|[Ll][Oo][Rr][Ss][Qq][Uu]|[Pp][Uu][Ii][Ss][Qq][Uu]|[Qq][Uu][Oo][Ii][Qq][Uu])['’]))`;
 const PROTECTED = [
   String.raw`(?:https?:\/\/|www\.)\S+`,
   // Bounded repeats keep long dotted tokens from backtracking quadratically.
@@ -62,7 +66,9 @@ function readInput(path, { keepUnsafe = false } = {}) {
   return { stats, text: keepUnsafe ? text : text.replace(LINE_SEP_IN_TEXT, " ").replace(UNSAFE_IN_TEXT, "") };
 }
 
-function stripStudioTags(text, changes, warnings) {
+function stripStudioTags(text, lang, changes, warnings) {
+  // Outside Turkish, no-break spaces (U+00A0, U+202F) are part of the approved typography.
+  const spaces = lang === "tr" ? /[^\S\n]+/g : /[^\S\n\u00A0\u202F]+/g;
   const lines = text.split("\n").flatMap((line) => {
     // Removed tags become NUL, which readInput guarantees is not in the text.
     const marked = line.replace(/\[([^[\]]*)\]/g, (match, name) => {
@@ -73,8 +79,10 @@ function stripStudioTags(text, changes, warnings) {
       return "\0";
     });
     const tidy = marked
-      .replace(/[^\S\n]+/g, " ")
-      .replace(/(?: ?\0)+ ?/g, (run, at, all) => (/[.,!?;:…]/.test(all.charAt(at + run.length)) ? "" : " "))
+      .replace(spaces, " ")
+      .replace(/(?: ?\0)+ ?/g, (run, at, all) =>
+        // A neighbouring no-break space (only kept outside Turkish) already separates the words.
+        /[.,!?;:…\u00A0\u202F]/.test(all.charAt(at + run.length)) || /[\u00A0\u202F]/.test(all.charAt(at - 1)) ? "" : " ")
       .trim();
     return !tidy && line.trim() ? [] : [tidy];
   });
@@ -128,10 +136,11 @@ function loadDictionary(flag, inputs, warnings) {
 }
 
 /** One pass over the caption, so protected and already replaced spans are never revisited. */
-function speak(caption, { map, python, entries, changes, warnings, unresolved }) {
+function speak(caption, { lang, map, python, entries, changes, warnings, unresolved }) {
   const keys = [...map.keys()].sort((a, b) => b.length - a.length).map((key) => key.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"));
-  const mapped = keys.length ? [`${START}(?<key>${keys.join("|")})${END}`] : [];
-  const pattern = new RegExp([`(?<keep>${PROTECTED})`, ...mapped, VERSION, CAMEL, WORD].join("|"), "gu");
+  const mapped = keys.length ? [`${lang === "fr" ? FRENCH_START : START}(?<key>${keys.join("|")})${END}`] : [];
+  const turkish = lang === "tr" ? [VERSION, CAMEL, WORD] : [];
+  const pattern = new RegExp([`(?<keep>${PROTECTED})`, ...mapped, ...turkish].join("|"), "gu");
   const needsUpstream = [...caption.matchAll(pattern)].some(({ groups }) => groups.camel || ((entries || python) && groups.word && isForeignWord(groups.word)));
   // Without the upstream list there is no telling which words the normalizer owns, so both stages are skipped.
   // Without either dictionary, candidate terms are still reported as unresolved.
@@ -219,9 +228,11 @@ function main() {
   const string = { type: "string" };
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { out: string, map: { ...string, multiple: true }, python: string, cmudict: string, "check-srt": string, caption: string },
+    options: { out: string, map: { ...string, multiple: true }, python: string, cmudict: string, "check-srt": string, caption: string, lang: string },
   });
-  const usage = "Usage: <script.txt> --out <base> [--map <json>]... [--python <path>] [--cmudict <path>] | --check-srt <srt> --caption <txt>";
+  const usage = "Usage: <script.txt> --out <base> [--lang tr|en|de|fr] [--map <json>]... [--python <path>] [--cmudict <path>] | --check-srt <srt> --caption <txt> [--lang tr|en|de|fr]";
+  const lang = (values.lang ?? "tr").toLowerCase();
+  if (!LANGS.includes(lang)) throw new Failure(`Unsupported --lang "${values.lang}"; use one of: ${LANGS.join(", ")}`);
   if (values["check-srt"] !== undefined) {
     if (!values.caption || positionals.length || values.out || values.map || values.python || values.cmudict) throw new Failure(usage);
     return checkSrt(values["check-srt"], values.caption);
@@ -233,10 +244,18 @@ function main() {
   const changes = [];
   const warnings = [];
   const map = loadMaps(values.map ?? [], inputs);
-  const dictionary = loadDictionary(values.cmudict, inputs, warnings);
-  const caption = stripStudioTags(script.text, changes, warnings);
+  const turkish = lang === "tr";
+  const dictionary = turkish ? loadDictionary(values.cmudict, inputs, warnings) : undefined;
+  if (!turkish) {
+    // The dictionary is not read, but it still must not be overwritten.
+    const ignored = values.cmudict ?? process.env.OC_STUDIO_CMUDICT_PATH;
+    const stats = ignored ? statSync(ignored, { throwIfNoEntry: false }) : undefined;
+    if (stats) inputs.push(stats);
+  }
+  const caption = stripStudioTags(script.text, lang, changes, warnings);
   const unresolved = new Set();
-  const tts = speak(caption, { map, python: values.python, entries: dictionary?.entries, changes, warnings, unresolved });
+  const python = turkish ? values.python : undefined;
+  const tts = speak(caption, { lang, map, python, entries: dictionary?.entries, changes, warnings, unresolved });
   const captionFile = `${out}.caption.txt`;
   const ttsFile = `${out}.tts.txt`;
   const targets = [outputPath(captionFile, inputs), outputPath(ttsFile, inputs)];

@@ -648,12 +648,14 @@ describe("bundled skills", () => {
     expect(loadBundledSkills(empty)).toEqual([]);
   });
 
-  it("routes Turkish voiceover to seslen-tts only when the doctor reports it installed", () => {
+  it("routes Turkish voiceover to seslen-tts and EN/DE/FR to piper-tts with no edge-tts fallback", () => {
     const read = (...parts: string[]) => readFileSync(join(packageRoot, ...parts), "utf8");
     const voiceover = read("skills", "oc-voiceover-captions", "SKILL.md");
-    expect(voiceover).toContain('optional doctor target "seslen-tts"');
-    expect(voiceover).toContain("use `seslen-tts` when `oc_doctor` reports it installed");
-    expect(read("prompts", "creative-director.md"))
-      .toContain("Turkish `seslen-tts` when `oc_doctor` reports it installed, else `edge-tts`");
+    const director = read("prompts", "creative-director.md");
+    expect(voiceover).toContain("`seslen-tts`");
+    expect(voiceover).toContain("`piper-tts`");
+    expect(voiceover).not.toContain("edge-tts");
+    expect(director).toContain("Turkish `seslen-tts`; English/German/French `piper-tts`");
+    expect(director).not.toContain("edge-tts");
   });
 });

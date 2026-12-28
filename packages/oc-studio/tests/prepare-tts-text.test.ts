@@ -454,6 +454,97 @@ describe("prepare-tts-text with CMUdict", () => {
   });
 });
 
+describe("prepare-tts-text --lang", () => {
+  const DICT = "workflow W ER1 K F L OW2\n";
+
+  it.each(["en", "de", "fr", "EN", "De", "fR"])("skips every Turkish-only transform for --lang %s", (lang) => {
+    put("d.dict", DICT);
+    const text = "The new workflow of OpenCode V2 and V9 is here.\n";
+    const { report, caption, tts } = prepare(text, "--lang", lang, "--cmudict", "d.dict", "--python", "./missing-python");
+    expect(caption).toBe(text);
+    expect(tts).toBe(text);
+    expect(report.changes).toEqual([]);
+    expect(report.warnings).toEqual([]);
+    expect(report.unresolvedTerms).toEqual([]);
+    expect(report.cmudict).toBeNull();
+  });
+
+  it.each(["en", "de", "fr"])("strips studio tags and applies explicit maps for --lang %s", (lang) => {
+    const map = put("map.json", JSON.stringify({ OpenCode: "open code" }));
+    const { report, caption, tts } = prepare("[neseli] OpenCode V2 [duraklama 1.5].", "--lang", lang, "--map", map);
+    expect(caption).toBe("OpenCode V2.\n");
+    expect(tts).toBe("open code V2.\n");
+    expect(report.changes.map((change) => change.rule)).toEqual(["studio-tag", "studio-tag", "map"]);
+  });
+
+  it.each(["en", "de", "fr"])("still rejects unknown bracket content for --lang %s", (lang) => {
+    const result = run(put("script.txt", "Read [this]."), "--out", "vo", "--lang", lang);
+    expect(result.status).toBe(1);
+    expect(written()).toBe(false);
+  });
+
+  it.each(["'", "’"])("maps a term after a French elided article written with %s", (mark) => {
+    const map = put("map.json", JSON.stringify({ OpenCode: "open code", API: "a pé i" }));
+    const text = `D${mark}OpenCode, l${mark}API, qu${mark}OpenCode, jusqu${mark}OpenCode, c${mark}est l${mark}OpenCodeX.\n`;
+    const { caption, tts } = prepare(text, "--lang", "fr", "--map", map);
+    expect(caption).toBe(text);
+    expect(tts).toBe(`D${mark}open code, l${mark}a pé i, qu${mark}open code, jusqu${mark}open code, c${mark}est l${mark}OpenCodeX.\n`);
+  });
+
+  it("only treats French elisions as word boundaries, and only for --lang fr", () => {
+    const map = put("map.json", JSON.stringify({ hui: "YANLIS", OpenCode: "open code" }));
+    expect(prepare("aujourd'hui", "--lang", "fr", "--map", map).tts).toBe("aujourd'hui\n");
+    for (const lang of ["tr", "en", "de"]) {
+      expect(prepare("d'OpenCode", "--lang", lang, "--map", map).tts, lang).toBe("d'OpenCode\n");
+    }
+  });
+
+  it.each(["en", "de", "fr"])("preserves no-break spaces for --lang %s", (lang) => {
+    const text = "«\u00A0Prêt\u00A0»\u00A0: 10\u202F000 vues\u202F!\n";
+    const { caption, tts } = prepare(text, "--lang", lang);
+    expect(caption).toBe(text);
+    expect(tts).toBe(text);
+  });
+
+  it("removes a studio tag next to a French no-break space without adding a space", () => {
+    const { caption } = prepare("«\u00A0[notr] Prêt [notr]\u00A0» [notr]\u202F!", "--lang", "fr");
+    expect(caption).toBe("«\u00A0Prêt\u00A0»\u202F!\n");
+  });
+
+  it.each(["es", "", "fr-FR"])("rejects an unsupported --lang without writing files: %j", (lang) => {
+    const result = run(put("script.txt", "Hello"), "--out", "vo", "--lang", lang);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/unsupported --lang.*tr, en, de, fr/i);
+    expect(written()).toBe(false);
+  });
+
+  it("keeps the Turkish behavior for the default and an explicit --lang tr", () => {
+    const text = "Yeni workflow\u00A0V2 hazır.";
+    for (const extra of [[], ["--lang", "tr"], ["--lang", "TR"]]) {
+      const { report, caption, tts } = prepare(text, ...extra);
+      expect(caption).toBe("Yeni workflow V2 hazır.\n");
+      expect(tts).toBe("Yeni workflow versiyon 2 hazır.\n");
+      expect(report.unresolvedTerms).toEqual(["workflow"]);
+    }
+  });
+
+  it.each(["tr", "en", "de", "fr"])("gates spoken spelling out of subtitles with --lang %s", (lang) => {
+    put("vo.caption.txt", "OpenCode V2\u00A0!\n");
+    put("ok.srt", "1\n00:00:00,000 --> 00:00:01,000\nOpenCode\nV2 !\n");
+    put("leak.srt", "1\n00:00:00,000 --> 00:00:01,000\nopen code V2 !\n");
+    const ok = run("--check-srt", "ok.srt", "--caption", "vo.caption.txt", "--lang", lang);
+    expect(ok.status, ok.stderr).toBe(0);
+    expect(run("--check-srt", "leak.srt", "--caption", "vo.caption.txt", "--lang", lang).status).toBe(1);
+  });
+
+  it("never overwrites an ignored dictionary", () => {
+    put("vo.tts.txt", DICT);
+    put("script.txt", "Hello");
+    expect(run("script.txt", "--out", "vo", "--lang", "en", "--cmudict", "vo.tts.txt").status).toBe(2);
+    expect(read("vo.tts.txt")).toBe(DICT);
+  });
+});
+
 describe("voiceover performance and timing contract", () => {
   const flat = (path: string): string =>
     readFileSync(join(dirname(SCRIPT), "../../..", path), "utf8").replace(/\s+/g, " ");
@@ -469,7 +560,7 @@ describe("voiceover performance and timing contract", () => {
 
   it("keeps tone independent from speed on every engine", () => {
     expect(contract()).toMatch(/emotion, tone or style never changes speaking speed/i);
-    for (const engine of ["`seslen-tts` (`-t`/`-u` vs `--hiz`)", "`edge-tts`", "`hyperframes tts`"]) {
+    for (const engine of ["`seslen-tts`", "`piper-tts`"]) {
       expect(contract()).toContain(engine);
     }
     expect(flat(VOICEOVER)).not.toMatch(/ema[- ]lightning/i);
@@ -486,9 +577,11 @@ describe("voiceover performance and timing contract", () => {
   });
 
   it("keeps each engine's default natural speed unless the user asks", () => {
-    expect(contract()).toMatch(
-      /default natural speaking rate \(`1\.0x`, default `--hiz`, default `--rate`\) unless the user explicitly asks for faster or slower speech/i,
-    );
+    expect(contract()).toMatch(/default natural (speech |speaking )?(rate|speed)/i);
+    expect(contract()).toMatch(/unless the user explicitly (asks|requests)/i);
+    expect(contract()).toMatch(/omit[\s\S]{0,80}`--hiz/i);
+    expect(contract()).toContain("hiz=1.0");
+    expect(contract()).toMatch(/omit[\s\S]{0,160}`--length-scale/i);
     for (const path of [SCRIPT_CRAFT, DESIGNER, DIRECTOR]) {
       expect(flat(path), path).toMatch(/default natural (speech |speaking )?(rate|speed)/i);
     }
@@ -562,14 +655,17 @@ describe("voiceover performance and timing contract", () => {
 });
 
 describe("oc-voiceover-captions/SKILL.md", () => {
-  it("documents the Turkish TTS preparation, leak gate, licensing and disclosure contract", () => {
+  it("documents the two-engine TTS preparation, leak gate, licensing and disclosure contract", () => {
     const voiceover = readFileSync(join(dirname(SCRIPT), "..", "SKILL.md"), "utf8");
-    for (const required of ["prepare-tts-text.mjs", "--check-srt", "-s nehir", "tr-TR-EmelNeural", "--denetimsiz", "CC BY-SA 4.0", "Listening check: NOT_RUN"]) {
+    for (const required of ["prepare-tts-text.mjs", "--check-srt", "seslen-tts", "piper-tts", "-s nehir", "--denetimsiz", "CC BY-SA 4.0", "Listening check: NOT_RUN"]) {
       expect(voiceover).toContain(required);
+    }
+    for (const removed of ["edge-tts", "tr-TR-EmelNeural", "--rate"]) {
+      expect(voiceover).not.toContain(removed);
     }
     expect(voiceover).toMatch(/ai[- ]generated|ai[- ]voice/i);
     expect(voiceover).not.toContain("vörkflov");
-    expect(voiceover).toMatch(/single confidential client or brand codename[\s\S]{0,200}user approval[\s\S]{0,100}third-party/);
+    expect(voiceover.replace(/\s+/g, " ")).toMatch(/single confidential client or brand codename[\s\S]{0,200}user approval[\s\S]{0,100}third-party/);
   });
 
   it("asks once to add a missing OCR language pack", () => {

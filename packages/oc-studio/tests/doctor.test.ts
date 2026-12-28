@@ -561,11 +561,12 @@ describe("OpenCode status, tools, and /oc-doctor", () => {
     expect(report.ok).toBe(false);
     expect(report.platform).toBe("linux");
     expect(report.items.some((item) => item.id === "inkscape" && item.status === "missing")).toBe(true);
-    for (const target of ["yt-dlp", "realesrgan", "rembg", "edge-tts"] as const) {
+    for (const target of ["yt-dlp", "realesrgan", "rembg"] as const) {
       expect(report.items.some((item) => item.target === target && item.status === "missing")).toBe(true);
     }
     expect(doctorTool.description).toContain("Krita 5+");
-    expect(doctorTool.description).toContain("Edge TTS");
+    expect(doctorTool.description).toContain("Piper English/German/French TTS");
+    expect(doctorTool.description).not.toMatch(/edge[- ]?tts/i);
     expect(doctorTool.description).toContain("yt-dlp");
     expect(doctorTool.description).toContain("Real-ESRGAN NCNN Vulkan");
     expect(doctorTool.description).toContain("rembg");

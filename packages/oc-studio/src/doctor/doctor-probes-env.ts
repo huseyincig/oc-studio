@@ -13,7 +13,7 @@ import { getEnvValue } from "./doctor-proc.js";
 import { probeStudioIsolation } from "../studio-isolation.js";
 import { probeApps, probeFfmpeg } from "./doctor-probes-apps.js";
 import { probeKritaBridge } from "./doctor-krita-bridge.js";
-import { probeEdgeTts } from "./doctor-local-tools.js";
+import { probePiperTts } from "./doctor-piper-tts.js";
 import { probeOcStudioModels } from "./doctor-models.js";
 import { probeAntvInfographic, probeTesseract } from "./doctor-optional-tools.js";
 import { makeMyClipSkillRootDir, probeOpenCodeConfig } from "./doctor-opencode-config.js";
@@ -39,7 +39,6 @@ export {
 } from "./doctor-opencode-config.js";
 export type { OpenCodeConfigFindings } from "./doctor-opencode-config.js";
 export { probeHyperframes } from "./doctor-probes-apps.js";
-export { probeEdgeTts } from "./doctor-local-tools.js";
 export { distNeedsRebuild, probeRepoUpdate, staleWorkspacePackages } from "./doctor-repo-probe.js";
 export { probeMakeMyClip, probeMakeMyClipSkills, probeScenedetect, probeWhisperCpp, probeWhisperModel } from "./doctor-video-tools.js";
 
@@ -365,8 +364,8 @@ export async function runDoctor(
     await probeUv(deps),
     await probeKritaBridge(deps),
     await probeScenedetect(deps),
-    await probeEdgeTts(deps),
     await probeSeslenTts(deps),
+    await probePiperTts(deps),
     probeCmudict(deps),
     await probeTesseract(deps),
     await probeAntvInfographic(deps),

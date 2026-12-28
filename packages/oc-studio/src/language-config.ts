@@ -11,6 +11,8 @@ const ALIASES: ReadonlyMap<string, string> = new Map([
   ["eng", "en"],
   ["deu", "de"],
   ["ger", "de"],
+  ["fra", "fr"],
+  ["fre", "fr"],
 ]);
 /** The pinned tessdata packs, in download order. */
 const OCR_PACKS: ReadonlyArray<readonly [language: string, pack: string]> = [

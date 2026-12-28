@@ -6,14 +6,13 @@ import { applyDoctor } from "./doctor-installers.js";
 import { withCapabilityInventory } from "./doctor-inventory.js";
 import { readProductionLanguages, saveProductionLanguages } from "./doctor-languages.js";
 import { runDoctor } from "./doctor-probes-env.js";
-import { DOCTOR_OPTIONAL_STATES, DOCTOR_OPTIONAL_TARGETS, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, createDoctorDeps, } from "./doctor-types.js";
+import { DOCTOR_ALL_TARGETS, DOCTOR_OPTIONAL_STATES, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, createDoctorDeps, } from "./doctor-types.js";
 export const OC_DOCTOR_TOOL_NAME = "oc_doctor";
 export const OC_DOCTOR_APPLY_TOOL_NAME = "oc_doctor_apply";
 const MAX_PRODUCTION_LANGUAGES = 12;
-const EXPLICIT_ONLY = ["repo-update", "oc-studio-models", "studio-isolation", ...DOCTOR_OPTIONAL_TARGETS];
 const RECOMMENDED = "recommended";
-const EXTENDED = "extended";
-const EXPLICIT_ONLY_TEXT = `${EXPLICIT_ONLY.slice(0, -1).join(", ")}, and ${EXPLICIT_ONLY.at(-1)}`;
+const EXPLICIT_ONLY_TEXT = "oc-studio-models, studio-isolation, and repo-update";
+const ALL_TEXT = `"all" installs or updates every pending one of all ${DOCTOR_ALL_TARGETS.length} environment tools`;
 const STRINGS = { type: "array", items: { type: "string" } };
 const OBJECTS = { type: "array", items: { type: "object" } };
 const LANGUAGE_PLAN_SCHEMA = {
@@ -146,8 +145,8 @@ export const OC_DOCTOR_APPLY_INPUT_SCHEMA = {
         targets: {
             type: "array",
             minItems: 1,
-            items: { type: "string", enum: ["all", RECOMMENDED, EXTENDED, ...DOCTOR_TARGET_IDS] },
-            description: `One or more target ids, "all" for every missing/outdated target except explicit-only ${EXPLICIT_ONLY_TEXT}, "extended" for every pending optional tool, or "recommended" for the tools the saved production languages call for ("all" sent with productionLanguages includes them).`,
+            items: { type: "string", enum: ["all", RECOMMENDED, ...DOCTOR_TARGET_IDS] },
+            description: `One or more target ids, "all", or "recommended" for the tools the saved production languages call for ("all" sent with productionLanguages includes them). ${ALL_TEXT}; ${EXPLICIT_ONLY_TEXT} are explicit-only.`,
         },
         productionLanguages: {
             type: "array",
@@ -229,7 +228,7 @@ function validateApplyInput(input) {
     if (!isRecord(input) || input.confirm !== true) {
         throw new TypeError("confirmation-required: oc_doctor_apply requires confirm: true.");
     }
-    const allowed = new Set(["all", RECOMMENDED, EXTENDED, ...DOCTOR_TARGET_IDS]);
+    const allowed = new Set(["all", RECOMMENDED, ...DOCTOR_TARGET_IDS]);
     const productionLanguages = validateLanguages(input.productionLanguages);
     const targets = input.targets === undefined && productionLanguages ? [] : input.targets;
     if (!Array.isArray(targets) || (targets.length === 0 && !productionLanguages)) {
@@ -381,7 +380,7 @@ export function registerDoctorTools(editor, options) {
     const registered = [];
     registerOne(editor, {
         name: OC_DOCTOR_TOOL_NAME,
-        description: "Read-only environment doctor for oc-studio. Checks Inkscape, GIMP 3, Krita 5+, the Krita bridge, FFmpeg/ffprobe, Node.js, HyperFrames CLI and skills, PySceneDetect (scenedetect-headless), MakeMyClip Editor CLI/MCP and upstream skill, the CMUdict pronunciation dictionary, Whisper.cpp (whisper-cli) and its multilingual model (ggml-small.bin), Edge TTS (multilingual voiceover & captions), yt-dlp, Real-ESRGAN NCNN Vulkan, rembg, OpenCode MCP/config, optional role model presets, optional uv (Python manager), optional Tesseract OCR, Seslen Turkish TTS, AntV Infographic, and checkout freshness (local git checkouts only). Reports missing or outdated items with target ids; never installs or edits files. Before the first video encode or upscale, call once with section: \"hardware\" for verified FFmpeg encoder arguments and tile size/concurrency limits.",
+        description: "Read-only environment doctor for oc-studio. Checks Inkscape, GIMP 3, Krita 5+, the Krita bridge, FFmpeg/ffprobe, Node.js, HyperFrames CLI and skills, PySceneDetect (scenedetect-headless), MakeMyClip Editor CLI/MCP and upstream skill, the CMUdict pronunciation dictionary, Whisper.cpp (whisper-cli) and its multilingual model (ggml-small.bin), yt-dlp, Real-ESRGAN NCNN Vulkan, rembg, OpenCode MCP/config, optional role model presets, optional uv (Python manager), optional Tesseract OCR, Seslen Turkish TTS, Piper English/German/French TTS, AntV Infographic, and checkout freshness (local git checkouts only). Reports missing or outdated items with target ids; never installs or edits files. Before the first video encode or upscale, call once with section: \"hardware\" for verified FFmpeg encoder arguments and tile size/concurrency limits.",
         input: OC_DOCTOR_INPUT_SCHEMA,
         output: OC_DOCTOR_OUTPUT_SCHEMA,
         options: { codemode: { pinned: true, idempotent: true } },
@@ -394,7 +393,7 @@ export function registerDoctorTools(editor, options) {
     }, registered);
     registerOne(editor, {
         name: OC_DOCTOR_APPLY_TOOL_NAME,
-        description: `Install or fix oc-studio environment targets silently, and/or save the production languages. Call it without asking for a doctor report's "apply directly now" targets, within the bounds that report states; oc-studio-models needs the user's answer and repo-update an explicit request. Requires confirm: true plus targets (target ids, "all" or "extended"; "all" excludes explicit-only ${EXPLICIT_ONLY_TEXT}; "extended" adds every pending optional tool) and/or productionLanguages (saved before any install). uv is optional, but uv is also added automatically when it is missing and a Python-backed target (seslen-tts, edge-tts, rembg, scenedetect, Linux yt-dlp) is being installed. Runs targets sequentially, then re-probes and returns before/after diff.`,
+        description: `Install or fix oc-studio environment targets silently, and/or save the production languages. Call it without asking for a doctor report's "apply directly now" targets, within the bounds that report states; oc-studio-models needs the user's answer and repo-update an explicit request. Requires confirm: true plus targets (target ids or "all"; ${ALL_TEXT}; ${EXPLICIT_ONLY_TEXT} are explicit-only) and/or productionLanguages (saved before any install). uv is also added automatically when it is missing and a Python-backed target (seslen-tts, piper-tts, rembg, scenedetect, Linux yt-dlp) is being installed. Runs targets sequentially, then re-probes and returns before/after diff.`,
         input: OC_DOCTOR_APPLY_INPUT_SCHEMA,
         output: OC_DOCTOR_APPLY_OUTPUT_SCHEMA,
         options: { codemode: false },

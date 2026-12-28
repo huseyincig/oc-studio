@@ -1,5 +1,10 @@
 /** Typed, validated access to `upstream-manifest.json`, the single source of upstream versions and digests. */
 import { readFileSync } from "node:fs";
+const PIPER_VOICES = [
+    "en_US-ljspeech-medium", "en_US-joe-medium", "de_DE-thorsten-medium", "de_DE-thorsten_emotional-medium",
+    "de_DE-kerstin-medium", "fr_FR-siwis-medium", "fr_FR-gilles-medium",
+];
+const PIPER_VOICE_FILES = ["onnx", "onnx.json", "MODEL_CARD"];
 const PINNED_FIELDS = ["version", "spec", "source"];
 const FLOOR = { policy: "floor", fields: ["min"] };
 const ROLLING = { policy: "rolling" };
@@ -7,6 +12,11 @@ const REQUIRED = {
     hyperframes: { policy: "tested", fields: PINNED_FIELDS },
     makemyclip: { policy: "tested", fields: PINNED_FIELDS },
     "seslen-tts": { policy: "tested", fields: PINNED_FIELDS },
+    "piper-tts": { policy: "tested", fields: [...PINNED_FIELDS, "license", "releasePage"] },
+    "piper-voices": {
+        policy: "exact", fields: ["version"], bytes: true,
+        assets: PIPER_VOICES.flatMap((voice) => PIPER_VOICE_FILES.map((file) => `${voice}.${file}`)),
+    },
     uv: {
         policy: "artifact", fields: ["version", "source", "releasePage"],
         assets: ["win32-x64", "win32-arm64", "darwin-x64", "darwin-arm64", "linux-x64", "linux-arm64"],
@@ -25,7 +35,6 @@ const REQUIRED = {
     inkscape: FLOOR,
     gimp: FLOOR,
     krita: FLOOR,
-    "edge-tts": { policy: "floor", fields: ["min", "spec"] },
     "yt-dlp": ROLLING,
     scenedetect: { policy: "rolling", fields: ["spec"] },
     rembg: { policy: "rolling", fields: ["spec"] },

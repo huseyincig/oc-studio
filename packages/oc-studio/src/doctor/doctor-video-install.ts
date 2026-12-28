@@ -13,7 +13,8 @@ import { extractSafeZipArchive } from "./doctor-realesrgan-zip.js";
 import { extractSafeTarGz } from "./doctor-tar.js";
 import type { DoctorApplyAction, DoctorDeps, DoctorErrorCode, DoctorExecResult, DoctorTargetId } from "./doctor-types.js";
 import {
-  downloadBufferWithPolicy, downloadFileWithSha256, isAllowedGithubReleaseHost, VideoDownloadError,
+  downloadBufferWithPolicy, downloadFileWithSha256, isAllowedGithubReleaseHost, isAllowedHuggingFaceHost,
+  VideoDownloadError,
 } from "./doctor-video-download.js";
 import {
   MAKEMYCLIP_MIN_NODE_MAJOR, MAX_WHISPER_CPP_DOWNLOAD_BYTES, MAX_WHISPER_MODEL_DOWNLOAD_BYTES,
@@ -24,16 +25,6 @@ import {
 } from "./doctor-video-tools.js";
 import { installSpec } from "./upstream-manifest.js";
 
-const WHISPER_MODEL_HOSTS = new Set([
-  "huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs-us-1.huggingface.co",
-  "cas-bridge.xethub.hf.co", "cas-server.xethub.hf.co",
-]);
-const WHISPER_MODEL_HOST_SUFFIXES = [".xethub.hf.co", ".cdn.hf.co", ".huggingface.co"];
-function isAllowedWhisperModelHost(host: string): boolean {
-  const h = host.toLowerCase();
-  return WHISPER_MODEL_HOSTS.has(h) ||
-    WHISPER_MODEL_HOST_SUFFIXES.some((suffix) => h.endsWith(suffix) && h.length > suffix.length);
-}
 function basePathApi(platform: NodeJS.Platform, base: string): typeof posix | typeof win32 {
   if (platform === "win32") return isWindowsRootedPath(base) ? win32 : posix;
   return pathApiFor(platform, base);
@@ -463,7 +454,7 @@ export async function applyWhisperModelInstall(deps: DoctorDeps, signal?: AbortS
   let download: { bytes: number; sha256: string };
   try {
     download = await downloadFileWithSha256(deps.fetchImpl, WHISPER_SMALL_MODEL_URL, tempPath, {
-      allowedHost: isAllowedWhisperModelHost, maxBytes: MAX_WHISPER_MODEL_DOWNLOAD_BYTES,
+      allowedHost: isAllowedHuggingFaceHost, maxBytes: MAX_WHISPER_MODEL_DOWNLOAD_BYTES,
       maxRedirects: 5, timeoutMs: 600_000, ...(activeSignal ? { signal: activeSignal } : {}),
     });
   } catch (error) {

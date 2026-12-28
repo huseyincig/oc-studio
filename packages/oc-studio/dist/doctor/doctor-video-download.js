@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
-import { closeSync, fsyncSync, mkdirSync, openSync, unlinkSync, writeSync } from "node:fs";
-import { dirname } from "node:path";
+import { createHash, randomBytes } from "node:crypto";
+import { closeSync, fsyncSync, mkdirSync, openSync, readSync, renameSync, statSync, unlinkSync, writeSync } from "node:fs";
+import { basename, dirname } from "node:path";
 export class VideoDownloadError extends Error {
     code;
     constructor(code, message) {
@@ -13,6 +13,63 @@ export class VideoDownloadError extends Error {
 const GITHUB_RELEASE_HOSTS = new Set(["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"]);
 export function isAllowedGithubReleaseHost(host) {
     return GITHUB_RELEASE_HOSTS.has(host.toLowerCase());
+}
+const HUGGINGFACE_HOSTS = new Set([
+    "huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs-us-1.huggingface.co",
+    "cas-bridge.xethub.hf.co", "cas-server.xethub.hf.co",
+]);
+const HUGGINGFACE_HOST_SUFFIXES = [".xethub.hf.co", ".cdn.hf.co", ".huggingface.co"];
+/** Hosts that serve Hugging Face model files, including the targets of their redirects. */
+export function isAllowedHuggingFaceHost(host) {
+    const h = host.toLowerCase();
+    return HUGGINGFACE_HOSTS.has(h) ||
+        HUGGINGFACE_HOST_SUFFIXES.some((suffix) => h.endsWith(suffix) && h.length > suffix.length);
+}
+/** True when `path` is a regular file with exactly the pinned size and digest. */
+export function isPinnedFile(path, pin) {
+    let handle;
+    try {
+        const info = statSync(path);
+        if (!info.isFile() || info.size !== pin.bytes)
+            return false;
+        handle = openSync(path, "r");
+        const hash = createHash("sha256");
+        const buffer = Buffer.alloc(1024 * 1024);
+        for (;;) {
+            const read = readSync(handle, buffer, 0, buffer.length, null);
+            if (read === 0)
+                break;
+            hash.update(buffer.subarray(0, read));
+        }
+        return hash.digest("hex") === pin.sha256.toLowerCase();
+    }
+    catch {
+        return false;
+    }
+    finally {
+        if (handle !== undefined)
+            closeSync(handle);
+    }
+}
+/** Downloads to a sibling temp file and renames it into place only after size and digest match. */
+export async function downloadPinnedFile(fetchImpl, pin, path, policy) {
+    const tempPath = `${path}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+    try {
+        const download = await downloadFileWithSha256(fetchImpl, pin.url, tempPath, policy);
+        if (policy.signal?.aborted)
+            throw new VideoDownloadError("aborted", "Download aborted.");
+        if (download.bytes !== pin.bytes || download.sha256 !== pin.sha256.toLowerCase()) {
+            throw new Error(`${basename(path)} size or SHA-256 mismatch (expected ${pin.bytes} bytes ${pin.sha256}, got ${download.bytes} bytes ${download.sha256}).`);
+        }
+        renameSync(tempPath, path);
+    }
+    catch (error) {
+        try {
+            unlinkSync(tempPath);
+        }
+        catch { /* already removed or never created */ }
+        throw error;
+    }
 }
 function isRedirectStatus(status) {
     return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;

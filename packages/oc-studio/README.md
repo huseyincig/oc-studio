@@ -3,13 +3,13 @@
 Pure OpenCode V2 AI creative agency orchestration plugin, Rune Desktop Studio, and bundled local
 media MCP servers.
 
-Current npm release: **`0.2.5`** (`oc-studio@0.2.5`, npm-only — no GitHub Release). Release history is
+Current npm release: **`0.2.6`** (`oc-studio@0.2.6`, npm-only — no GitHub Release). Release history is
 kept in the root [CHANGELOG.md](https://github.com/huseyincig/oc-studio/blob/main/CHANGELOG.md).
 
 ## Quick start (single npm package)
 
 Install from npm with `opencode plugin add oc-studio`, or add bare `"oc-studio"` (latest) or pinned
-`"oc-studio@0.2.5"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
+`"oc-studio@0.2.6"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
 **Node.js `>=20` on `PATH` is a runtime prerequisite** for npm installs (not only for building).
 
 Add the plugin to a project's `.opencode/opencode.json` or global
@@ -218,7 +218,8 @@ installers:
   profiles, H.264/AAC, -14 LUFS loudness, UTF-8 subtitles, `blackdetect`/`freezedetect`,
   verification, and system FFmpeg reuse by MakeMyClip.
 - `skills/oc-voiceover-captions/SKILL.md` - role-agnostic multilingual voiceover and synced caption
-  method: hardware-aware ONNX-first TTS selection, central `whisper.cpp`
+  method: offline two-engine TTS routing (Turkish `seslen-tts`; English/German/French
+  `piper-tts`) with voice-direction references, central `whisper.cpp`
   (`whisper-cli` + `ggml-small.bin`) word-level transcription for any Whisper language,
   speech-ready text normalization, 9:16 caption safe zones, music ducking and loudness mastering,
   licensing checks.
@@ -256,10 +257,8 @@ capabilities:
 - `oc_doctor` / `oc_doctor_apply`: read-only environment check and batch installs/fixes.
   `oc_doctor_apply` is available in primary sessions (including `build` and `creative-director`)
   and blocked only for delegated non-director studio subagents (both context-hook hiding and
-  execution-time refusal). Explicit-only targets (`repo-update`, `oc-studio-models`,
-  `studio-isolation`, and the optional `uv`, `tesseract`, `seslen-tts`,
-  `cmudict`, `antv-infographic`) are never included in `"all"` except that `"all"` sent together with
-  `productionLanguages` also installs the language-recommended tools in the same approval.
+  execution-time refusal). `"all"` covers all 22 environment targets; only `oc-studio-models`,
+  `studio-isolation`, and `repo-update` are explicit-only.
 - `tools.browser.*`: the built-in side Browser for client and competitor websites, public social
   research, and live HTML, SVG, or HyperFrames previews.
 - `open_file`: open a produced file in the Desktop session.
@@ -293,7 +292,7 @@ capabilities:
 | Pre-edit scene boundaries, shot rhythm, reference keyframes | PySceneDetect (`scenedetect-headless`) via bundled `oc-scene-analysis`; outputs in `research/scenes/<video-slug>/` or `assets/scenes/<video-slug>/` |
 | Talking-head / multi-source video editing, transcript edits, silence/retake removal, J/L-cuts, word-highlighted captions, NLE XML | MakeMyClip Editor (`@makemyclip/editor`, upstream `editor` skill / `makemyclip-editor` MCP, Node >= 24) with `clip ui` browser timeline; system FFmpeg and central `whisper.cpp` reuse |
 | Programmatic motion graphics, kinetic typography, Reels scenes | Upstream HyperFrames CLI + upstream skills |
-| Voiceover, narration, spoken Reels, synced captions, multilingual transcription (TR/DE/EN examples) | Turkish `seslen-tts` (optional doctor target `"seslen-tts"`) when `oc_doctor` reports it installed, else `edge-tts`; `edge-tts` for other languages (free online; no API key); optional offline `hyperframes tts` (Kokoro-82M); paid cloud TTS strictly opt-in; central `whisper.cpp` (`whisper-cli` + `ggml-small.bin`) via bundled `oc-voiceover-captions` |
+| Voiceover, narration, spoken Reels, synced captions, multilingual transcription (TR/EN/DE/FR) | Turkish `seslen-tts` (doctor target `"seslen-tts"`); English/German/French `piper-tts` (doctor target `"piper-tts"`, pinned voices); both offline; other languages are a reported blocker with no silent fallback; paid cloud TTS strictly opt-in; central `whisper.cpp` (`whisper-cli` + `ggml-small.bin`) via bundled `oc-voiceover-captions` |
 | Custom filters (`blackdetect`/`freezedetect`), bespoke audio mixing, transcoding, `ffprobe` QA | System FFmpeg/ffprobe CLI + bundled `oc-ffmpeg-production` |
 | Hybrid social/video research, brand memory, growth formats, long-form repurposing | Desktop Browser (`tools.browser.*`) + `yt-dlp` + bundled `oc-social-growth-research` |
 | 4x raster upscale and background removal (<= 4 GB VRAM, 0 API keys) | `realesrgan-ncnn-vulkan` then `rembg` + bundled `oc-local-image-prep` |
@@ -329,7 +328,8 @@ zero GPU/API/LLM requirement). Auto-Editor is intentionally excluded: licensing 
 ### Environment check and batch fixes
 
 Running `/oc-doctor` checks local applications and MCPs, then installs or fixes every pending,
-missing, or outdated core and optional environment tool directly, without asking. A direct
+missing, or outdated tool among all 22 environment targets directly, without asking. Nothing is
+installed without a doctor setup you start or an explicit request. A direct
 `oc_doctor` call is read-only by itself: the agent applies the pending tools when you asked to set
 up, fix, or update, and only reports findings for a read-only inquiry or an internal re-check.
 Delegated specialists never apply; they report missing tools to the coordinator.
@@ -341,7 +341,7 @@ models, or dismissing the question, still applies all pending tool installs and 
 touching your models. `studio-isolation` is never added by automatic setup (an existing outdated
 block is refreshed).
 
-A single `oc_doctor_apply` (`confirm: true`) performs the batch install/fix silently (including
+A single `oc_doctor_apply` (`confirm: true`) performs the batch install/fix without further prompts (including
 installing Krita's bundled PyKrita bridge source) and automatically re-verifies the environment.
 The four bundled
 `oc-inkscape`, `oc-gimp`, `oc-krita`, and `oc-pixabay` servers and all 30 bundled skills are
@@ -361,9 +361,9 @@ it is already open while updating the bridge plugin or if auto-launch fails. Re-
 The doctor does not ask which languages you produce in. Production languages can be saved as
 `global.productionLanguages` in `oc-studio.json` (through `oc_doctor_apply`) and, with your
 hardware profile (see `global.hardware` below), tune recommendations: `targets: ["recommended"]`
-(which requires saved or supplied languages) or `targets: ["all"]` together with
-`productionLanguages` installs tools such as `seslen-tts`, `cmudict`, and Tesseract language packs
-in one call. It is an optimization, never a restriction: later work in another language reuses installed engines
+(which requires saved or supplied languages) installs the language-recommended subset, such as
+`seslen-tts`, `cmudict`, and Tesseract language packs, while `targets: ["all"]` installs the full
+set. It is an optimization, never a restriction: later work in another language reuses installed engines
 (including the single shared central `ggml-small.bin`) and prepares only what is missing. Install
 plans list upfront downloads separately from first-use weights (for example the `seslen-tts`
 target pre-warms its ~330 MB Turkish voice weights at install, while the optional `--denetim`
@@ -374,18 +374,12 @@ Doctor-managed local CLI targets also include `yt-dlp` (public metadata and auth
 `uv tool` / `pipx` / managed venv, never global system or app-embedded Python),
 `scenedetect-headless` (CPU-only PySceneDetect in an isolated Python environment), central
 `whisper.cpp` (`whisper-cli` + single `ggml-small.bin`), and `@makemyclip/editor` (Node >= 24).
-`edge-tts` is the doctor-managed online TTS CLI. `uv` (optional fast isolated Python
-manager) is one of the five optional explicit-only targets (`uv`, `tesseract`,
-`seslen-tts` (primary Turkish TTS), `cmudict` (CMUdict English pronunciation dictionary for
-Turkish TTS), and `antv-infographic`). In `oc_doctor_apply`, plain `"all"` does not include the
-other four: they are selected by name, via `targets: ["extended"]` (every pending optional tool),
-or via `"recommended"` / `"all"` with `productionLanguages` (the language-recommended subset). A
-doctor setup run names every pending target, optional ones included, so no separate choice is
-needed. Optional tools are reported with their actual
-state (`not installed`, `update available`, `needs repair`, or `unavailable`), never as installed
-while pending. When `uv` is missing, `oc_doctor_apply` automatically
+The full setup (`/oc-doctor` or `targets: ["all"]`) also includes `uv` (fast isolated Python
+manager), `tesseract` (OCR), `seslen-tts` (Turkish TTS), `piper-tts` (English/German/French TTS),
+`cmudict` (CMUdict English pronunciation dictionary for Turkish TTS), and `antv-infographic`.
+Tools are reported with their actual state, never as installed while pending. When `uv` is missing, `oc_doctor_apply` automatically
 installs it first in the same batch as a prerequisite for Python-backed targets (`seslen-tts`,
-`edge-tts`, `rembg`, `scenedetect`, and Linux `yt-dlp`), falling back to `pipx` / system Python
+`piper-tts`, `rembg`, `scenedetect`, and Linux `yt-dlp`), falling back to `pipx` / system Python
 if the `uv` install is unavailable. The explicit-only `studio-isolation`
 target (project `skill.use` / `mcp.use` policies; see Studio isolation below) is likewise never
 included in `"all"` and is opt-in only, on explicit request. If a local image CLI is missing, fall back to GIMP 3 masks and

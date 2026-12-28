@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { planInstallTarget } from "../src/doctor/doctor-install-catalog.js";
 import { applyDoctor } from "../src/doctor/doctor-installers.js";
-import { installEdgeTts } from "../src/doctor/doctor-local-tools.js";
 import { applyOcStudioModels } from "../src/doctor/doctor-models.js";
 import type { DoctorExecOptions } from "../src/doctor/doctor-types.js";
 import { cleanupTempDirs, execResult, makeRepoFixture } from "./doctor-fixtures.js";
@@ -94,14 +93,19 @@ describe("installer isolation from the workspace", () => {
     return { deps, calls };
   }
 
+  const install = (deps: ReturnType<typeof installerFixture>["deps"]) =>
+    applyDoctor(deps, { confirm: true, targets: ["rembg"] });
+  const wheels = ["llvmlite", "numba", "onnxruntime", "numpy", "scipy"];
+
   it.each([
-    ["uv", [["tool", "install", "--no-config", "edge-tts>=6.1.12"]]],
-    ["pipx", [["install", "edge-tts>=6.1.12"]]],
+    ["uv", ["tool", "install", "--no-config", ...wheels.flatMap((name) => ["--no-build-package", name]), "rembg[cpu,cli]"]],
+    ["pipx", ["install", `--pip-args=--only-binary=${wheels.join(",")}`, "rembg[cpu,cli]"]],
   ] as const)("runs %s from a neutral cwd with a scrubbed env", async (tool, expected) => {
     const { deps, calls } = installerFixture(tool);
-    expect(await installEdgeTts(deps)).toMatchObject({ status: "installed" });
-    expect(calls.map((call) => call.args)).toEqual(expected);
-    for (const { options } of calls) {
+    expect((await install(deps)).actions).toContainEqual(expect.objectContaining({ target: "rembg", status: "installed" }));
+    const installs = calls.filter((call) => call.args.includes("install"));
+    expect(installs.map((call) => call.args)).toEqual([expected]);
+    for (const { options } of installs) {
       expect(options?.cwd).toBe(tmpdir());
       expect(Object.keys(options?.env ?? {}).sort()).toEqual(["HOME", "PATH"]);
     }
@@ -109,9 +113,10 @@ describe("installer isolation from the workspace", () => {
 
   it("runs the Python probe, venv and pip in isolated mode", async () => {
     const { deps, calls } = installerFixture("python3");
-    expect(await installEdgeTts(deps)).toMatchObject({ status: "installed" });
-    expect(calls).toHaveLength(3);
-    for (const { args, options } of calls) {
+    expect((await install(deps)).actions).toContainEqual(expect.objectContaining({ target: "rembg", status: "installed" }));
+    const python = calls.filter((call) => call.args.includes("-m") || call.args.includes("import ensurepip"));
+    expect(python).toHaveLength(3);
+    for (const { args, options } of python) {
       expect(args[0]).toBe("-I");
       expect(options?.cwd).toBe(tmpdir());
       expect(Object.keys(options?.env ?? {}).map((key) => key.toLowerCase())).not.toEqual(

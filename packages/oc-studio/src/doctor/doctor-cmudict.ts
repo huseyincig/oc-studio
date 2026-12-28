@@ -1,11 +1,9 @@
 /** CMUdict pronunciation dictionary: opt-in doctor probe and verified install into the managed cache. */
-import { createHash, randomBytes } from "node:crypto";
-import { readFileSync, renameSync, statSync, unlinkSync } from "node:fs";
 import { failedAction } from "./doctor-apply-results.js";
-import { basePathApi, inDataDir } from "./doctor-optional-tools.js";
+import { inDataDir } from "./doctor-optional-tools.js";
 import { doctorTargetTitle } from "./doctor-types.js";
 import type { DoctorApplyAction, DoctorDeps, DoctorItem } from "./doctor-types.js";
-import { downloadFileWithSha256, VideoDownloadError } from "./doctor-video-download.js";
+import { downloadPinnedFile, isPinnedFile, VideoDownloadError } from "./doctor-video-download.js";
 import { upstream } from "./upstream-manifest.js";
 
 type CmudictAssets = typeof upstream.cmudict.assets;
@@ -16,16 +14,6 @@ const MAX_BYTES = 8 * 1024 * 1024;
 
 export const cmudictPath = (deps: DoctorDeps): string => inDataDir(deps, "cache", "cmudict", "cmudict.dict");
 export const cmudictLicensePath = (deps: DoctorDeps): string => inDataDir(deps, "cache", "cmudict", "LICENSE");
-
-function isPinnedFile(path: string, asset: CmudictAsset): boolean {
-  try {
-    const info = statSync(path);
-    if (!info.isFile() || info.size !== asset.bytes) return false;
-    return createHash("sha256").update(readFileSync(path)).digest("hex") === asset.sha256.toLowerCase();
-  } catch {
-    return false;
-  }
-}
 
 /** `assets` is overridable for tests only. */
 export function probeCmudict(deps: DoctorDeps, assets: CmudictAssets = upstream.cmudict.assets): DoctorItem {
@@ -47,33 +35,6 @@ export function probeCmudict(deps: DoctorDeps, assets: CmudictAssets = upstream.
   return { ...item("CMUdict pronunciation dictionary is installed."), path };
 }
 
-/** Downloads to a sibling temp file and renames it into place only after size and digest match. */
-async function installFile(
-  deps: DoctorDeps, asset: CmudictAsset, path: string, signal: AbortSignal | undefined,
-): Promise<void> {
-  const tempPath = `${path}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
-  try {
-    const download = await downloadFileWithSha256(deps.fetchImpl, asset.url, tempPath, {
-      allowedHost: (host) => host === HOST,
-      maxBytes: MAX_BYTES,
-      maxRedirects: 3,
-      timeoutMs: 120_000,
-      ...(signal ? { signal } : {}),
-    });
-    if (signal?.aborted) throw new VideoDownloadError("aborted", "Download aborted.");
-    if (download.bytes !== asset.bytes || download.sha256 !== asset.sha256.toLowerCase()) {
-      const name = basePathApi(deps.platform, path).basename(path);
-      throw new Error(
-        `${name} size or SHA-256 mismatch (expected ${asset.bytes} bytes ${asset.sha256}, got ${download.bytes} bytes ${download.sha256}).`,
-      );
-    }
-    renameSync(tempPath, path);
-  } catch (error) {
-    try { unlinkSync(tempPath); } catch { /* already removed or never created */ }
-    throw error;
-  }
-}
-
 /** Installs the license before the dictionary, so a valid dictionary implies its license is present. */
 export async function applyCmudictInstall(
   deps: DoctorDeps, signal?: AbortSignal, assets: CmudictAssets = upstream.cmudict.assets,
@@ -87,7 +48,13 @@ export async function applyCmudictInstall(
     for (const [asset, filePath] of files) {
       if (activeSignal?.aborted) throw new VideoDownloadError("aborted", "Download aborted.");
       if (isPinnedFile(filePath, asset)) continue;
-      await installFile(deps, asset, filePath, activeSignal);
+      await downloadPinnedFile(deps.fetchImpl, asset, filePath, {
+        allowedHost: (host) => host === HOST,
+        maxBytes: MAX_BYTES,
+        maxRedirects: 3,
+        timeoutMs: 120_000,
+        ...(activeSignal ? { signal: activeSignal } : {}),
+      });
       installed = true;
     }
   } catch (error) {

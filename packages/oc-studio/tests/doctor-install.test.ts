@@ -10,8 +10,8 @@ import { distNeedsRebuild, probeOcStudioConfig, staleWorkspacePackages } from ".
 import { probeHyperframesSkills } from "../src/doctor/doctor-probes-apps.js";
 import { formatDoctorApplyResult } from "../src/doctor/doctor-tools.js";
 import { WHISPER_SMALL_MODEL_BYTES } from "../src/doctor/doctor-video-tools.js";
-import type { DoctorDeps, DoctorExecResult } from "../src/doctor/doctor-types.js";
-import { createDoctorDeps } from "../src/doctor/doctor-types.js";
+import type { DoctorDeps, DoctorExecResult, DoctorTargetId } from "../src/doctor/doctor-types.js";
+import { DOCTOR_OPTIONAL_TARGETS, DOCTOR_TARGET_IDS, createDoctorDeps } from "../src/doctor/doctor-types.js";
 import { cleanupTempDirs, execFail, execResult, failExec, makeRepoFixture } from "./doctor-fixtures.js";
 
 afterEach(cleanupTempDirs);
@@ -59,7 +59,6 @@ function setupApplyWorld(options: { nodeVersion?: string } = {}): {
     "yt-dlp",
     "realesrgan-ncnn-vulkan",
     "rembg",
-    "edge-tts",
     "apt-get",
     "sudo",
   ]) {
@@ -110,7 +109,6 @@ function setupApplyWorld(options: { nodeVersion?: string } = {}): {
         clip: "MakeMyClip Editor 1.2.3",
         "yt-dlp": "2026.03.17",
         rembg: "rembg 2.0.67",
-        "edge-tts": "edge-tts 7.0.2",
       };
       const output = outputs[baseName];
       if (output) return execResult(file, args, { stdout: output });
@@ -151,13 +149,20 @@ describe("oc_doctor_apply orchestration", () => {
     const { fx, deps, calls, reloads } = setupApplyWorld();
     const result = await applyDoctor(deps, { confirm: true, targets: ["all"] });
     expect(result.requested).not.toContain("repo-update");
-    expect(result.requested).toEqual(["ffmpeg", "opencode-config"]);
+    expect(result.requested).toEqual(["ffmpeg", "opencode-config", ...DOCTOR_OPTIONAL_TARGETS].sort(
+      (a, b) => DOCTOR_TARGET_IDS.indexOf(a as DoctorTargetId) - DOCTOR_TARGET_IDS.indexOf(b as DoctorTargetId),
+    ));
     expect(result.actions.find((action) => action.target === "ffmpeg")?.status).toBe("installed");
     expect(result.actions.find((action) => action.target === "opencode-config")?.status).toBe("fixed");
     expect(result.diff.fixed).toEqual(["ffmpeg", "opencode-config"]);
-    expect(result.diff.remaining).toEqual([]);
+    // This fake machine cannot install the add-on tools, and a full setup says so.
+    // uv is the exception: the Python tools have their own fallback, so its failure is only a skip.
+    expect(result.actions.find((action) => action.target === "uv")?.status).toBe("skipped");
+    expect(result.diff.remaining).toEqual(
+      result.requested.filter((target) => target !== "uv" && DOCTOR_OPTIONAL_TARGETS.includes(target)),
+    );
     expect(result.diff.regressed).toEqual([]);
-    expect(result.ok).toBe(true);
+    expect(result.ok).toBe(false);
     expect(reloads).toEqual({ mcp: 1, skill: 1 });
     expect(result.before.items.find((item) => item.target === "ffmpeg")?.status).toBe("missing");
     expect(result.after.items.find((item) => item.target === "ffmpeg")?.status).toBe("ok");
@@ -196,8 +201,9 @@ describe("oc_doctor_apply orchestration", () => {
     const skipped = result.actions.find((action) => action.target === "makemyclip");
     expect(skipped).toMatchObject({ target: "makemyclip", status: "skipped" });
     expect(skipped?.message).toContain("Node.js");
-    expect(result.diff.remaining).not.toContain("makemyclip");
-    expect(result.ok).toBe(true);
+    const core = (target: DoctorTargetId) => !DOCTOR_OPTIONAL_TARGETS.includes(target);
+    expect(result.diff.remaining.filter(core)).toEqual([]);
+    expect(result.actions.filter((action) => core(action.target) && action.status === "failed")).toEqual([]);
 
     const explicit = await applyDoctor(deps, { confirm: true, targets: ["makemyclip"] });
     expect(explicit.actions.find((action) => action.target === "makemyclip")?.status).toBe("failed");
@@ -451,42 +457,6 @@ describe("oc_doctor_apply orchestration", () => {
     expect(updated.ok).toBe(true);
     const paths = resolveKritaBridgePaths("linux", { HOME: fx.homeDir }, fx.homeDir);
     expect(fsExistsSync(join(paths.pluginDir, "ops_errors.py"))).toBe(true);
-  });
-
-  it("installs Edge TTS through an isolated uv tool install and re-probes it", async () => {
-    const fx = makeRepoFixture({ platform: "linux" });
-    const uv = join(fx.binDir, "uv");
-    const edgeTts = join(fx.homeDir, ".local", "bin", "edge-tts");
-    writeFileSync(uv, "#!/bin/sh\n", { mode: 0o755 });
-    const calls: string[][] = [];
-    const deps: DoctorDeps = {
-      ...fx.deps,
-      exec: async (file, args) => {
-        calls.push([file, ...args]);
-        if (file === uv && args[0] === "tool" && args[1] === "install" && args[3] === "edge-tts>=6.1.12") {
-          mkdirSync(dirname(edgeTts), { recursive: true });
-          writeFileSync(edgeTts, "#!/bin/sh\n", { mode: 0o755 });
-          return execResult(file, args, { stdout: "installed" });
-        }
-        if (file === edgeTts && args[0] === "--version") {
-          return execResult(file, args, { stdout: "edge-tts 7.0.2" });
-        }
-        return execFail(file, args);
-      },
-    };
-    const result = await applyDoctor(deps, { confirm: true, targets: ["edge-tts"] });
-    expect(result.before.items.find((item) => item.target === "edge-tts")?.status).toBe("missing");
-    expect(result.actions[0]).toMatchObject({ target: "edge-tts", status: "installed" });
-    expect(result.after.items.find((item) => item.target === "edge-tts")).toMatchObject({
-      status: "ok",
-      version: "7.0.2",
-      path: edgeTts,
-    });
-    expect(result.diff.fixed).toContain("edge-tts");
-    expect(result.diff.remaining).not.toContain("edge-tts");
-    expect(result.ok).toBe(true);
-    expect(calls.some((call) => call.some((entry) => entry.includes("edge-tts")))).toBe(true);
-    expect(result.actions[0]?.message).toContain("isolated");
   });
 
   it("restores missing HyperFrames core skills via skills update and keeps media-use and reverse-any-video intact", async () => {

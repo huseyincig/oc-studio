@@ -188,12 +188,12 @@ For rendered video, verify the technical container before visual sign-off (see
   confirm an audible voice stream via `ffprobe` + loudness/ear check, plus the complete
   voice/source speech -> caption alignment -> editorial timing (local beat sync when music-driven) -> appropriate mix (duck any bed) -> `ffprobe` QC chain.
 - When voiceover or captions are present, apply `oc-voiceover-captions`: verify 48 kHz AAC 192 kbps
-  speech, `ffprobe` stream `start_time`/tail integrity plus caption alignment against synthesis
-  subtitles or central `whisper.cpp` word timestamps and rendered cue frames, UTF-8 glyphs for the
+  speech, `ffprobe` stream `start_time`/tail integrity plus caption alignment against central
+  `whisper.cpp` word timestamps and rendered cue frames, UTF-8 glyphs for the
   target script, 9:16 safe zones (including right action-rail clearance and <= 20 chars/s
-  readability), TTS licensing (Turkish `seslen-tts` when installed, else `edge-tts`; other
-  languages `edge-tts`; optional offline `hyperframes tts`; paid cloud Azure/ElevenLabs only if
-  explicitly opted in and approved), and music/SFX licensing (track license, attribution, and
+  readability), TTS routing and licensing (Turkish `seslen-tts`; English/German/French
+  `piper-tts` with voice attribution; no silent fallback; AI-voice disclosure; paid cloud
+  Azure/ElevenLabs only if explicitly opted in and approved), and music/SFX licensing (track license, attribution, and
   commercial clearance for
   every bed, sting, or effect).
 - For HyperFrames compositions, verify the `hyperframes check` result, reported or run per

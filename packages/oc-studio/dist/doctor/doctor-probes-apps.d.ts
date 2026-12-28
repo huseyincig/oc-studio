@@ -1,7 +1,7 @@
 import { type BinaryProbe } from "./doctor-probe-helper.js";
 import type { DoctorDeps, DoctorItem } from "./doctor-types.js";
 export { isSupportedNodeVersion, parseFfmpegVersion, parseGimpVersion, parseHyperframesVersion, parseInkscapeVersion, parseKritaVersion, parseNodeVersion, parseVersionParts, type VersionParts, } from "./doctor-probe-helper.js";
-export { probeEdgeTts, probeRealesrgan, probeRembg, probeYtDlp } from "./doctor-local-tools.js";
+export { probeRealesrgan, probeRembg, probeYtDlp } from "./doctor-local-tools.js";
 export { HYPERFRAMES_ALLOWED_SKILLS, HYPERFRAMES_CORE_SKILLS } from "../studio-allowlist.js";
 export { hyperframesSkillRoots, probeHyperframesSkills } from "./doctor-hyperframes-skills.js";
 /** Probes Inkscape against the manifest version floor. */

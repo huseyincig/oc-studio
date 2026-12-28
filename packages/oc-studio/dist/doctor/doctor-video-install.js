@@ -7,19 +7,9 @@ import { isWindowsRootedPath, pathApiFor } from "./doctor-path.js";
 import { findOnPath, getEnvValue, scrubInstallerEnv } from "./doctor-proc.js";
 import { extractSafeZipArchive } from "./doctor-realesrgan-zip.js";
 import { extractSafeTarGz } from "./doctor-tar.js";
-import { downloadBufferWithPolicy, downloadFileWithSha256, isAllowedGithubReleaseHost, VideoDownloadError, } from "./doctor-video-download.js";
+import { downloadBufferWithPolicy, downloadFileWithSha256, isAllowedGithubReleaseHost, isAllowedHuggingFaceHost, VideoDownloadError, } from "./doctor-video-download.js";
 import { MAKEMYCLIP_MIN_NODE_MAJOR, MAX_WHISPER_CPP_DOWNLOAD_BYTES, MAX_WHISPER_MODEL_DOWNLOAD_BYTES, WHISPER_CPP_RELEASE_PAGE_URL, WHISPER_CPP_RELEASE_TAG, WHISPER_MODEL_OVERRIDE_MIN_BYTES, WHISPER_SMALL_MODEL_BYTES, WHISPER_SMALL_MODEL_SHA256, WHISPER_SMALL_MODEL_URL, findBundledMakeMyClipSkillsDir, inspectWhisperModelFile, managedNpmPrefixDir, probeNodeVersion, scenedetectVenvDir, whisperCppReleaseSha256, whisperCppReleaseUrl, whisperInstallDir, whisperModelPath, } from "./doctor-video-tools.js";
 import { installSpec } from "./upstream-manifest.js";
-const WHISPER_MODEL_HOSTS = new Set([
-    "huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs-us-1.huggingface.co",
-    "cas-bridge.xethub.hf.co", "cas-server.xethub.hf.co",
-]);
-const WHISPER_MODEL_HOST_SUFFIXES = [".xethub.hf.co", ".cdn.hf.co", ".huggingface.co"];
-function isAllowedWhisperModelHost(host) {
-    const h = host.toLowerCase();
-    return WHISPER_MODEL_HOSTS.has(h) ||
-        WHISPER_MODEL_HOST_SUFFIXES.some((suffix) => h.endsWith(suffix) && h.length > suffix.length);
-}
 function basePathApi(platform, base) {
     if (platform === "win32")
         return isWindowsRootedPath(base) ? win32 : posix;
@@ -547,7 +537,7 @@ export async function applyWhisperModelInstall(deps, signal) {
     let download;
     try {
         download = await downloadFileWithSha256(deps.fetchImpl, WHISPER_SMALL_MODEL_URL, tempPath, {
-            allowedHost: isAllowedWhisperModelHost, maxBytes: MAX_WHISPER_MODEL_DOWNLOAD_BYTES,
+            allowedHost: isAllowedHuggingFaceHost, maxBytes: MAX_WHISPER_MODEL_DOWNLOAD_BYTES,
             maxRedirects: 5, timeoutMs: 600_000, ...(activeSignal ? { signal: activeSignal } : {}),
         });
     }

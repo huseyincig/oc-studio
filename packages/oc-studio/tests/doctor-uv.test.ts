@@ -116,10 +116,10 @@ describe("uv manifest pin", () => {
 });
 
 describe("uv registration", () => {
-  it("is the first target and stays optional", async () => {
+  it("is the first target, stays optional and belongs to all", async () => {
     expect(DOCTOR_TARGET_IDS[0]).toBe("uv");
     expect(DOCTOR_OPTIONAL_TARGETS).toContain("uv");
-    expect(DOCTOR_ALL_TARGETS).not.toContain("uv");
+    expect(DOCTOR_ALL_TARGETS).toContain("uv");
     expect(doctorTargetTitle("uv")).toBe("uv (Python Manager)");
     const fx = sandbox();
     const report = await runDoctor(fx.deps, { scope: "project" });
@@ -140,7 +140,7 @@ describe("probeUv", () => {
   it.each(["linux", "darwin", "win32"] as const)("reports a missing uv as installable on %s", async (platform) => {
     const item = await probeUv(virtualDeps(platform, []));
     expect(item).toMatchObject({ target: "uv", status: "ok", fixable: true });
-    expect(item.summary).toBe('Optional fast Python environment manager (uv) is not installed; install with oc_doctor_apply targets: ["uv"] (recommended for seslen-tts, edge-tts, rembg, pyscenedetect).');
+    expect(item.summary).toBe('Optional fast Python environment manager (uv) is not installed; install with oc_doctor_apply targets: ["uv"] (recommended for seslen-tts, piper-tts, rembg, pyscenedetect).');
   });
 
   it.each([
@@ -294,12 +294,12 @@ posixOnly("uv in an apply batch", () => {
   function batch(archive: Buffer | undefined, pipx = false) {
     let fx!: ReturnType<typeof sandbox>;
     const exec: DoctorExec = async (file, args) => {
-      const edge = join(fx.homeDir, ".local", "bin", "edge-tts");
+      const rembg = join(fx.homeDir, ".local", "bin", "rembg");
       const python = seslenTtsVenvPython(fx.deps);
       if (args[0] === "--version" && file.endsWith("/uv")) return execResult(file, args, { stdout: "uv 0.14.0" });
-      if (file === edge) return execResult(file, args, { stdout: "edge-tts 7.2.0" });
+      if (file.endsWith("/rembg")) return execResult(file, args, { stdout: "rembg 2.0.67" });
       if (args[0] === "tool" || (file.endsWith("/pipx") && args[0] === "install")) {
-        create(edge);
+        create(rembg);
         return execResult(file, args);
       }
       if (args[0] === "venv") {
@@ -323,7 +323,7 @@ posixOnly("uv in an apply batch", () => {
     return fx;
   }
 
-  it.each(["seslen-tts", "edge-tts"] as const)("installs uv first and lets %s reuse it", async (target) => {
+  it.each(["seslen-tts", "rembg"] as const)("installs uv first and lets %s reuse it", async (target) => {
     const fx = batch(tarball());
     const binDir = join(fx.homeDir, ".local", "bin");
     const deps = { ...fx.deps, existsSync: (candidate: string) => candidate !== join(binDir, "uv") && fx.deps.existsSync(candidate) };
@@ -337,17 +337,24 @@ posixOnly("uv in an apply batch", () => {
 
   it("falls back to pipx when an auto-added uv cannot be downloaded", async () => {
     const fx = batch(undefined, true);
-    const result = await applyDoctor(fx.deps, { confirm: true, targets: ["edge-tts"] });
+    const result = await applyDoctor(fx.deps, { confirm: true, targets: ["rembg"] });
     expect(result.actions.map((action) => [action.target, action.status]))
-      .toEqual([["uv", "skipped"], ["edge-tts", "installed"]]);
+      .toEqual([["uv", "skipped"], ["rembg", "installed"]]);
     expect(result.actions[0]!.message).toContain("pipx");
     expect(result.diff.remaining).toEqual([]);
     expect(result.ok).toBe(true);
   });
 
+  it("keeps the pipx fallback when all pulls in a uv that cannot be downloaded", async () => {
+    const fx = batch(undefined, true);
+    const result = await applyDoctor(fx.deps, { confirm: true, targets: ["all"] });
+    expect(result.actions.find((action) => action.target === "uv")).toMatchObject({ status: "skipped" });
+    expect(result.diff.remaining).not.toContain("uv");
+  });
+
   it("reports an explicitly requested uv failure honestly", async () => {
     const fx = batch(undefined, true);
-    const result = await applyDoctor(fx.deps, { confirm: true, targets: ["uv", "edge-tts"] });
+    const result = await applyDoctor(fx.deps, { confirm: true, targets: ["uv", "rembg"] });
     expect(result.actions[0]).toMatchObject({ target: "uv", status: "failed" });
     expect(result.diff.remaining).toEqual(["uv"]);
     expect(result.ok).toBe(false);
@@ -356,7 +363,7 @@ posixOnly("uv in an apply batch", () => {
   it("reports a failure when uv came from the language recommendation", async () => {
     const fx = batch(undefined, true);
     create(join(fx.homeDir, ".config", "opencode", "oc-studio.json"), '{"global":{"productionLanguages":["en"]}}');
-    const result = await applyDoctor(fx.deps, { confirm: true, targets: ["edge-tts"], includeRecommended: true });
+    const result = await applyDoctor(fx.deps, { confirm: true, targets: ["rembg"], includeRecommended: true });
     expect(result.actions[0]).toMatchObject({ target: "uv", status: "failed" });
     expect(result.diff.remaining).toContain("uv");
   });

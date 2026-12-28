@@ -174,14 +174,15 @@ const whisperMB = Math.round(upstream["whisper-model"].assets["ggml-small"].byte
 
 describe("buildLanguageInstallPlan", () => {
   it.each([
-    [["tr"], ["seslen-tts", "cmudict"], ["edge-tts"], ["tur"]],
-    [["en"], ["edge-tts"], ["seslen-tts", "cmudict"], ["eng"]],
-    [["de"], ["edge-tts"], ["seslen-tts", "cmudict"], ["deu"]],
-    [["tr", "en"], ["edge-tts", "seslen-tts", "cmudict"], [], ["tur", "eng"]],
-    [["fr"], ["edge-tts"], ["seslen-tts", "cmudict"], ["eng"]],
-    [["other"], ["edge-tts"], ["seslen-tts", "cmudict"], ["eng"]],
-    [["undecided"], ["edge-tts"], ["seslen-tts", "cmudict"], ["eng"]],
-    [undefined, ["edge-tts"], ["seslen-tts", "cmudict"], ["tur", "deu", "eng"]],
+    [["tr"], ["seslen-tts", "cmudict"], ["piper-tts"], ["tur"]],
+    [["en"], ["piper-tts"], ["seslen-tts", "cmudict"], ["eng"]],
+    [["de"], ["piper-tts"], ["seslen-tts", "cmudict"], ["deu"]],
+    [["tr", "en"], ["piper-tts", "seslen-tts", "cmudict"], [], ["tur", "eng"]],
+    [["fr"], ["piper-tts"], ["seslen-tts", "cmudict"], ["eng"]],
+    [["other"], [], ["piper-tts", "seslen-tts", "cmudict"], ["eng"]],
+    [["es"], [], ["piper-tts", "seslen-tts", "cmudict"], ["eng"]],
+    [["undecided"], ["piper-tts"], ["seslen-tts", "cmudict"], ["eng"]],
+    [undefined, ["piper-tts"], ["seslen-tts", "cmudict"], ["tur", "deu", "eng"]],
   ])("plans %j", (languages, needed, deferred, ocr) => {
     const plan = buildLanguageInstallPlan(languages, undefined, []);
     expect(plan.configured).toBe(languages !== undefined);
@@ -210,10 +211,38 @@ describe("buildLanguageInstallPlan", () => {
     expect(plan.firstUseDownloads.every((entry) => entry.label.includes("unless already cached"))).toBe(true);
   });
 
-  it("does not promise an offline Kokoro voice for German", () => {
-    const notes = buildLanguageInstallPlan(["de"], undefined, []).notes.join("\n");
-    expect(notes).not.toContain("Offline voiceover for supported locales");
-    expect(notes).toMatch(/German has no offline Kokoro voice.*edge-tts/);
+  it("notes only the languages without a managed voice, and never Kokoro or edge-tts", () => {
+    for (const code of ["es", "ar", "ja", "other"]) {
+      expect(buildLanguageInstallPlan([code], undefined, []).notes.join("\n"))
+        .toContain(`No managed offline voice for: ${code}.`);
+    }
+    const covered = buildLanguageInstallPlan(["tr", "en", "de", "fr"], undefined, []);
+    expect(covered.notes.join("\n")).not.toContain("No managed offline voice");
+    expect(JSON.stringify([covered, buildLanguageInstallPlan(["es"], undefined, [])])).not.toMatch(/edge-tts|kokoro/i);
+  });
+
+  it("discloses the pinned Piper download from the manifest and skips uv for voices only", () => {
+    const voicesMB = Math.round(
+      Object.values(upstream["piper-voices"].assets).reduce((total, asset) => total + asset.bytes, 0) / 1_000_000,
+    );
+    expect(voicesMB).toBe(456);
+    const fresh = buildLanguageInstallPlan(["fr"], undefined, [item("uv", false)]);
+    expect(fresh.upfrontDownloads.find((entry) => entry.target === "piper-tts")!.approxMB).toBe(voicesMB);
+    const voicesOnly: DoctorItem = {
+      ...item("piper-tts", false), version: upstream["piper-tts"].version, detail: "voices: missing",
+    };
+    const pending = buildLanguageInstallPlan(["fr"], undefined, [item("uv", false), voicesOnly]);
+    expect(pending.recommendedTargets).toContain("piper-tts");
+    expect(pending.recommendedTargets).not.toContain("uv");
+  });
+
+  it("does not recommend Piper where no wheel exists", () => {
+    const unsupported: DoctorItem = { ...item("piper-tts", true), optionalState: "unavailable" };
+    const plan = buildLanguageInstallPlan(["en"], undefined, [item("uv", false), unsupported]);
+    expect(plan.notes.join("\n")).toContain("Piper TTS is not available on this platform");
+    expect(plan.recommendedTargets).not.toContain("piper-tts");
+    expect(plan.recommendedTargets).not.toContain("uv");
+    expect(plan.alreadyInstalled).not.toContain("piper-tts");
   });
 
   it("lists one shared whisper model with its manifest size", () => {
@@ -222,7 +251,7 @@ describe("buildLanguageInstallPlan", () => {
     expect(models).toHaveLength(1);
     expect(models[0]!.label).toContain("ggml-small.bin");
     expect(models[0]!.approxMB).toBe(whisperMB);
-    expect(plan.upfrontDownloads.find((entry) => entry.target === "edge-tts")!.approxMB).toBeNull();
+    expect(plan.upfrontDownloads.find((entry) => entry.target === "piper-tts")!.approxMB).toBe(456);
     expect(plan.upfrontDownloads.find((entry) => entry.target === "cmudict")!.approxMB).toBe(4);
   });
 
@@ -267,7 +296,7 @@ describe("buildLanguageInstallPlan", () => {
   it("adds uv only for a Python voiceover tool and only when it is missing", () => {
     expect(buildLanguageInstallPlan(["en"], undefined, [item("uv", false)]).recommendedTargets[0]).toBe("uv");
     expect(buildLanguageInstallPlan(["en"], undefined, [item("uv", true)]).recommendedTargets).not.toContain("uv");
-    const done = [item("uv", false), item("edge-tts", true)];
+    const done = [item("uv", false), item("piper-tts", true)];
     expect(buildLanguageInstallPlan(["en"], undefined, done).recommendedTargets).not.toContain("uv");
   });
 
@@ -277,8 +306,8 @@ describe("buildLanguageInstallPlan", () => {
     expect(plan).toEqual(buildLanguageInstallPlan(["tr"], undefined, []));
   });
 
-  it("notes languages without a pinned OCR pack and Kokoro for en", () => {
+  it("notes languages without a pinned OCR pack", () => {
     expect(buildLanguageInstallPlan(["fr", "tr"], undefined, []).notes.join("\n")).toMatch(/No pinned OCR.*fr/);
-    expect(buildLanguageInstallPlan(["en"], undefined, []).notes.join("\n")).toContain("Kokoro");
+    expect(buildLanguageInstallPlan(["en"], undefined, []).notes).toEqual([]);
   });
 });

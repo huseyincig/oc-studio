@@ -12,7 +12,7 @@ const GIMP_MIN_MAJOR = Number.parseInt(upstream.gimp.min, 10);
 const KRITA_MIN_MAJOR = Number.parseInt(upstream.krita.min, 10);
 const NODE_MIN = shortVersion(upstream.node.min);
 export { isSupportedNodeVersion, parseFfmpegVersion, parseGimpVersion, parseHyperframesVersion, parseInkscapeVersion, parseKritaVersion, parseNodeVersion, parseVersionParts, } from "./doctor-probe-helper.js";
-export { probeEdgeTts, probeRealesrgan, probeRembg, probeYtDlp } from "./doctor-local-tools.js";
+export { probeRealesrgan, probeRembg, probeYtDlp } from "./doctor-local-tools.js";
 export { HYPERFRAMES_ALLOWED_SKILLS, HYPERFRAMES_CORE_SKILLS } from "../studio-allowlist.js";
 export { hyperframesSkillRoots, probeHyperframesSkills } from "./doctor-hyperframes-skills.js";
 /** Probes Inkscape against the manifest version floor. */

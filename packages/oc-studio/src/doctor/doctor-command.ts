@@ -50,7 +50,7 @@ export function buildDoctorCommandText(report: DoctorReport): string {
     "After any calls, give a concise final summary in the user's language (for example Turkish or English):",
     "- List every missing, outdated, unsupported, warning, or error item with its target id and what it means.",
     "- Briefly summarize items that are already OK.",
-    "- In your reply, always report installed core items and uninstalled optional/extended items separately. Never claim that everything is installed while optional/extended targets remain uninstalled.",
+    "- In your reply, always report installed core items and uninstalled optional items separately. Never claim that everything is installed while optional targets remain uninstalled.",
     "",
     "Only missing/outdated or pending tools are applied without a question. repo-update and oc-studio-models are explicit-only: repo-update needs an explicit request, and the role model & variant preset (targets: [\"oc-studio-models\"]) changes the project (.opencode/oc-studio.json) or global (~/.config/opencode/oc-studio.json) oc-studio.json config only when the user picks apply.",
     "Mention that on Windows a UAC prompt or new session may be needed for PATH changes, and restart Krita only if it is already open while the bridge plugin is updated, or if auto-launch fails.",

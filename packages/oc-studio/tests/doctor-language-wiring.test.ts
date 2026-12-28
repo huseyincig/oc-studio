@@ -14,7 +14,6 @@ import {
   registerDoctorTools,
 } from "../src/doctor/doctor-tools.js";
 import type { DoctorToolDefinitionLike } from "../src/doctor/doctor-tools.js";
-import { DOCTOR_OPTIONAL_TARGETS } from "../src/doctor/doctor-types.js";
 import type { DoctorApplyResult, DoctorDeps } from "../src/doctor/doctor-types.js";
 import { cleanupTempDirs, execFail, execResult, makeRepoFixture } from "./doctor-fixtures.js";
 
@@ -89,11 +88,13 @@ function saveGlobal(path: string, languages: unknown): void {
 }
 
 describe("oc_doctor report", () => {
-  it("lists cmudict right after seslen-tts and attaches the language plan", async () => {
+  it("lists piper-tts and cmudict right after seslen-tts and attaches the language plan", async () => {
     const { deps } = host();
     const report = await runDoctor(deps);
     const ids = report.items.map((item) => item.id);
-    expect(ids.indexOf("cmudict")).toBe(ids.indexOf("seslen-tts") + 1);
+    expect(ids.indexOf("piper-tts")).toBe(ids.indexOf("seslen-tts") + 1);
+    expect(ids.indexOf("cmudict")).toBe(ids.indexOf("piper-tts") + 1);
+    expect(ids).not.toContain("edge-tts");
     expect(report.languagePlan).toMatchObject({ configured: false, ocrLanguages: ["tur", "deu", "eng"] });
     expect(OC_DOCTOR_OUTPUT_SCHEMA.properties).toHaveProperty("languagePlan");
     expect(OC_DOCTOR_OUTPUT_SCHEMA.required).not.toContain("languagePlan");
@@ -116,7 +117,7 @@ describe("oc_doctor_apply productionLanguages", () => {
     expect(OC_DOCTOR_APPLY_INPUT_SCHEMA.properties.productionLanguages).toMatchObject({
       type: "array", minItems: 1, maxItems: 12, items: { type: "string" },
     });
-    for (const target of DOCTOR_OPTIONAL_TARGETS) {
+    for (const target of ["oc-studio-models", "studio-isolation", "repo-update"]) {
       expect(OC_DOCTOR_APPLY_INPUT_SCHEMA.properties.targets.description).toContain(target);
     }
     expect(OC_DOCTOR_APPLY_OUTPUT_SCHEMA.properties).toHaveProperty("productionLanguages");

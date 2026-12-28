@@ -291,15 +291,21 @@ export {
 export type { DoctorMcpEntry, OpenCodeConfigFindings } from "./doctor/doctor-probes-env.js";
 export {
   applyRealesrganInstall,
-  edgeTtsVenvDir,
-  installEdgeTts,
-  planEdgeTtsInstall,
   planRembgInstall,
   planUvPipxToolInstall,
-  probeEdgeTts,
   realesrganInstallDir,
   rembgVenvDir,
 } from "./doctor/doctor-local-tools.js";
+export {
+  installPiperTts,
+  isPiperVoicesOnlyPending,
+  PIPER_VOICES_CACHED,
+  piperTtsBinPath,
+  piperTtsVenvDir,
+  piperVoicesDir,
+  planPiperTtsInstall,
+  probePiperTts,
+} from "./doctor/doctor-piper-tts.js";
 export {
   MAX_WHISPER_CPP_DOWNLOAD_BYTES,
   MAX_WHISPER_MODEL_DOWNLOAD_BYTES,

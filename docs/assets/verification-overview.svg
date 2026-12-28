@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="318" viewBox="0 0 1200 318" role="img" aria-labelledby="title desc">
-  <title id="title">OC-Studio v0.2.5 release verification</title>
-  <desc id="desc">npm-only release. Automated tests for v0.2.5: 4,607 pass, 5 workspaces, 205 files, 0 failed, 3 live-host opt-in tests skipped. Package targets: 23 of 23 pass; 685 EN/TR locale keys. Live Desktop GUI for v0.2.5 on Ubuntu: 30 of 30, plus the Embedded Tab. The 3-OS baseline remains v0.2.3 at commit 754f7c1 (oc_doctor 29 of 29 ok on Ubuntu, macOS and Windows; live GIMP 3, Inkscape 1.4 and Windows seslen-tts -d probes; Adaptive Briefing and production 3 of 3 pass; live Desktop GUI on Ubuntu 30 of 30 and Windows TR 23 of 23).</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="448" viewBox="0 0 1200 448" role="img" aria-labelledby="title desc">
+  <title id="title">OC-Studio v0.2.6 release verification</title>
+  <desc id="desc">npm-only release oc-studio@0.2.6, 29 December 2026. Automated verification: 4,726 passed, 3 skipped, 0 failed across 206 files in all 5 workspaces. Package targets (check-package): 23 of 23 pass; 686 EN/TR locale keys, en.json equals tr.json. Upstream pins: 10 of 10 current, including hyperframes 0.10.80, seslen-tts 0.3.20 and piper-tts 1.9.3. For 0.2.6, live VM GUI and live Piper and Seslen synthesis and listening are NOT_RUN. Earlier live baselines: 0.2.5 Ubuntu Live GUI 30 of 30, plus the Embedded Tab. 0.2.3 3-OS baseline: oc_doctor 29 of 29 across Ubuntu, macOS and Windows; live GIMP 3, Inkscape 1.4 and Windows seslen-tts; Adaptive Briefing 3 of 3; Ubuntu GUI 30 of 30; Windows TR GUI 23 of 23.</desc>
 
-  <rect x="0.5" y="0.5" width="1199" height="317" rx="14" fill="#111619" stroke="#353e42"/>
-  <path d="M0 102.5H1200M300.5 103V318M600.5 103V318M900.5 103V318" fill="none" stroke="#353e42"/>
+  <rect x="0.5" y="0.5" width="1199" height="447" rx="14" fill="#111619" stroke="#353e42"/>
+  <path d="M0 102.5H1200M300.5 103V318M600.5 103V318M900.5 103V318M0 318.5H1200" fill="none" stroke="#353e42"/>
 
   <!-- Studio frame with checkmark -->
   <g fill="none" stroke="#72d9ad" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
@@ -14,34 +14,47 @@
 
   <g font-family="Inter, Segoe UI, Arial, sans-serif">
     <text x="98" y="50" fill="#f2f5f4" font-size="28" font-weight="700" letter-spacing="1">OC-STUDIO</text>
-    <text x="98" y="77" fill="#94a6a1" font-size="16">v0.2.5 Automated Verification • Ubuntu Live GUI 30/30 + Embedded Tab • 3-OS Baseline: 0.2.3 • npm-only</text>
+    <text x="98" y="77" fill="#94a6a1" font-size="16">v0.2.6 Release Verification • 29 December 2026 • npm-only (oc-studio@0.2.6)</text>
 
     <g transform="translate(32 0)">
       <text x="0" y="143" fill="#94a6a1" font-size="14" font-weight="600" letter-spacing="1.2">AUTOMATED TESTS</text>
-      <text x="0" y="211" fill="#f2f5f4" font-size="52" font-weight="700">4,607</text>
-      <text x="0" y="250" fill="#72d9ad" font-size="17" font-weight="700" letter-spacing="1.5">PASS</text>
-      <text x="0" y="283" fill="#94a6a1" font-size="14">5 workspaces · 205 files · 0 failed</text>
+      <text x="0" y="211" fill="#f2f5f4" font-size="52" font-weight="700">4,726</text>
+      <text x="0" y="250" fill="#72d9ad" font-size="17" font-weight="700" letter-spacing="1.5">PASSED</text>
+      <text x="0" y="278" fill="#94a6a1" font-size="14">3 skipped · 0 failed</text>
+      <text x="0" y="298" fill="#94a6a1" font-size="14">206 files · all 5 workspaces</text>
     </g>
 
     <g transform="translate(332 0)">
       <text x="0" y="143" fill="#94a6a1" font-size="14" font-weight="600" letter-spacing="1.2">PACKAGE TARGETS</text>
       <text x="0" y="211" fill="#f2f5f4" font-size="52" font-weight="700">23 / 23</text>
       <text x="0" y="250" fill="#72d9ad" font-size="17" font-weight="700" letter-spacing="1.5">PASS</text>
-      <text x="0" y="283" fill="#94a6a1" font-size="14">4 MCPs · 685 EN/TR locale keys</text>
+      <text x="0" y="278" fill="#94a6a1" font-size="14">check-package</text>
+      <text x="0" y="298" fill="#94a6a1" font-size="14">686 EN/TR locale keys · en = tr</text>
     </g>
 
     <g transform="translate(632 0)">
-      <text x="0" y="143" fill="#94a6a1" font-size="14" font-weight="600" letter-spacing="1.2">CROSS-OS DOCTOR (0.2.3)</text>
-      <text x="0" y="211" fill="#f2f5f4" font-size="52" font-weight="700">3 / 3</text>
-      <text x="0" y="250" fill="#72d9ad" font-size="17" font-weight="700" letter-spacing="1.5">PASS</text>
-      <text x="0" y="283" fill="#94a6a1" font-size="13.5">Ubuntu, macOS, Win · 29/29 (0.2.3)</text>
+      <text x="0" y="143" fill="#94a6a1" font-size="14" font-weight="600" letter-spacing="1.2">UPSTREAM PINS</text>
+      <text x="0" y="211" fill="#f2f5f4" font-size="52" font-weight="700">10 / 10</text>
+      <text x="0" y="250" fill="#72d9ad" font-size="17" font-weight="700" letter-spacing="1.5">CURRENT</text>
+      <text x="0" y="278" fill="#94a6a1" font-size="14">hyperframes 0.10.80</text>
+      <text x="0" y="298" fill="#94a6a1" font-size="14">seslen-tts 0.3.20 · piper-tts 1.9.3</text>
     </g>
 
     <g transform="translate(932 0)">
-      <text x="0" y="143" fill="#94a6a1" font-size="14" font-weight="600" letter-spacing="1.2">OPENCODE V2 HOST</text>
-      <text x="0" y="211" fill="#f2f5f4" font-size="52" font-weight="700">v2.6.7</text>
-      <text x="0" y="250" fill="#72d9ad" font-size="17" font-weight="700" letter-spacing="1.5">PASS</text>
-      <text x="0" y="283" fill="#94a6a1" font-size="13.5">GUI 1.23 · 0.2.3 live: 30/30, 23/23</text>
+      <text x="0" y="143" fill="#94a6a1" font-size="14" font-weight="600" letter-spacing="1.2">0.2.6 LIVE CHECKS</text>
+      <text x="0" y="211" fill="#e8bd72" font-size="46" font-weight="700">NOT_RUN</text>
+      <text x="0" y="250" fill="#e8bd72" font-size="17" font-weight="700" letter-spacing="1.5">NOT VERIFIED</text>
+      <text x="0" y="278" fill="#94a6a1" font-size="14">Live VM GUI</text>
+      <text x="0" y="298" fill="#94a6a1" font-size="14">Piper/Seslen synthesis &amp; listening</text>
+    </g>
+
+    <g transform="translate(32 0)">
+      <text x="0" y="349" fill="#94a6a1" font-size="14" font-weight="600" letter-spacing="1.2">EARLIER LIVE BASELINES (NOT 0.2.6 RESULTS)</text>
+      <text x="0" y="378" fill="#f2f5f4" font-size="14" font-weight="700">0.2.5</text>
+      <text x="64" y="378" fill="#94a6a1" font-size="14">Ubuntu Live GUI 30/30 + Embedded Tab</text>
+      <text x="0" y="404" fill="#f2f5f4" font-size="14" font-weight="700">0.2.3</text>
+      <text x="64" y="404" fill="#94a6a1" font-size="14">3-OS baseline: oc_doctor 29/29 on Ubuntu, macOS and Windows · live GIMP 3, Inkscape 1.4 and Windows seslen-tts</text>
+      <text x="64" y="426" fill="#94a6a1" font-size="14">Adaptive Briefing 3/3 · Ubuntu GUI 30/30 · Windows TR GUI 23/23</text>
     </g>
   </g>
 </svg>

@@ -20,9 +20,9 @@ export const DOCTOR_TARGET_IDS = [
   "yt-dlp",
   "realesrgan",
   "rembg",
-  "edge-tts",
   "tesseract",
   "seslen-tts",
+  "piper-tts",
   "cmudict",
   "antv-infographic",
   "scenedetect",
@@ -39,15 +39,14 @@ export const DOCTOR_TARGET_IDS = [
 export type DoctorTargetId = (typeof DOCTOR_TARGET_IDS)[number];
 
 /**
- * Opt-in tools: a missing one is reported `ok` + `fixable` and is installed only when named, through
- * `targets: ["extended"]`, or through `recommended`.
+ * Add-on tools: a read-only probe reports a missing one as `ok` + `fixable`, so it never fails the
+ * report. A full setup (`"all"` or `/oc-doctor`) installs them like any other tool.
  */
-export const DOCTOR_OPTIONAL_TARGETS: readonly DoctorTargetId[] = ["uv", "tesseract", "seslen-tts", "cmudict", "antv-infographic"];
+export const DOCTOR_OPTIONAL_TARGETS: readonly DoctorTargetId[] = ["uv", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic"];
 
-/** Targets expanded from `"all"`: every actionable target except the explicit-only ones. */
+/** Targets expanded from `"all"`: every environment tool; the rest are explicit-only. */
 export const DOCTOR_ALL_TARGETS: readonly DoctorTargetId[] = DOCTOR_TARGET_IDS.filter(
-  (id) => id !== "repo-update" && id !== "oc-studio-models" && id !== "studio-isolation" &&
-    !DOCTOR_OPTIONAL_TARGETS.includes(id),
+  (id) => id !== "repo-update" && id !== "oc-studio-models" && id !== "studio-isolation",
 );
 
 /** Which OpenCode config file(s) a doctor run inspects or patches. */
@@ -338,10 +337,10 @@ export function doctorTargetTitle(target: DoctorTargetId): string {
     "yt-dlp": "yt-dlp",
     realesrgan: "Real-ESRGAN NCNN Vulkan",
     rembg: "rembg (Background Removal)",
-    "edge-tts": "Edge TTS (multilingual voiceover & captions)",
     tesseract: "Tesseract OCR + tessdata (optional)",
     "seslen-tts": "Seslen TTS expressive Turkish voiceover (optional)",
-    cmudict: "CMUdict English pronunciation dictionary",
+    "piper-tts": "Piper TTS offline English/German/French voiceover (optional)",
+    cmudict: "CMUdict pronunciation dictionary (English loanwords in Turkish voiceover)",
     "antv-infographic": "AntV Infographic (@antv/infographic)",
     scenedetect: "PySceneDetect (scenedetect-headless)",
     makemyclip: "MakeMyClip Editor CLI & MCP",

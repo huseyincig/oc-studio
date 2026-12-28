@@ -475,6 +475,9 @@ describe("live validation discoverability", () => {
       "oc-motion-video-production/references/editorial-shot-and-animation-craft.md",
       "oc-scene-analysis/references/source-footage-editorial-mining.md",
       "oc-social-growth-research/references/content-intelligence.md",
+      "oc-voiceover-captions/SKILL.md",
+      "oc-voiceover-captions/references/seslen-turkish-direction.md",
+      "oc-voiceover-captions/references/piper-multilingual-direction.md",
     ]) {
       const text = read(`skills/${path}`);
       expect(text, path).not.toMatch(role);

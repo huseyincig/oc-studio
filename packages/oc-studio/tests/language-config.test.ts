@@ -38,6 +38,10 @@ describe("normalizeProductionLanguages", () => {
     ]);
   });
 
+  it.each(["fra", "fre", "FRE-fr"])("maps %s to fr", (code) => {
+    expect(normalize([code])).toEqual(["fr"]);
+  });
+
   it("keeps undecided only when no real language or other is present", () => {
     expect(normalize(["undecided"])).toEqual(["undecided"]);
     expect(normalize(["undecided", "tr"])).toEqual(["tr"]);

@@ -196,9 +196,9 @@ live with each tool's catalog/help instead of relying on static lists.
 | Photo retouching, compositing, masks | GIMP 3 via `oc-gimp` |
 | Digital painting, illustration, concept art, 2D frame animation | Krita 5+ via `oc-krita` (live ops auto-launch a silent managed background bridge) |
 | Fonts for any language/script | `oc_fonts` (`list` / `search` / `install` with real-copy `checkText`, keyless, bounded) |
-| Programmatic motion graphics, kinetic typography, Reels scenes, local beat/audio analysis, local TTS | HyperFrames CLI (`hyperframes-registry` first): `catalog`/`add`, `beats`, `audio --quality=local`, `tts`, `normalize-audio`, `check`, `compare`, `grade-compare`, `keyframes`, `snapshot` |
+| Programmatic motion graphics, kinetic typography, Reels scenes, local beat/audio analysis | HyperFrames CLI (`hyperframes-registry` first): `catalog`/`add`, `beats`, `audio --quality=local`, `normalize-audio`, `check`, `compare`, `grade-compare`, `keyframes`, `snapshot` |
 | Talking-head / multi-source video editing, transcript edits, silence/retake removal, J/L-cuts, NLE XML | MakeMyClip Editor (`editor` skill / `makemyclip-editor` MCP) with interactive `clip ui`; timelines & XML in `sources/`, drafts in `exports/`, finals in `deliverables/` |
-| Voiceover, narration, spoken Reels, synced captions, transcription | `oc-voiceover-captions`: Turkish `seslen-tts` when installed, else `edge-tts`; other languages `edge-tts`; optional offline `hyperframes tts`; paid cloud TTS strictly opt-in; central `whisper.cpp` word timestamps |
+| Voiceover, narration, spoken Reels, synced captions, transcription | `oc-voiceover-captions`: Turkish `seslen-tts`; English/German/French `piper-tts`; other languages are a reported blocker (no silent fallback); paid cloud TTS strictly opt-in; central `whisper.cpp` word timestamps |
 | Standalone muxing, ducking, ASS burn-in, custom filters, transcoding, `ffprobe` QA | System FFmpeg with `oc-ffmpeg-production` (Auto-Editor intentionally excluded); two-pass `loudnorm` when MakeMyClip has not already normalized |
 | Client and competitor websites, live HTML or motion inspection | Desktop side Browser (`tools.browser.*`); signed-in pages / tab lending: optional user-installed OpenCode Browse (`browse` MCP); see `oc-social-growth-research` |
 | Deliverable visual review, Split Compare | `oc_studio_preview` (`studio` / `compare` / `browser`; contract in engagement step 7) |
@@ -225,7 +225,7 @@ never accept `hyperframes transcribe` `small.en`.
 narration, voiceover Reels/Shorts, or talking captions (unless silent video is explicitly
 requested), require the full chain — TTS -> caption alignment -> caption leak gate
 (`prepare-tts-text.mjs --check-srt <file.srt> --caption <base>.caption.txt`) -> editorial timing and appropriate mix per oc-motion-video-production (energetic promo defaults; local beat sync when music-driven, duck any bed under speech) ->
-`ffprobe` QC with audible voiceover (Turkish `seslen-tts` when `oc_doctor` reports it installed, else `edge-tts`;
+`ffprobe` QC with audible voiceover (Turkish `seslen-tts`, English/German/French `piper-tts`, when `oc_doctor` reports them installed;
 `oc-voiceover-captions` owns flags and engines).
 State in the brief that emotion is independent of speed: default natural speaking rate unless the user asks, timing from real voice duration, editable text rewritten on fixed-duration overflow, and no unsolicited post-synthesis speed-up or slow-down.
 Assign final-mix loudness to exactly one owner: MakeMyClip for its timelines, otherwise
