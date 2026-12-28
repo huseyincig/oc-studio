@@ -115,9 +115,7 @@ inspected, unless one named defect needs a single batched source comparison.
   browser, `qlmanage`, or `rsvg` solely to diff an already-exported PNG. Keep re-checks focused on
   changed regions and anything the fix could have shifted.
 
-**Anti-slop craft lens (advisory).** Editorial guidance to raise visual quality, not a score or an
-approval gate. Report monotony and optional decoration as Improvement or Note; a concrete failure it
-surfaces is judged by the **Craft/Meaning Blocker** rule in §3.
+**Visual craft & meaning check (Blocker gate for §3 Craft/Meaning Blockers; advisory only for polish/monotony).** During visual inspection, check the four §3 **Craft/Meaning Blocker** triggers first — misidentified subject, wrong product/count/action, unintended broken hand/finger/face/body anatomy or floating props at delivery size, or a generic app icon / crude geometric shapes replacing the real product/service hero the brief demands. Any match MUST be recorded as severity `"blocker"` and **`status: "fail"`** — NEVER downgrade it to `Note` or `Advisory`. Only monotony and optional decoration stay Improvement/Note.
 **Predicted performance is never a QA pass/fail criterion** — guessed CTR, thumbstop, hold rate,
 virality forecasts, or ad-tier rankings neither pass nor fail an asset; judge only brief promise,
 brand, technical, and provenance standards.

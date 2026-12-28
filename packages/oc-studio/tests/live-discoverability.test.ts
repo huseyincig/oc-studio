@@ -237,7 +237,7 @@ describe("live validation discoverability", () => {
     const skill = flat("skills/oc-brand-guardian-qa/SKILL.md");
     const table = flat("skills/oc-brand-guardian-qa/references/craft-blockers.md");
     for (const text of [prompt, skill, table]) {
-      expect(text).not.toMatch(/never block alone|score or blocker|never blocks delivery by itself/i);
+      expect(text).not.toMatch(/never block alone|score or blocker|not a score or an approval gate|never blocks delivery by itself/i);
     }
     for (const text of [prompt, skill]) {
       expect(text).toContain("Craft/Meaning Blocker");
