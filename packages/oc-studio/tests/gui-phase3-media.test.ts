@@ -168,8 +168,11 @@ describe("Master preview", () => {
     expect(byKey(tree, "master-split")).toBeUndefined();
   });
 
-  it("puts export and source side by side from 820px", () => {
-    const tree = render(open(master.path, [master, art]), 900);
+  it("puts export and source side by side from 820px", async () => {
+    const env = open(master.path, [master, art]);
+    render(env, 900);
+    await new Promise((done) => setTimeout(done, 0));
+    const tree = render(env, 900);
     expect(byKey(tree, "master-split").props.cols).toBe(2);
     expect(byKey(byKey(tree, "master-companion-panel"), "master-companion-image")).toBeTruthy();
     expect(byKey(byKey(tree, "master-source-panel"), "master-open-local")).toBeTruthy();

@@ -694,6 +694,31 @@ describe("WorkerWatchdog liveness supervision", () => {
     expect(harness.interrupts).toHaveLength(0);
   });
 
+  it("escalates a worker that goes silent after a little output following a repetition nudge", async () => {
+    const harness = createHarness();
+    const child = await startChild(harness);
+    const clause = "The same caption line is being drafted over and over without any new detail.";
+    for (let repeat = 0; repeat < 4; repeat += 1) {
+      harness.clock.now += 2_000;
+      await emit(harness, "session.text.delta", { sessionID: child, delta: clause });
+    }
+    expect(harness.prompts).toHaveLength(1);
+    harness.clock.now += 2_000;
+    await emit(harness, "session.text.delta", { sessionID: child, delta: "Trying another angle now, ok." });
+
+    harness.clock.now += DEFAULT_WATCHDOG_CONFIG.silentWarnMs;
+    harness.watchdog.check();
+    expect(harness.effortState.getWorkerDetails("root-1")[0]).toMatchObject({ health: "healthy" });
+    harness.watchdog.check();
+    expect(harness.prompts).toHaveLength(2);
+    expect(harness.prompts[1]!.text).toContain("No progress detected");
+
+    harness.clock.now += DEFAULT_WATCHDOG_CONFIG.graceAfterNudgeMs;
+    harness.watchdog.check();
+    await settle();
+    expect(harness.interrupts).toEqual([{ sessionID: child }]);
+  });
+
   it("handles identical tool call loops and repeated tool error loops without flagging distinct calls", async () => {
     const harness = createHarness();
     const child = await startChild(harness);

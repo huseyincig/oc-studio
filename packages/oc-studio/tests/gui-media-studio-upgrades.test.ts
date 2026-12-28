@@ -114,8 +114,9 @@ describe("Filmstrip rendering and navigation", () => {
   it("renders uncropped tiles below the preview with open, step and A/B triggers", async () => {
     const active = dir + "carousel-01-tr-02.png";
     const env = makeEnv({ assets: carousel, previewPath: active });
-    const tree = preview(env, 340);
-    const strip = byKey(tree, "preview-filmstrip");
+    preview(env, 340);
+    await new Promise((done) => setTimeout(done, 0));
+    const strip = byKey(preview(env, 340), "preview-filmstrip");
     expect(strip.props).toMatchObject({ w: "full", minW: 0, clip: true });
     expect(byKey(strip, "preview-film-grid").props.cols).toBe(3);
     expect(findAll(strip, (n) => n.kind === "image").map((n) => n.props.fit)).toEqual(["contain", "contain", "contain"]);

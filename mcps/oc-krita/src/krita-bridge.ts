@@ -306,9 +306,11 @@ export async function getBridgeStatus(options: GetBridgeStatusOptions = {}): Pro
     });
     if (options.signal?.aborted) throw createAbortError(options.signal);
     status.running = response.ok || response.code === "BRIDGE_BUSY";
+    if (response.code === "BRIDGE_TIMEOUT") status.probeTimedOut = true;
     if (!status.running && response.error) status.error = response.error;
   } catch (error) {
     if (options.signal?.aborted || (error instanceof Error && error.name === "AbortError")) throw createAbortError(options.signal);
+    if (error instanceof KritaBridgeError && error.code === "BRIDGE_TIMEOUT") status.probeTimedOut = true;
     status.error = error instanceof Error ? error.message : String(error);
   }
   return status;

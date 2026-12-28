@@ -68,6 +68,10 @@ function createRefreshController(deps) {
   var assetsRequested = 0;
   var assetsProject = "";
   var assetsPromise = Promise.resolve();
+  var refreshQueuedForce = false;
+  var assetsQueuedForce = false;
+  var seenMediaRevision = Number(state.mediaRevision) || 0;
+  var listedKind = "all";
   var disposed = false;
   var generation = 0;
   /** @type {any} */
@@ -124,12 +128,23 @@ function createRefreshController(deps) {
     return Boolean(signal && signal.aborted);
   }
 
+  /** `mediaRevision` advances only on FileChanged, so a new value asks the server to rescan once. */
+  function takeFileChange() {
+    var revision = Number(state.mediaRevision) || 0;
+    var changed = revision > seenMediaRevision;
+    seenMediaRevision = revision;
+    return changed;
+  }
+
   /** Abort in-flight retry waits when the routed session changes. */
   function reset() {
     generation += 1;
     refreshQueuedSilent = true;
     refreshQueuedIncludeAssets = false;
     assetsQueuedSilent = true;
+    refreshQueuedForce = false;
+    assetsQueuedForce = false;
+    listedKind = "all";
     state.assetsError = "";
     cancelPendingWait();
     cancelExpiry();
@@ -171,17 +186,23 @@ function createRefreshController(deps) {
    * transient startup failures, aborting on dispose or session switch.
    * @param {string} sid
    * @param {number} gen
+   * @param {boolean} force
    * @returns {Promise<any>}
    */
-  async function fetchState(sid, gen) {
+  async function fetchState(sid, gen, force) {
     var retries = 0;
     var project = String(state.activeProject || "");
     if (project === "all") project = "";
     for (;;) {
       try {
-        return await rpc.getState(sid, project);
+        return await rpc.getState(sid, project, force);
       } catch (err) {
         if (disposed || signalAborted() || gen !== generation || state.sessionId !== sid) throw err;
+        // Older servers reject the additive `refresh` field.
+        if (force && projectOptionRejected(err)) {
+          force = false;
+          continue;
+        }
         // Older servers reject the additive `projectSlug` field.
         if (project && projectOptionRejected(err)) {
           project = "";
@@ -213,6 +234,8 @@ function createRefreshController(deps) {
         var includeAssets = refreshQueuedIncludeAssets;
         refreshQueuedSilent = true;
         refreshQueuedIncludeAssets = false;
+        var force = refreshQueuedForce;
+        refreshQueuedForce = false;
         var target = refreshTarget || currentIdentity();
         var sid = target.sessionId;
         var gen = generation;
@@ -223,7 +246,7 @@ function createRefreshController(deps) {
           fire();
         }
         try {
-          var data = await fetchState(sid, gen);
+          var data = await fetchState(sid, gen, force);
           if (disposed || signalAborted()) continue;
           if (gen !== generation || !matchesIdentity(target)) continue;
           if (data && typeof data === "object") {
@@ -235,7 +258,7 @@ function createRefreshController(deps) {
           }
           state.error = "";
           state.stale = false;
-          if (includeAssets) await refreshAssets(sid, { silent: silent });
+          if (includeAssets) await refreshAssets(sid, { silent: silent, refresh: force });
         } catch (err) {
           if (!disposed && !signalAborted() && gen === generation && matchesIdentity(target)) {
             state.error = errorText(err, t);
@@ -278,6 +301,9 @@ function createRefreshController(deps) {
     var opts = options && typeof options === "object" ? options : {};
     var silent = Boolean(opts.silent);
     var includeAssets = opts.includeAssets !== false;
+    // Only the Refresh buttons call without options or a server id; host events always pass one.
+    var manual = serverId === undefined && options === undefined;
+    if (takeFileChange() || manual) refreshQueuedForce = true;
     refreshTarget = currentIdentity();
     if (!refreshQueued) {
       refreshQueuedSilent = silent;
@@ -305,6 +331,12 @@ function createRefreshController(deps) {
     try {
       return { data: await rpc.listAssets(input), fallback: false };
     } catch (err) {
+      // Older servers reject the additive `refresh` field.
+      if (input.refresh && projectOptionRejected(err) && !kindOptionRejected(err)) {
+        var unforced = Object.assign({}, input);
+        delete unforced.refresh;
+        return listAssetsScoped(unforced, project);
+      }
       if (!project || !projectOptionRejected(err) || kindOptionRejected(err)) throw err;
       /** @type {any} */
       var fallbackInput = {};
@@ -340,6 +372,12 @@ function createRefreshController(deps) {
         assetsQueued = false;
         var silent = assetsQueuedSilent;
         assetsQueuedSilent = true;
+        var force = assetsQueuedForce;
+        assetsQueuedForce = false;
+        /** @param {any} input @param {string} scope */
+        var list = function (input, scope) {
+          return listAssetsScoped(force ? Object.assign(input, { refresh: true }) : input, scope);
+        };
         var sid = state.sessionId;
         var seq = assetsRequested;
         var project = assetsProject;
@@ -364,7 +402,7 @@ function createRefreshController(deps) {
             var otherInput = { sessionID: sid, kind: "other", limit: 100 };
             if (project) otherInput.project = project;
             try {
-              var otherResult = await listAssetsScoped(otherInput, project);
+              var otherResult = await list(otherInput, project);
               if (otherResult.fallback) usedFallback = true;
               responses = [otherResult.data];
             } catch (err) {
@@ -373,7 +411,7 @@ function createRefreshController(deps) {
                 /** @type {any} */
                 var legacyInput = { sessionID: sid, kind: kind, limit: 100 };
                 if (project) legacyInput.project = project;
-                return listAssetsScoped(legacyInput, project);
+                return list(legacyInput, project);
               }));
               responses = fallbackResults.map(function (/** @type {any} */ entry) {
                 if (entry && entry.fallback) usedFallback = true;
@@ -385,7 +423,7 @@ function createRefreshController(deps) {
             var input = { sessionID: sid, limit: 100 };
             if (SERVER_ASSET_KINDS[state.assetKind]) input.kind = state.assetKind;
             if (project) input.project = project;
-            var result = await listAssetsScoped(input, project);
+            var result = await list(input, project);
             if (result.fallback) usedFallback = true;
             responses = [result.data];
           }
@@ -451,7 +489,7 @@ function createRefreshController(deps) {
 
   /**
    * @param {string} sessionId
-   * @param {{ project?: string, silent?: boolean }} [options]
+   * @param {{ project?: string, silent?: boolean, refresh?: boolean }} [options]
    * @returns {Promise<void>}
    */
   function refreshAssets(sessionId, options) {
@@ -468,6 +506,11 @@ function createRefreshController(deps) {
       project = active && active !== "all" ? active : "";
     }
     assetsProject = project;
+    // A kind filter change calls in the same shape as the Refresh button but needs no rescan.
+    var kind = String(state.assetKind || "all");
+    var manual = options === undefined && kind === listedKind;
+    listedKind = kind;
+    if (takeFileChange() || manual || (options && options.refresh)) assetsQueuedForce = true;
     if (!assetsQueued) assetsQueuedSilent = silent;
     else if (!silent) assetsQueuedSilent = false;
     assetsQueued = true;

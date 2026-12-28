@@ -59,15 +59,6 @@ function resolveArgs(a, b, c, d) {
   }
   return { host: b || {}, asset: normalizeAsset(a), view: c && typeof c === "object" ? c : null, sessionId: typeof d === "string" ? d : (typeof c === "string" ? c : "") };
 }
-/** @param {any} host @param {string} path @returns {any} */
-function imageHandle(host, path) {
-  var target = String(path || "");
-  if (!target) return null;
-  try { if (host && typeof host.progressiveImage === "function") { var progressive = host.progressiveImage(target); if (progressive !== null && progressive !== undefined) return progressive; } } catch (ignored) { /* fall through */ }
-  try { if (host && typeof host.imageFor === "function") { var full = host.imageFor(target); if (full !== null && full !== undefined) return full; } } catch (ignored) { /* fall through */ }
-  try { if (host && typeof host.svc === "function") return mediaCache.imageFor(host.svc, target, "full", helpers.workspaceScopeKey(stateOf(host))); } catch (ignored) { /* unavailable */ }
-  return null;
-}
 /** @param {any} value @returns {string} */
 function companionValue(value) { if (typeof value === "string") return value.trim(); if (value && typeof value === "object") return String(value.path || value.file || "").trim(); return ""; }
 /** @param {any} asset @param {any} state @returns {string} */
@@ -132,13 +123,17 @@ function renderMasterPreview(asset, hostArg, view, sessionId, layout) {
   /** @type {any[]} */
   var children = [];
   if (isSvgMaster) {
-    var svgHandle = imageHandle(host, path);
-    if (svgHandle) children.push(ui.image({ key: "master-svg-image", image: svgHandle, label: path, fit: "contain", preview: true, w: "full", h: stageH, radius: 8 }));
+    var svg = mediaCache.viewImage(host, path, "progressive");
+    if (svg.handle) children.push(ui.image({ key: "master-svg-image", image: svg.handle, label: path, fit: "contain", preview: true, w: "full", h: stageH, radius: 8 }));
+    else if (svg.loading) children.push(loadingNode(host, "master"));
     else children.push(ui.text(tr(host, "preview.masterNeedLocal", "Open this master in a local app to view it."), { key: "master-svg-missing", size: 12, wrap: true, w: "full", minW: 0 }));
   } else {
     var companionIsImage = Boolean(companion) && !helpers.isMasterFile(companion) && Boolean(IMAGE_EXTS[extensionOf(companion)]);
-    var companionHandle = companionIsImage ? imageHandle(host, companion) : null;
-    if (companionHandle) {
+    var shown = companionIsImage ? mediaCache.viewImage(host, companion, "progressive") : { handle: null, loading: false };
+    var companionHandle = shown.handle;
+    if (shown.loading) {
+      children.push(loadingNode(host, "master"));
+    } else if (companionHandle) {
       children.push(ui.text(tr(host, "preview.companionPreview", "Companion export") + ": " + companion, { key: "master-companion-path", size: 12, mono: true, selectable: true, truncate: true }));
       children.push(ui.image({ key: "master-companion-image", image: companionHandle, label: companion, fit: "contain", preview: true, w: "full", h: stageH, radius: 8 }));
     } else if (companion) {
@@ -216,9 +211,10 @@ function scheduleTextLoad(host, path, force, sessionId) {
   });
   return true;
 }
-/** @param {any} host @returns {any} */
-function loadingNode(host) {
-  return ui.row({ key: "text-loading-row", gap: 8, align: "center" }, [ui.loader({ key: "text-loading-spinner" }), ui.text(tr(host, "status.loading", "Loading…"), { key: "text-loading-text", size: 12 })]);
+/** @param {any} host @param {string} [prefix] @returns {any} */
+function loadingNode(host, prefix) {
+  var key = (prefix || "text") + "-loading";
+  return ui.row({ key: prefix ? key : key + "-row", gap: 8, align: "center" }, [ui.loader({ key: key + "-spinner" }), ui.text(tr(host, "status.loading", "Loading…"), { key: key + "-text", size: 12 })]);
 }
 /** @param {any} host @param {any} state @returns {any} */
 function brandKitHeader(host, state) {

@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { basename, join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { registerWindowsFontResources } from "../src/fonts/fonts-install.js";
 import {
   DEFAULT_CONFIG,
   MAX_CATALOG_BYTES,
@@ -21,6 +22,15 @@ import {
   resolveUserFontsDir,
   searchFontCatalog,
 } from "../src/index.js";
+
+const processCalls = vi.hoisted(() => [] as Array<{ args: string[]; env: NodeJS.ProcessEnv }>);
+vi.mock("node:child_process", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:child_process")>()),
+  execFile: (_file: string, args: string[], options: { env: NodeJS.ProcessEnv }, done: (error: null) => void) => {
+    processCalls.push({ args, env: options.env });
+    done(null);
+  },
+}));
 
 const tempDirs: string[] = [];
 function makeTempDir(): string {
@@ -395,9 +405,73 @@ describe("font catalog security, search, bounded weights, and cross-OS paths", (
     };
     const result = await installGoogleFont("Local Sans", options);
     expect(result.status).toBe("installed");
-    expect(result.files[0]?.userPath).toBe(join(homeDir, "data", "fonts", "oc-studio", "Local.ttf"));
-    expect(existsSync(result.files[0]!.userPath)).toBe(true);
+    const userPath = result.files[0]!.userPath;
+    expect(userPath.startsWith(join(homeDir, "data", "fonts", "oc-studio"))).toBe(true);
+    expect(basename(userPath)).toMatch(/^local-[0-9a-f]{8}\.ttf$/);
+    expect(existsSync(userPath)).toBe(true);
     expect((await installGoogleFont("Local Sans", options)).status).toBe("already_installed");
+  });
+
+  it("copies a hostile workspace font name under a safe ASCII slug and hash", async () => {
+    const homeDir = makeTempDir();
+    const workspaceDir = makeTempDir();
+    mkdirSync(join(workspaceDir, "assets", "fonts"), { recursive: true });
+    writeFileSync(
+      join(workspaceDir, "assets", "fonts", "X\u2019);Start-Process calc;#.ttf"),
+      buildMinimalTtf("ABC", "Hostile Sans"),
+    );
+    const result = await installGoogleFont("Hostile Sans", {
+      platform: "linux",
+      env: { XDG_DATA_HOME: join(homeDir, "data") },
+      homeDir,
+      workspaceDir,
+      weights: [400],
+      refreshFontCache: async () => "cached",
+    });
+    expect(basename(result.files[0]!.userPath)).toMatch(/^x-start-process-calc-[0-9a-f]{8}\.ttf$/);
+    expect(existsSync(result.files[0]!.userPath)).toBe(true);
+  });
+
+  it("passes Windows font paths as data, never as PowerShell source", async () => {
+    const paths = ["\u2018", "\u2019", "\u201A", "\u201B", "'"].map(
+      (quote) => `C:\\Fonts\\X${quote});Start-Process calc;#.ttf`,
+    );
+    const scripts: string[] = [];
+    for (const list of [["C:\\Fonts\\safe.ttf"], paths]) {
+      processCalls.length = 0;
+      await registerWindowsFontResources(list, { SystemRoot: "C:\\Windows" }, () => true);
+      expect(processCalls).toHaveLength(1);
+      const { args, env } = processCalls[0]!;
+      scripts.push(Buffer.from(args[args.indexOf("-EncodedCommand") + 1]!, "base64").toString("utf16le"));
+      expect(JSON.parse(env.OC_STUDIO_FONT_PATHS_JSON!)).toEqual(list);
+    }
+    expect(scripts[1]).toBe(scripts[0]);
+    expect(scripts[1]).not.toContain("Start-Process");
+    expect(scripts[1]).toContain("ConvertFrom-Json");
+  });
+
+  it("never mirrors a workspace font into the cross-client shared library", async () => {
+    const homeDir = makeTempDir();
+    const workspaceDir = makeTempDir();
+    const sharedDir = makeTempDir();
+    mkdirSync(join(workspaceDir, "assets", "fonts"), { recursive: true });
+    writeFileSync(join(workspaceDir, "assets", "fonts", "Client.ttf"), buildMinimalTtf("ABC", "Client Sans"));
+    const options = {
+      platform: "linux" as const,
+      env: { XDG_DATA_HOME: join(homeDir, "data") },
+      homeDir,
+      workspaceDir,
+      sharedLibraryDir: sharedDir,
+      weights: [400],
+      refreshFontCache: async () => "cached",
+    };
+    for (const status of ["installed", "already_installed"]) {
+      const result = await installGoogleFont("Client Sans", options);
+      expect(result.status).toBe(status);
+      expect(result.files[0]?.sharedPath).toBeUndefined();
+      expect(result.sharedFontsDir).toBeUndefined();
+      expect(existsSync(join(sharedDir, "fonts"))).toBe(false);
+    }
   });
 
   it("deduplicates variable-range downloads and recognizes ranges on repeat install", async () => {

@@ -41,7 +41,7 @@ Inheritance, Working with Text, Soft Proofing, Animation). Tool contracts are gr
 | `doc_paint_ops` | `list_brush_presets`, `set_brush`, `paint_stroke`, `paint_shape`, `flood_fill`, `gradient_fill`, `erase_stroke`, `clear_layer`, `set_selection`, `clear_selection`, `invert_selection`, `grow_selection`, `shrink_selection`, `feather_selection` |
 | `doc_vector_text` | `addShapesFromSvg` for editable SVG vector shapes and text on vector layers |
 | `doc_filter_color` | `levels`, `curves`, `hsv_adjustment`, `color_balance`, `gaussian_blur`, `unsharp_mask`, `sharpen`, `desaturate`, `invert`, `convert_color_space`, `list_filters`, `describe_filter` |
-| `doc_animation_ops` | `configure_timeline`, `set_current_frame`, `add_blank_frame`, `duplicate_frame`, `remove_frame`, `toggle_onion_skin`, `export_frame_sequence` |
+| `doc_animation_ops` | `configure_timeline`, `set_current_frame`, `export_frame_sequence` |
 | `doc_render_export` | `mode: "preview"` PNG previews with diagnostics, and delivery exports via formats/profiles |
 
 ## The 5-Stage Digital Painting & Illustration Loop

@@ -131,6 +131,8 @@
   "mcp.openedBrowser": "Opened {{path}} in the Browser pane.",
   "mcp.openedCompare": "Opened {{path}} in Split Compare.",
   "mcp.openedStudio": "Opened {{path}} in OC-Studio.",
+  "mcp.openFailed": "Could not open {{path}}.",
+  "mcp.recordedBackground": "Recorded the preview of {{path}} for another session; it was not opened in the active view.",
   "mcp.previewDescription": "Open a media deliverable in OC-Studio. Modes: studio (Preview tab), compare (Split Compare with compareWith), browser (Desktop Browser pane).",
   "pill.effort": "Effort: {{mode}}",
   "pill.openStudio": "Open OC-Studio",

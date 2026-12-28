@@ -59,6 +59,8 @@ export interface KritaBridgeStatus {
     installed: boolean;
     enabledInKritaRc: boolean;
     running: boolean;
+    /** The ping timed out: Krita may be alive with a blocked main thread. */
+    probeTimedOut?: boolean;
     pluginDir: string;
     desktopFilePath: string;
     kritaRcPath: string;
@@ -205,7 +207,7 @@ export interface KraDocumentInspectInfo {
 export type KritaLayerOpKind = "add_paint_layer" | "add_vector_layer" | "add_group_layer" | "add_filter_layer" | "add_transparency_mask" | "add_filter_mask" | "import_file_layer" | "duplicate_layer" | "delete_layer" | "reorder_layer" | "set_layer_props" | "merge_down" | "flatten" | "crop_canvas" | "resize_canvas";
 export type KritaPaintOpKind = "list_brush_presets" | "set_brush" | "paint_stroke" | "paint_shape" | "flood_fill" | "gradient_fill" | "erase_stroke" | "clear_layer" | "set_selection" | "clear_selection" | "invert_selection" | "grow_selection" | "shrink_selection" | "feather_selection";
 export type KritaFilterColorOpKind = "levels" | "curves" | "hsv_adjustment" | "color_balance" | "gaussian_blur" | "unsharp_mask" | "sharpen" | "desaturate" | "invert" | "convert_color_space" | "list_filters" | "describe_filter";
-export type KritaAnimationOpKind = "configure_timeline" | "set_current_frame" | "add_blank_frame" | "duplicate_frame" | "remove_frame" | "toggle_onion_skin" | "export_frame_sequence";
+export type KritaAnimationOpKind = "configure_timeline" | "set_current_frame" | "export_frame_sequence";
 export type KritaExportFormat = "png" | "jpg" | "jpeg" | "webp" | "tiff" | "psd" | "pdf" | "kra";
 export type KritaExportProfile = "social_png_2x" | "web_jpg" | "print_tiff_300dpi" | "layers_png" | "animation_frames_png";
 export interface KritaBridgeResponse {

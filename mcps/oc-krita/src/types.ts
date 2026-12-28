@@ -44,6 +44,8 @@ export interface KritaBridgeStatus {
   installed: boolean;
   enabledInKritaRc: boolean;
   running: boolean;
+  /** The ping timed out: Krita may be alive with a blocked main thread. */
+  probeTimedOut?: boolean;
   pluginDir: string;
   desktopFilePath: string;
   kritaRcPath: string;
@@ -266,10 +268,6 @@ export type KritaFilterColorOpKind =
 export type KritaAnimationOpKind =
   | "configure_timeline"
   | "set_current_frame"
-  | "add_blank_frame"
-  | "duplicate_frame"
-  | "remove_frame"
-  | "toggle_onion_skin"
   | "export_frame_sequence";
 
 export type KritaExportFormat = "png" | "jpg" | "jpeg" | "webp" | "tiff" | "psd" | "pdf" | "kra";

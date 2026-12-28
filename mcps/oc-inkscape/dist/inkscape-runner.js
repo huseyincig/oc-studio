@@ -308,8 +308,10 @@ export async function queryAllGeometry(binary, svgPath, viewBox, options = {}) {
 const BOOLEAN_OPS = { union: "path-union", difference: "path-difference", intersection: "path-intersection", division: "path-division", exclusion: "path-exclusion" };
 const SIMPLE_PATH_ACTIONS = {
     object_to_path: "object-to-path", combine: "path-combine", break_apart: "path-break-apart", simplify: "path-simplify",
-    inset: "path-inset", outset: "path-outset", stroke_to_path: "object-stroke-to-path", text_to_path: "object-to-path", trace_bitmap: "trace-bitmap",
+    inset: "path-inset", outset: "path-outset", stroke_to_path: "object-stroke-to-path", text_to_path: "object-to-path", trace_bitmap: "object-trace",
 };
+/** `object-trace` settings: scans, smooth, stack, remove_background, speckles, smooth_corners, optimize. */
+const TRACE_SETTINGS = ["8", "false", "false", "false", "2", "1.0", "0.2"];
 function buildPathOpSteps(op, targetIds) {
     if (!(op in BOOLEAN_OPS) && !(op in SIMPLE_PATH_ACTIONS) && op !== "fit_page_to_content")
         throw new InkscapeRunnerError(`Unsupported path operation: ${String(op)}`);
@@ -327,7 +329,7 @@ function buildPathOpSteps(op, targetIds) {
     if (op in BOOLEAN_OPS)
         steps.push({ name: "object-to-path" }, { name: BOOLEAN_OPS[op] });
     else
-        steps.push({ name: SIMPLE_PATH_ACTIONS[op] });
+        steps.push({ name: SIMPLE_PATH_ACTIONS[op], ...(op === "trace_bitmap" ? { args: TRACE_SETTINGS } : {}) });
     return steps;
 }
 export async function runPathOps(binary, svgPath, op, targetIds, options = {}) {

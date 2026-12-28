@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import type { JsonObject, KritaPresetSpec, PngInspectionResult, SnapshotRecord, ToolDefinition } from "./types.js";
+import type { JsonObject, KritaPresetSpec, PngInspectionResult, RestoreResult, SnapshotRecord, ToolDefinition } from "./types.js";
 import { KRITA_CANVAS_PRESETS, KRITA_PRESET_ALIASES } from "./types.js";
 import { buildKritaInstallGuidance } from "./krita-discovery.js";
 import { checkGlyphCoverage, discoverSystemFonts, NAMED_GLYPH_SETS } from "./fonts-cmap.js";
@@ -30,6 +30,14 @@ const PRESET_NAMES = [...Object.keys(KRITA_CANVAS_PRESETS), ...Object.keys(KRITA
 const COLOR_DEPTHS = ["U8", "U16", "F16", "F32"];
 const OPEN_EXTENSIONS = new Set([".kra", ".png", ".jpg", ".jpeg", ".psd", ".ora"]);
 let tempSequence = 0;
+// Codes that guarantee the bridge did not replace the live document; anything else may still have reloaded it.
+const RELOAD_REFUSALS = new Set(["UNSUPPORTED_OP", "DOCUMENT_OPEN_FAILED", "PATH_OUTSIDE_ROOT", "PATH_OUTSIDE_WORKSPACE", "INVALID_PATH", "ALLOWED_ROOT_REQUIRED", "INVALID_ALLOWED_ROOT", "ALLOWED_ROOT_OUTSIDE_CONFIGURED_ROOTS", "UNAUTHORIZED", "BRIDGE_BUSY", "BRIDGE_CANCELLED"]);
+
+function isReloadRefusal(error: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return false;
+  const code = (error as { code?: string }).code ?? /failed \[([A-Z_]+)\]/.exec(errorMessage(error))?.[1];
+  return code !== undefined && RELOAD_REFUSALS.has(code);
+}
 
 function snapshotMatch(snapshots: SnapshotRecord[], reference: string): SnapshotRecord {
   const needle = reference.trim(), lower = needle.toLowerCase();
@@ -192,12 +200,44 @@ export function createDocTools(runtime: OcKritaRuntime): ToolDefinition[] {
 
   const history: ToolDefinition = { name: "doc_history", description: "List snapshots, create a checkpoint, undo steps, restore a snapshot, or diff two binary .kra states using reversible snapshots.",
     inputSchema: { type: "object", properties: { docId: { type: "string" }, action: { type: "string", enum: ["list", "snapshot", "undo", "restore", "diff"] }, steps: { type: "number" }, snapshotId: { type: "string" }, label: { type: "string" }, fromSnapshotId: { type: "string" }, toSnapshotId: { type: "string" } }, required: ["docId", "action"] },
-    async handler(args) {
+    async handler(args, context) {
       const docId = reqString(args, "docId"), action = reqString(args, "action");
+      // The live bridge still holds the pre-restore document; unless it is reloaded, the next save undoes the restore.
+      const reloadLive = async ({ session, preRestoreSnapshot }: RestoreResult): Promise<void> => {
+        const reload = (signal?: AbortSignal) => callBridgeChecked(runtime, getRuntimeBridge(runtime), "reload_document", { path: session.workingPath }, signal);
+        try {
+          await reload(context?.signal);
+        } catch (error) {
+          runtime.store.writeWorkingCopy(docId, readFileSync(preRestoreSnapshot.path), { snapshot: false });
+          // Without a definite refusal Krita may still finish loading the restored file, so load the pre-restore bytes again.
+          if (!isReloadRefusal(error, context?.signal)) {
+            try { await reload(); } catch (recoveryError) {
+              throw new Error(`doc_history ${action} could not be confirmed and the live Krita document state is uncertain: ${errorMessage(error)}; recovery reload failed: ${errorMessage(recoveryError)}. The working copy holds the pre-restore state, also kept as snapshot ${preRestoreSnapshot.id}. Close this document in Krita without saving before continuing.`);
+            }
+          }
+          runtime.store.deleteSnapshot(docId, preRestoreSnapshot.id);
+          if (context?.signal?.aborted) throw error;
+          throw new Error(`doc_history ${action} was not applied because the live Krita document could not be reloaded: ${errorMessage(error)}. If the bridge plugin is outdated, run krita_bridge_setup { action: "install", confirmInstall: true } after user approval and restart Krita.`);
+        }
+      };
+      // Save live-only edits first so the pre-restore snapshot holds them. An unknown status counts as live.
+      const rewind = async (mutate: () => RestoreResult): Promise<RestoreResult> => {
+        const session = runtime.store.getSession(docId), bridge = await bridgeStatus(runtime, context?.signal), live = bridge === null || bridge.running || bridge.probeTimedOut === true;
+        if (live) {
+          try { await syncLiveDocumentToWorkingCopy(runtime, getRuntimeBridge(runtime), session, context?.signal); }
+          catch (error) {
+            if (context?.signal?.aborted) throw error;
+            throw new Error(`doc_history ${action} was not applied because unsaved live Krita edits could not be synced: ${errorMessage(error)}`);
+          }
+        }
+        const outcome = mutate();
+        if (live) await reloadLive(outcome);
+        return outcome;
+      };
       if (action === "list") { const session = runtime.store.getSession(docId); return jsonResult({ docId, action, count: session.snapshots.length, snapshots: session.snapshots.map(describeSnapshot), workingPath: session.workingPath }); }
       if (action === "snapshot") { const created = runtime.store.snapshotWorkingCopy(docId, argString(args, "label") ?? "manual snapshot"), session = runtime.store.getSession(docId); return jsonResult({ docId, action, snapshotId: created.id, snapshot: describeSnapshot(created), count: session.snapshots.length, workingPath: session.workingPath }); }
-      if (action === "undo") { const steps = argNumber(args, "steps") ?? 1, outcome = runtime.store.undo(docId, steps); return jsonResult({ docId, action, steps, snapshotId: outcome.restoredSnapshot.id, restoredSnapshotId: outcome.restoredSnapshot.id, restoredSnapshot: describeSnapshot(outcome.restoredSnapshot), preRestoreSnapshot: describeSnapshot(outcome.preRestoreSnapshot), count: outcome.session.snapshots.length, workingPath: outcome.session.workingPath }); }
-      if (action === "restore") { const outcome = runtime.store.restore(docId, argString(args, "snapshotId") ?? "latest"); return jsonResult({ docId, action, snapshotId: outcome.restoredSnapshot.id, restoredSnapshotId: outcome.restoredSnapshot.id, restoredSnapshot: describeSnapshot(outcome.restoredSnapshot), snapshot: describeSnapshot(outcome.restoredSnapshot), preRestoreSnapshot: describeSnapshot(outcome.preRestoreSnapshot), count: outcome.session.snapshots.length, workingPath: outcome.session.workingPath }); }
+      if (action === "undo") { const steps = argNumber(args, "steps") ?? 1, outcome = await rewind(() => runtime.store.undo(docId, steps)); return jsonResult({ docId, action, steps, snapshotId: outcome.restoredSnapshot.id, restoredSnapshotId: outcome.restoredSnapshot.id, restoredSnapshot: describeSnapshot(outcome.restoredSnapshot), preRestoreSnapshot: describeSnapshot(outcome.preRestoreSnapshot), count: outcome.session.snapshots.length, workingPath: outcome.session.workingPath }); }
+      if (action === "restore") { const outcome = await rewind(() => runtime.store.restore(docId, argString(args, "snapshotId") ?? "latest")); return jsonResult({ docId, action, snapshotId: outcome.restoredSnapshot.id, restoredSnapshotId: outcome.restoredSnapshot.id, restoredSnapshot: describeSnapshot(outcome.restoredSnapshot), snapshot: describeSnapshot(outcome.restoredSnapshot), preRestoreSnapshot: describeSnapshot(outcome.preRestoreSnapshot), count: outcome.session.snapshots.length, workingPath: outcome.session.workingPath }); }
       if (action === "diff") {
         const session = runtime.store.getSession(docId), snapshots = runtime.store.listSnapshots(docId);
         const fromRef = argString(args, "fromSnapshotId") ?? argString(args, "snapshotId") ?? argString(args, "baseSnapshotId") ?? argString(args, "from");

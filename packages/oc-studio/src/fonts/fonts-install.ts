@@ -413,11 +413,7 @@ function prepareSharedDestination(
   return destination;
 }
 
-function quotePowerShell(value: string): string {
-  return `'${value.replace(/'/g, "''")}'`;
-}
-
-async function registerWindowsFontResources(
+export async function registerWindowsFontResources(
   paths: readonly string[],
   env: NodeJS.ProcessEnv,
   existsSyncFn: (candidatePath: string) => boolean = existsSync,
@@ -435,7 +431,8 @@ async function registerWindowsFontResources(
   const script = [
     `$sig='${signature}'`,
     "$api=Add-Type -MemberDefinition $sig -Name FontApi -Namespace OcStudio -PassThru",
-    `$paths=@(${paths.map(quotePowerShell).join(",")})`,
+    // Paths are untrusted and PowerShell also treats typographic quotes as delimiters: pass them as data.
+    "$paths=ConvertFrom-Json -InputObject $env:OC_STUDIO_FONT_PATHS_JSON",
     "foreach($p in $paths){if($p){[void]$api::AddFontResourceW($p)}}",
     "$WM_FONTCHANGE=0x001D",
     "$result=[UIntPtr]::Zero",
@@ -445,7 +442,7 @@ async function registerWindowsFontResources(
   await execFileAsync(
     powershell,
     ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
-    { env, timeout: 10_000, windowsHide: true },
+    { env: { ...env, OC_STUDIO_FONT_PATHS_JSON: JSON.stringify(paths) }, timeout: 10_000, windowsHide: true },
   );
 }
 
@@ -521,19 +518,6 @@ export async function installGoogleFont(
   const sharedRoot = options.sharedLibraryDir;
   const sharedMirror = prepareSharedMirror(sharedRoot);
   const sharedFontsDir = sharedMirror ? join(sharedMirror.root, "fonts", slug) : undefined;
-  const mirrorExistingToShared = (sourcePath: string): string | undefined => {
-    if (!sharedMirror || !sharedFontsDir) return undefined;
-    const destination = prepareSharedDestination(sharedMirror, slug, basename(sourcePath));
-    if (!destination) return undefined;
-    try {
-      if (!lstatIfExists(destination)) {
-        atomicWriteBuffer(destination, readFileSync(sourcePath));
-      }
-      return destination;
-    } catch {
-      return undefined;
-    }
-  };
 
   if (!options.force) {
     const local = listLocalFonts({
@@ -596,32 +580,16 @@ export async function installGoogleFont(
       for (const { match } of chosen.values()) {
         if (!isLibraryOnly(match) || copies.has(match.path)) continue;
         const sourceBytes = readFileSync(match.path);
-        const fileName = basename(match.path);
-        let userPath = platform === "win32" ? win32.join(installDir, fileName) : join(installDir, fileName);
-        if (existsSync(userPath)) {
-          try {
-            const existingBytes = readFileSync(userPath);
-            if (Buffer.compare(existingBytes, sourceBytes) !== 0) {
-              const ext = extname(fileName);
-              const stem = ext ? fileName.slice(0, -ext.length) : fileName;
-              const hash = createHash("sha256").update(sourceBytes).digest("hex").slice(0, 8);
-              const uniqueName = `${stem}-${hash}${ext}`;
-              userPath = platform === "win32" ? win32.join(installDir, uniqueName) : join(installDir, uniqueName);
-            }
-          } catch {
-            // If existing target cannot be read, fall through to hashed name below.
-            const ext = extname(fileName);
-            const stem = ext ? fileName.slice(0, -ext.length) : fileName;
-            const hash = createHash("sha256").update(sourceBytes).digest("hex").slice(0, 8);
-            const uniqueName = `${stem}-${hash}${ext}`;
-            userPath = platform === "win32" ? win32.join(installDir, uniqueName) : join(installDir, uniqueName);
-          }
-        }
+        // Workspace and shared basenames are untrusted; the content hash also keeps different files apart.
+        const ext = extname(match.path);
+        const stem = slugifyFamily(basename(match.path, ext)).slice(0, 64);
+        const hash = createHash("sha256").update(sourceBytes).digest("hex").slice(0, 8);
+        const fileName = `${stem}-${hash}${ext.toLowerCase()}`;
+        const userPath = platform === "win32" ? win32.join(installDir, fileName) : join(installDir, fileName);
         atomicWriteBuffer(userPath, sourceBytes);
         copies.set(match.path, userPath);
       }
       const files: InstalledFontFile[] = [...chosen.values()].map((selection) => {
-        const sharedPath = mirrorExistingToShared(selection.match.path);
         const coveredWeights = [...selection.weights].sort((a, b) => a - b);
         return {
           family: selection.match.family,
@@ -630,7 +598,6 @@ export async function installGoogleFont(
           ...(selection.match.weightRange ? { weightRange: selection.match.weightRange } : {}),
           style: selection.style,
           userPath: copies.get(selection.match.path) ?? selection.match.path,
-          ...(sharedPath ? { sharedPath } : {}),
           bytes: 0,
           glyphCount: selection.match.glyphCount,
           ...(selection.match.glyphCoverage ? { glyphCoverage: selection.match.glyphCoverage } : {}),
@@ -647,7 +614,6 @@ export async function installGoogleFont(
         ...(cacheRefreshNote ? { cacheRefreshNote } : {}),
         family: files[0]?.family ?? local[0]?.family ?? cleanFamily,
         installDir,
-        ...(files.some((file) => file.sharedPath) && sharedFontsDir ? { sharedFontsDir } : {}),
         files,
         ...(files[0]?.glyphCoverage ? { glyphCoverage: files[0].glyphCoverage } : {}),
       };

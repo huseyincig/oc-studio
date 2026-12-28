@@ -280,7 +280,7 @@ describe("static slots across reconnect and overload", () => {
     });
     // The first takes the only slot; the rest fill the queue.
     for (let n = 0; n <= MAX_QUEUED_JOBS; n += 1) {
-      void before(art(`c${n}`) as never);
+      void before(art(`c${n}`) as never).catch(() => undefined);
       await advance();
     }
     await expect(before(art("over") as never)).rejects.toThrow(/retry/);
@@ -415,7 +415,7 @@ describe("M6 static job limit", () => {
     expect(env.admitted).toEqual(["a", "b"]);
   });
 
-  it("never blocks forever, and lets go of waiters on interrupt and disposal", async () => {
+  it("never blocks forever, and refuses waiters on interrupt and disposal", async () => {
     const env = gateSetup();
     await env.start(art("a"));
     await env.start(art("b"));
@@ -423,12 +423,14 @@ describe("M6 static job limit", () => {
     expect(env.admitted).toEqual(["a", "b"]);
     await env.start(art("c"));
     await env.emit("session.execution.interrupted", { sessionID: "root" });
-    expect(env.admitted).toEqual(["a", "b", "c"]);
+    expect(env.admitted).toEqual(["a", "b"]);
+    expect(env.refused).toEqual(["c"]);
     await env.start(art("d"));
     await env.start(art("e"));
     env.gate.dispose();
     await advance();
-    expect(env.admitted).toEqual(["a", "b", "c", "d", "e"]);
+    expect(env.admitted).toEqual(["a", "b", "d"]);
+    expect(env.refused).toEqual(["c", "e"]);
   });
 
   it("does not limit other roles", async () => {

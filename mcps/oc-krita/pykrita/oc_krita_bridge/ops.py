@@ -1,4 +1,4 @@
-"""Allowlisted Krita 5.x/6.x libkis ops for oc_krita_bridge (no dynamic code; never closes documents)."""
+"""Allowlisted Krita 5.x/6.x libkis ops for oc_krita_bridge (no dynamic code; only reload_document closes documents, and only bridge-owned ones)."""
 import os, sys
 
 try:
@@ -162,12 +162,8 @@ def _attach_node(doc, node, parent=None, above=None):
     except TypeError: fn(node)
     _call(doc, "setActiveNode", node); _refresh(doc); return node
 def _timeline_info(doc):
-    fps = _int_round(_call(doc, "playbackSpeed", default=0))
-    start = _int_round(_call(doc, "animationStartTime", default=_call(doc, "startFrame", default=0)))
-    length = _int_round(_call(doc, "animationLength", default=0))
-    end = start + max(1, length) - 1
-    current = _int_round(_call(doc, "currentTime", default=_call(doc, "currentFrame", default=0)))
-    return {"fps": fps, "startFrame": start, "endFrame": end, "currentFrame": current}
+    fields = (("fps", "framesPerSecond"), ("startFrame", "fullClipRangeStartTime"), ("endFrame", "fullClipRangeEndTime"), ("currentFrame", "currentTime"))
+    return {key: _int_round(_call(doc, method, default=0)) for key, method in fields}
 def _vector_svgs(node, out):
     if node is None: return
     shapes_fn = getattr(node, "shapes", None) if str(_call(node, "type", default="")).lower() == "vectorlayer" or getattr(node, "shapes", None) is not None else None
@@ -289,7 +285,7 @@ def _op_doc_create(args, allowed_root=None):
     if fps is not None:
         fps_value = _int_round(fps)
         if fps_value < 1 or fps_value > MAX_FPS: raise OpError("fps must be between 1 and %d." % MAX_FPS, "INVALID_ARGUMENT")
-        if not _set_first(doc, ("setFramesPerSecond", "setPlaybackSpeed"), fps_value): raise OpError("Krita does not support setFramesPerSecond.", "UNSUPPORTED_OP")
+        if not _set_first(doc, ("setFramesPerSecond",), fps_value): raise OpError("Krita does not support setFramesPerSecond.", "UNSUPPORTED_OP")
     _refresh(doc); return _doc_info(doc)
 def _op_doc_open(args, allowed_root=None):
     path = resolve_confined_path(str(_arg(args, "path", "filePath", "file", default="")), allowed_root); doc = _krita().openDocument(path) if os.path.isfile(path) else None
@@ -311,6 +307,23 @@ def _op_doc_save(args, allowed_root=None):
     finally: _call(doc, "setBatchmode", False)
     if not os.path.isfile(path) or os.path.getsize(path) <= 0: raise OpError("Krita did not write a non-empty document: " + path, "SAVE_FAILED")
     return {"path": path, "sizeBytes": os.path.getsize(path)}
+def _op_reload_document(args, allowed_root=None):
+    """Replace the in-memory copy of a file that changed on disk, discarding the stale one without saving."""
+    path = resolve_confined_path(str(_arg(args, "path", "filePath", default="")), allowed_root); app = _krita(); target = _norm_doc_path(path)
+    def matches(doc):
+        name = str(_call(doc, "fileName", default=""))
+        return bool(name) and _norm_doc_path(name) == target
+    stale = [doc for doc in _OWNED_DOCS if matches(doc)]
+    if not stale and not any(matches(doc) for doc in (_call(app, "documents", default=[]) or [])):
+        return {"reloaded": False, "path": path}
+    # Open before closing so a failed open loses nothing. The new owned copy also takes lookup precedence over a user's own copy.
+    fresh = app.openDocument(path) if os.path.isfile(path) else None
+    if fresh is None: raise OpError("Krita could not reopen the document: " + path, "DOCUMENT_OPEN_FAILED")
+    for doc in stale:
+        _call(doc, "setModified", False); _call(doc, "close")
+    _OWNED_DOCS[:] = [doc for doc in _OWNED_DOCS if not any(doc is old for old in stale)]
+    _remember(fresh, own=True); _refresh(fresh)
+    return {"reloaded": True, "path": path}
 def _set_opacity(node, opacity):
     try: value = int(round(max(0.0, min(1.0, float(opacity))) * 255))
     except (TypeError, ValueError, OverflowError) as exc: raise OpError("opacity must be a number between 0 and 1.", "INVALID_ARGUMENT") from exc
@@ -371,7 +384,7 @@ def _op_doc_vector(args, allowed_root=None): return _extra_module()._op_doc_vect
 def _op_doc_filter(args, allowed_root=None): return _extra_module()._op_doc_filter(args, allowed_root)
 def _op_doc_animation(args, allowed_root=None): return _extra_module()._op_doc_animation(args, allowed_root)
 def _op_doc_render_export(args, allowed_root=None): return _extra_module()._op_doc_render_export(args, allowed_root)
-OPS = {"ping": _op_ping, "doc_create": _op_doc_create, "doc_open": _op_doc_open, "doc_inspect": _op_doc_inspect, "doc_save": _op_doc_save, "doc_layer_ops": _op_doc_layer, "doc_paint_ops": _op_doc_paint, "doc_vector_text": _op_doc_vector, "doc_filter_color": _op_doc_filter, "doc_animation_ops": _op_doc_animation, "doc_render_export": _op_doc_render_export}
+OPS = {"ping": _op_ping, "doc_create": _op_doc_create, "doc_open": _op_doc_open, "doc_inspect": _op_doc_inspect, "doc_save": _op_doc_save, "reload_document": _op_reload_document, "doc_layer_ops": _op_doc_layer, "doc_paint_ops": _op_doc_paint, "doc_vector_text": _op_doc_vector, "doc_filter_color": _op_doc_filter, "doc_animation_ops": _op_doc_animation, "doc_render_export": _op_doc_render_export}
 ALLOWED_OPS = tuple(sorted(OPS))
 def dispatch_op(op, args, allowed_root=None):
     if not isinstance(op, str) or op not in OPS: raise OpError("Unsupported bridge op: " + str(op), "UNSUPPORTED_OP")

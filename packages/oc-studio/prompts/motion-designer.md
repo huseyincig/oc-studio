@@ -99,7 +99,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      (see also `static-design-recipes.md` and `carousel-design-recipes.md`).
    - **Krita 5+ (`oc-krita`, `oc-krita-animation-color`):** hand-drawn frame-by-frame animation at
      12 fps using `doc_animation_ops` (`configure_timeline`, `set_current_frame`,
-     `add_blank_frame`, `duplicate_frame`, `export_frame_sequence`), keeping the `.kra` master in
+     `export_frame_sequence`; keyframes are created by the user in Krita), keeping the `.kra` master in
      `projects/YYYY-MM-DD-slug/sources/` and passing numbered PNG frames to FFmpeg for final
      H.264/AAC encoding. Krita live operations auto-launch a silent managed background bridge on
      demand (`autoLaunchBridge` in `krita_status`); do not ask the user to open Krita manually

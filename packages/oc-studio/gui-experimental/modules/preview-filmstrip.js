@@ -5,6 +5,7 @@ var ui = require("@opencode/ui");
 var helpers = require("../rpc-helpers.js");
 var projectScope = require("../shell/project-scope.js");
 var media = require("./media-quick-actions.js");
+var mediaCache = require("../shell/media-cache.js");
 
 var MAX_TILES = 12;
 var VARIANT = /[-_ .](v\d{1,3}|raw|clean|final)$/i;
@@ -117,7 +118,7 @@ async function open(host, sessionId, path) {
 function thumbnail(host, item) {
   var kind = helpers.classifyPath(item.path);
   var source = kind === "image" ? item.path : helpers.isMasterFile(item.path) ? linkedPath(host.state, item.asset) : "";
-  try { return source && typeof host.thumbFor === "function" ? host.thumbFor(source) || null : null; } catch (ignored) { return null; }
+  return source ? mediaCache.viewImage(host, source, "thumb").handle : null;
 }
 /** @param {any} host @param {string} sessionId @param {any} item @param {number} index @param {string} activePath @param {string} cursor @returns {any} */
 function tile(host, sessionId, item, index, activePath, cursor) {

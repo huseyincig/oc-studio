@@ -1,11 +1,11 @@
 ---
 name: oc-krita-animation-color
-description: Build 2D frame-by-frame animation in Krita 5/6 (native strokes 6.x opt-in) through the oc-krita MCP server (12 fps starter timeline, key poses to breakdowns to inbetweens to holds, transparent onion-skin layers, RAM discipline, numbered PNG sequence handoff to FFmpeg/HyperFrames) and manage color spaces with explicit RGB/CMYK model, U8/U16/F16 depth and ICC profile, manual soft-proofing and gamut checks, and web sRGB vs 300 DPI print export profiles.
+description: Build 2D frame-by-frame animation in Krita 5/6 (native strokes 6.x opt-in) through the oc-krita MCP server (12 fps starter timeline, key poses to breakdowns to inbetweens to holds, transparent cel layers, RAM discipline, numbered PNG sequence handoff to FFmpeg/HyperFrames) and manage color spaces with explicit RGB/CMYK model, U8/U16/F16 depth and ICC profile, manual soft-proofing and gamut checks, and web sRGB vs 300 DPI print export profiles.
 ---
 
 # Krita Animation & Color Management
 
-Use this skill for frame-by-frame 2D animation, onion-skin timing, numbered frame-sequence handoff,
+Use this skill for frame-by-frame 2D animation, keyframe timing, numbered frame-sequence handoff,
 color-space conversion, and web/print color delivery in Krita through `oc-krita`. Start with
 [Krita Core](../oc-krita-core/SKILL.md) for preflight, the five-stage loop, semantic layers,
 snapshot undo, truth table (including offline `.kra` `doc_open`/`doc_inspect`/`doc_save`/`doc_history`
@@ -32,12 +32,17 @@ Concepts/Colors (color models, color depth, profiles, Soft Proofing).
 
 ### 2. Key poses → breakdowns → inbetweens → holds
 
-| Stage | What to draw | Frame operation |
+The MCP server cannot add, duplicate, or remove keyframes and cannot toggle onion skin: Krita's
+scripting API has no document method for them. `set_current_frame` only moves the playhead. When a
+shot needs new keyframes, the user creates them in Krita's Timeline docker (or supplies a `.kra` that
+already has them); state this before planning a frame-by-frame pass.
+
+| Stage | What to draw | Timeline step |
 | --- | --- | --- |
-| Key poses | Extreme positions that define the action and silhouette | `set_current_frame`, `add_blank_frame` |
-| Breakdowns | Midpoint poses that clarify the arc and weight of the motion | `set_current_frame`, `add_blank_frame` |
-| Inbetweens | Intermediate drawings smoothing spacing (closer near slow-out/slow-in) | `duplicate_frame` + targeted edit, or `add_blank_frame` |
-| Holds | Repeated identical frame to let a pose or expression read | `duplicate_frame` |
+| Key poses | Extreme positions that define the action and silhouette | Blank keyframe in Krita, then `set_current_frame` and paint |
+| Breakdowns | Midpoint poses that clarify the arc and weight of the motion | Blank keyframe in Krita, then `set_current_frame` and paint |
+| Inbetweens | Intermediate drawings smoothing spacing (closer near slow-out/slow-in) | Duplicate or blank keyframe in Krita, then a targeted edit |
+| Holds | A pose or expression that needs time to read | Leave a gap before the next keyframe; the previous drawing holds |
 
 - Draw on **transparent paint layers** (one cel layer per animated element or a clean cel stack),
   never on an opaque flattened background; this keeps onion skin readable and allows per-element
@@ -51,15 +56,15 @@ Concepts/Colors (color models, color depth, profiles, Soft Proofing).
 
 ### 3. Onion skin & RAM discipline
 
-- `doc_animation_ops { op: "toggle_onion_skin" }` shows adjacent frames as ghosted references; keep
-  cels transparent and separated so onion skin does not turn into an unreadable stack of opaque
-  frames. Toggle it off for final preview/export checks.
+- Onion skin is a view setting the user enables in Krita (per layer, in the Layers docker) to see
+  adjacent frames as ghosted references; keep cels transparent and separated so it does not turn into
+  an unreadable stack of opaque frames.
 - **RAM discipline:** high-resolution RGBA/U16 cels and many duplicated full-frame layers grow memory
   quickly in a live Krita process. Prefer transparent cel layers with bounded paint regions, keep
-  frame counts to the shot at hand, remove failed frames with `remove_frame`, and avoid repeated
+  frame counts to the shot at hand, have failed keyframes removed in Krita, and avoid repeated
   destructive direct transforms in one process.
-- Take `doc_history` snapshots before bulk frame duplication or deletion; direct pixel writes and
-  frame edits bypass Krita's native undo stack.
+- Take `doc_history` snapshots before bulk painting passes across frames; direct pixel writes bypass
+  Krita's native undo stack.
 - Export in stages rather than leaving one giant live session with every shot loaded; **never close
   documents programmatically** (upstream Qt timer crash) — let the user close Krita.
 
@@ -126,9 +131,9 @@ the merged image from `.kra` with local region/downscale transforms without need
 ## Non-negotiable rules
 
 1. 12 fps starter timeline; explicit key → breakdown → inbetween → hold structure on transparent
-   layers with onion skin for continuity.
+   layers; keyframes and onion skin are managed by the user in Krita.
 2. Bounded frame/cel count and transparent layers for RAM discipline; `doc_history` snapshots
-   before bulk frame or destructive color operations.
+   before bulk painting or destructive color operations.
 3. `convert_color_space` always specifies RGB/CMYK model, U8/U16/F16 depth, and ICC profile;
    convert on a copy for CMYK delivery.
 4. Manual soft-proofing and gamut-warning checklist (Krita soft proofing is view-only).

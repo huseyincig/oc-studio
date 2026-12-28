@@ -96,18 +96,22 @@ Craft rules:
 ## Bitmap and pixelart tracing discipline
 
 Raw vectorization is a starting point, never a deliverable. Call
-`doc_path_ops { op: "trace_bitmap", targetIds: ["<image-id>"] }` to run Inkscape's `trace-bitmap`
-action on raster input:
+`doc_path_ops { op: "trace_bitmap", targetIds: ["<image-id>"] }` to run Inkscape 1.4's
+`object-trace:8,false,false,false,2,1.0,0.2` action on raster input: 8 multi-scan colour layers, no
+smoothing, no stacking, background retained, speckles 2 (smooth corners 1.0, optimize 0.2).
 
-1. Preprocess or choose a clean, high-contrast source; remove dust, JPEG artifacts, and stray
-   background marks before tracing. `trace_bitmap` uses Inkscape's built-in default trace parameters
-   — `doc_path_ops` exposes no custom brightness threshold, palette mode, or smoothing parameter —
-   so control trace quality through the prepared source.
+1. Preprocess or choose a clean source with flat, well-separated colours; remove dust, JPEG
+   artifacts, and stray background marks before tracing. These trace settings are fixed —
+   `doc_path_ops` exposes no scan count, palette mode, or smoothing parameter — so control trace
+   quality through the prepared source.
 2. Verify the traced paths with `doc_inspect { docId, includeGeometry: true, checkFonts: true }` and
-   `doc_render_preview`; remove specks and stray contours before further cleanup.
-3. For **pixelart**, pre-threshold the source colors so the built-in trace keeps hard edges, then
-   snap vertices to an integer grid and remove curve fitting or blur artifacts manually. Verify crisp
-   right angles in `doc_render_preview`.
+   `doc_render_preview`. Delete the background colour layer when the mark needs transparency, merge
+   or remove surplus colour layers, remove specks and stray contours, and check for hairline seams
+   between the unstacked layers.
+3. For **pixelart**, reduce the source to its intended flat colours and upscale it with
+   nearest-neighbour sampling before placing it, so single pixels survive speckle removal. Corner
+   smoothing still applies, so snap vertices to an integer grid and replace rounded corners and
+   curves with straight segments. Verify crisp right angles in `doc_render_preview`.
 4. For **organic or geometric logos**, treat the trace as reference: delete specks and orphan
    nodes, rebuild primary circles/polygons as parametric shapes, align to the modular grid, use
    `doc_path_ops` `simplify` sparingly, and close tiny gaps with `union` or `inset`.
@@ -165,7 +169,7 @@ Windows 1.4.x (crasher); use `doc_export` with `profile: "print_pdf_text_to_path
 1. Modular grid plus optical correction; negative space designed, not leftover.
 2. `doc_path_ops { op: "object_to_path" }` before LPEs; booleans auto-prepend Inkscape's internal
    `object-to-path`; exit code 0 is not proof.
-3. Trace results are cleaned semantically, never shipped raw; `inset`/`outset` and `trace_bitmap`
-   use Inkscape's built-in default parameters.
+3. Trace results are cleaned semantically, never shipped raw; `inset`/`outset` use Inkscape's
+   built-in default step and `trace_bitmap` uses fixed 8-colour multi-scan settings.
 4. All four legibility tests (including 32px/64px) pass before delivery.
 5. Editable master stays live; flattened/plain outputs are export copies with clear names.

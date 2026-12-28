@@ -606,7 +606,7 @@ The `gui-experimental` surface provides the Studio experience for reviewing crea
 
 Studio capabilities are declared in `gui-experimental/plugin.toml` (which publishes the
 `oc-studio.studio.v1` cross-plugin contract, with fallback `oc-studio.studio`; EN/TR locale
-parity is **615 keys**), and the Studio's types are checked with `npm run typecheck:gui` from
+parity is **671 keys**), and the Studio's types are checked with `npm run typecheck:gui` from
 the repository root. The **Live Editors** strip (`tools-bar.js`) shows HyperFrames/MakeMyClip
 editor state with distinct semantic status dots, borders, and responsive short labels across
 all 5 states (`running` green, `available` blue/`accent`, `stopped` / `noComposition` neutral

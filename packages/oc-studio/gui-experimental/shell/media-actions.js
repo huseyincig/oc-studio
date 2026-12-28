@@ -119,6 +119,7 @@ function createMediaActions(deps) {
     var normalized = path;
     var normalizedCompare = compareWith;
     var rpcFailed = false;
+    var serverError = "";
     try {
       var data = await rpc.requestPreview({
         sessionID: sid,
@@ -128,6 +129,7 @@ function createMediaActions(deps) {
       });
       if (!background && state.sessionId !== sid) return { ok: false, normalizedPath: normalized };
       if (data && data.ok === false) {
+        serverError = String(data.error || t("toast.previewFailed"));
         var unconfined = !isUrl || Boolean(compareWith && !helpers.isUrlLike(compareWith));
         if (unconfined) {
           var rejectReason = String(data.error || t("toast.previewFailed"));
@@ -149,6 +151,7 @@ function createMediaActions(deps) {
       rpcFailed = true;
       if (!background && state.sessionId !== sid) return { ok: false, normalizedPath: normalized };
       var failure = helpers.errorText(err, t);
+      serverError = failure;
       var unsafe = !isUrl || Boolean(compareWith && !helpers.isUrlLike(compareWith));
       if (unsafe) {
         if (!background) toastError(t("toast.previewFailed"), failure);
@@ -166,10 +169,11 @@ function createMediaActions(deps) {
     }
     if (background) {
       return {
-        ok: !rpcFailed,
+        ok: !rpcFailed && !serverError,
         background: true,
         normalizedPath: normalized,
-        compareWithPath: normalizedCompare
+        compareWithPath: normalizedCompare,
+        ...(serverError ? { error: serverError } : {})
       };
     }
     if (mode === "browser") {

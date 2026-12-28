@@ -371,18 +371,24 @@ function registerChrome(ctx, host, callbacks) {
         compareWith: input.compareWith ? String(input.compareWith) : undefined,
         background: background
       });
-      var textKey =
-        mode === "browser"
-          ? "mcp.openedBrowser"
-          : mode === "compare"
-            ? "mcp.openedCompare"
-            : "mcp.openedStudio";
+      var ok = Boolean(result && result.ok);
+      var shownPath = String((result && result.normalizedPath) || path);
+      var textKey = !ok
+        ? "mcp.openFailed"
+        : background
+          ? "mcp.recordedBackground"
+          : mode === "browser"
+            ? "mcp.openedBrowser"
+            : mode === "compare"
+              ? "mcp.openedCompare"
+              : "mcp.openedStudio";
       return {
-        ok: Boolean(result && result.ok),
-        path: String((result && result.normalizedPath) || path),
+        ok: ok,
+        path: shownPath,
         mode: mode,
         background: background,
-        message: host.t(textKey, { path: String((result && result.normalizedPath) || path) })
+        message: host.t(textKey, { path: shownPath }),
+        ...(!ok && result && result.error ? { error: String(result.error) } : {})
       };
     }
   });

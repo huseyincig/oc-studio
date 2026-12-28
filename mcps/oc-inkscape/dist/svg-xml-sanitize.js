@@ -21,6 +21,7 @@ const XMLNS_PREFIXES = [
     "http://sodipodi.sourceforge.net/",
 ];
 const CSS_URL_RE = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi;
+const CSS_FRAGMENT_RE = /^#[^\s"'<>()*\/\\]+$/;
 /** CSS image functions that accept bare string URLs, bypassing the `url(...)` checks (vendor prefixes included). */
 const CSS_IMAGE_FUNCTION_RE = /(?:image-set|image|cross-fade|element)\(/i;
 /** Attributes whose values are CSS, including SMIL animation values that can be assigned to them. */
@@ -60,14 +61,20 @@ function assertNoDangerousScheme(value, label) {
         fail(`Unsafe vbscript: URL rejected in ${label}`);
 }
 function assertSafeCssUrls(value, label) {
-    CSS_URL_RE.lastIndex = 0;
-    let match;
-    while ((match = CSS_URL_RE.exec(value)) !== null) {
-        const url = match[1] ?? match[2] ?? match[3] ?? "";
-        if (!isAllowedUrl(url)) {
-            fail(`Unsafe url(...) rejected in ${label}: only #fragment or capped base64 image data URLs are allowed`);
-        }
+    // Only fully validated references are stripped, so any `url(` left over (nested, unterminated, external) is rejected.
+    const residual = value.replace(CSS_URL_RE, (match, double, single, bare) => {
+        const url = (double ?? single ?? bare ?? "").trim();
+        const allowed = url.startsWith("#") ? CSS_FRAGMENT_RE.test(url) : isAllowedUrl(url);
+        return allowed ? " " : match;
+    });
+    if (/url\s*\(/i.test(residual)) {
+        fail(`Unsafe url(...) rejected in ${label}: only #fragment or capped base64 image data URLs are allowed`);
     }
+}
+/** CSS comments can hide the start of a `url(` from the checks above, so they are rejected outright. */
+function assertNoCssComment(value, label) {
+    if (value.includes("/*"))
+        fail(`Unsafe CSS comment rejected in ${label}`);
 }
 /** Validate one CSS style declaration value (including every `url(...)`). */
 export function assertSafeStyleValue(prop, value) {
@@ -77,6 +84,7 @@ export function assertSafeStyleValue(prop, value) {
     }
     if (value.includes("\\"))
         fail(`Unsafe CSS escape rejected in style property "${prop}"`);
+    assertNoCssComment(value, `style property "${prop}"`);
     if (/@import\b/i.test(value))
         fail(`Unsafe @import rejected in style property "${prop}"`);
     assertNoDangerousScheme(value, `style property "${prop}"`);
@@ -117,8 +125,15 @@ export function assertSafeAttribute(name, value) {
         }
         return;
     }
-    if (CSS_PRESENTATION_ATTRS.has(lower) && value.includes("\\"))
-        fail(`Unsafe CSS escape rejected in attribute "${name}"`);
+    if (CSS_VALUE_ATTRS.has(lower)) {
+        if (value.includes("\\"))
+            fail(`Unsafe CSS escape rejected in attribute "${name}"`);
+        assertNoCssComment(value, `attribute "${name}"`);
+    }
+    // Only SMIL animations use `attributeName`; they must not retarget a URL-bearing attribute.
+    if (lower === "attributename" && URL_ATTRS.has(localName(compactUrl(value).toLowerCase()))) {
+        fail(`Unsafe animation of URL attribute rejected: ${value}`);
+    }
     if (URL_ATTRS.has(localName(lower)) && !isAllowedUrl(value)) {
         fail(`Unsafe URL rejected in attribute "${name}": only #fragment or capped base64 image data URLs are allowed`);
     }

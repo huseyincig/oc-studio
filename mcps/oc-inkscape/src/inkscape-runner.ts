@@ -281,8 +281,10 @@ export async function queryAllGeometry(binary: InkscapeBinary, svgPath: string, 
 const BOOLEAN_OPS: Partial<Record<PathOpKind, string>> = { union: "path-union", difference: "path-difference", intersection: "path-intersection", division: "path-division", exclusion: "path-exclusion" };
 const SIMPLE_PATH_ACTIONS: Partial<Record<PathOpKind, string>> = {
   object_to_path: "object-to-path", combine: "path-combine", break_apart: "path-break-apart", simplify: "path-simplify",
-  inset: "path-inset", outset: "path-outset", stroke_to_path: "object-stroke-to-path", text_to_path: "object-to-path", trace_bitmap: "trace-bitmap",
+  inset: "path-inset", outset: "path-outset", stroke_to_path: "object-stroke-to-path", text_to_path: "object-to-path", trace_bitmap: "object-trace",
 };
+/** `object-trace` settings: scans, smooth, stack, remove_background, speckles, smooth_corners, optimize. */
+const TRACE_SETTINGS = ["8", "false", "false", "false", "2", "1.0", "0.2"];
 function buildPathOpSteps(op: PathOpKind, targetIds: string[]): ActionStep[] {
   if (!(op in BOOLEAN_OPS) && !(op in SIMPLE_PATH_ACTIONS) && op !== "fit_page_to_content") throw new InkscapeRunnerError(`Unsupported path operation: ${String(op)}`);
   const ids = Array.isArray(targetIds) ? targetIds.map((id) => {
@@ -294,7 +296,7 @@ function buildPathOpSteps(op: PathOpKind, targetIds: string[]): ActionStep[] {
   if (ids.length === 0) throw new InkscapeRunnerError(`Path operation "${op}" requires at least one target id.`);
   const steps: ActionStep[] = [{ name: "select-by-id", args: [ids.join(",")] }];
   if (op in BOOLEAN_OPS) steps.push({ name: "object-to-path" }, { name: BOOLEAN_OPS[op] as string });
-  else steps.push({ name: SIMPLE_PATH_ACTIONS[op] as string });
+  else steps.push({ name: SIMPLE_PATH_ACTIONS[op] as string, ...(op === "trace_bitmap" ? { args: TRACE_SETTINGS } : {}) });
   return steps;
 }
 

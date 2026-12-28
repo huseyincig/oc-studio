@@ -9,11 +9,8 @@ import { exportWithKritaCli } from "./krita-runner.js";
 import { canonicalizeWorkspaceRoot, resolveSafeOutputPath, resolveWorkspacePath, } from "./session-store.js";
 import { lstatConfined } from "./session-guard.js";
 import { argBool, argNumber, argString, bridgeStatus, callBridgeChecked, describeSnapshot, getRuntimeBridge, jsonResult, persistBridgeWorkingCopy, reqString, requireKritaBinary, requireRunningBridge, toPosix, } from "./tools-doc.js";
-const ANIMATION_OP_KINDS = [
-    "configure_timeline", "set_current_frame", "add_blank_frame", "duplicate_frame", "remove_frame",
-    "toggle_onion_skin", "export_frame_sequence",
-];
-const MUTATING_ANIMATION_OPS = new Set(["configure_timeline", "add_blank_frame", "duplicate_frame", "remove_frame"]);
+const ANIMATION_OP_KINDS = ["configure_timeline", "set_current_frame", "export_frame_sequence"];
+const MUTATING_ANIMATION_OPS = new Set(["configure_timeline"]);
 const EXPORT_FORMATS = ["png", "jpg", "jpeg", "webp", "tiff", "psd", "pdf", "kra"];
 const EXPORT_PROFILES = {
     social_png_2x: { format: "png" }, web_jpg: { format: "jpg" }, print_tiff_300dpi: { format: "tiff", dpi: 300 },
@@ -254,8 +251,8 @@ function prunePreviews(workspaceRoot, currentPath) {
 }
 /** Build the two animation and render/export tools bound to one runtime. */
 export function createAnimExportTools(runtime) {
-    const animationOps = { name: "doc_animation_ops", description: "Configure timeline FPS/frame range, set current frame, add/duplicate/remove frames, toggle onion skin, or export a workspace-confined numbered frame sequence via bridge or headless CLI --export-sequence fallback.",
-        inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: ANIMATION_OP_KINDS }, fps: { type: "number" }, frame: { type: "number" }, startFrame: { type: "number" }, endFrame: { type: "number" }, currentFrame: { type: "number" }, enabled: { type: "boolean" }, layer: { type: "string" }, outputDir: { type: "string" }, outputPath: { type: "string" }, path: { type: "string" }, pattern: { type: "string" }, fileName: { type: "string" } }, required: ["docId", "op"] },
+    const animationOps = { name: "doc_animation_ops", description: "Configure timeline FPS/frame range, set current frame, or export a workspace-confined numbered frame sequence via bridge or headless CLI --export-sequence fallback. Cannot add, duplicate or remove keyframes or toggle onion skin.",
+        inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: ANIMATION_OP_KINDS }, fps: { type: "number" }, frame: { type: "number" }, startFrame: { type: "number" }, endFrame: { type: "number" }, currentFrame: { type: "number" }, outputDir: { type: "string" }, outputPath: { type: "string" }, path: { type: "string" }, pattern: { type: "string" }, fileName: { type: "string" } }, required: ["docId", "op"] },
         async handler(args, context) {
             const docId = reqString(args, "docId"), op = reqString(args, "op").trim();
             if (!ANIMATION_OP_KINDS.includes(op))

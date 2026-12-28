@@ -551,11 +551,13 @@ describe("narrow-sidebar preview and assets text wrapping", () => {
     }
   });
 
-  it("wraps the web URL and master-file hints", () => {
+  it("wraps the web URL and master-file hints", async () => {
     const env = setup({ previewPath: "https://example.com/page" });
     wraps(env.load("modules/preview-module.js").renderPreview({}, env.host, "s1", layout), "web-hint");
     const docs = env.load("modules/previewers-docs.js");
     const master = (path: string) => docs.renderMasterPreview({ path }, env.host, {}, "s1", layout);
+    master("design/a.svg");
+    await flush();
     wraps(master("design/a.svg"), "master-svg-missing");
     wraps(master("design/a.xcf"), "master-info-text");
     env.host.state.assets = [{ path: "design/b.xcf", companionPreview: "design/b.pdf" }];

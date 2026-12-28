@@ -269,13 +269,13 @@ describe("file write lease", () => {
     expect(env.outcomes).toEqual(["ok:a", "ok:b", "ok:c"]);
   });
 
-  it("releases waiters and timers on dispose", async () => {
+  it("rejects queued writes and clears timers on dispose", async () => {
     const env = setup();
     await env.start(write("a", "s1"));
     await env.start(write("b", "s2"));
     env.lease.dispose();
     await settle();
-    expect(env.outcomes).toEqual(["ok:a", "ok:b"]);
+    expect(env.outcomes).toEqual(["ok:a", "no:b:[oc-studio] File write cancelled: the plugin was disposed."]);
     expect(vi.getTimerCount()).toBe(0);
   });
 });

@@ -185,10 +185,16 @@ class FakeNode:
     def setAlphaLocked(self, value): self._alpha_locked = bool(value)
     def setLocked(self, value): self._locked = bool(value)
     def setAnimated(self, value): self._animated = bool(value)
+    # libkis: childNodes() is bottom-first; addChildNode inserts above "above", or on top when it is None.
     def addChildNode(self, child, above=None):
         if self.doc is not None and getattr(self.doc, "fail_add_child", False): raise RuntimeError("attach failed")
-        if child._parent is not None and child in child._parent.children: child._parent.children.remove(child)
-        child._parent = self; self.children.append(child)
+        if child._parent is not None: return False
+        if above is not None and above not in self.children: return False
+        self.children.insert(len(self.children) if above is None else self.children.index(above) + 1, child)
+        child._parent = self; return True
+    def removeChildNode(self, child):
+        if child not in self.children: return False
+        self.children.remove(child); child._parent = None; return True
     def duplicate(self):
         dup = FakeNode(self._name + " copy", self._kind, self.doc, bytes(self._pixels))
         dup._parent = None; return dup
@@ -233,10 +239,26 @@ class FakeDocument:
     def activeNode(self): return self._active
     def setActiveNode(self, node): self._active = node
     def selection(self): return self._sel
-    def playbackSpeed(self): return 12.0
-    def animationStartTime(self): return 0
-    def animationLength(self): return 1
-    def currentTime(self): return 0
+    fps, clip_start, clip_end, time_now = 12, 0, 100, 0
+    def framesPerSecond(self): return self.fps
+    def setFramesPerSecond(self, value): self.fps = value
+    def fullClipRangeStartTime(self): return self.clip_start
+    def fullClipRangeEndTime(self): return self.clip_end
+    def setFullClipRangeStartTime(self, value):
+        assert value <= self.clip_end, "inverted clip range"; self.clip_start = value
+    def setFullClipRangeEndTime(self, value):
+        assert value >= self.clip_start, "inverted clip range"; self.clip_end = value
+    def currentTime(self): return self.time_now
+    def setCurrentTime(self, value): self.time_now = value
+    file_path, modified, closed = "", False, False
+    def fileName(self): return self.file_path
+    def setModified(self, value): self.modified = bool(value)
+    def close(self):
+        if self.modified: return False
+        app = FakeKrita.instance(); self.closed = True
+        if self in app.docs: app.docs.remove(self)
+        if app.active is self: app.active = None
+        return True
     def refreshProjection(self): pass
     def waitForDone(self): pass
     def setBatchmode(self, value): pass
@@ -249,8 +271,9 @@ class FakeDocument:
     def createFilterMask(self, name, filt, selection=None):
         self.filter_layer_calls.append({"kind": "mask", "name": name, "filter": filt, "selection": selection}); return FakeNode(name, "filtermask", self)
     def saveAs(self, path):
-        data = b"" if self.save_empty else (b"KRA:" + path.encode("utf-8"))
+        data = b"" if self.save_empty else (b"KRA:" + json.dumps([n.name() for n in self._root.children]).encode("utf-8"))
         with open(path, "wb") as handle: handle.write(data)
+        self.file_path = path; self.modified = False
         return True
     def exportImage(self, path, info):
         with open(path, "wb") as handle: handle.write(b"FRAME")
@@ -269,6 +292,11 @@ class FakeKrita:
     def version(self): return "5.2.9"
     def createDocument(self, width, height, name, model, depth, profile, dpi):
         doc = FakeDocument(width, height, name); self.docs.append(doc); self.active = doc; return doc
+    def openDocument(self, path):
+        with open(path, "rb") as handle: names = json.loads(handle.read()[4:])
+        doc = FakeDocument(4, 4, path); doc._root.children = []; doc.file_path = path
+        for name in names: doc._root.addChildNode(FakeNode(name, "paintlayer", doc))
+        self.docs.append(doc); return doc
     def filter(self, filter_id):
         self.filter_lookup.append(filter_id)
         return FakeFilter(filter_id, dict(self.filter_behaviors.get(filter_id, {})))
@@ -388,6 +416,61 @@ for css in ("u<!---->rl(/home/u/p.png)", "u\\72l(/home/u/p.png)", "u<![CDATA[rl(
     assert "p.png" not in clean and "p.css" not in clean, (css, clean)
 clean = ops._sanitize_svg('<svg><rect style="fill:u\\72l(/home/u/p.png)" fill="url(/home/u/p.png)" stroke="url(#g)"/><text>a<script>x</script>b</text></svg>')
 assert "p.png" not in clean and "url(#g)" in clean and "<text>ab</text>" in clean, clean
+
+# 5c. reorder_layer moves in the bottom-first libkis stack.
+doc, _ = make_doc(4, 4); root = doc.rootNode(); root.children = []
+for name in ("a", "b", "c", "d"): root.addChildNode(FakeNode(name, "paintlayer", doc))
+def stack(): return "".join(child.name() for child in root.childNodes())
+def reorder(layer, **args): ops.dispatch_op("doc_layer_ops", dict(args, op="reorder_layer", layer=layer)); return stack()
+for args, expected in (
+    (("b", "up"), "acbd"), (("b", "down"), "abcd"), (("c", "above"), "abdc"), (("c", "below"), "abcd"),
+    (("d", "up"), "abcd"), (("a", "down"), "abcd"), (("b", "top"), "acdb"), (("b", "bottom"), "bacd"),
+    (("b", "bottom"), "bacd"), (("d", "top"), "bacd"), (("d", "bottom"), "dbac"), (("d", "top"), "bacd"),
+):
+    got = reorder(args[0], direction=args[1]); assert got == expected, (args, got, expected)
+assert reorder("b", target="c") == "acbd", stack()
+expect_error("INVALID_ARGUMENT", lambda: reorder("a", direction="sideways"))
+expect_error("INVALID_ARGUMENT", lambda: reorder("a", target="a"))
+assert stack() == "acbd"
+
+# 5d. Timeline uses the real libkis Document API and validates before mutating.
+doc, _ = make_doc(4, 4)
+def anim(**args): return ops.dispatch_op("doc_animation_ops", args)
+info = anim(op="configure_timeline", fps=24, startFrame=0, endFrame=47)
+assert (doc.fps, doc.clip_start, doc.clip_end) == (24, 0, 47) and (info["fps"], info["startFrame"], info["endFrame"]) == (24, 0, 47), info
+anim(op="configure_timeline", startFrame=60, endFrame=90); assert (doc.clip_start, doc.clip_end) == (60, 90)
+anim(op="configure_timeline", startFrame=0, endFrame=10); assert (doc.clip_start, doc.clip_end) == (0, 10)
+for bad in ({"startFrame": 11}, {"startFrame": 5, "endFrame": 4}, {"endFrame": 10001}, {"animationLength": 0}):
+    expect_error("INVALID_ARGUMENT", lambda: anim(op="configure_timeline", fps=30, **bad))
+assert (doc.fps, doc.clip_start, doc.clip_end) == (24, 0, 10)
+assert anim(op="set_current_frame", frame=7)["currentFrame"] == 7 and doc.time_now == 7
+for gone in ("add_blank_frame", "duplicate_frame", "remove_frame", "toggle_onion_skin"):
+    expect_error("UNSUPPORTED_OP", lambda: anim(op=gone))
+created = ops.dispatch_op("doc_create", {"width": 4, "height": 4, "name": "fps", "fps": 8, "semanticLayers": False})
+assert created["fps"] == 8
+
+# 5e. reload_document discards the stale in-memory document after the file was restored on disk.
+reload_root = os.path.realpath(tempfile.mkdtemp()); work = os.path.join(reload_root, "working.kra")
+krita.Krita.instance().docs[:] = []; ops._OWNED_DOCS[:] = []; ops._ACTIVE["doc"] = None
+ops.dispatch_op("doc_create", {"width": 4, "height": 4, "name": work, "semanticLayers": False})
+krita.Krita.instance().docs[-1].file_path = work
+def save(): ops.dispatch_op("doc_save", {"document": work, "path": work}, reload_root)
+def add(name): ops.dispatch_op("doc_layer_ops", {"document": work, "op": "add_paint_layer", "name": name})
+def on_disk():
+    with open(work, "rb") as handle: return json.loads(handle.read()[4:])
+save(); before = open(work, "rb").read()
+add("undone"); save(); stale = krita.Krita.instance().docs[-1]; stale.modified = True
+with open(work, "wb") as handle: handle.write(before)
+assert ops.dispatch_op("reload_document", {"path": work}, reload_root) == {"reloaded": True, "path": work}
+assert stale.closed and stale not in ops._OWNED_DOCS and len(krita.Krita.instance().docs) == 1
+add("kept"); save(); assert on_disk() == ["Background", "kept"], on_disk()
+# Documents the bridge does not own are never closed, and the fresh owned copy wins the lookup over them.
+krita.Krita.instance().docs[:] = []; ops._OWNED_DOCS[:] = []; ops._ACTIVE["doc"] = None
+assert ops.dispatch_op("reload_document", {"path": work}, reload_root)["reloaded"] is False and not krita.Krita.instance().docs
+foreign = krita.Krita.instance().openDocument(work); foreign.rootNode().addChildNode(FakeNode("foreign-only", "paintlayer", foreign))
+assert ops.dispatch_op("reload_document", {"path": work}, reload_root)["reloaded"] is True and not foreign.closed
+add("after"); save(); assert on_disk() == ["Background", "kept", "after"], on_disk()
+expect_error("PATH_OUTSIDE_ROOT", lambda: ops.dispatch_op("reload_document", {"path": "/etc/hosts"}, reload_root))
 
 # 6. Origin rejection + timeout fencing + no permanent BRIDGE_BUSY lock wedge.
 import socket

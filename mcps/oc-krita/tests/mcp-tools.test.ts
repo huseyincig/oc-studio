@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -156,6 +156,7 @@ function createHarness() {
           : fmt === "webp" ? Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBPmock")]) : fmt === "pdf" ? Buffer.from("%PDF-1.4\nmock\n") : Buffer.from("mock");
         writeFileSync(out, bytes); return { ok: true, data: { outputPath: out, format: fmt, sizeBytes: bytes.length } };
       }
+      if (op === "reload_document") return { ok: true, data: { reloaded: true, path: args.path } };
       if (op === "doc_layer_ops") { state.revision += 1; return { ok: true, data: { op: args.op, layer: { name: args.name ?? "hero-card" } } }; }
       if (op === "doc_paint_ops") {
         if (args.op === "list_brush_presets") return { ok: true, data: { presets: [{ name: "Basic-5 Size", fileName: "basic-5_size.gbr" }], count: 1, total: 1 } };
@@ -186,6 +187,15 @@ function createHarness() {
 }
 
 describe("oc-krita MCP tools", () => {
+  it("documents no removed animation ops in skills or README", () => {
+    const root = fileURLToPath(new URL("..", import.meta.url));
+    const skills = readdirSync(path.join(root, "skills"), { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".md"));
+    expect(skills.length).toBeGreaterThan(0);
+    const stale = ["README.md", ...skills.map((file) => path.join("skills", file))]
+      .filter((file) => /add_blank_frame|duplicate_frame|remove_frame|toggle_onion_skin/.test(readFileSync(path.join(root, file), "utf8")));
+    expect(stale).toEqual([]);
+  });
+
   it("exercises all 14 tools end-to-end with mock bridge, CLI, GUI launcher, German font and real KRA fixture", async () => {
     const { workspaceRoot, server, runtime, state, calls, cliCalls, installCalls, guiCalls } = createHarness();
     const initialized = await request(server, "initialize", { protocolVersion: "2025-03-26" });
@@ -243,10 +253,13 @@ describe("oc-krita MCP tools", () => {
     expect(calls.filter((entry) => entry.op === "doc_filter_color").pop()?.args).toMatchObject({ op: "levels", lowInput: 5, highInput: 250, nonDestructive: true });
     const timeline = data(await callTool(server, "doc_animation_ops", { docId, op: "configure_timeline", fps: 12, startFrame: 0, endFrame: 23 }));
     expect(timeline).toMatchObject({ ok: true, action: "doc_animation_ops", op: "configure_timeline", fps: 12, applied: true, snapshot: { label: "doc_animation_ops:configure_timeline" } });
-    const blankFrame = data(await callTool(server, "doc_animation_ops", { docId, op: "add_blank_frame", frame: 5 }));
-    expect(blankFrame).toMatchObject({ ok: true, op: "add_blank_frame", frame: 5, applied: true }); expect(blankFrame.snapshotId).toBeTruthy();
-    const onion = data(await callTool(server, "doc_animation_ops", { docId, op: "toggle_onion_skin", enabled: true }));
-    expect(onion).toMatchObject({ ok: true, op: "toggle_onion_skin", enabled: true, applied: true }); expect(onion.snapshotId).toBeUndefined();
+    const seek = data(await callTool(server, "doc_animation_ops", { docId, op: "set_current_frame", frame: 5 }));
+    expect(seek).toMatchObject({ ok: true, op: "set_current_frame", frame: 5, applied: true }); expect(seek.snapshotId).toBeUndefined();
+    const animationSchema = listed.tools.find((tool: { name: string }) => tool.name === "doc_animation_ops").inputSchema.properties.op.enum;
+    expect(animationSchema).toEqual(["configure_timeline", "set_current_frame", "export_frame_sequence"]);
+    for (const gone of ["add_blank_frame", "duplicate_frame", "remove_frame", "toggle_onion_skin"]) {
+      expect((await callTool(server, "doc_animation_ops", { docId, op: gone })).isError).toBe(true);
+    }
     const frames = data(await callTool(server, "doc_animation_ops", { docId, op: "export_frame_sequence", outputDir: "anim/frames", pattern: "frame-%04d.png" }));
     expect(frames).toMatchObject({ ok: true, op: "export_frame_sequence", mode: "bridge", pattern: "frame-%04d.png", outputDir: path.join(workspaceRoot, "anim", "frames"), count: 1 });
     expect(frames.frames[0]).toMatchObject({ frame: 0 });
@@ -277,7 +290,7 @@ describe("oc-krita MCP tools", () => {
     const saved = data(await callTool(server, "doc_save", { docId, path: "exports/final.kra", label: "final save" }));
     expect(saved).toMatchObject({ ok: true, docId, relativePath: "exports/final.kra", savedPath: path.join(workspaceRoot, "exports", "final.kra"), bridgeSaved: false, snapshot: { label: "final save" } });
     expect(runtime.store.getSession(docId).savedPath).toBe("exports/final.kra"); expect(existsSync(saved.savedPath)).toBe(true);
-    writeFileSync(created.workingPath, makeKra(1080, 1920, 9));
+    writeFileSync(created.workingPath, makeKra(1080, 1920, 999));
     const resaved = data(await callTool(server, "doc_save", { docId, label: "repeat save" }));
     expect(resaved).toMatchObject({ ok: true, docId, relativePath: "exports/final.kra", savedPath: saved.savedPath });
     expect(readFileSync(saved.savedPath).length).toBeGreaterThan(0);

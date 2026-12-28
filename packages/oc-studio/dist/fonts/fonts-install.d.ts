@@ -58,6 +58,7 @@ export declare function listLocalFonts(options?: FontEnvOptions & {
     checkText?: string;
     limit?: number;
 }): LocalFontRecord[];
+export declare function registerWindowsFontResources(paths: readonly string[], env: NodeJS.ProcessEnv, existsSyncFn?: (candidatePath: string) => boolean): Promise<void>;
 /** Installs one Google Font family (bounded weights) locally if not already installed. */
 export declare function installGoogleFont(family: string, options?: FontEnvOptions & {
     weights?: readonly number[];

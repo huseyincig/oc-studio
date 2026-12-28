@@ -269,7 +269,10 @@ describe("OC-Studio modular Assets, Previewers, Compare and Team", () => {
     }
     expect(seeks.filter((entry) => entry[0] === "seek").map((entry) => entry[1])).toEqual([9, 9]); expect(rates.filter((rate) => typeof rate === "number")).toEqual([2, 2]);
     prog.length = 0;
-    const docs = env.load("modules/previewers-docs.js"), master = docs.renderMasterPreview({ path: "designs/hero.xcf", kind: "master", assetRole: "master", companionPreview: "exports/hero.png" }, host, {}, "s1");
+    const docs = env.load("modules/previewers-docs.js");
+    const renderMaster = () => docs.renderMasterPreview({ path: "designs/hero.xcf", kind: "master", assetRole: "master", companionPreview: "exports/hero.png" }, host, {}, "s1");
+    renderMaster(); await new Promise((done) => setTimeout(done, 0));
+    const master = renderMaster();
     expect(prog).toEqual(["exports/hero.png"]); expect(findNode(master, (node: any) => node.props.key === "master-companion-image").props.image).toMatchObject({ path: "exports/hero.png" });
     await findNode(master, (node: any) => node.props.key === "master-open-companion").props.onPress(); expect(opens).toEqual([{ sessionId: "s1", path: "exports/hero.png", mode: "studio" }]);
     prog.length = 0;

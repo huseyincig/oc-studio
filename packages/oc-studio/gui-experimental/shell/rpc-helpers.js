@@ -88,11 +88,12 @@ function createRpc(server, getOptions, translate) {
     }).then(function (/** @type {any} */ response) { return base.unwrapResponse(response, translate); });
   }
   return {
-    /** @param {string} sessionID @param {string} [projectSlug] @returns {Promise<any>} */
-    getState: function (sessionID, projectSlug) {
+    /** @param {string} sessionID @param {string} [projectSlug] @param {boolean} [refresh] @returns {Promise<any>} */
+    getState: function (sessionID, projectSlug, refresh) {
       /** @type {any} */
       var input = { sessionID: sessionID };
       if (projectSlug && projectSlug !== "all") input.projectSlug = projectSlug;
+      if (refresh) input.refresh = true;
       return call("getState", input, sessionID);
     },
     /** @param {string} sessionID @param {string} mode @returns {Promise<any>} */

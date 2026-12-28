@@ -33,6 +33,27 @@ def _canvas_op(doc, op, args):
     return {"op": op, "x": rect["x"], "y": rect["y"], "width": width, "height": height}
 
 
+def _shift_layer(parent, node, direction):
+    # childNodes() is bottom-first and addChildNode(child, above) inserts directly above `above`.
+    siblings = list(core._call(parent, "childNodes", default=[]) or [])
+    if direction not in ("up", "above", "down", "below", "top", "bottom"):
+        raise core.OpError("direction must be up, down, top or bottom.", "INVALID_ARGUMENT")
+    if node not in siblings: return
+    index, last = siblings.index(node), len(siblings) - 1
+    if direction in ("up", "above"): wanted = min(last, index + 1)
+    elif direction in ("down", "below"): wanted = max(0, index - 1)
+    else: wanted = last if direction == "top" else 0
+    if wanted == index: return
+    others = siblings[:index] + siblings[index + 1:]
+    def move(child, above):
+        if parent.removeChildNode(child) is False or parent.addChildNode(child, above) is False:
+            raise core.OpError("Krita could not reorder the layer.", "OP_FAILED")
+    if wanted > 0: move(node, others[wanted - 1])
+    else:
+        # There is no "insert at bottom" call: go above the bottom layer, then lift that layer above this one.
+        move(node, others[0]); move(others[0], node)
+
+
 def _op_doc_layer(args, allowed_root=None):
     op = str(core._arg(args, "op", "operation", "action", default="")).strip()
     pre_source = core.resolve_confined_path(str(core._arg(args, "path", "filePath", "file", default="")), allowed_root) if op == "import_file_layer" else None
@@ -109,18 +130,11 @@ def _op_doc_layer(args, allowed_root=None):
         current_parent = core._call(node, "parentNode", default=None) or core._call(doc, "rootNode", default=None)
         if target_name:
             target = core._find_node(doc, str(target_name))
-            if target is node: raise core.OpError("Cannot reorder a layer relative to itself.", "INVALID_ARGUMENT")
+            if target == node: raise core.OpError("Cannot reorder a layer relative to itself.", "INVALID_ARGUMENT")
             parent_node = core._call(target, "parentNode", default=None) or core._call(doc, "rootNode", default=None)
             core._call(current_parent, "removeChildNode", node); core._call(parent_node, "addChildNode", node, target)
         else:
-            parent_node = current_parent; siblings = list(core._call(parent_node, "childNodes", default=[]) or [])
-            if node in siblings:
-                index = siblings.index(node); core._call(parent_node, "removeChildNode", node)
-                siblings = list(core._call(parent_node, "childNodes", default=[]) or [])
-                direction = str(core._arg(args, "direction", default="up")).lower()
-                insert_at = max(0, index - 1) if direction in ("up", "above") else min(len(siblings), index + 1)
-                neighbor = siblings[insert_at] if insert_at < len(siblings) else None
-                core._call(parent_node, "addChildNode", node, neighbor)
+            _shift_layer(current_parent, node, str(core._arg(args, "direction", default="up")).lower())
         core._refresh(doc); return {"op": op, "layer": core._node_info(node)}
     elif op == "set_layer_props":
         node = core._layer_from_args(args, doc); core._layer_props(node, args); core._refresh(doc); return {"op": op, "layer": core._node_info(node)}
@@ -245,10 +259,8 @@ def _validate_frame_value(value, label):
 
 def _set_frame(doc, frame):
     _validate_frame_value(int(frame), "frame")
-    for name in ("setCurrentTime", "setCurrentFrame"):
-        if hasattr(doc, name):
-            getattr(doc, name)(int(frame)); core._refresh(doc); return True
-    return False
+    if not hasattr(doc, "setCurrentTime"): return False
+    doc.setCurrentTime(int(frame)); core._refresh(doc); return True
 
 
 def _check_cancelled(args, label, count):
@@ -309,43 +321,31 @@ def _op_doc_animation(args, allowed_root=None):
             length = core._int_arg(args, ("animationLength", "frameCount", "length"), 1)
             if length < 1 or length > core.MAX_FRAME: raise core.OpError("animationLength must be between 1 and %d." % core.MAX_FRAME, "INVALID_ARGUMENT")
         else: length = None
-        if end is not None:
-            effective_start = start if start is not None else core._timeline_info(doc)["startFrame"]
-            if end < effective_start: raise core.OpError("endFrame must be greater than or equal to startFrame.", "INVALID_ARGUMENT")
-            length = end - effective_start + 1
-        elif length is not None:
-            end = (start if start is not None else core._timeline_info(doc)["startFrame"]) + max(1, length) - 1
+        fps_value = None
         if fps is not None:
             fps_value = core._int_round(fps)
             if fps_value < 1 or fps_value > core.MAX_FPS: raise core.OpError("fps must be between 1 and %d." % core.MAX_FPS, "INVALID_ARGUMENT")
-            if not core._set_first(doc, ("setPlaybackSpeed", "setFramesPerSecond"), fps_value):
-                raise core.OpError("Krita does not support setting playback speed.", "UNSUPPORTED_OP")
-        if start is not None:
-            if not core._set_first(doc, ("setAnimationStartTime", "setStartFrame", "setStartTime"), start):
-                raise core.OpError("Krita does not support setting animation start time.", "UNSUPPORTED_OP")
-        if length is not None:
-            if not core._set_first(doc, ("setAnimationLength", "setFrameCount"), length):
-                raise core.OpError("Krita does not support setting animation length.", "UNSUPPORTED_OP")
+        current = core._timeline_info(doc)
+        if start is not None or end is not None or length is not None:
+            new_start = start if start is not None else current["startFrame"]
+            if end is None: end = new_start + length - 1 if length is not None else current["endFrame"]
+            if end < new_start: raise core.OpError("endFrame must be greater than or equal to startFrame.", "INVALID_ARGUMENT")
+            _validate_frame_value(end, "endFrame")
+        changes = [("setFramesPerSecond", fps_value)] if fps_value is not None else []
+        if end is not None:
+            bounds = [("setFullClipRangeStartTime", new_start), ("setFullClipRangeEndTime", end)]
+            # Widen first so Krita never sees an inverted range.
+            changes += bounds[::-1] if new_start > current["endFrame"] else bounds
+        if any(not callable(getattr(doc, name, None)) for name, _ in changes):
+            raise core.OpError("Krita does not support configuring the timeline.", "UNSUPPORTED_OP")
+        for name, value in changes:
+            try: getattr(doc, name)(value)
+            except Exception as exc: raise core.OpError("Krita %s failed: %s" % (name, exc), "OP_FAILED") from exc
         core._refresh(doc); info = core._timeline_info(doc); info["op"] = op; return info
     if op == "set_current_frame":
         frame = core._int_arg(args, ("frame", "currentFrame", "time"), 0); _validate_frame_value(frame, "frame")
-        if not _set_frame(doc, frame): raise core.OpError("Krita does not support setCurrentTime/setCurrentFrame.", "UNSUPPORTED_OP")
+        if not _set_frame(doc, frame): raise core.OpError("Krita does not support setCurrentTime.", "UNSUPPORTED_OP")
         info = core._timeline_info(doc); info.update({"op": op, "frame": frame, "applied": True}); return info
-    if op in ("add_blank_frame", "duplicate_frame", "remove_frame"):
-        frame = core._int_arg(args, ("frame", "currentFrame", "time"), core._timeline_info(doc)["currentFrame"]); _validate_frame_value(frame, "frame")
-        _set_frame(doc, frame)
-        candidates = {"add_blank_frame": ("addBlankFrame", "addFrame", "createFrame"), "duplicate_frame": ("duplicateFrame", "duplicateCurrentFrame", "copyFrame"), "remove_frame": ("removeFrame", "deleteFrame")}[op]
-        node = core._layer_from_args(args, doc) if core._arg(args, "layer", "layerName") else None
-        if not (core._set_first(doc, candidates, frame) or core._set_first(node, candidates, frame)):
-            raise core.OpError("Krita does not support animation operation: " + op, "UNSUPPORTED_OP")
-        core._refresh(doc); info = core._timeline_info(doc); info.update({"op": op, "frame": frame, "applied": True}); return info
-    if op == "toggle_onion_skin":
-        try: view = core._krita().activeWindow().activeView()
-        except Exception: view = None
-        enabled = core._bool_arg(core._arg(args, "enabled", "on"), True)
-        if not (core._set_first(view, ("setOnionSkinEnabled", "setOnionSkinsEnabled"), enabled) or core._set_first(doc, ("setOnionSkinEnabled", "setOnionSkinsEnabled"), enabled)):
-            raise core.OpError("Krita does not support onion skin toggling.", "UNSUPPORTED_OP")
-        return {"op": op, "enabled": enabled, "applied": True}
     if op == "export_frame_sequence": return _export_frame_sequence(doc, args, allowed_root)
     raise core.OpError("Unsupported animation operation: " + op, "UNSUPPORTED_OP")
 

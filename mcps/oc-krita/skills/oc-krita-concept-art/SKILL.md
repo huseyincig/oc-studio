@@ -109,9 +109,9 @@ tested without repainting the whole image:
    layer/group, with clear camera framing, silhouette read, and directional arrows or target-language
    caption notes on `06-vector-text`.
 2. For a timed beat test, `doc_create` with preset `anim_1080p_12fps` (1920 x 1080, 72 DPI,
-   `fps: 12`), then use `doc_animation_ops`: `configure_timeline` for the shot range,
-   `set_current_frame`, `add_blank_frame` for new beats, `duplicate_frame` + targeted edits for
-   holds, and `toggle_onion_skin` to check continuity between poses.
+   `fps: 12`), then use `doc_animation_ops`: `configure_timeline` for the shot range and
+   `set_current_frame` to move between beats. Keyframes for new beats and holds, and onion skin for
+   continuity between poses, are manual steps in Krita's Timeline docker; ask the user to do them.
 3. Use `export_frame_sequence` or `doc_render_export` with profile `animation_frames_png` for
    numbered PNG handoff; see [Animation & Color](../oc-krita-animation-color/SKILL.md).
 

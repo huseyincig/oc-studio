@@ -163,6 +163,10 @@ class Layer:
         _log("drawable_levels", target=self.name, args=[a if isinstance(a, (bool, float, int)) else str(a) for a in args])
         return self._status("levels")
 
+    def curves_spline(self, *args):
+        _log("curves_spline", target=self.name, points=list(args[-1]))
+        return self._status("curves_spline")
+
     def hue_saturation(self, *args):
         _log("drawable_hue_saturation", target=self.name, args=[a if isinstance(a, float) else str(a) for a in args])
         return self._status("hue_saturation")

@@ -458,7 +458,8 @@ describe("GUI absolute-path, scope sanitization and mixed-version regressions", 
     const preview = loadGui("modules/preview-module.js", { "@opencode/ui": ui }, cache), ptree = preview.renderPreview({}, host, "s1");
     expect(findNode(ptree, (n: any) => n.props.key === "preview-path").props.text).toBe("projects/" + p1 + "/exports/hero.png");
     await new Promise((done) => setTimeout(done, 0));
-    expect(images).toEqual(["projects/" + p1 + "/exports/hero.png"]);
+    // The preview and its filmstrip thumbnail may both load the in-scope file; nothing else may load.
+    expect([...new Set(images)]).toEqual(["projects/" + p1 + "/exports/hero.png"]);
     const recent0 = findNode(ptree, (n: any) => n.kind === "button" && n.props.key === "preview-recent-0");
     expect(recent0.props.help).toBe("projects/" + p1 + "/exports/hero.png");
     await recent0.props.onPress();

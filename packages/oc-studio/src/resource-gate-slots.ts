@@ -13,6 +13,8 @@ const SAFE_LIMIT = 1;
 const KRITA_BUSY =
   "[oc-studio] Krita bridge is busy with another operation; retry after the active Krita task finishes.";
 const STATIC_FULL = "[oc-studio] Too many static jobs are already queued; retry after an art-director job finishes.";
+const EVICTED = "[oc-studio] Queued job cancelled: the session or tool call ended.";
+const DISPOSED = "[oc-studio] Queued job cancelled: the plugin was disposed.";
 
 export interface Lease {
   pool: ResourcePool;
@@ -30,6 +32,7 @@ export interface Lease {
   expiresAt?: number;
   waiting?: boolean;
   resume?: () => void;
+  reject?: (error: Error) => void;
 }
 
 export interface ResourceSlotOptions {
@@ -83,6 +86,13 @@ export function createResourceSlots(options: ResourceSlotOptions) {
       countWait(lease.sessionID, -1);
     }
     lease.resume?.();
+  };
+
+  /** Takes a call out of its queue and fails its hook, so it never runs unadmitted. */
+  const refuse = (lease: Lease, message: string): void => {
+    delete lease.resume;
+    settle(lease);
+    lease.reject?.(new Error(message));
   };
 
   const release = (lease: Lease): void => {
@@ -156,12 +166,11 @@ export function createResourceSlots(options: ResourceSlotOptions) {
       }
       return new Promise((resolve, reject) => {
         lease.resume = resolve;
+        lease.reject = reject;
         lease.timer = after(WAIT_MS[lease.pool], () => {
           if (!mustRefuse(lease)) return grant(lease);
-          delete lease.resume;
-          settle(lease);
+          refuse(lease, KRITA_BUSY);
           changed();
-          reject(new Error(KRITA_BUSY));
         });
         queues[lease.pool].push(lease);
         pump(lease.pool);
@@ -175,7 +184,7 @@ export function createResourceSlots(options: ResourceSlotOptions) {
     /** Evict before releasing, so a freed slot cannot go to a dead waiter. */
     evict(matches: (lease: Lease) => boolean): void {
       const dead = queued().filter(matches);
-      for (const lease of dead) settle(lease);
+      for (const lease of dead) refuse(lease, EVICTED);
       if (dead.length > 0) changed();
     },
     releaseWhere(matches: (lease: Lease) => boolean): void {
@@ -213,7 +222,7 @@ export function createResourceSlots(options: ResourceSlotOptions) {
     },
     dispose(): void {
       disposed = true;
-      for (const lease of queued()) settle(lease);
+      for (const lease of queued()) refuse(lease, DISPOSED);
       for (const lease of active) clearTimeout(lease.timer);
       active.clear();
       clearTimeout(emitTimer);

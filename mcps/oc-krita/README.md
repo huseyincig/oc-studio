@@ -125,11 +125,13 @@ coverage with `doc_inspect { checkFonts: true, glyphSet }` before setting type.
   offline previews work directly from `.kra`; supplying an explicit `filter` to
   `add_filter_layer`/`add_filter_mask` uses the fixed `gaussian blur` and `unsharp` libkis IDs.
 - **Live PyKrita bridge path:** brush presets and strokes, live layer/namespace operations, editable
-  SVG vector text, animation frames and onion skin, and direct color/filter operations inside a
+  SVG vector text, animation timeline and frame export, and direct color/filter operations inside a
   running Krita session. The bundled `oc_krita_bridge` PyKrita plugin serves an **authenticated
   loopback HTTP endpoint bound to `127.0.0.1` only**, using an `X-OC-Krita-Token` header read from a
   local discovery file. The bridge uses explicit Krita Python API calls — **no `eval`** of arbitrary
-  code — and documents are **never closed programmatically** (upstream Qt timer crash).
+  code — and documents are **never closed programmatically** (upstream Qt timer crash), with one
+  narrow exception: after `doc_history` `undo`/`restore`, `reload_document` opens the replacement
+  first and then closes only the stale copy that the bridge itself opened.
 
 ### Missing Krita 5+ — mandatory workflow
 
@@ -172,7 +174,7 @@ operations (pixel writes bypass Krita native undo), and visually verify every pr
 | `doc_paint_ops` | `list_brush_presets`, `set_brush`, `paint_stroke` (raster; native with `preset` is opt-in), `paint_shape`, `flood_fill`, `gradient_fill`, `erase_stroke`, `clear_layer`, `set_selection` (`bounds`, `ellipse` or polygon `points`; `mode`: `replace`/`add`/`subtract`/`intersect`), `clear_selection`, `invert_selection`, `grow_selection`, `shrink_selection`, `feather_selection` (`radius` 1..500) |
 | `doc_vector_text` | `addShapesFromSvg` — the clean editable SVG vector shapes and text route in Krita 5.x |
 | `doc_filter_color` | `levels`, `curves`, `hsv_adjustment`, `color_balance`, `gaussian_blur`, `unsharp_mask`, `sharpen`, `desaturate`, `invert`, `convert_color_space`, plus read-only `list_filters` and `describe_filter` (the filters behind these ops only) |
-| `doc_animation_ops` | `configure_timeline`, `set_current_frame`, `add_blank_frame`, `duplicate_frame`, `remove_frame`, `toggle_onion_skin`, `export_frame_sequence` |
+| `doc_animation_ops` | `configure_timeline`, `set_current_frame`, `export_frame_sequence` |
 | `doc_render_export` | `mode: "preview"` PNG previews with clipping/luma diagnostics, and delivery exports via formats/profiles |
 
 ### Native and raster strokes

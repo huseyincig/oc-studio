@@ -19,6 +19,7 @@ export interface Lease {
     expiresAt?: number;
     waiting?: boolean;
     resume?: () => void;
+    reject?: (error: Error) => void;
 }
 export interface ResourceSlotOptions {
     hardware: {

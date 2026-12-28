@@ -186,13 +186,25 @@ function writeAtomic(target, content) {
   }
 }
 
+function srtText(lines, path) {
+  const timing = /^\d{2,}:\d{2}:\d{2},\d{3}\s*-->\s*\d{2,}:\d{2}:\d{2},\d{3}/;
+  if (!lines.some((line) => timing.test(line))) throw new Failure(`No SRT cues found: ${path}`, 1);
+  return lines.filter((line, i) => !timing.test(line) && !(/^\d+$/.test(line) && timing.test(lines[i + 1] ?? "")));
+}
+
+function assText(lines, path) {
+  // Text is the tenth and last Dialogue field, so it may contain commas itself.
+  const cues = lines.flatMap((line) => line.match(/^Dialogue:(?:[^,]*,){9}(.*)$/)?.slice(1) ?? []);
+  if (!cues.length) throw new Failure(`No ASS cues found: ${path}`, 1);
+  // Override tags are removed without a space because karaoke tags split words.
+  return cues.map((text) => text.replace(/\{[^}]*\}/g, "").replace(/\\[Nnh]/g, " "));
+}
+
 function checkSrt(srtPath, captionPath) {
-  // The SRT is read as is, so an invisible character in it still fails the comparison.
+  // The subtitle file is read as is, so an invisible character in it still fails the comparison.
   const lines = readInput(srtPath, { keepUnsafe: true }).text.split("\n").map((line) => line.trim());
   const caption = readInput(captionPath).text;
-  const timing = /^\d{2,}:\d{2}:\d{2},\d{3}\s*-->\s*\d{2,}:\d{2}:\d{2},\d{3}/;
-  if (!lines.some((line) => timing.test(line))) throw new Failure(`No SRT cues found: ${srtPath}`, 1);
-  const spoken = lines.filter((line, i) => !timing.test(line) && !(/^\d+$/.test(line) && timing.test(lines[i + 1] ?? "")));
+  const spoken = /\.ass$/i.test(srtPath) ? assText(lines, srtPath) : srtText(lines, srtPath);
   const collapse = (text) => text.replace(/\s+/g, " ").trim();
   const actual = collapse(spoken.join(" "));
   const expected = collapse(caption);
@@ -200,7 +212,7 @@ function checkSrt(srtPath, captionPath) {
   let at = 0;
   while (actual[at] === expected[at]) at += 1;
   const excerpt = (text) => JSON.stringify(text.slice(Math.max(0, at - 30), at + 50));
-  throw new Failure(`SRT differs from the caption at character ${at}\n  caption: ${excerpt(expected)}\n  srt:     ${excerpt(actual)}`, 1);
+  throw new Failure(`Subtitles differ from the caption at character ${at}\n  caption: ${excerpt(expected)}\n  cues:    ${excerpt(actual)}`, 1);
 }
 
 function main() {

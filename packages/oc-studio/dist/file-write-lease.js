@@ -292,10 +292,7 @@ export function createFileWriteLease(options) {
                 },
                 cancel: (error) => {
                     finish();
-                    if (error)
-                        fail(error);
-                    else
-                        done();
+                    fail(error);
                 },
             };
             const timer = setTimeout(() => {
@@ -404,8 +401,9 @@ export function createFileWriteLease(options) {
             if (disposed)
                 return;
             disposed = true;
-            for (const waiter of [...waiters])
-                waiter.cancel();
+            for (const waiter of [...waiters]) {
+                waiter.cancel(new Error("[oc-studio] File write cancelled: the plugin was disposed."));
+            }
             for (const lease of held)
                 clearTimeout(lease.timer);
             held.clear();

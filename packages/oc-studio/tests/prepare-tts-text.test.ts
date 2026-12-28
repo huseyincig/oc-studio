@@ -301,6 +301,42 @@ describe("prepare-tts-text", () => {
     expect(result.stderr).toContain("Opın Kod");
     expect(result.stderr).toContain("OpenCode");
   });
+
+  const ass = (...events: string[]): string => [
+    "[Script Info]", "ScriptType: v4.00+", "",
+    "[V4+ Styles]", "Format: Name, Fontname, Fontsize", "Style: Default,Arial,48", "",
+    "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+    ...events, "",
+  ].join("\r\n");
+  const cue = (text: string, kind = "Dialogue"): string => `${kind}: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,${text}`;
+
+  it("accepts a clean ASS whose styled cues match the caption", () => {
+    put("vo.caption.txt", "OpenCode ile, yıl 2026\nbaşladı artık.\n");
+    put("vo.ass", ass(
+      cue("{\\an2\\fad(100,0)}Open{\\k20}Code ile,\\Nyıl"),
+      cue("Opın Kod", "Comment"),
+      cue("2026\\nbaşladı{\\c&H00FFFF&}\\hartık."),
+    ));
+    const result = run("--check-srt", "vo.ass", "--caption", "vo.caption.txt");
+    expect(result.status, result.stderr).toBe(0);
+  });
+
+  it("fails when spoken spelling leaks into the ASS", () => {
+    put("vo.caption.txt", "OpenCode hazır.\n");
+    put("vo.ass", ass(cue("{\\b1}Opın Kod{\\b0} hazır.")));
+    const result = run("--check-srt", "vo.ass", "--caption", "vo.caption.txt");
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("Opın Kod");
+    expect(result.stderr).toContain("OpenCode");
+  });
+
+  it("fails an ASS without dialogue cues", () => {
+    put("vo.caption.txt", "Merhaba.\n");
+    put("vo.ass", ass(cue("Merhaba.", "Comment")));
+    const result = run("--check-srt", "vo.ass", "--caption", "vo.caption.txt");
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("No ASS cues");
+  });
 });
 
 describe("prepare-tts-text with CMUdict", () => {

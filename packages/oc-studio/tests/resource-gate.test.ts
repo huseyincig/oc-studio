@@ -52,9 +52,13 @@ function setup(maxHeavy = 1, overrides: Partial<ResourceGateOptions> = {}) {
   const before = gate.wrapBefore(async () => undefined);
   const after = gate.wrapAfter(async () => undefined);
   const admitted: string[] = [];
-  /** Starts a `before` hook and records when it lets the call through. */
+  const rejected: string[] = [];
+  /** Starts a `before` hook and records whether it lets the call through. */
   const start = async (call: Call): Promise<void> => {
-    void before({ ...call }).then(() => admitted.push(call.id));
+    void before({ ...call }).then(
+      () => admitted.push(call.id),
+      (error: Error) => rejected.push(`${call.id}:${error.message}`),
+    );
     await settle();
   };
   const finish = async (call: Call, extra: Record<string, unknown> = {}): Promise<void> => {
@@ -65,7 +69,7 @@ function setup(maxHeavy = 1, overrides: Partial<ResourceGateOptions> = {}) {
     gate.handleEvent({ type, data, created });
     await settle();
   };
-  return { gate, start, finish, emit, admitted, waits, changes };
+  return { gate, start, finish, emit, admitted, rejected, waits, changes };
 }
 
 const background = (shellID: string) => ({ result: { metadata: { status: "running", shellID } } });
@@ -280,7 +284,8 @@ describe("resource gate admission", () => {
     await env.start(shell("a", { sessionID: "holder" }));
     await env.start(shell("b"));
     await env.emit("session.execution.interrupted", { sessionID: "s1" });
-    expect(env.admitted).toEqual(["a", "b"]);
+    expect(env.admitted).toEqual(["a"]);
+    expect(env.rejected).toEqual(["b:[oc-studio] Queued job cancelled: the session or tool call ended."]);
     expect(env.gate.snapshot().heavy).toMatchObject({ active: 1, queued: 0 });
     await env.finish(shell("a", { sessionID: "holder" }));
     expect(env.gate.snapshot().heavy.active).toBe(0);
@@ -434,7 +439,8 @@ describe("resource gate admission", () => {
     await env.start(shell("b"));
     await env.start(shell("c", { sessionID: "s2" }));
     await env.emit("session.deleted", { sessionID: "s1" });
-    expect(env.admitted).toEqual(["a", "b", "c"]);
+    expect(env.admitted).toEqual(["a", "c"]);
+    expect(env.rejected).toEqual(["b:[oc-studio] Queued job cancelled: the session or tool call ended."]);
     expect(env.gate.snapshot().heavy).toMatchObject({ active: 1, queued: 0 });
   });
 
@@ -518,18 +524,24 @@ describe("resource gate admission", () => {
     expect(env.gate.snapshot().heavy.limit).toBe(2);
   });
 
-  it("settles waiters without leases and clears timers on abort", async () => {
+  it("rejects queued waiters and clears timers on abort", async () => {
     const controller = new AbortController();
     const env = setup(1, { signal: controller.signal });
     await env.start(shell("a"));
     await env.start(shell("b"));
+    await env.start(krita("k1"));
+    await env.start(krita("k2"));
     controller.abort();
     await settle();
-    expect(env.admitted).toEqual(["a", "b"]);
+    expect(env.admitted).toEqual(["a", "k1"]);
+    expect(env.rejected).toEqual([
+      "b:[oc-studio] Queued job cancelled: the plugin was disposed.",
+      "k2:[oc-studio] Queued job cancelled: the plugin was disposed.",
+    ]);
     expect(env.gate.snapshot().heavy).toMatchObject({ active: 0, queued: 0 });
     expect(vi.getTimerCount()).toBe(0);
     await env.start(shell("c"));
-    expect(env.admitted).toEqual(["a", "b", "c"]);
+    expect(env.admitted).toEqual(["a", "k1", "c"]);
     expect(env.gate.snapshot().heavy.active).toBe(0);
   });
 

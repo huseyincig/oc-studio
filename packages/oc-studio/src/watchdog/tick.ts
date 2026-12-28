@@ -98,7 +98,11 @@ export function runLivenessCheck(rt: WatchdogRuntime, current: number): void {
         continue;
       }
     }
+    // Some output holds a loop warning, but only while it keeps coming.
     if (state.nudgeReason !== "silent" && hasSubstantialOutputProgressSinceNudge(state)) {
+      if (current - quietSince >= rt.config.silentWarnMs) {
+        clearWarning(rt, state, current);
+      }
       continue;
     }
     if (current - Math.max(state.nudgeSentAt, retryFloor) < rt.config.graceAfterNudgeMs) continue;
