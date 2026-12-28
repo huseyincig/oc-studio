@@ -148,12 +148,12 @@ Güven sınırları: her dosya yolunda symlink kaçış korumalı çalışma ala
 2. `typecheck:gui` — Rune Desktop Studio yüzeyi
 3. `build` — çalışma alanı derlemeleri ve 4 MCP paketi
 4. `test` — tüm çalışma alanı test takımları (5 çalışma alanının tümünde 178 dosyada 3,809 geçen / 3 atlanan / 0 başarısız otomatik test; Linux x64 üzerinde çalıştırıldı; canlı doğal istemli koşular ve `oc_doctor` çalıştırmaları Ubuntu, macOS ve Windows üzerinde çalıştırıldı)
-5. `check:prompts` — istem bütçeleri
+5. `check:prompts` — istem yapısı denetimleri ve engelleyici olmayan boyut ölçümü
 6. `check:package` — bildirilen dışa aktarımlar/dosyalar doğru paketlenir (`0.2.2` için 23 / 23 hedef)
 7. `check:secrets` — gizli değer hijyeni
 8. `check:repo` — depo hijyeni, terminoloji, EN/TR yerelleştirme eşitliği
 
-Ayrıca `npm run check:upstream` ile manifest sürüklenmesini, yayın öncesi `npm run release:check` / `npm pack --dry-run --workspace=packages/oc-studio` ile paketleme kapısını çalıştırın (bkz. [CHANGELOG.md](CHANGELOG.md)). `packages/oc-studio/src/`, `packages/oc-studio/gui-experimental/`, `mcps/*/src/` ve `scripts/` altındaki kaynak modülleri en fazla 500 satırdır; derlenmiş `dist/` git'te izlenir ve senkron tutulur. Birim/mock testlerin geçmesi canlı Desktop yerleşimini kanıtlamaz — çalıştırılmayan canlı denetimler `NOT_RUN` olarak bildirilir.
+Ayrıca `npm run check:upstream` ile manifest sürüklenmesini, yayın öncesi `npm run release:check` / `npm pack --dry-run --workspace=packages/oc-studio` ile paketleme kapısını çalıştırın (bkz. [CHANGELOG.md](CHANGELOG.md)). Kaynak modüllerinin boyutu katı bir satır sınırına göre değil, bütünlüğe göre değerlendirilir (`<=300` satır ideal, `301-500` izlenir, `501-1000` sorumluluklar ayrışıyorsa bölme adayı, `1001+` öncelikli bölme; bütünlüklü bir modül asla mekanik olarak bölünmez); skill'ler Agent Skills Progressive Disclosure ilkesini izler. Derlenmiş `dist/` git'te izlenir ve senkron tutulur. Birim/mock testlerin geçmesi canlı Desktop yerleşimini kanıtlamaz — çalıştırılmayan canlı denetimler `NOT_RUN` olarak bildirilir.
 
 ## Lisans
 

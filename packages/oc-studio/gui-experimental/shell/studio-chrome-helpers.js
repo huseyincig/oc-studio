@@ -1,8 +1,8 @@
 "use strict";
 
 // Elevated Studio panel chrome: framed header card with brand badge and
-// active-work progress. Kept in a small helper so studio-panel.js stays
-// comfortably within the module line budget.
+// active-work progress. Shared chrome/toolbar helpers live here so
+// studio-panel.js can focus on panel composition.
 
 var ui = require("@opencode/ui");
 var projectScope = require("./project-scope.js");

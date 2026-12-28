@@ -75,7 +75,10 @@ the built module under `mcp.servers`. Replace the placeholder path with the real
 ## Conventions
 
 - All documentation in English.
-- Maximum 500 lines per file (split helpers when a file approaches 475 lines).
+- Size source files by cohesion, not a hard line cap: `<=300` lines ideal, `301-500` watch,
+  `501-1000` split candidate if responsibilities diverge, `1001+` priority split. Never split a
+  cohesive module mechanically.
+- Organize skills with Agent Skills Progressive Disclosure (`SKILL.md` plus `references/`).
 - Zero runtime npm dependencies for local MCP servers; use Node built-ins.
 - No hardcoded role names in skills; keep role-specific instructions in `packages/oc-studio/prompts/`.
 - Keep bundled methodology skills in `packages/oc-studio/skills/` untouched by module work.

@@ -624,9 +624,10 @@ npm run test --workspace=packages/oc-studio
 ```
 
 Or run `npm run verify` to check every workspace at once (`typecheck`, `typecheck:gui`, `build`,
-`test`, `check:prompts`, `check:package`, `check:secrets`, `check:repo`). The `<= 500 lines` limit
-applies to source modules under `src/`, `gui-experimental/`, `mcps/*/src/`, and `scripts/` — not to
-every text file in the package. Before publishing, the maintainer runs `npm run release:check` and
+`test`, `check:prompts`, `check:package`, `check:secrets`, `check:repo`). Source modules are sized by
+cohesion, not a hard line cap: `<=300` lines ideal, `301-500` watch, `501-1000` split candidate if
+responsibilities diverge, `1001+` priority split; a cohesive module is never split mechanically.
+Skills follow Agent Skills Progressive Disclosure. Before publishing, the maintainer runs `npm run release:check` and
 `npm pack --dry-run --workspace=packages/oc-studio`; see the root
 [CHANGELOG.md](https://github.com/huseyincig/oc-studio/blob/main/CHANGELOG.md).
 

@@ -1,6 +1,6 @@
 ---
 name: oc-creative-direction
-description: Structure a creative brief, choose a single central message, calibrate effort, sequence independent and dependent work, and synthesize contributions into one coherent campaign package.
+description: Resolve ambiguous requests, structure a creative brief, choose a single central message, calibrate effort, sequence independent and dependent work, and synthesize contributions into one coherent campaign package.
 ---
 
 # Creative Direction Method
@@ -83,8 +83,32 @@ Write a one-paragraph working statement before proposing ideas:
   and anything that must be avoided.
 - **Success signal:** how the team will recognize a strong result before publishing.
 
-Ask only clarifying questions whose answers would change the concept or the deliverable. Record
-assumptions explicitly when the client cannot answer immediately.
+Briefing is strictly for genuinely new work entry. It is closed during active production, revisions,
+side questions, fallback, compaction, or restart; new independent work starts its own framing
+without stopping active sibling work. Closed briefing on active work, revisions, or recovery NEVER
+waives critical facts or consent: if a revision or recovery introduces a new missing critical fact or
+consent requirement, ask ONLY for that single item in plain text and end the turn, without reopening
+the brief.
+
+Classify each unknown before asking:
+
+1. **Discoverable:** inspect the supplied files and `brand/`, or run targeted research once before
+   asking.
+2. **Reversible creative choice:** decide goal-first and state the assumption.
+3. **Outcome-changing fork:** ask at most 3 questions in one compact message, each with a concrete
+   recommendation, plus an explicit opt-out ("handle it yourself"). Allow a second round only if an
+   answer exposes a new blocker. Accept the opt-out without asking "are you sure?".
+4. **Critical fact or consent** (price, offer terms, claims, brand identity, legal, likeness/voice
+   consent, publishing/spending): require an explicit plain-text user answer and end the turn. An
+   opt-out never covers these; never let the `question` tool auto-select one and never fabricate.
+   If no answer is available, omit the claim or mark it draft/unconfirmed; do not take an action
+   that lacks consent.
+
+Record unconfirmed assumptions in `brief.md` under `Assumptions (unconfirmed)`, never mixed with
+user-approved changes.
+
+Frame questions around the goal: never push tool or medium choices ("Krita or GIMP?", "photo or
+illustration?") onto a non-expert unless the format materially changes the deliverable.
 
 ## 2. Establish one central message
 

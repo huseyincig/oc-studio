@@ -357,14 +357,13 @@ describe("Assets capture and icon routing", () => {
 });
 
 describe("GUI invariants", () => {
-  it("keeps locale parity, approved Turkish wording and the line budget", () => {
+  it("keeps locale parity and approved Turkish wording", () => {
     const trText = readFileSync(join(guiDir, "locales", "tr.json"), "utf8");
     expect(Object.keys(JSON.parse(trText)).sort()).toEqual(Object.keys(en).sort());
     expect(trText.toLocaleLowerCase("tr")).not.toContain("yarat");
     for (const file of readdirSync(join(guiDir, "modules"))) {
       const source = readFileSync(join(guiDir, "modules", file), "utf8");
       expect(source.toLocaleLowerCase("tr"), file).not.toContain("yarat");
-      expect(source.trimEnd().split("\n").length, file).toBeLessThanOrEqual(file === "preview-analysis.js" ? 250 : 500);
     }
   });
 });

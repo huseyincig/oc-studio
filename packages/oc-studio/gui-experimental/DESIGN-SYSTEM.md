@@ -137,4 +137,4 @@ This system should improve. A departure is welcome when a real user workflow jus
 3. When a pattern or primitive changes, update the shared code **and this document in the same change**.
 4. Check `compact`, `narrow`, `medium` and `wide` widths and both themes. Mock tests do not prove live Desktop layout; report unrun checks as `NOT_RUN`.
 
-Contract tests should protect real invariants: no overflow, honest data, `en`/`tr` key parity, the 500-line source cap and valid icons. Do not lock exact pixel values, column counts or tree shapes without a user-visible reason, and update such a test when the design intentionally changes.
+Contract tests should protect real invariants: no overflow, honest data, `en`/`tr` key parity, clean module cohesion and valid icons. Do not lock exact pixel values, column counts or tree shapes without a user-visible reason, and update such a test when the design intentionally changes.

@@ -74,7 +74,10 @@ Rules for every module:
 - Keep any tool-specific `SKILL.md` scoped to that tool; the bundled `packages/oc-studio/skills/`
   stay role-agnostic and tool-independent.
 - Document prerequisites, permissions, and supported operations in the module README.
-- Respect the 500-lines-maximum-per-file workspace convention and keep all documentation in English.
+- Size source files by cohesion, not a hard line cap (`<=300` lines ideal, `301-500` watch,
+  `501-1000` split candidate if responsibilities diverge, `1001+` priority split; never split a
+  cohesive module mechanically). Skills follow Agent Skills Progressive Disclosure. Keep all
+  documentation in English.
 
 The root `package.json` includes `mcps/*` in `workspaces` and excludes `mcps/_template`.
 

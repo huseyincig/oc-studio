@@ -119,7 +119,6 @@ describe("live validation discoverability", () => {
     for (const mode of ["Skip", "Enhance", "Review", "Fast Council (1 round)", "Full Council (max 2 rounds)"]) {
       expect(skill).toContain(`**${mode}:**`);
     }
-    expect(read("skills/oc-creative-lab/SKILL.md").split(/\r?\n/).length).toBeLessThanOrEqual(200);
     expect(skill).toContain("never as a favourite idea");
     expect(skill).toContain("At most 1 Review per artifact unless materially revised");
     expect(skill).toContain("Seats cannot read `concepts.md` in either round");

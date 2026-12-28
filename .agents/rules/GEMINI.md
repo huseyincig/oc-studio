@@ -5,7 +5,7 @@ description: Mandatory Antigravity orchestration, AOM, OpenCode V2/AE skills, an
 
 # OC-Studio Antigravity Workspace Rule
 
-1. **Read Root `AGENTS.md` First:** Always follow root `AGENTS.md` strictly (500-line module limit, zero import cycles, Rune Desktop GUI contract `1.23`, declarative `upstream-manifest.json`, `dist/` sync, EN/TR locale parity, zero forbidden Turkish root `y-r-a-t*`).
+1. **Read Root `AGENTS.md` First:** Always follow root `AGENTS.md` strictly (cohesion-first module sizing & Progressive Disclosure, zero import cycles, Rune Desktop GUI contract `1.23`, declarative `upstream-manifest.json`, `dist/` sync, EN/TR locale parity, zero forbidden Turkish root `y-r-a-t*`).
 2. **Always Use AOM (`aom_*` MCP Tools) for Specialist Work:**
    - Do not absorb multi-file implementation, debugging, refactoring, GUI redesign, or deep code review directly in the coordinator.
    - Delegate to the right specialist roles via `aom_start_task` / `aom_steer_task` / `aom_wait_tasks`: `explorer` for repo discovery, `architect` for design & code review (`outputContractPreset: "review_findings"`), `sentinel` for security/trust-boundary audits, `coder` for TypeScript/server/test fixes, `designer` for Rune GUI (`gui-experimental/`) work, `writer` for docs/prompts, `vision` for visual inspection.

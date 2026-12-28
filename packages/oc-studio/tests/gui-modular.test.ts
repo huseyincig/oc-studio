@@ -392,21 +392,6 @@ describe("OC-Studio instance tabs and localization", () => {
     expect(itabs.openInspectInstance({ state, fire: () => fires.push(1), svc: () => ({}) }, { kind: "asset", path: "assets/x.png" })).toBe("asset:assets/x.png");
     expect(state.inspectTabs["asset:assets/x.png"]).toMatchObject({ path: "assets/x.png" }); expect(fires).toEqual([1]);
   });
-  it("keeps every gui-experimental JavaScript module within the 500-line budget", () => {
-    const walk = (dir: string): string[] => {
-      const out: string[] = [];
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        const full = join(dir, entry.name);
-        if (entry.isDirectory()) out.push(...walk(full));
-        else if (entry.name.endsWith(".js")) out.push(full);
-      }
-      return out;
-    };
-    for (const file of walk(guiDir)) {
-      const lines = readFileSync(file, "utf8").trimEnd().split(/\r?\n/).length;
-      expect(lines, file).toBeLessThanOrEqual(500);
-    }
-  });
   it("keeps EN/TR locale key parity and covers every GUI translation key", () => {
     const en = JSON.parse(readFileSync(join(guiDir, "locales", "en.json"), "utf8")), tr = JSON.parse(readFileSync(join(guiDir, "locales", "tr.json"), "utf8"));
     expect(Object.keys(tr).sort()).toEqual(Object.keys(en).sort());

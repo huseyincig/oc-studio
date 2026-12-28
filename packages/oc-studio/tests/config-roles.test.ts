@@ -574,16 +574,15 @@ describe("bundled skills", () => {
     expect(registerBundledSkills(editor, skills)).toEqual([]);
   });
 
-  it("ships the role-agnostic oc-creative-lab council skill and templates within budget", () => {
+  it("ships the role-agnostic oc-creative-lab council skill and on-demand templates", () => {
     const skills = loadBundledSkills(packageRoot);
     const skill = skills.find((entry) => entry.id === "oc-creative-lab");
     expect(skill).toBeDefined();
     expect(skill?.description?.length ?? 0).toBeGreaterThan(20);
     expect(skill?.content).toContain("\n# ");
-    expect(skill?.content.split(/\r?\n/).length ?? 0).toBeLessThanOrEqual(200);
+    expect(skill?.content).toContain("references/council-templates.md");
     const templatesPath = join(packageRoot, "skills", "oc-creative-lab", "references", "council-templates.md");
     const templatesContent = readFileSync(templatesPath, "utf8");
-    expect(templatesContent.split(/\r?\n/).length).toBeLessThanOrEqual(160);
     const roleNames = [
       "creative-director",
       "motion-designer",
@@ -619,15 +618,12 @@ describe("bundled skills", () => {
     },
   );
 
-  it("ships the role-agnostic oc-voiceover-captions skill within the line budget", () => {
+  it("ships the role-agnostic oc-voiceover-captions skill", () => {
     const skills = loadBundledSkills(packageRoot);
     const skill = skills.find((entry) => entry.id === "oc-voiceover-captions");
     expect(skill).toBeDefined();
     expect(skill?.description?.length ?? 0).toBeGreaterThan(10);
     expect(skill?.content).toContain("\n# ");
-    const lines = skill?.content.split(/\r?\n/).length ?? 0;
-    expect(lines).toBeLessThanOrEqual(500);
-    expect(lines).toBeLessThanOrEqual(450);
     const roleNames = [
       "creative-director",
       "motion-designer",

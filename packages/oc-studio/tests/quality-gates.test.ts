@@ -33,48 +33,100 @@ function capture() {
   return { write: (text: string) => void chunks.push(text), text: () => chunks.join("") };
 }
 
-describe("prompt budget gate", () => {
+describe("prompt budget report", () => {
   const budgets = { prompts: { "a.md": 10, "b.md": 10 }, total: 15, schema: 60 };
+  const requiredPrompts = ["a.md", "b.md"];
   const schema = 'export const OC_DELEGATE_INPUT_SCHEMA = {\n  type: "object",\n} as const;\n';
   const base = {
     "packages/oc-studio/prompts/a.md": "a".repeat(20),
     "packages/oc-studio/prompts/b.md": "b".repeat(21),
     "packages/oc-studio/src/delegation.ts": schema,
   };
-  const run = (files: Record<string, string>) => prompts.checkPromptBudgets({ root: fixture(files), budgets });
+  const run = (files: Record<string, string>) =>
+    prompts.checkPromptBudgets({ root: fixture(files), budgets, requiredPrompts });
 
-  it("passes within budget and rounds tokens up", () => {
-    const result = run(base);
-    expect(result).toMatchObject({ ok: true, totalTokens: 11, totalCap: 15, errors: [] });
-    expect(result.schemaChars).toBeGreaterThan(0);
-    expect(result.rows.map((row: { tokens: number }) => row.tokens)).toEqual([5, 6]);
+  it("reports sizes without warnings within the baselines and rounds tokens up", () => {
+    const result = run({ ...base, "packages/oc-studio/skills/s/SKILL.md": "one\ntwo\n" });
+    expect(result).toMatchObject({ ok: true, totalTokens: 11, totalBaseline: 15, errors: [], warnings: [] });
+    expect(result.schemaChars).toBe('{\n  type: "object",\n}'.length);
+    expect(result.rows).toMatchObject([
+      { file: "a.md", chars: 20, lines: 1, tokens: 5, baseline: 10 },
+      { file: "b.md", chars: 21, lines: 1, tokens: 6, baseline: 10 },
+    ]);
+    expect(result.skills).toEqual({ count: 1, lines: 2, tokens: 2 });
   });
 
   it.each([
-    ["per-role cap", { "packages/oc-studio/prompts/a.md": "a".repeat(41) }, /a\.md.*11 > 10/],
-    ["total cap", {
+    ["a prompt above its baseline", { "packages/oc-studio/prompts/a.md": "a".repeat(41) }, /a\.md.*11 > 10/],
+    ["a total above its baseline", {
       "packages/oc-studio/prompts/a.md": "a".repeat(40), "packages/oc-studio/prompts/b.md": "b".repeat(40),
     }, /total.*20 > 15/],
-    ["extra prompt", { "packages/oc-studio/prompts/extra.md": "x" }, /unbudgeted.*extra\.md/],
-    ["oversized schema", {
+    ["a prompt without a baseline", { "packages/oc-studio/prompts/extra.md": "x" }, /no reference baseline.*extra\.md/],
+    ["a schema above its baseline", {
       "packages/oc-studio/src/delegation.ts": schema.replace("object", "o".repeat(80)),
     }, /schema.*> 60/],
-    ["missing schema", { "packages/oc-studio/src/delegation.ts": "export {};" }, /OC_DELEGATE_INPUT_SCHEMA/],
+  ])("only warns on %s", (_name, override, expected) => {
+    const files = { ...base, ...override };
+    const result = run(files);
+    expect(result).toMatchObject({ ok: true, errors: [] });
+    expect(result.warnings.join("\n")).toMatch(expected);
+  });
+
+  it("measures prompts that have no baseline", () => {
+    const result = run({ ...base, "packages/oc-studio/prompts/extra.md": "x\ny" });
+    expect(result.rows).toContainEqual({ file: "extra.md", chars: 3, lines: 2, tokens: 1 });
+    expect(result.totalTokens).toBe(12);
+  });
+
+  it("exits 0 when the repository layout only exceeds the reference baselines", () => {
+    const files: Record<string, string> = { "packages/oc-studio/src/delegation.ts": schema };
+    for (const name of Object.keys(prompts.REFERENCE_BASELINES.prompts)) {
+      files[`packages/oc-studio/prompts/${name}`] = "x".repeat(100_000);
+    }
+    const out = capture();
+    expect(prompts.main([], { root: fixture(files), write: out.write })).toBe(0);
+    expect(out.text()).toContain("warning: creative-director.md");
+    expect(out.text()).not.toContain("error:");
+  });
+
+  it.each([
+    ["a missing schema", { "packages/oc-studio/src/delegation.ts": "export {};" }, /OC_DELEGATE_INPUT_SCHEMA/],
+    ["an empty prompt", { "packages/oc-studio/prompts/a.md": " \n" }, /empty prompt.*a\.md/],
+    ["an unreadable prompt", { "packages/oc-studio/prompts/dir.md/x": "x" }, /unreadable prompt.*dir\.md/],
   ])("fails on %s", (_name, override, expected) => {
     const result = run({ ...base, ...override });
     expect(result.ok).toBe(false);
     expect(result.errors.join("\n")).toMatch(expected);
   });
 
-  it("fails on a missing budgeted prompt", () => {
+  it("fails on a missing required prompt", () => {
     const { "packages/oc-studio/prompts/b.md": _omitted, ...rest } = base;
-    expect(run(rest).errors.join("\n")).toMatch(/missing.*b\.md/);
+    const result = run(rest);
+    expect(result.ok).toBe(false);
+    expect(result.errors.join("\n")).toMatch(/missing required prompt.*b\.md/);
+  });
+
+  it("requires every agency role prompt by default", () => {
+    const errors = prompts.checkPromptBudgets({ root: fixture(base) }).errors.join("\n");
+    for (const name of Object.keys(prompts.REFERENCE_BASELINES.prompts)) expect(errors).toContain(name);
+  });
+
+  it.each([
+    ["no prompts directory", {}, /missing prompts directory/],
+    ["no prompt files", { "packages/oc-studio/prompts/readme.txt": "x" }, /no prompt files/],
+  ])("exits 1 with %s", (_name, files, expected) => {
+    const out = capture();
+    const root = fixture({ "packages/oc-studio/src/delegation.ts": schema, ...files });
+    expect(prompts.main(["--json"], { root, write: out.write })).toBe(1);
+    expect(JSON.parse(out.text()).errors.join("\n")).toMatch(expected);
   });
 
   it("passes on this repository with --json", () => {
     const out = capture();
     expect(prompts.main(["--json"], { write: out.write })).toBe(0);
-    expect(JSON.parse(out.text())).toMatchObject({ ok: true, totalCap: 17750 });
+    const result = JSON.parse(out.text());
+    expect(result).toMatchObject({ ok: true, errors: [] });
+    expect(result.totalTokens).toBeGreaterThan(0);
   });
 });
 

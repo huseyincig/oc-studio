@@ -148,12 +148,12 @@ Trust boundaries: workspace containment with symlink-escape guards on every file
 2. `typecheck:gui` — Rune Desktop Studio surface
 3. `build` — workspace builds plus the 4 MCP bundles
 4. `test` — all workspace test suites (3,809 passed / 3 skipped / 0 failed across 178 files in all 5 workspaces, executed on Linux x64; live natural-prompt and `oc_doctor` runs executed across Ubuntu, macOS, and Windows)
-5. `check:prompts` — prompt budgets
+5. `check:prompts` — prompt structure checks, with non-blocking size telemetry
 6. `check:package` — declared exports/files ship correctly (23 / 23 targets for `0.2.2`)
 7. `check:secrets` — secret hygiene
 8. `check:repo` — repository hygiene, terminology, EN/TR locale parity
 
-Also run `npm run check:upstream` for manifest drift, and release-gate with `npm run release:check` / `npm pack --dry-run --workspace=packages/oc-studio` before publishing (see [CHANGELOG.md](CHANGELOG.md)). Source modules under `packages/oc-studio/src/`, `packages/oc-studio/gui-experimental/`, `mcps/*/src/`, and `scripts/` stay ≤ 500 lines; compiled `dist/` is tracked in git and kept in sync. Passing unit/mock tests never proves live Desktop layout — unrun live checks are reported as `NOT_RUN`.
+Also run `npm run check:upstream` for manifest drift, and release-gate with `npm run release:check` / `npm pack --dry-run --workspace=packages/oc-studio` before publishing (see [CHANGELOG.md](CHANGELOG.md)). Source modules are sized by cohesion, not a hard line cap (`<=300` lines ideal, `301-500` watch, `501-1000` split candidate if responsibilities diverge, `1001+` priority split; a cohesive module is never split mechanically), and skills follow Agent Skills Progressive Disclosure. Compiled `dist/` is tracked in git and kept in sync. Passing unit/mock tests never proves live Desktop layout — unrun live checks are reported as `NOT_RUN`.
 
 ## License
 

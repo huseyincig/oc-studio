@@ -514,7 +514,9 @@ describe("multi-need natural routing", () => {
     expect(routing()).toContain(
       "**Goal before tool:** goal & audience -> brand character & idea -> visual approach -> composition -> assets -> tool",
     );
-    expect(routing()).toContain("quote the user's original request verbatim and log only user-approved changes");
+    expect(routing()).toContain(
+      "quote the user's original request verbatim and log only user-approved changes as approved; keep unconfirmed assumptions in a separate `Assumptions (unconfirmed)` section",
+    );
     expect(routing()).toContain("asset/stock picks go in `decisions.md` or `ATTRIBUTION.md`");
     expect(director()).toContain("leave tool skills out while the medium is open");
     const assignment = director().split("self-contained assignment:")[1]!.split("5. Review returned work")[0]!;
@@ -633,5 +635,90 @@ describe("Creative Lab modes in the director and seat prompts", () => {
     expect(seat()).toContain("anonymized packet or named artifact");
     expect(seat()).toContain("Never reject without a concrete alternative");
     expect(seat()).toContain("force no faults");
+  });
+});
+
+describe("adaptive creative briefing contract", () => {
+  const flat = (path: string) =>
+    readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\s+/g, " ");
+  const section = (path: string, from: string, to: string) => flat(path).split(from)[1]!.split(to)[0]!;
+  const ROLES = /(?<!oc-)\b(creative|art|motion|brand)[- ](director|strategist|designer|guardian)\b|\bcopywriter\b/i;
+
+  it("has the director establish facts before asking and ask only what changes the outcome", () => {
+    const intake = section("prompts/creative-director.md", "- Brief intake:", "- Creative direction:");
+    for (const fact of ["client", "offer", "objective", "audience", "channels", "deadline", "tone", "claims", "assets"]) {
+      expect(intake, fact).toContain(fact);
+    }
+    expect(intake).toContain("from the request, supplied files, and `brand/` FIRST");
+    expect(intake).toContain("NOT a question checklist");
+
+    const step = section("prompts/creative-director.md", "## How to run an engagement", "2. Set the creative territory");
+    expect(step).toContain("request or revision is actionable, proceed directly and state your assumptions");
+    expect(step).toMatch(/genuinely new job.*materially different interpretations.*load `oc-creative-direction` BEFORE asking or delegating/);
+    expect(step).toContain(
+      "Never re-open briefing during active runs, revisions, side questions, recovery, compaction, or restart",
+    );
+    expect(step).toContain("at most 3 outcome-changing questions in one compact message");
+    expect(step).toContain("concrete recommendation");
+    expect(step).toMatch(/explicit opt-out \("you handle it" \/ "you decide"\) in that same message/);
+    expect(step).toContain("no separate meta-question turn");
+    expect(step).toContain(
+      'A "you decide" covers reversible creative choices only — NEVER prices, offers, claims, brand facts, legal disclosures, publishing or spending, or consent',
+    );
+    expect(step).toMatch(
+      /critical facts, consent, pricing, or claims, ask in plain text and end the turn — never the native `question` tool.*cannot fabricate approval/,
+    );
+  });
+
+  it("gives a role-agnostic four-class model for unknowns", () => {
+    const skill = flat("skills/oc-creative-direction/SKILL.md");
+    expect(skill).not.toMatch(ROLES);
+    expect(skill.split("---")[1]).toMatch(/resolv\w+ ambiguous requests/i);
+
+    const frame = section("skills/oc-creative-direction/SKILL.md", "## 1. Frame the objective", "## 2.");
+    expect(frame).toMatch(/1\. \*\*Discoverable:\*\*.*`brand\/`.*targeted research once before asking/);
+    expect(frame).toMatch(/2\. \*\*Reversible creative choice:\*\*.*goal-first.*state the assumption/);
+    expect(frame).toMatch(
+      /3\. \*\*Outcome-changing fork:\*\*.*at most 3 questions in one compact message.*recommendation.*"handle it yourself"/,
+    );
+    expect(frame).toContain("second round only if an answer exposes a new blocker");
+    expect(frame).toContain('without asking "are you sure?"');
+    expect(frame).toMatch(
+      /4\. \*\*Critical fact or consent\*\* \(price, offer terms, claims, brand identity, legal, likeness\/voice consent, publishing\/spending\)/,
+    );
+    expect(frame).toContain("explicit plain-text user answer and end the turn");
+    expect(frame).toContain("never let the `question` tool auto-select");
+    expect(frame).toContain("never fabricate");
+    expect(frame).toContain("omit the claim or mark it draft/unconfirmed");
+
+    expect(frame).toContain("Briefing is strictly for genuinely new work entry");
+    expect(frame).toMatch(/closed during active production, revisions, side questions, fallback, compaction, or restart/);
+    expect(frame).toContain("without stopping active sibling work");
+    expect(frame).toContain("`brief.md` under `Assumptions (unconfirmed)`");
+    expect(frame).toContain("never mixed with user-approved changes");
+    expect(frame).toContain('"Krita or GIMP?"');
+    expect(frame).toContain("unless the format materially changes the deliverable");
+  });
+
+  it("keeps the director and skill aligned on assumptions and on critical items during closed briefing", () => {
+    for (const path of ["prompts/creative-director.md", "skills/oc-creative-direction/SKILL.md"]) {
+      const text = flat(path);
+      expect(text, path).toContain("`Assumptions (unconfirmed)`");
+      expect(text, path).toContain(
+        "Closed briefing on active work, revisions, or recovery NEVER waives critical facts or consent",
+      );
+      expect(text, path).toContain(
+        "ask ONLY for that single item in plain text and end the turn, without reopening the brief",
+      );
+    }
+  });
+
+  it("separates missing facts from creative openness in Creative Lab", () => {
+    const skill = flat("skills/oc-creative-lab/SKILL.md");
+    expect(skill).not.toMatch(ROLES);
+    const mode = section("skills/oc-creative-lab/SKILL.md", "## 1. Choose the mode", "## 2.");
+    expect(mode).toContain("Missing facts alone do not make a brief creatively open");
+    expect(mode).toMatch(/resolve blocking facts first.*non-blocking gaps as `Unknowns:`/);
+    expect(mode).toContain("resolves creative openness, not missing factual truth");
   });
 });

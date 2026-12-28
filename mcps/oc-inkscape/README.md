@@ -214,8 +214,10 @@ npm run test --workspace=oc-inkscape
 npm run verify
 ```
 
-Conventions: every file <= 500 lines (these docs target <= 420 lines), documentation in English,
-strictly role-agnostic with no hardcoded role names in `skills/**/SKILL.md`, and all tool references
+Conventions: source files are sized by cohesion, not a hard line cap (`<=300` lines ideal,
+`301-500` watch, `501-1000` split candidate if responsibilities diverge, `1001+` priority split;
+never split a cohesive module mechanically). Skills follow Agent Skills Progressive Disclosure.
+Documentation is in English, strictly role-agnostic with no hardcoded role names in `skills/**/SKILL.md`, and all tool references
 grounded in the 14 MCP tools listed above.
 
 ## Related documentation

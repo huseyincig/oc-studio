@@ -165,7 +165,10 @@ across all workspaces when present.
 
 ## Conventions and related documentation
 
-Documentation is in English, strictly role-agnostic, and each file stays under 500 lines.
+Documentation is in English and strictly role-agnostic. Source files are sized by cohesion, not a
+hard line cap (`<=300` lines ideal, `301-500` watch, `501-1000` split candidate if responsibilities
+diverge, `1001+` priority split; never split a cohesive module mechanically). Skills follow Agent
+Skills Progressive Disclosure.
 
 - [Stock sourcing methodology skill](./skills/oc-pixabay-stock/SKILL.md)
 - [Modular MCPs and registration](../README.md)

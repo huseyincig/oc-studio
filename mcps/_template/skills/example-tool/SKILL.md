@@ -49,5 +49,6 @@ that does not depend on it.
 
 - Replace this heading and all placeholder text with tool-specific, verified instructions.
 - Include exact tool names as exposed by your MCP server, plus realistic input and output examples.
-- Keep the skill concise (well under 500 lines) and in English.
+- Keep the skill focused and in English; use Agent Skills Progressive Disclosure, moving detail that
+  is only needed sometimes into `references/`.
 - Do not reference concrete agency role names here; role behavior lives in the core prompt files.

@@ -12,6 +12,10 @@ contributors. Production craft stays in the existing production workflow this me
 
 ## 1. Choose the mode
 
+Missing facts alone do not make a brief creatively open: resolve blocking facts first and carry the
+remaining non-blocking gaps as `Unknowns:`. Creative Lab resolves creative openness, not missing
+factual truth.
+
 - **Skip:** the creative direction is settled, or the task is technical, mechanical, or a utility
   -> go straight to production: no seats, no delay. Never convene seats for execution details.
 - **Enhance:** a weak or generic draft, a familiar story needing a fresh angle, or a concrete brief

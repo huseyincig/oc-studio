@@ -38,10 +38,14 @@ OC-Studio is a native OpenCode V2 multi-agent media production studio shipped as
 
 ## Engineering standards
 
-- **Strict 500-line module limit (MANDATORY):** Every source file under `packages/oc-studio/src/**/*.ts`, `packages/oc-studio/gui-experimental/**/*.js`, `mcps/*/src/**/*.ts`, and `scripts/*.mjs` must be **<= 500 physical lines**.
-  - New source files must never exceed 500 lines.
-  - Existing >500-line debt files must **never grow** when touched; split responsibilities into cohesive, single-purpose modules before adding behavior. Note: `src/config.ts` (443 lines) and `packages/oc-studio/src/doctor/doctor-config-patch.ts` (444 lines) are now <= 500 lines.
-  - Zero runtime import cycles and zero TypeScript errors (`typecheck` and `typecheck:gui`).
+- **Cohesion-first module sizing (graduated guidance, not a hard line cut):** Evaluate source files by single responsibility and maintainability rather than a brittle line cap:
+  - `<= 300` lines: comfortable/ideal.
+  - `301-500` lines: watch, and verify single responsibility.
+  - `501-1000` lines: split candidate when responsibilities diverge (or document the cohesion rationale if unified).
+  - `1001+` lines: priority split candidate unless strongly justified.
+  - Never mechanically split a cohesive module just to satisfy an arbitrary line count, and never excuse a tangled 200-line file.
+- **Progressive Disclosure and prompt-cache stability:** Keep role prompts, skills and `references/` organized by Agent Skills Progressive Disclosure: load the right information at the right time, and never trim essential craft or decision rules to fit an arbitrary token cap. Keep static prompt prefixes cache-stable, remove redundant duplication, preserve real model context limits and runtime/VRAM bounds, and treat `scripts/check-prompt-budget.mjs` as non-blocking measurement and regression telemetry.
+- **Mandatory invariants:** Zero runtime import cycles and zero TypeScript errors (`typecheck` and `typecheck:gui`).
 - **Declarative single source of truth:** All external tool/model versions, SHA-256 digests, download URLs and version policies live solely in `packages/oc-studio/upstream-manifest.json`. Never hardcode `@latest` or duplicate version/hash literals in `src/doctor/*.ts`. Never perform silent background updates; installs/upgrades require explicit `oc_doctor_apply` (`confirm: true`).
 - **Lean prompts and cache stability:** Keep model-facing prompts and tool descriptions concise and stable. A tool schema/description owns its usage contract; do not duplicate it across role prompts. Keep reusable skills role-agnostic.
 - **Language and Turkish terminology:**

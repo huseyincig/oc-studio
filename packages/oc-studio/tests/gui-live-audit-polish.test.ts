@@ -114,12 +114,6 @@ describe("narrow Compare", () => {
     for (const field of narrow.children) expect(field.props.grow).toBeUndefined();
     expect(byKey(render({}, 700), "compare-editors").kind).toBe("row");
   });
-
-  it("keeps both compare modules within 450 lines", () => {
-    for (const file of ["compare-module.js", "compare-controls.js"]) {
-      expect(readFileSync(join(guiDir, "modules", file), "utf8").split("\n").length, file).toBeLessThanOrEqual(451);
-    }
-  });
 });
 
 describe("Preview back label", () => {
