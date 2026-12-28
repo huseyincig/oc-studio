@@ -4,6 +4,40 @@ All notable changes to **OC-Studio** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.3] - 2026-12-28
+
+Sixth npm release of OC-Studio as a single package (`oc-studio@0.2.3`, npm-only; no GitHub Release): a native OpenCode V2 multi-agent media production studio on OpenCode `v2.6.7` with Rune Desktop GUI contract `1.23`, with **4,426 passed / 3 skipped / 0 failed automated tests across 200 files in 5 workspaces** (`oc-studio` 154 files / 3,863 passed; `oc-gimp` 11 files / 151 passed, 1 skipped; `oc-inkscape` 15 files / 211 passed, 1 skipped; `oc-krita` 16 files / 158 passed, 1 skipped; `oc-pixabay` 4 files / 43 passed) and **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`), with EN/TR locale parity at **671 keys**. Live 3-OS verification ran on pre-release commit `754f7c1` across Ubuntu, macOS, and Windows with OpenCode `v2.6.7`:
+
+- `oc_doctor`: `29/29 ok` on all 3 OSes (0 missing, 0 warnings).
+- Binary checks: GIMP 3.2.2 `curves_spline` (Ubuntu), Inkscape 1.4.3/1.4.4 `object-trace:8,true,true,true,2,1.0,0.2` (Ubuntu/macOS), and Windows `.ass` `--check-srt` plus an offline Turkish WAV from `seslen-tts -d`.
+- Natural-prompt Adaptive Briefing and production runs, 3/3 PASS: Ubuntu, clear direct brief to an 11-layer Krita `.kra` and PNG with closed-loop Montserrat 700 QA reuse; macOS, vague prompt to 3 recommended questions with opt-out, then PNG and SVG with 4-dimension QA and 0 invented claims; Windows, missing price/date asked in plain text, then a poster and a warm-session date revision with 0 re-briefing and 0 duplicate workers.
+- Native Rune Desktop GUI (`--tour deep`): Ubuntu 30/30 (loaded Preview/filmstrip, Split and Curtain Compare, Assets Grid/Cards/List, Team Setup `5/5 connected`, Graph Inspector, Timeline, Queue); Windows Turkish UI 23/23 (including `Ekip kurulumu`, `5/5 bağlı`, `Marka Denetçisi`).
+
+Honest `NOT_RUN`: Windows `--tour deep` frames 24–30 (`setupToggle collapse` scroll alignment), interactive live Desktop GUI on macOS (TCC grants kept revoked), the live interactive Krita GUI window `reload_document` close test, paid cloud TTS/media APIs, and commercial-use clearance of third-party stock assets.
+
+### Added
+
+- Unified Rune `1.23` Sidebar Design System (`DESIGN-SYSTEM.md`), verified `ffprobe` FPS/codec metadata, `shots.json` Storyboard support, and honest Creative Lab decision comparison (`39003d1`, `70b78c2`, `a46dabe`, `b2a8a87`).
+- Adaptive Creative Briefing in `creative-director.md`, `oc-creative-direction`, and `oc-creative-lab`, with no new roles or runtime middleware: clear direct briefs proceed without unnecessary interviews, vague requests get concise recommendations with an opt-out, missing critical facts are asked in plain text, and revisions skip re-briefing (`3edf62a`).
+- Creative Lab `Enhance` and `Review` modes, round-aware council lifecycle, headless decision refresh, and reuse delta skills (`1ddc622`).
+- Goal-first studio-wide art direction balance, brief authority order, 4-dimensional QA (`Technical`, `Fidelity`, `Craft`, `Impact`), and nested client QA baselines (`556ec74`, `a943125`, `94c0239`).
+- Graduated cohesion-first module guidance and non-blocking Progressive Disclosure prompt telemetry (`3edf62a`).
+
+### Changed
+
+- Replaced the `-vsync` flag removed in FFmpeg 9 with `-fps_mode vfr`, enforced sequential single-image reads and bounded batched QA passes, and calibrated QA effort (`caad778`, `0e5c212`, `a04a7cb`, `d474612`, `54bfe7f`).
+- User JSON readers across the studio, GUI, and `oc-pixabay` strip a leading UTF-8 BOM (`3d5bfb3`).
+- Deduplicated shadow worker rows, resolved stale QA advisories, and wrapped narrow Preview, Assets, and Team Environment texts (`0919b8f`, `6f0a4dd`, `719d3e0`).
+- Aligned `docs/studio-extension-contract.md` with `studio-registry.js` / `src/rpc.ts` and unified Turkish sidebar labels (`katılımcı`, `Marka Denetçisi`) (`f5d6faa`).
+
+### Fixed
+
+- **Security** (`f5d6faa`): eliminated Windows PowerShell font-path string interpolation (constant base64 script, JSON env var, ASCII slug and hash), stopped mirroring workspace-local fonts into `sharedLibraryDir`, and blocked unterminated or CSS-comment-smuggled `url()` and SMIL animation URL/backslash escapes in `oc-inkscape` SVG sanitization.
+- **Runtime** (`f5d6faa`): `watchdog/tick.ts` escalates post-nudge partial-output stalls; `resource-gate-slots.ts` and `file-write-lease.ts` reject queued waiters on eviction and disposal.
+- **Bundled MCPs** (`f5d6faa`, `754f7c1`): `oc-krita` `doc_history` gained live sync and `reload_document` (with `BRIDGE_TIMEOUT` / `probeTimedOut` convergence), bottom-first `reorder_layer` and the real libkis timeline APIs were fixed, and 4 non-existent libkis animation ops were removed from the schema, skills, and README; `oc-inkscape` `trace_bitmap` uses the live-verified Inkscape 1.4 `object-trace:8,true,true,true,2,1.0,0.2`; `oc-gimp` normalizes `curves` to `[0, 1]` for GIMP 3 `curves_spline`.
+- **TTS and captions** (`f5d6faa`, `754f7c1`): `prepare-tts-text.mjs --check-srt` supports `.ass` `Dialogue:` lines, and `oc-voiceover-captions` uses the native `seslen-tts -d / --dosya` UTF-8 file input.
+- **Rune GUI** (`f5d6faa`): honest `oc_studio_preview` error and background responses, a `refresh: true` cache bypass on manual Refresh and `FileChanged`, and render-safe `mediaCache.viewImage`.
+
 ## [0.2.2] - 2026-12-27
 
 Fifth npm release of OC-Studio as a single package (`oc-studio@0.2.2`, npm-only; no GitHub Release): a native OpenCode V2 multi-agent media production studio verified on OpenCode `v2.6.7` with Rune Desktop GUI contract `1.23`, with **3,809 passed / 3 skipped / 0 failed automated tests across 178 files in 5 workspaces** (`oc-studio` 135 files / 3,306 passed; `oc-gimp` 10 files / 137 passed, 1 skipped; `oc-inkscape` 14 files / 182 passed, 1 skipped; `oc-krita` 15 files / 142 passed, 1 skipped; `oc-pixabay` 4 files / 42 passed) and **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`), with EN/TR locale parity at **615 keys**. This release is verified by automated tests plus live 3-OS verification on OpenCode `v2.6.7` across Ubuntu 26.04.1 LTS, macOS 15.7.9, and Windows 11 Pro: `oc_doctor` with sanitized `capabilityInventoryPath` (0 disk-hunt calls across 3/3 OSes), real GIMP 3.2.2/3.2.8 `knockout_color` execution on 3/3 OSes, and live natural-prompt multi-agent production runs across all 3 OSes (Ubuntu: A4 corporate PDF portfolio, dynamic 9:16 video at `-14.03 LUFS`, and controlled cancellation clearing `activeWorkers`; macOS: reference analysis without copying reference colors, SHA-256 shared-asset copy with single-session refinement, and 2 consecutive mid-run live steers with 0 duplicate workers; Windows: brand-safe ad with closed-loop QA reuse, and a PySceneDetect + MakeMyClip 9:16 Reels edit at `8.00s` `1080×1920`). The cited live 3-OS runs were executed on pre-release commit `db6cb03` (same runtime code; followed only by the `.tests/` repo guard `1937aa7` and `0.2.2` version/doc alignment). Honest `NOT_RUN`: interactive pixel-level live Rune Desktop window/click inspection across remote SSH OS VMs, live provider quota/auth fault injection, live connection-loss reconnect, file-write lease conflict, compaction continuity, MCP disconnect, live Krita bridge production runs, paid cloud TTS/media APIs, and commercial-use clearance of third-party stock assets.
@@ -178,6 +212,7 @@ First npm release of OC-Studio as a single package (`oc-studio@0.1.0`, npm-only;
 - Fail-closed classification: authentication, quota, payment and permission errors never trigger model fallback, silent downgrade or unapproved installs; doctor installs require explicit `confirm: true`.
 
 [Unreleased]: https://github.com/huseyincig/oc-studio/commits/main
+[0.2.3]: https://www.npmjs.com/package/oc-studio/v/0.2.3
 [0.2.2]: https://www.npmjs.com/package/oc-studio/v/0.2.2
 [0.2.1]: https://www.npmjs.com/package/oc-studio/v/0.2.1
 [0.2.0]: https://www.npmjs.com/package/oc-studio/v/0.2.0

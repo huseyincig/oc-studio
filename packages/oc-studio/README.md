@@ -3,13 +3,13 @@
 Pure OpenCode V2 AI creative agency orchestration plugin, Rune Desktop Studio, and bundled local
 media MCP servers.
 
-Current npm release: **`0.2.2`** (`oc-studio@0.2.2`, npm-only — no GitHub Release). Release history is
+Current npm release: **`0.2.3`** (`oc-studio@0.2.3`, npm-only — no GitHub Release). Release history is
 kept in the root [CHANGELOG.md](https://github.com/huseyincig/oc-studio/blob/main/CHANGELOG.md).
 
 ## Quick start (single npm package)
 
 Install from npm with `opencode plugin add oc-studio`, or add bare `"oc-studio"` (latest) or pinned
-`"oc-studio@0.2.2"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
+`"oc-studio@0.2.3"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
 **Node.js `>=20` on `PATH` is a runtime prerequisite** for npm installs (not only for building).
 
 Add the plugin to a project's `.opencode/opencode.json` or global
@@ -580,7 +580,11 @@ provider preset is available in
 
 ## Desktop Studio features
 
-The `gui-experimental` surface provides the Studio experience for reviewing creative output:
+The `gui-experimental` surface provides the Studio experience for reviewing creative output. It
+follows a unified
+[Sidebar Design System](https://github.com/huseyincig/oc-studio/blob/main/packages/oc-studio/gui-experimental/DESIGN-SYSTEM.md)
+and adds `ffprobe`-verified FPS/codec metadata, `shots.json` Storyboard support, and Creative Lab
+decision comparison:
 
 - **Studio Preview**: inspect a single deliverable at its intended aspect ratio, with a
   carousel/revision filmstrip and zero-disk FFmpeg video poster frames (`<= 48 KB` JPEG).

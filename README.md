@@ -5,7 +5,7 @@
 [![OpenCode: V2 (>=2.6.0)](https://img.shields.io/badge/OpenCode-V2%20(%3E%3D2.6.0)-10b981?logo=terminal&logoColor=white)](https://opencode.ai)
 [![Host baseline: v2.6.7 verified](https://img.shields.io/badge/Host%20baseline-v2.6.7%20verified-10b981?logo=checkmarx&logoColor=white)](#verification--live-acceptance)
 [![Rune GUI: contract 1.23](https://img.shields.io/badge/Rune%20GUI-contract%201.23-8b5cf6)](packages/oc-studio/gui-experimental/plugin.toml)
-[![Tests: 3,809 Passing](https://img.shields.io/badge/Tests-3809%20Passing-339933?logo=githubactions&logoColor=white)](#verification--live-acceptance)
+[![Tests: 4,426 Passing](https://img.shields.io/badge/Tests-4426%20Passing-339933?logo=githubactions&logoColor=white)](#verification--live-acceptance)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20-339933?logo=nodedotjs&logoColor=white)](packages/oc-studio/package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.x-3178c6?logo=typescript&logoColor=white)](packages/oc-studio/tsconfig.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -18,14 +18,15 @@ It is built for 4 GB VRAM machines: free/local tools are first-class, no local L
 
 ## Verification & Live Acceptance
 
-![OC-Studio v0.2.2 verification and cross-OS acceptance results](docs/assets/verification-overview.svg)
+![OC-Studio v0.2.3 verification and cross-OS acceptance results](docs/assets/verification-overview.svg)
 
-> **Verified 27 December 2026** on OpenCode `v2.6.7` with Rune Desktop GUI `contract = "1.23"`: **3,809 passed / 3 skipped / 0 failed automated tests across 178 files in all 5 workspaces** (`oc-studio@0.2.2`, npm-only — no GitHub Release), **23 / 23 package-verification targets** (`scripts/check-package.mjs`), and EN/TR locale parity at **615 keys** at that verification (671 in current source). Verified by live 3-OS verification on Ubuntu 26.04.1 LTS, macOS 15.7.9, and Windows 11 Pro: `oc_doctor` with sanitized `capabilityInventoryPath` (0 disk-hunt calls across 3/3 OSes), real GIMP 3.2.2/3.2.8 `knockout_color` execution on 3/3 OSes, and live natural-prompt multi-agent production runs across all 3 OSes (Ubuntu: A4 corporate PDF portfolio, dynamic 9:16 video at `-14.03 LUFS`, and controlled cancellation clearing `activeWorkers`; macOS: reference analysis without copying reference colors, SHA-256 shared-asset copy with single-session refinement, and 2 consecutive mid-run live steers with 0 duplicate workers; Windows: brand-safe ad with closed-loop QA reuse, and a PySceneDetect + MakeMyClip 9:16 Reels edit at `8.00s` `1080×1920`). The cited live 3-OS runs were executed on pre-release commit `db6cb03` (same runtime code; followed only by the `.tests/` repo guard `1937aa7` and `0.2.2` version/doc alignment). Honestly **NOT_RUN** for this release: interactive pixel-level live Rune Desktop window/click inspection across remote SSH OS VMs, live provider quota/auth fault injection, live connection-loss reconnect, file-write lease conflict, compaction continuity, MCP disconnect, live Krita bridge production runs, paid cloud TTS/media APIs, and commercial-use clearance of third-party stock assets. Full release history: [CHANGELOG.md](CHANGELOG.md).
+> **Verified 28 December 2026** on OpenCode `v2.6.7` with Rune Desktop GUI `contract = "1.23"`: **4,426 passed / 3 skipped / 0 failed automated tests across 200 files in all 5 workspaces** (`oc-studio@0.2.3`, npm-only — no GitHub Release), **23 / 23 package-verification targets** (`scripts/check-package.mjs`), and EN/TR locale parity at **671 keys**. Live 3-OS verification on Ubuntu, macOS, and Windows (pre-release commit `754f7c1`): `oc_doctor` `29/29 ok` on all 3 OSes (0 missing, 0 warnings); live binary checks of GIMP 3.2.2 `curves_spline` (Ubuntu), Inkscape 1.4.3/1.4.4 bitmap tracing (Ubuntu/macOS), and `.ass` caption checks with offline Turkish `seslen-tts` audio (Windows); natural-prompt Adaptive Briefing and production runs 3/3 PASS (clear direct brief, vague request with opt-out, and missing price/date with a warm-session revision); and live Native Rune Desktop GUI tours (`--tour deep`) on Ubuntu (30/30) and Windows Turkish UI (23/23). Honestly **NOT_RUN** for this release: Windows deep-tour frames 24–30 (scroll alignment), interactive live Desktop GUI on macOS, the live interactive Krita window `reload_document` close test, paid cloud TTS/media APIs, and commercial-use clearance of third-party stock assets. Full release history: [CHANGELOG.md](CHANGELOG.md).
 
 ## Key Highlights
 
-- **Single npm package** — `oc-studio@0.2.2` bundles the server plugin, RPC surface, Rune Desktop Studio, 6 roles, 14 skills, and 4 MCP servers (50 tools); no separate MCP npm packages. All 4 MCP servers and all 30 bundled skills (14 agency + 16 MCP) register in memory from the loaded package (`ctx.mcp.transform` + `ctx.skill.transform`) — zero static npm-cache paths in `opencode.jsonc`, so `opencode plugin update` is completely upgrade-proof, while user `opencode.json` overrides and user `.opencode/skills/*` still win.
+- **Single npm package** — `oc-studio@0.2.3` bundles the server plugin, RPC surface, Rune Desktop Studio, 6 roles, 14 skills, and 4 MCP servers (50 tools); no separate MCP npm packages. All 4 MCP servers and all 30 bundled skills (14 agency + 16 MCP) register in memory from the loaded package (`ctx.mcp.transform` + `ctx.skill.transform`) — zero static npm-cache paths in `opencode.jsonc`, so `opencode plugin update` is completely upgrade-proof, while user `opencode.json` overrides and user `.opencode/skills/*` still win.
 - **Creative Lab council** — blind multi-model ideation, anonymized critique, and a Pareto `concepts.md` frontier before production, plus Enhance for weak drafts and Review for one risky artifact; settled or technical requests skip it. Skill isolation is bidirectional and fail-closed: `oc-creative-lab` is chair-only, `oc-creative-ideation` / `oc-creative-critique` are seat-round-only across `skill` and `oc_delegate` (canonicalized, non-bypassable by `extraAllowed`), and an unidentified or ambiguous seat round is refused.
+- **Adaptive Creative Briefing** — clear direct briefs proceed without unnecessary interviews, vague requests get concise recommendations with an opt-out, missing critical facts are asked in plain text, and revisions skip re-briefing; QA covers `Technical`, `Fidelity`, `Craft`, and `Impact`.
 - **Natural-prompt routing** — a compact Natural Intent -> Role + `skills[]` table in `creative-director.md`, with symmetric MakeMyClip-first / HyperFrames / FFmpeg (`loudnorm` single pass) / Inkscape / GIMP / Krita / Seslen TTS (`--sesler`) / Code Mode `search("<server>")` discovery across all 6 agency prompts, 10 agency skills/references, and 4 MCP core skills, plus a single-pass Whisper alignment guardrail (trim dead air first with `clip timeline silence`, one transcription pass, direct transcript/SRT typo fixes).
 - **Live revision steering** — fit active child sessions are steered in place via `delivery: "steer"` (per-key FIFO queueing, positive identity checks, Creative Lab seat blocks, liveness re-checks) instead of spawning duplicate same-role workers; live-verified on OpenCode `v2.6.7 serve`.
 - **Native Rune Studio** — Team (`Ekip`) as the first/default tab, Preview, Compare with Before/After curtain, Assets, Inspect, and live HyperFrames/MakeMyClip editors, with a Creative Lab visual mockup grid, carousel/revision filmstrip, an expandable Campaign Continuity & Recovery drawer, per-model+variant telemetry with a Pareto speed scatter, zero-disk FFmpeg video poster frames, distinct QA vs integrity vs delivery badges, 2×2 carousel/series collages, a conditional composer attention pill (`studio-attention`), and a **Live Editors** strip with distinct semantic status dots, borders, and responsive short labels across all 5 states at `320 / 380 / 520px`, with the Model Usage card aggregating all models by default (per-model click toggle) and the Creative Director included in the Worker Status ring and table; EN/TR locale parity (**671 keys**).
@@ -40,7 +41,7 @@ It is built for 4 GB VRAM machines: free/local tools are first-class, no local L
 
 ### 1. Install from npm (recommended)
 
-Add the plugin with `opencode plugin add oc-studio`, or declare it in `~/.config/opencode/opencode.json` (honoring `XDG_CONFIG_HOME`) or a project’s `.opencode/opencode.json` — bare `"oc-studio"` for the latest release, or pinned `"oc-studio@0.2.2"`:
+Add the plugin with `opencode plugin add oc-studio`, or declare it in `~/.config/opencode/opencode.json` (honoring `XDG_CONFIG_HOME`) or a project’s `.opencode/opencode.json` — bare `"oc-studio"` for the latest release, or pinned `"oc-studio@0.2.3"`:
 
 ```json
 {
@@ -65,7 +66,7 @@ Register the local package instead with a `file:///` URL (forward slashes on Win
 
 ## Rune Desktop Studio
 
-The native Rune Desktop Studio (`gui-experimental/`, `plugin.toml` `contract = "1.23"`) is the review surface for campaign work inside OpenCode Desktop:
+The native Rune Desktop Studio (`gui-experimental/`, `plugin.toml` `contract = "1.23"`) is the review surface for campaign work inside OpenCode Desktop, built on a unified [Sidebar Design System](packages/oc-studio/gui-experimental/DESIGN-SYSTEM.md) with `ffprobe`-verified FPS/codec metadata, `shots.json` Storyboard support, and Creative Lab decision comparison:
 
 - **Preview** — inspect a single deliverable at its intended aspect ratio, with session media for quick handoff, a carousel/revision filmstrip, and zero-disk FFmpeg video poster frames (`<= 48 KB` JPEG); distinct corner badges separate QA approval (`QA Pass` / `QA Fail` / `QA Incomplete`) from hash integrity (`Integrity ✓`), delivery receipt (`Delivered`), and stale state.
 - **Compare** — Split Compare of two versions (or a deliverable against a brief/reference) plus a Before/After curtain for revision diffs.
@@ -147,9 +148,9 @@ Trust boundaries: workspace containment with symlink-escape guards on every file
 1. `typecheck` — TypeScript across workspaces
 2. `typecheck:gui` — Rune Desktop Studio surface
 3. `build` — workspace builds plus the 4 MCP bundles
-4. `test` — all workspace test suites (3,809 passed / 3 skipped / 0 failed across 178 files in all 5 workspaces, executed on Linux x64; live natural-prompt and `oc_doctor` runs executed across Ubuntu, macOS, and Windows)
+4. `test` — all workspace test suites (4,426 passed / 3 skipped / 0 failed across 200 files in all 5 workspaces; live natural-prompt and `oc_doctor` runs executed across Ubuntu, macOS, and Windows)
 5. `check:prompts` — prompt structure checks, with non-blocking size telemetry
-6. `check:package` — declared exports/files ship correctly (23 / 23 targets for `0.2.2`)
+6. `check:package` — declared exports/files ship correctly (23 / 23 targets for `0.2.3`)
 7. `check:secrets` — secret hygiene
 8. `check:repo` — repository hygiene, terminology, EN/TR locale parity
 

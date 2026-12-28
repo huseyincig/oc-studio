@@ -318,7 +318,7 @@ describe("MCP tools", () => {
       api_key: "tool…5678", using_demo_key: false, data_dir: ctx.dataDir,
       cache_ttl_seconds: CACHE_TTL_SECONDS, library_entries: 1,
     });
-    expect(status.server).toEqual({ name: "oc-pixabay", version: "0.2.2" });
+    expect(status.server).toEqual({ name: "oc-pixabay", version: "0.2.3" });
   });
 });
 
@@ -373,7 +373,7 @@ describe("stdio MCP transport", () => {
       });
       expect(init.result).toMatchObject({
         protocolVersion: "2025-06-18",
-        serverInfo: { name: "oc-pixabay", version: "0.2.2" },
+        serverInfo: { name: "oc-pixabay", version: "0.2.3" },
       });
       const list = await request(2, "tools/list");
       const tools = list.result.tools as Array<{ name: string; inputSchema: { additionalProperties?: boolean } }>;
