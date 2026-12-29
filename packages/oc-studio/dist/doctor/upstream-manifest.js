@@ -40,6 +40,7 @@ const REQUIRED = {
         policy: "artifact", fields: ["version", "source", "releasePage"], assets: DEEPFILTERNET_PLATFORMS, bytes: true,
     },
     rhubarb: { policy: "artifact", fields: ["version", "source", "releasePage"], assets: RHUBARB_PLATFORMS, bytes: true },
+    zxing: { policy: "tested", fields: PINNED_FIELDS },
     "whisper-cpp": {
         policy: "artifact", fields: ["version", "source", "releasePage"],
         assets: ["linux-x64", "linux-arm64", "win32-x64", "win32-arm64"],

@@ -27,7 +27,7 @@ import { compareVersions, installSpec, shortVersion, upstream } from "./upstream
 import { DOCTOR_ALL_TARGETS, DOCTOR_OPTIONAL_TARGETS, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, doctorTargetTitle, } from "./doctor-types.js";
 export { planInstallTarget } from "./doctor-install-catalog.js";
 const MANAGED_NPM_TARGETS = [
-    "openpencil", "three", "gltf-transform", "echarts", "katex", "viz",
+    "openpencil", "three", "gltf-transform", "echarts", "katex", "viz", "zxing",
 ];
 function mergeCommandEnv(base, override) {
     const keys = new Set(Object.keys(override).map((key) => key.toLowerCase()));

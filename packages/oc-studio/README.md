@@ -258,7 +258,7 @@ capabilities:
 - `oc_doctor` / `oc_doctor_apply`: read-only environment check and batch installs/fixes.
   `oc_doctor_apply` is available in primary sessions (including `build` and `creative-director`)
   and blocked only for delegated non-director studio subagents (both context-hook hiding and
-  execution-time refusal). `"all"` covers all 32 environment targets; only `oc-studio-models`,
+  execution-time refusal). `"all"` covers all 33 environment targets; only `oc-studio-models`,
   `studio-isolation`, and `repo-update` are explicit-only.
 - `tools.browser.*`: the built-in side Browser for client and competitor websites, public social
   research, and live HTML, SVG, or HyperFrames previews.
@@ -304,6 +304,7 @@ capabilities:
 | English-prompt pre-filtering of large keyframe/B-roll archives (not visual QA) | CLIP ViT-B/32 ONNX (doctor target `"clip-onnx"`), CPU-only and offline |
 | Noisy raw speech cleanup (never TTS) | DeepFilterNet (doctor target `"deepfilternet"`) |
 | 2D character/mascot lip sync | Rhubarb Lip Sync (doctor target `"rhubarb"`; not on ARM64 Linux/Windows) |
+| Offline QR/barcode generation and scan verification | `zxing-wasm` (doctor target `"zxing"`) |
 | Fonts for any language/script (keyless search, bounded install, real `checkText` glyph checks) | `oc_fonts` (`list` / `search` / `install`, 1 family / max 4 weights per call, optional `<sharedLibraryDir>/fonts` mirroring) |
 | Lucide SVG icons (keyless, on demand) | `oc_icons` (visible to `creative-director`, `art-director`, and `motion-designer`) |
 | Data, process, comparison infographics (still, or timed HyperFrames composition holding a static frame; any GSAP motion is authored separately) | `oc_infographic` (AntV, offline; visible to `creative-director`, `art-director`, and `motion-designer`) |
@@ -336,7 +337,7 @@ zero GPU/API/LLM requirement). Auto-Editor is intentionally excluded: licensing 
 ### Environment check and batch fixes
 
 Running `/oc-doctor` checks local applications and MCPs, then installs or fixes every pending,
-missing, or outdated tool among all 32 environment targets directly, without asking. Nothing is
+missing, or outdated tool among all 33 environment targets directly, without asking. Nothing is
 installed without a doctor setup you start or an explicit request. A direct
 `oc_doctor` call is read-only by itself: the agent applies the pending tools when you asked to set
 up, fix, or update, and only reports findings for a read-only inquiry or an internal re-check.
@@ -388,7 +389,8 @@ manager), `tesseract` (OCR), `seslen-tts` (Turkish TTS), `piper-tts` (English/Ge
 `openpencil` (headless design layout and export), `three` and `gltf-transform` (offline 3D),
 `earshot` (base procedural SFX only; never its listening models), `echarts`, `katex` and `viz`
 (offline charts, formulas and graph diagrams), `clip-onnx` (CPU media pre-filtering),
-`deepfilternet` (raw-speech denoising), and `rhubarb` (2D lip sync).
+`deepfilternet` (raw-speech denoising), `rhubarb` (2D lip sync), and `zxing` (QR/barcode
+generation and scan verification).
 Tools are reported with their actual state, never as installed while pending. When `uv` is missing, `oc_doctor_apply` automatically
 installs it first in the same batch as a prerequisite for Python-backed targets (`seslen-tts`,
 `piper-tts`, `earshot`, `rembg`, `scenedetect`, and Linux `yt-dlp`), falling back to `pipx` / system Python

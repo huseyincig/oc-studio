@@ -62,6 +62,8 @@ product. Never substitute a generic 3D car, sofa or device for it; without a cor
 product photography or a 2.5D treatment. Record the model's source and license with the project
 attribution.
 
+CC0 HDRIs, PBR textures and generic environment props from Poly Haven may be downloaded through the browser, with no extra API or MCP integration; client products still require verified exact models or real photography.
+
 ## Acceptance
 
 Run `hyperframes check`, snapshot key frames, and verify product shape, color, logo and proportions

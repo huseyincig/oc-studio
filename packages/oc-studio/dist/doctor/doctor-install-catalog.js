@@ -6,7 +6,7 @@ import { extraPathDirs } from "./doctor-probe-helper.js";
 import { findOnPath } from "./doctor-proc.js";
 import { findHyperframesBinary } from "./doctor-probes-apps.js";
 import { REALESRGAN_RELEASE_PAGE_URL, planRembgInstall, planUvPipxToolInstall, } from "./doctor-local-tools.js";
-import { earshotUnsupported, planEChartsInstall, planGltfTransformInstall, planKatexInstall, planOpenPencilInstall, planThreeInstall, planVizInstall, } from "./doctor-media-extensions.js";
+import { earshotUnsupported, planEChartsInstall, planGltfTransformInstall, planKatexInstall, planOpenPencilInstall, planThreeInstall, planVizInstall, planZxingInstall, } from "./doctor-media-extensions.js";
 import { binaryManualCommand, clipOnnxManualCommand } from "./doctor-audio-vision-tools.js";
 import { planAntvInfographicInstall } from "./doctor-optional-tools.js";
 import { planPiperTtsInstall } from "./doctor-piper-tts.js";
@@ -243,10 +243,10 @@ export async function planInstallTarget(target, deps) {
         return { target, kind: "internal", steps: [], manualCommand: binaryManualCommand(target, deps) };
     }
     if (target === "openpencil" || target === "three" || target === "gltf-transform" ||
-        target === "echarts" || target === "katex" || target === "viz") {
+        target === "echarts" || target === "katex" || target === "viz" || target === "zxing") {
         const planner = {
             openpencil: planOpenPencilInstall, three: planThreeInstall, "gltf-transform": planGltfTransformInstall,
-            echarts: planEChartsInstall, katex: planKatexInstall, viz: planVizInstall,
+            echarts: planEChartsInstall, katex: planKatexInstall, viz: planVizInstall, zxing: planZxingInstall,
         };
         const plan = planner[target](deps);
         return { target, kind: "command", steps: await resolveWindowsExecutables(deps, plan.steps), manualCommand: plan.manualCommand };

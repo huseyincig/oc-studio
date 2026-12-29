@@ -135,7 +135,7 @@ describe("piper-tts manifest and registration", () => {
     expect(DOCTOR_TARGET_IDS.indexOf("piper-tts")).toBe(DOCTOR_TARGET_IDS.indexOf("seslen-tts") + 1);
     expect(DOCTOR_OPTIONAL_TARGETS).toEqual(["uv", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic",
       "openpencil", "three", "gltf-transform", "earshot",
-      "echarts", "katex", "viz", "clip-onnx", "deepfilternet", "rhubarb",
+      "echarts", "katex", "viz", "clip-onnx", "deepfilternet", "rhubarb", "zxing",
     ]);
     expect(DOCTOR_ALL_TARGETS).toContain("piper-tts");
     expect(doctorTargetTitle("piper-tts")).toBe("Piper TTS offline English/German/French voiceover (optional)");

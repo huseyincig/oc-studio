@@ -13,6 +13,7 @@ import {
   planGltfTransformInstall, planOpenPencilInstall, planThreeInstall,
   probeEarshot, probeGltfTransform, probeOpenPencil, probeThree,
   planEChartsInstall, planKatexInstall, planVizInstall, probeECharts, probeKatex, probeViz,
+  planZxingInstall, probeZxing,
 } from "../src/doctor/doctor-media-extensions.js";
 import { managedNpmPrefixDir } from "../src/doctor/doctor-probe-helper.js";
 import { runDoctor } from "../src/doctor/doctor-probes-env.js";
@@ -151,7 +152,7 @@ describe("media extension doctor targets", () => {
       expect(DOCTOR_OPTIONAL_TARGETS).toContain(target);
       expect(DOCTOR_ALL_TARGETS).toContain(target);
     }
-    expect(DOCTOR_ALL_TARGETS).toHaveLength(32);
+    expect(DOCTOR_ALL_TARGETS).toHaveLength(33);
     expect(TARGETS.map(doctorTargetTitle)).toEqual([
       "OpenPencil CLI (@open-pencil/cli)",
       "Three.js offline library (three)",
@@ -220,6 +221,72 @@ describe.each(CLI)("$target CLI", ({ target, pkg, bin, probe, plan }) => {
     ]);
     expect(planned.manualCommand).not.toContain("@latest");
     expect((await planInstallTarget(target, deps)).steps[0]?.args).toEqual(planned.steps[0]?.args);
+  });
+});
+
+describe("zxing", () => {
+  const FILES = ["dist/es/full/index.js", "dist/full/zxing_full.wasm"];
+  const dirs = [
+    ["linux", `${PREFIX.linux}/lib/node_modules/zxing-wasm`],
+    ["win32", `${PREFIX.win32}\\node_modules\\zxing-wasm`],
+  ] as const;
+  const files = (platform: NodeJS.Platform, dir: string, version: string, present = FILES) => {
+    const sep = platform === "win32" ? "\\" : "/";
+    return {
+      [`${dir}${sep}package.json`]: JSON.stringify({ version }),
+      ...Object.fromEntries(present.map((name) => [[dir, ...name.split("/")].join(sep), ""])),
+    };
+  };
+
+  it("registers after rhubarb as a non-blocking add-on included in all", () => {
+    expect(upstream.zxing).toEqual({
+      policy: "tested", source: { type: "npm", name: "zxing-wasm" }, version: "3.1.9", spec: "zxing-wasm@3.1.9",
+    });
+    expect(DOCTOR_TARGET_IDS[DOCTOR_TARGET_IDS.indexOf("rhubarb") + 1]).toBe("zxing");
+    expect(DOCTOR_TARGET_IDS).toHaveLength(36);
+    expect(DOCTOR_OPTIONAL_TARGETS).toContain("zxing");
+    expect(DOCTOR_ALL_TARGETS).toContain("zxing");
+    expect(doctorTargetTitle("zxing")).toBe("ZXing-C++ QR/barcode WASM (zxing-wasm)");
+  });
+
+  it("is reported by runDoctor without failing the report", async () => {
+    const report = await runDoctor(makeRepoFixture().deps, { scope: "project" });
+    expect(report.items.find((item) => item.target === "zxing"))
+      .toMatchObject({ status: "ok", fixable: true, optionalState: "not-installed" });
+    expect(report.missing).not.toContain("zxing");
+  });
+
+  it.each(dirs)("probes a healthy managed module on %s", async (platform, dir) => {
+    const item = await probeZxing(fakeDeps(platform, files(platform, dir, upstream.zxing.version)));
+    expect(item).toMatchObject({
+      target: "zxing", status: "ok", fixable: false, version: "3.1.9", path: dir,
+      detail: "Load dist/es/full/index.js with local dist/full/zxing_full.wasm via wasmBinary; no CDN.",
+    });
+    expect(item.optionalState).toBeUndefined();
+  });
+
+  it("reports missing, broken and outdated installs", async () => {
+    const dir = `${PREFIX.linux}/lib/node_modules/zxing-wasm`;
+    const version = upstream.zxing.version;
+    expect(await probeZxing(fakeDeps("linux"))).toMatchObject({ fixable: true, optionalState: "not-installed" });
+    for (const present of [[], [FILES[0]!], [FILES[1]!]]) {
+      expect(await probeZxing(fakeDeps("linux", files("linux", dir, version, present))))
+        .toMatchObject({ fixable: true, optionalState: "needs-repair" });
+    }
+    expect(await probeZxing(fakeDeps("linux", files("linux", dir, "3.0.0"))))
+      .toMatchObject({ fixable: true, optionalState: "update-available", version: "3.0.0" });
+  });
+
+  it.each(["linux", "darwin", "win32"] as const)("plans a pinned, script-free managed global install on %s", async (platform) => {
+    const deps = fakeDeps(platform);
+    const planned = planZxingInstall(deps);
+    expect(planned.steps).toHaveLength(1);
+    expect(planned.steps[0]).toMatchObject({ file: "npm", cwd: tmpdir() });
+    expect(planned.steps[0]?.args).toEqual([
+      "install", "-g", "--prefix", managedNpmPrefixDir(deps),
+      "--no-audit", "--no-fund", "--ignore-scripts", "zxing-wasm@3.1.9",
+    ]);
+    expect((await planInstallTarget("zxing", deps)).steps[0]?.args).toEqual(planned.steps[0]?.args);
   });
 });
 

@@ -118,7 +118,7 @@ export async function inspectTesseract(deps: DoctorDeps): Promise<TesseractState
 export function optionalItem(
   target: "uv" | "tesseract" | "seslen-tts" | "piper-tts" | "cmudict" | "antv-infographic"
     | "openpencil" | "three" | "gltf-transform" | "earshot"
-    | "echarts" | "katex" | "viz" | "clip-onnx" | "deepfilternet" | "rhubarb",
+    | "echarts" | "katex" | "viz" | "clip-onnx" | "deepfilternet" | "rhubarb" | "zxing",
   fields: Pick<DoctorItem, "summary" | "fixable"> & Partial<DoctorItem>,
 ): DoctorItem {
   return { id: target, target, title: doctorTargetTitle(target), status: "ok", ...fields };

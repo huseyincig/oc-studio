@@ -15,6 +15,7 @@ import { probeApps, probeFfmpeg } from "./doctor-probes-apps.js";
 import { probeKritaBridge } from "./doctor-krita-bridge.js";
 import {
   probeEarshot, probeECharts, probeGltfTransform, probeKatex, probeOpenPencil, probeThree, probeViz,
+  probeZxing,
 } from "./doctor-media-extensions.js";
 import { probeClipOnnx, probeDeepFilterNet, probeRhubarb } from "./doctor-audio-vision-tools.js";
 import { probePiperTts } from "./doctor-piper-tts.js";
@@ -383,6 +384,7 @@ export async function runDoctor(
     await probeClipOnnx(deps),
     await probeDeepFilterNet(deps),
     await probeRhubarb(deps),
+    await probeZxing(deps),
     ...(await probeEnvironment(deps, scope)),
     await probeWhisperCpp(deps),
     await probeWhisperModel(deps),

@@ -124,6 +124,11 @@ const LIBRARIES = {
         files: ["dist/viz.js", "dist/viz.cjs"],
         detail: "Copy dist/viz.js (ESM) into the project, or load dist/viz.cjs from Node; no CDN.",
     },
+    zxing: {
+        label: "ZXing-C++ WASM", use: "offline QR and barcode reading and writing",
+        files: ["dist/es/full/index.js", "dist/full/zxing_full.wasm"],
+        detail: "Load dist/es/full/index.js with local dist/full/zxing_full.wasm via wasmBinary; no CDN.",
+    },
 };
 export const findThree = (deps) => managedModule(deps, "three");
 async function probeLibrary(deps, target) {
@@ -146,6 +151,8 @@ export const probeKatex = (deps) => probeLibrary(deps, "katex");
 export const planKatexInstall = (deps) => planNpmGlobalInstall(deps, "katex");
 export const probeViz = (deps) => probeLibrary(deps, "viz");
 export const planVizInstall = (deps) => planNpmGlobalInstall(deps, "viz");
+export const probeZxing = (deps) => probeLibrary(deps, "zxing");
+export const planZxingInstall = (deps) => planNpmGlobalInstall(deps, "zxing");
 export const earshotVenvDir = (deps) => inDataDir(deps, "venvs", "earshot");
 function venvBinary(deps, name) {
     const dir = earshotVenvDir(deps);

@@ -59,6 +59,7 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
      is the optional doctor target `antv-infographic`.
    - **`echarts` / `katex` / `viz`:** offline quantitative charts, formulas, and network diagrams
      (`oc-art-direction-design` reference `charts-formulas-diagrams-guide.md`).
+    - **`zxing`:** offline QR/barcode generation and final-export scan verification (`static-design-recipes.md`).
    - **`oc-art-direction-design`:** make its Art Direction Decision (medium first) before
       picking a tool; load `static-design-recipes.md`,
      `carousel-design-recipes.md`, or `infographic-design-guide.md` as needed.

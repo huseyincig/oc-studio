@@ -1,7 +1,7 @@
 import type { DoctorInstallStep } from "./doctor-install-catalog.js";
 import type { DoctorApplyAction, DoctorDeps, DoctorItem } from "./doctor-types.js";
 type NpmCli = "openpencil" | "gltf-transform";
-type NpmLibrary = "three" | "echarts" | "katex" | "viz";
+type NpmLibrary = "three" | "echarts" | "katex" | "viz" | "zxing";
 export type MediaTarget = NpmCli | NpmLibrary | "earshot" | "clip-onnx" | "deepfilternet" | "rhubarb";
 export interface Plan {
     steps: DoctorInstallStep[];
@@ -38,6 +38,8 @@ export declare const probeKatex: (deps: DoctorDeps) => Promise<DoctorItem>;
 export declare const planKatexInstall: (deps: DoctorDeps) => Plan;
 export declare const probeViz: (deps: DoctorDeps) => Promise<DoctorItem>;
 export declare const planVizInstall: (deps: DoctorDeps) => Plan;
+export declare const probeZxing: (deps: DoctorDeps) => Promise<DoctorItem>;
+export declare const planZxingInstall: (deps: DoctorDeps) => Plan;
 export declare const earshotVenvDir: (deps: DoctorDeps) => string;
 export declare const earshotVenvPython: (deps: DoctorDeps) => string;
 export declare const earshotCliPath: (deps: DoctorDeps) => string;

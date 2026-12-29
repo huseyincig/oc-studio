@@ -203,6 +203,12 @@
         }
       }
     },
+    "zxing": {
+      "policy": "tested",
+      "source": { "type": "npm", "name": "zxing-wasm" },
+      "version": "3.1.9",
+      "spec": "zxing-wasm@{version}"
+    },
     "whisper-cpp": {
       "policy": "artifact",
       "source": {

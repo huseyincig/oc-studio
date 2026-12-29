@@ -79,8 +79,8 @@ describe("audio and vision target registration", () => {
   it("adds six non-blocking add-ons right after earshot", () => {
     const at = DOCTOR_TARGET_IDS.indexOf("earshot");
     expect(DOCTOR_TARGET_IDS.slice(at + 1, at + 7)).toEqual([...TARGETS]);
-    expect(DOCTOR_TARGET_IDS).toHaveLength(35);
-    expect(DOCTOR_ALL_TARGETS).toHaveLength(32);
+    expect(DOCTOR_TARGET_IDS).toHaveLength(36);
+    expect(DOCTOR_ALL_TARGETS).toHaveLength(33);
     for (const target of TARGETS) {
       expect(DOCTOR_OPTIONAL_TARGETS).toContain(target);
       expect(DOCTOR_ALL_TARGETS).toContain(target);

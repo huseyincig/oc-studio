@@ -69,10 +69,10 @@ Registered in memory from the loaded package (`ctx.mcp.transform`); user
 Doctor-managed (not bundled): the `makemyclip-editor` MCP from `@makemyclip/editor`
 (talking-head/multi-cut editing, transcript edits, captions, NLE XML).
 
-## Doctor targets (35) and pinned components
+## Doctor targets (36) and pinned components
 
 `DOCTOR_TARGET_IDS` in `src/doctor/doctor-types.ts`. `"all"` (and a `/oc-doctor` setup)
-expands to all **32** environment targets; only **3** targets remain explicit-only. Nothing
+expands to all **33** environment targets; only **3** targets remain explicit-only. Nothing
 installs without a user-started doctor/setup.
 
 - **Core apps/CLIs (in `"all"`):** `inkscape`, `gimp`, `krita`, `krita-bridge`, `ffmpeg`,
@@ -88,19 +88,21 @@ installs without a user-started doctor/setup.
   quantitative charts), `katex` (formulas), `viz` (WASM Graphviz diagrams), `clip-onnx`
   (English-prompt media pre-filtering with the pre-cached CLIP model), `deepfilternet` (raw-speech
   denoising), `rhubarb` (2D lip sync; unavailable on `linux-arm64`/`win32-arm64`).
+- **QR/barcode tool (in `"all"`):** `zxing` (`zxing-wasm`; Apache-2.0 ZXing-C++ WASM core, MIT
+  wrapper; offline QR/barcode generation and scan verification).
 - **OpenCode config (in `"all"`):** `opencode-config`.
 - **Explicit-only (not in `"all"`):** `oc-studio-models`, `studio-isolation` (project-config
   only), `repo-update` (checkout update / status report).
 
 The pinned stack lives solely in `packages/oc-studio/upstream-manifest.json`
-(35 component keys; exact versions, download URLs, and SHA-256 pins are authoritative
+(36 component keys; exact versions, download URLs, and SHA-256 pins are authoritative
 there — never duplicate a second copy or a floating `@latest` in prose):
 `hyperframes`, `makemyclip`, `seslen-tts`, `piper-tts`, `piper-voices`, `uv`, `antv-infographic`,
 `whisper-cpp`, `realesrgan`, `tessdata`, `whisper-model`, `cmudict`, `node`,
 `node-makemyclip`, `inkscape`, `gimp`, `krita`, `yt-dlp`,
 `scenedetect`, `rembg`, `ffmpeg`, `tesseract`, `opencode`, `gui-contract`, `openpencil`, `three`,
 `gltf-transform`, `earshot`, `echarts`, `katex`, `viz`, `clip-onnx`, `clip-model`, `deepfilternet`,
-`rhubarb`.
+`rhubarb`, `zxing`.
 
 Version floors/policy (host contract `@opencode/plugin >=2.6.0 <3`, Rune GUI contract
 `1.23`) and per-target readiness are reported live by `oc_doctor`, not frozen here.
@@ -176,6 +178,7 @@ Check this table before suggesting anything external — the built-in path is li
 | Duplicate scene detection | `oc-scene-analysis` assigned to exactly one specialist per video; reuse cached CSV/keyframes |
 | Generic TTS/caption cloud service | `seslen-tts` (Turkish) / `piper-tts` (English, German, French), both offline, via `oc-voiceover-captions`, including its caption leak gate |
 | Separate upscaler/cutout utilities | `oc-local-image-prep`: `realesrgan` (only if undersized/soft) -> `rembg` -> GIMP masks |
+| Online QR/barcode generator or another scanner library | `zxing` (offline generation and final-export scan verification) |
 | OCR add-on service | `tesseract` doctor target (advisory in QA; packs per `oc_doctor`) |
 | Standalone infographic generator | `oc_infographic` (AntV doctor target `antv-infographic`); Inkscape only when an editable SVG master is required |
 

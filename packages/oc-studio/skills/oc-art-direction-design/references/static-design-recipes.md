@@ -95,12 +95,51 @@ A multi-panel print-and-screen piece built from the same poster system, not a se
   consistent grid and type scale across pages or faces.
 - **Clear contact/QR block:** a single contact block with address, phone, web, and email, plus one
   QR code to the landing or contact page at a scannable size; test the scan from the printed-size
-  proof before final export.
+  proof before final export, and decode the final export (see **QR and barcodes** below).
 - **Print bleed vs digital PDF:** print output keeps 3 mm bleed, 300 DPI raster content, and safe
   margins as in section 2; the digital PDF is a separate no-bleed screen export. Build the brochure
   with the existing Inkscape vector master (live type and lockup) and GIMP raster panels where
   needed, and export print/digital PDF through their existing export profiles — no separate DTP
   system.
+
+### QR and barcodes
+
+Generate (`writeBarcode`) and scan-verify (`readBarcodes`) offline with the managed `zxing`
+(`zxing-wasm`) module path reported by `oc_doctor`. Never run a `zxing` entry that `oc_doctor` marks
+unmanaged, not-installed or needs-repair.
+
+Load the module and its WASM from that path on every OS; always pass `wasmBinary`, because the
+library's default fetches the WASM from a CDN:
+
+```js
+// node qr.mjs <zxing path> "<payload from the brief>" qr.svg
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const [zxingDir, payload, out] = process.argv.slice(2);
+const { prepareZXingModule, writeBarcode, readBarcodes } = await import(
+  pathToFileURL(join(zxingDir, "dist", "es", "full", "index.js")).href
+);
+const wasmBinary = readFileSync(join(zxingDir, "dist", "full", "zxing_full.wasm"));
+await prepareZXingModule({ overrides: { wasmBinary }, fireImmediately: true });
+
+const { svg, error } = await writeBarcode(payload, { format: "QRCode" });
+if (error) throw new Error(error);
+writeFileSync(out, svg);
+```
+
+To verify, use the same loading lines and decode the image bytes:
+
+```js
+const results = await readBarcodes(readFileSync("final.png"));
+console.log(results.map(({ format, text }) => ({ format, text })));
+```
+
+- One owner generates each code, either Inkscape or `zxing-wasm` (SVG/PNG); place that artwork
+  without redrawing it. Keep dark-on-light contrast and a clear quiet zone.
+- Verify the **final rendered export** (the PNG, a rendered page PNG, or an extracted video frame),
+  not the source SVG. The decoded URL or payload must match the brief verbatim.
 
 ## 3. Banner archetypes
 

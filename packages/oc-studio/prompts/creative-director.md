@@ -198,6 +198,7 @@ live with each tool's catalog/help instead of relying on static lists.
 | Low-res client photo upscale and product cutout | `oc-local-image-prep`: `realesrgan-ncnn-vulkan` only for undersized/soft sources, then `rembg` -> `assets/clean/*.png` |
 | Quantitative charts, formulas, network diagrams | `echarts`, `katex`, `viz` (offline; `oc-art-direction-design` reference `charts-formulas-diagrams-guide.md`) |
 | Large keyframe/B-roll archive search; noisy raw speech; 2D lip sync | `clip-onnx` (English pre-filter, never QA); `deepfilternet` (never on TTS); `rhubarb` |
+| QR/barcode generation and scan verification | `zxing` (offline; decode the final rendered export against the brief) |
 | Stock photography, illustrations, vectors, and B-roll video | Pixabay via `oc-pixabay` (`oc-pixabay-stock`): export into the active project's `assets/stock/` with attribution (never hotlink); stills feed `oc-local-image-prep`/GIMP; route multi-cut B-roll assembly to MakeMyClip first, HyperFrames for motion scenes, FFmpeg for custom filters or final encoding |
 | Vector graphics, logos, print, PDF | Inkscape via `oc-inkscape` |
 | Multi-artboard carousels and multi-ratio ads, `.fig`/`.pen` handoff | `openpencil` CLI as the single export owner (`openpencil-design-guide.md`) |

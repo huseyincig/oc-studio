@@ -15,7 +15,7 @@ import { downloadBufferWithPolicy } from "./doctor-video-download.js";
 import { installSpec, isOlderVersion, newerThanTestedNote, upstream } from "./upstream-manifest.js";
 
 type NpmCli = "openpencil" | "gltf-transform";
-type NpmLibrary = "three" | "echarts" | "katex" | "viz";
+type NpmLibrary = "three" | "echarts" | "katex" | "viz" | "zxing";
 export type MediaTarget = NpmCli | NpmLibrary | "earshot" | "clip-onnx" | "deepfilternet" | "rhubarb";
 export interface Plan { steps: DoctorInstallStep[]; manualCommand: string }
 
@@ -141,6 +141,11 @@ const LIBRARIES: Record<NpmLibrary, { label: string; use: string; files: readonl
     files: ["dist/viz.js", "dist/viz.cjs"],
     detail: "Copy dist/viz.js (ESM) into the project, or load dist/viz.cjs from Node; no CDN.",
   },
+  zxing: {
+    label: "ZXing-C++ WASM", use: "offline QR and barcode reading and writing",
+    files: ["dist/es/full/index.js", "dist/full/zxing_full.wasm"],
+    detail: "Load dist/es/full/index.js with local dist/full/zxing_full.wasm via wasmBinary; no CDN.",
+  },
 };
 
 export const findThree = (deps: DoctorDeps): { dir: string; version: string } | undefined =>
@@ -167,6 +172,8 @@ export const probeKatex = (deps: DoctorDeps): Promise<DoctorItem> => probeLibrar
 export const planKatexInstall = (deps: DoctorDeps): Plan => planNpmGlobalInstall(deps, "katex");
 export const probeViz = (deps: DoctorDeps): Promise<DoctorItem> => probeLibrary(deps, "viz");
 export const planVizInstall = (deps: DoctorDeps): Plan => planNpmGlobalInstall(deps, "viz");
+export const probeZxing = (deps: DoctorDeps): Promise<DoctorItem> => probeLibrary(deps, "zxing");
+export const planZxingInstall = (deps: DoctorDeps): Plan => planNpmGlobalInstall(deps, "zxing");
 
 export const earshotVenvDir = (deps: DoctorDeps): string => inDataDir(deps, "venvs", "earshot");
 

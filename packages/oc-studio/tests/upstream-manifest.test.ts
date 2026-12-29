@@ -208,6 +208,8 @@ describe("manifest validation", () => {
     ["deepfilternet.releasePage", (c) => { delete c.deepfilternet.releasePage; }],
     ["rhubarb.assets.linux-x64.sha256", (c) => { c.rhubarb.assets["linux-x64"].sha256 = "abc"; }],
     ["rhubarb.assets.darwin-x64.bytes", (c) => { delete c.rhubarb.assets["darwin-x64"].bytes; }],
+    ["zxing.policy", (c) => { c.zxing.policy = "exact"; }],
+    ["zxing.spec", (c) => { delete c.zxing.spec; }],
   ])("rejects an invalid %s", (path, mutate) => {
     expect(() => loadUpstreamManifest(mutated((m) => mutate(m.components))))
       .toThrow(`upstream-manifest-invalid: components.${path}`);
@@ -593,6 +595,7 @@ describe("upstream drift script", () => {
       "registry.npmjs.org/@huggingface/transformers/latest": json({ version: upstream["clip-onnx"].version }),
       "api.github.com/repos/Rikorose/DeepFilterNet/releases": json([release(`v${upstream.deepfilternet.version}`, "x")]),
       "api.github.com/repos/DanielSWolf/rhubarb-lip-sync/releases": json([release(`v${upstream.rhubarb.version}`, "x")]),
+      "registry.npmjs.org/zxing-wasm/latest": json({ version: upstream.zxing.version }),
       ...overrides,
     };
     const seen: Array<{ url: string; authorization: string | null; signal: boolean }> = [];
@@ -624,7 +627,7 @@ describe("upstream drift script", () => {
     expect(results.map((entry: { id: string }) => entry.id).sort()).toEqual([
       "antv-infographic", "clip-onnx", "deepfilternet", "earshot", "echarts", "gltf-transform", "hyperframes",
       "katex", "makemyclip", "opencode", "openpencil", "piper-tts", "realesrgan", "rhubarb", "seslen-tts",
-      "tessdata", "three", "uv", "viz", "whisper-cpp",
+      "tessdata", "three", "uv", "viz", "whisper-cpp", "zxing",
     ]);
     expect(results.every((entry: { status: string }) => entry.status === "current")).toBe(true);
     expect(byId("hyperframes").engines).toBe(">=22.19");
@@ -803,7 +806,7 @@ describe("upstream drift script", () => {
       active -= 1;
       return new Response("", { status: 503 });
     }) as typeof fetch;
-    expect(await script.checkDrift(many(12), { fetchImpl, env: {} })).toHaveLength(32);
+    expect(await script.checkDrift(many(12), { fetchImpl, env: {} })).toHaveLength(33);
     expect(peak).toBe(4);
     await expect(script.checkDrift(many(41), { fetchImpl, env: {} }))
       .rejects.toThrow("upstream-manifest-invalid: components");

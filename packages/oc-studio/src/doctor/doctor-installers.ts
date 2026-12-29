@@ -40,7 +40,7 @@ export type { DoctorInstallPlan, DoctorInstallStep } from "./doctor-install-cata
 export type { DoctorApplyOptions } from "./doctor-types.js";
 
 const MANAGED_NPM_TARGETS: readonly DoctorTargetId[] = [
-  "openpencil", "three", "gltf-transform", "echarts", "katex", "viz",
+  "openpencil", "three", "gltf-transform", "echarts", "katex", "viz", "zxing",
 ];
 
 function mergeCommandEnv(base: NodeJS.ProcessEnv, override: NodeJS.ProcessEnv): NodeJS.ProcessEnv {

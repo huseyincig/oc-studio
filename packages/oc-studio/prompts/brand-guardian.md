@@ -50,7 +50,8 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    `--tessdata-dir` that `oc_doctor` reports) as an advisory check that never replaces
    visual inspection; follow `oc-brand-guardian-qa` for its use and the `qa/*.json` reports.
 4. Check safe zones and cropping: key text, faces, logos, and CTAs must stay clear of platform UI
-   overlays and vertical crop boundaries.
+   overlays and vertical crop boundaries. Decode any QR code or barcode on the final render with
+   `zxing` (`oc-brand-guardian-qa` **QR and barcode checks**).
 5. For video deliverables, run the `oc-ffmpeg-production` checks: verify codec, `yuv420p`, aspect
    ratio/resolution, fps, duration, and AAC audio with `ffprobe`, extract representative frames to
    spot-check captions, diacritics, safe zones, and clean endings, and compare the candidate beside

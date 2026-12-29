@@ -156,6 +156,17 @@ human specificity, mobile legibility, and batch originality, then ask:
    pile-on? Report monotony/gratuitous-effects findings as Improvement, naming the repeating
    element or the unmotivated effect and the beat where it lands.
 
+### QR and barcode checks
+
+When a poster, brochure, business card, carousel, video end-card or other deliverable carries a QR
+code or barcode, decode the **final rendered PNG or extracted video frame** offline with the managed
+`zxing` module path reported by `oc_doctor`: `readBarcodes` with its local
+`dist/full/zxing_full.wasm` passed as `wasmBinary`, never the CDN default. Loading snippet:
+`static-design-recipes.md` in `oc-art-direction-design`. This single decode run is not a forensic
+measurement script. The decoded payload must match the brief verbatim; an unreadable or
+wrong-payload code is a Blocker. If `zxing` is unmanaged, not-installed or needs-repair, do not run
+it: record the scan check as unverified, which blocks approval.
+
 ### Audio-only delivery checks
 
 For an audio-only deliverable run the applicable audio stream/decode/duration checks with

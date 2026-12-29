@@ -12,7 +12,7 @@ import {
 } from "./doctor-local-tools.js";
 import {
   earshotUnsupported, planEChartsInstall, planGltfTransformInstall, planKatexInstall, planOpenPencilInstall,
-  planThreeInstall, planVizInstall,
+  planThreeInstall, planVizInstall, planZxingInstall,
 } from "./doctor-media-extensions.js";
 import { binaryManualCommand, clipOnnxManualCommand } from "./doctor-audio-vision-tools.js";
 import { planAntvInfographicInstall } from "./doctor-optional-tools.js";
@@ -302,10 +302,10 @@ export async function planInstallTarget(
     return { target, kind: "internal", steps: [], manualCommand: binaryManualCommand(target, deps) };
   }
   if (target === "openpencil" || target === "three" || target === "gltf-transform" ||
-      target === "echarts" || target === "katex" || target === "viz") {
+      target === "echarts" || target === "katex" || target === "viz" || target === "zxing") {
     const planner = {
       openpencil: planOpenPencilInstall, three: planThreeInstall, "gltf-transform": planGltfTransformInstall,
-      echarts: planEChartsInstall, katex: planKatexInstall, viz: planVizInstall,
+      echarts: planEChartsInstall, katex: planKatexInstall, viz: planVizInstall, zxing: planZxingInstall,
     };
     const plan = planner[target](deps);
     return { target, kind: "command", steps: await resolveWindowsExecutables(deps, plan.steps), manualCommand: plan.manualCommand };
