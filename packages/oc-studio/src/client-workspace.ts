@@ -2,11 +2,12 @@ import { lstatSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node
 import type { Dirent, Stats } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
+import { parseProjectId } from "./asset-priority.js";
 import type { CommandEditorLike } from "./commands.js";
 import { canonicalizeWithExistingParents, isCanonicalPathInside, isLexicallyInside, realpathOrUndefined } from "./path-containment.js";
 import { resolveSessionWorkspaceRoot } from "./session-workspace.js";
 import type { SessionWorkspaceContextLike } from "./session-workspace.js";
-import { SKIP_DIRS, classifyAssetPath, isSkippedAssetDir } from "./workspace-assets.js";
+import { SKIP_DIRS, classifyAssetPath, isSkippedAssetDir, listChannelDirs } from "./workspace-assets.js";
 
 /** Summary of one campaign project folder under `projects/<id>/`. */
 export interface WorkspaceProjectSummary {
@@ -45,21 +46,30 @@ function hasSymlinkComponentBelow(root: string, relativePath: string): boolean {
   return false;
 }
 
-function scanProjectAssets(projectDir: string, projectReal: string): { assetCount: number; latestMs?: number } {
+const MAX_PROJECTS = 128;
+const MAX_PROJECT_STEPS = 5000;
+const MAX_SCAN_STEPS = 25_000;
+
+/** `budget.steps` is shared by every project of one listing. */
+function scanProjectAssets(
+  projectReal: string, projectRoot: string, budget: { steps: number },
+): { assetCount: number; latestMs?: number } {
   let assetCount = 0;
   let latestMs: number | undefined;
   let steps = 0;
+  const spent = (): boolean => steps >= MAX_PROJECT_STEPS || budget.steps >= MAX_SCAN_STEPS;
   const visit = (dir: string, depth: number): void => {
-    if (depth > 12 || steps >= 5000) return;
+    if (depth > 12 || spent()) return;
     let entries: Dirent[];
     try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
     for (const entry of entries) {
-      if (steps >= 5000) return;
+      if (spent()) return;
       steps += 1;
+      budget.steps += 1;
       if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
       const absolute = join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (isSkippedAssetDir(join("projects", basename(projectReal), relative(projectReal, absolute)))) continue;
+        if (isSkippedAssetDir(join(projectRoot, relative(projectReal, absolute)))) continue;
         const real = realpathOrUndefined(absolute);
         if (real && real !== projectReal && isCanonicalPathInside(projectReal, real)) visit(real, depth + 1);
         continue;
@@ -75,58 +85,108 @@ function scanProjectAssets(projectDir: string, projectReal: string): { assetCoun
       } catch { continue; }
     }
   };
-  visit(projectDir, 0);
+  visit(projectReal, 0);
   return { assetCount, ...(latestMs !== undefined ? { latestMs } : {}) };
 }
 
 function compareProjects(a: WorkspaceProjectSummary, b: WorkspaceProjectSummary): number {
-  if (DATED_PROJECT_ID.test(a.id) && DATED_PROJECT_ID.test(b.id) && a.id !== b.id) return a.id < b.id ? 1 : -1;
+  const aSlug = a.id.slice(a.id.indexOf(":") + 1);
+  const bSlug = b.id.slice(b.id.indexOf(":") + 1);
+  if (DATED_PROJECT_ID.test(aSlug) && DATED_PROJECT_ID.test(bSlug) && aSlug !== bSlug) return aSlug < bSlug ? 1 : -1;
   const aTime = a.modifiedAt ?? "";
   const bTime = b.modifiedAt ?? "";
   if (aTime !== bTime) return aTime < bTime ? 1 : -1;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-/**
- * Lists immediate regular subdirectories of `projects/` inside the workspace,
- * counting recognized assets and detecting `brief.md`. Symlinks, dot entries,
- * and {@link SKIP_DIRS} are ignored; results are sorted newest-first.
- */
-export function listWorkspaceProjects(workspaceDir: string): WorkspaceProjectSummary[] {
-  if (typeof workspaceDir !== "string" || workspaceDir.trim().length === 0) return [];
-  const root = resolve(workspaceDir);
-  const rootReal = realpathOrUndefined(root);
-  if (!rootReal) return [];
-  const projectsDir = join(root, "projects");
+interface ProjectCandidate {
+  id: string;
+  slug: string;
+  /** Workspace-relative folder. */
+  projectRoot: string;
+  path: string;
+  projectsReal: string;
+  mtimeMs: number;
+}
+
+/** Dated campaigns first, newest first; the rest by folder time. */
+function compareCandidates(a: ProjectCandidate, b: ProjectCandidate): number {
+  const aDated = DATED_PROJECT_ID.test(a.slug);
+  if (aDated !== DATED_PROJECT_ID.test(b.slug)) return aDated ? -1 : 1;
+  if (aDated && a.slug !== b.slug) return a.slug < b.slug ? 1 : -1;
+  if (a.mtimeMs !== b.mtimeMs) return b.mtimeMs - a.mtimeMs;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/** Campaign folders of one `projects/` folder, top-level or a channel's. */
+function projectsIn(root: string, rootReal: string, channel?: string): ProjectCandidate[] {
+  const relativeProjects = channel === undefined ? "projects" : `${channel}/projects`;
+  const projectsDir = join(root, relativeProjects);
   const projectsStat = statOrUndefined(projectsDir);
   if (!projectsStat?.isDirectory() || projectsStat.isSymbolicLink()) return [];
   const projectsReal = realpathOrUndefined(projectsDir);
   if (!projectsReal || projectsReal === rootReal || !isCanonicalPathInside(rootReal, projectsReal)) return [];
   let entries: Dirent[];
   try { entries = readdirSync(projectsDir, { withFileTypes: true }); } catch { return []; }
-  const summaries: WorkspaceProjectSummary[] = [];
+  const candidates: ProjectCandidate[] = [];
   for (const entry of entries) {
-    const id = entry.name;
-    if (!id || id.startsWith(".") || SKIP_DIRS.has(id.toLowerCase())) continue;
-    if (id.toLowerCase() === "all" || id === "__brand__") continue;
+    const slug = entry.name;
+    if (SKIP_DIRS.has(slug.toLowerCase())) continue;
+    if (slug.toLowerCase() === "all" || slug === "__brand__") continue;
     if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
-    if (id.includes("/") || id.includes("\\") || id.includes("\0")) continue;
-    const projectPath = join(projectsDir, id);
+    const id = channel === undefined ? slug : `${channel}:${slug}`;
+    // Also refuses dot entries and names that would read as another channel's project.
+    const parsed = parseProjectId(id);
+    if (!parsed || parsed.channel !== channel) continue;
+    const projectPath = join(projectsDir, slug);
     const projectStat = statOrUndefined(projectPath);
     if (!projectStat?.isDirectory() || projectStat.isSymbolicLink()) continue;
-    const projectReal = realpathOrUndefined(projectPath);
-    if (!projectReal || projectReal === projectsReal || !isCanonicalPathInside(projectsReal, projectReal)) continue;
-    const briefPath = join(projectPath, "brief.md");
-    const briefStat = statOrUndefined(briefPath);
-    const briefReal = briefStat?.isFile() && !briefStat.isSymbolicLink() ? realpathOrUndefined(briefPath) : undefined;
-    const hasBrief = briefReal !== undefined && isCanonicalPathInside(projectReal, briefReal);
-    const scan = scanProjectAssets(projectReal, projectReal);
-    let modifiedMs = scan.latestMs;
-    if (modifiedMs === undefined) modifiedMs = statOrUndefined(projectReal)?.mtimeMs;
-    summaries.push({
-      id, path: `projects/${id}`, hasBrief, assetCount: scan.assetCount,
-      ...(modifiedMs !== undefined ? { modifiedAt: new Date(modifiedMs).toISOString() } : {}),
+    candidates.push({
+      id, slug, projectRoot: parsed.projectRoot, path: projectPath, projectsReal, mtimeMs: projectStat.mtimeMs,
     });
+  }
+  return candidates;
+}
+
+function summarizeProject(candidate: ProjectCandidate, budget: { steps: number }): WorkspaceProjectSummary | undefined {
+  const { id, projectRoot, path, projectsReal } = candidate;
+  const projectReal = realpathOrUndefined(path);
+  if (!projectReal || projectReal === projectsReal || !isCanonicalPathInside(projectsReal, projectReal)) return undefined;
+  const briefPath = join(path, "brief.md");
+  const briefStat = statOrUndefined(briefPath);
+  const briefReal = briefStat?.isFile() && !briefStat.isSymbolicLink() ? realpathOrUndefined(briefPath) : undefined;
+  const hasBrief = briefReal !== undefined && isCanonicalPathInside(projectReal, briefReal);
+  const scan = scanProjectAssets(projectReal, projectRoot, budget);
+  const modifiedMs = scan.latestMs ?? candidate.mtimeMs;
+  return {
+    id, path: projectRoot, hasBrief, assetCount: scan.assetCount,
+    modifiedAt: new Date(modifiedMs).toISOString(),
+  };
+}
+
+/**
+ * Lists campaign folders under `projects/` and `<channel>/projects/`, counting
+ * recognized assets and detecting `brief.md`. Symlinks, dot entries, and
+ * {@link SKIP_DIRS} are ignored; results are sorted newest-first. At most
+ * {@link MAX_PROJECTS} campaigns are listed, and once the shared scan budget is
+ * spent the older ones report no assets.
+ */
+export function listWorkspaceProjects(workspaceDir: string): WorkspaceProjectSummary[] {
+  if (typeof workspaceDir !== "string" || workspaceDir.trim().length === 0) return [];
+  const root = resolve(workspaceDir);
+  const rootReal = realpathOrUndefined(root);
+  if (!rootReal) return [];
+  const channels = listChannelDirs(root, rootReal).channels.filter(({ subdirs }) => subdirs.includes("projects"));
+  const candidates = [
+    ...projectsIn(root, rootReal),
+    ...channels.flatMap(({ name }) => projectsIn(root, rootReal, name)),
+  ].sort(compareCandidates);
+  const budget = { steps: 0 };
+  const summaries: WorkspaceProjectSummary[] = [];
+  for (const candidate of candidates) {
+    if (summaries.length >= MAX_PROJECTS) break;
+    const summary = summarizeProject(candidate, budget);
+    if (summary) summaries.push(summary);
   }
   return summaries.sort(compareProjects);
 }

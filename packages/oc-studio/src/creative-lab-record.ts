@@ -152,7 +152,7 @@ function scopedPath(rootReal: string, scope: string, raw: string): string | unde
   let candidate = raw.trim().replace(/\\/g, "/");
   if (isAbsolute(candidate)) candidate = relative(rootReal, candidate).split(sep).join("/");
   else if (/^[a-z][a-z0-9+.-]*:/i.test(candidate)) return undefined;
-  else if (scope && !candidate.startsWith("projects/")) candidate = `${scope}/${candidate}`;
+  else if (scope && !candidate.startsWith(`${scope}/`)) candidate = `${scope}/${candidate}`;
   const normalized = posix.normalize(candidate);
   if (normalized === ".." || normalized.startsWith("../") || isAbsolute(normalized)) return undefined;
   return !scope || normalized.startsWith(`${scope}/`) ? normalized : undefined;
@@ -183,7 +183,7 @@ function mediaPathsOf(rootReal: string, scope: string, text: string): string[] {
  */
 export function readCreativeLabDecision(
   root: string,
-  projects: ReadonlyArray<{ id: string }>,
+  projects: ReadonlyArray<{ id: string; path?: string }>,
   projectSlug?: string,
 ): CreativeLabDecision | undefined {
   const project = projectSlug
@@ -192,7 +192,7 @@ export function readCreativeLabDecision(
   if (!project && (projectSlug || projects.length > 0)) return undefined;
   const rootReal = realpathOrUndefined(root);
   if (!rootReal) return undefined;
-  const scope = project ? `projects/${project.id}` : "";
+  const scope = project ? project.path || `projects/${project.id}` : "";
   const path = scope ? `${scope}/concepts.md` : "concepts.md";
   return readDecisionFile(rootReal, scope, path, project?.id);
 }

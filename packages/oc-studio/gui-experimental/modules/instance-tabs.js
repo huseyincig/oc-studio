@@ -4,6 +4,7 @@ var helpers = require("../rpc-helpers.js");
 var tasks = require("../shell/studio-task.js");
 var teamCards = require("./team-cards.js");
 var teamSeat = require("./team-seat.js");
+var mediaPreviewers = require("./previewers-media.js");
 var clippedText = teamCards.clippedText, capText = teamCards.capText;
 var STACKED = { w: "full", grow: 0 };
 /** @param {any} host @param {string} key @param {any} [args] @param {string} [fallback] @returns {string} */
@@ -67,7 +68,7 @@ function openInspectInstance(host, target) {
   }
   var entry = entryFor(info, typeof target === "object" ? target : {}, state); state.inspectTabs[info.key] = entry;
   if (info.kind === "asset" && info.path && helpers.isPlayableVideoPath(info.path) && typeof host.ensureVideo === "function") {
-    try { host.ensureVideo(info.path); } catch (ignored) { /* video unavailable */ }
+    try { host.ensureVideo(info.path, "inspect"); } catch (ignored) { /* video unavailable */ }
   }
   try { var layout = layoutService(host); if (layout && typeof layout.OpenPanel === "function") layout.OpenPanel("inspect", { instance: info.key, sessionId: String(entry.sessionId || state.sessionId || "") }); } catch (ignored) { /* panel service unavailable */ }
   if (typeof host.fire === "function") { try { host.fire(); } catch (ignored) { /* disposed host */ } }
@@ -116,7 +117,7 @@ function iconForKind(kind) { return kind === "video" ? "outline-video" : kind ==
 /** @param {any} host @param {any} state @param {string} path @returns {void} */
 function ensureVideoDeferred(host, state, path) {
   if (!host || typeof host.ensureVideo !== "function" || !path || !helpers.isPlayableVideoPath(path)) return;
-  if (state.videoId && (!state.videoSrc || state.videoSrc === path)) return;
+  if (!mediaPreviewers.mayOpenOnRender(host, path, "inspect")) return;
   var sid = String(state.sessionId || "");
   var scope = helpers.workspaceScopeKey(state);
   var key = sid + "|" + scope + "|" + path;
@@ -124,14 +125,14 @@ function ensureVideoDeferred(host, state, path) {
   if (attempts[key]) return;
   attempts[key] = true;
   tasks.defer(function () {
+    delete attempts[key];
     var fresh = host.state || {};
     if (String(fresh.sessionId || "") !== sid || helpers.workspaceScopeKey(fresh) !== scope) return;
-    if (fresh.videoId && (!fresh.videoSrc || fresh.videoSrc === path)) return;
+    if (!mediaPreviewers.mayOpenOnRender(host, path, "inspect")) return;
     try {
-      host.ensureVideo(path);
+      host.ensureVideo(path, "inspect");
       if (fresh.videoId && (!fresh.videoSrc || fresh.videoSrc === path) && typeof host.fire === "function") host.fire();
     } catch (ignored) { /* allocation failed; a later render retries */ }
-    finally { delete attempts[key]; }
   });
 }
 /** @param {any} host @param {any} registry @param {any} callbacks @returns {any} */
@@ -177,6 +178,7 @@ function buildInspectPanelSpec(host, registry, callbacks) {
     var target = plainData(record);
     target.path = path; target.kind = String(record.kind || classifyAsset(host, path)); target.label = String(record.label || helpers.baseName(path));
     ensureVideoDeferred(host, state, path);
+    target.surface = "inspect";
     var preview = null;
     if (registry && typeof registry.previewerFor === "function") { try { preview = renderDef(target, registry.previewerFor(target, host), view, sessionId); } catch (ignored) { preview = null; } }
     if (!preview) preview = ui.col({ key: "inspect-asset-fallback", w: "full", minW: 0, clip: true, gap: 6 }, [clippedText("inspect-asset-path", path, { size: 12, mono: true, selectable: true, help: path }, STACKED),
@@ -315,10 +317,14 @@ function buildInspectPanelSpec(host, registry, callbacks) {
       var key = String(props && props.instance ? props.instance : ""), parsed = key ? parseKey(key) : null;
       var stored = state.inspectTabs && typeof state.inspectTabs === "object" ? (state.inspectTabs[key] || (parsed && state.inspectTabs[parsed.key])) : null;
       var path = parsed && parsed.kind === "asset" ? String(stored && stored.path ? stored.path : parsed.path || "") : "";
-      if (path && state.videoId !== null && state.videoId !== undefined && (!state.videoSrc || state.videoSrc === path)) {
+      if (path && state.videoSurface !== "fileViewer" && state.videoSurface !== "preview" && state.videoId !== null && state.videoId !== undefined && (!state.videoSrc || state.videoSrc === path)) {
         if (typeof host.releaseVideo === "function") { try { host.releaseVideo(); } catch (ignored) { /* already released */ } }
         else { try { var video = typeof host.svc === "function" ? host.svc("Video") : null; if (video && typeof video.Release === "function") video.Release(state.videoId); } catch (ignored) { /* already gone */ } }
         state.videoId = null; state.videoSrc = "";
+      }
+      var roots = [state.workspaceRoot, state.sessionDirectory];
+      if (path && state.audioSurface === "inspect" && helpers.relativizeWorkspacePath(state.audioPath, roots) === helpers.relativizeWorkspacePath(path, roots)) {
+        if (typeof host.stopAudio === "function") host.stopAudio();
       }
       if (key && state.inspectTabs && typeof state.inspectTabs === "object") {
         delete state.inspectTabs[key];

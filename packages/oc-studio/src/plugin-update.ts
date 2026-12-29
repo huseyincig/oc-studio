@@ -1,11 +1,11 @@
 /** npm release check and the user-confirmed `opencode plugin update` for the installed package. */
 import { homedir, tmpdir } from "node:os";
-import { dirname, resolve as resolveNativePath } from "node:path";
+import { dirname, posix, resolve as resolveNativePath, win32 } from "node:path";
 import { isMonorepoCheckout } from "./bundled-mcps.js";
 import { parseJsonc } from "./doctor/doctor-jsonc.js";
 import { isProjectConfigPathConfined, opencodeConfigCandidates } from "./doctor/doctor-opencode-paths.js";
 import { pathApiFor } from "./doctor/doctor-path.js";
-import { commandMatches, refreshWindowsPathDirs, scrubInstallerEnv } from "./doctor/doctor-proc.js";
+import { commandMatches, getEnvValue, refreshWindowsPathDirs, scrubInstallerEnv } from "./doctor/doctor-proc.js";
 import { createDoctorDeps } from "./doctor/doctor-types.js";
 import type { DoctorDeps } from "./doctor/doctor-types.js";
 import { downloadBufferWithPolicy } from "./doctor/doctor-video-download.js";
@@ -40,6 +40,8 @@ export interface PluginUpdateManagerOptions
   workspaceDir: string;
   now?: () => number;
   onUpdateAvailable?: () => void;
+  /** The host's plugin list, which carries the specifier OC-Studio was actually loaded from. */
+  listPlugins?: () => Promise<unknown>;
 }
 
 export interface PluginUpdateManager {
@@ -56,10 +58,23 @@ const FAILURE_TTL_MS = 5 * 60 * 1000;
 const REFRESH_DEBOUNCE_MS = 30_000;
 const REFRESH_WAIT_MS = 2_500;
 const PIN_TTL_MS = 30_000;
-const MAX_PINNED_SPEC_CHARS = 80;
-const UPDATE_COMMAND = "opencode plugin update oc-studio";
+const MAX_SPEC_CHARS = 80;
+const PLUGIN_LIST_WAIT_MS = 2_500;
+const DEFAULT_TARGET = "oc-studio";
 const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
-const PINNED_SPEC = /^oc-studio@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const PINNED_SPEC = /^oc-studio@v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const UPDATE_TARGET = /^oc-studio(?:@[0-9A-Za-z._-]+)?$/;
+const SERVER_PASSWORD_KEYS = ["OPENCODE_PASSWORD", "OPENCODE_SERVER_PASSWORD"] as const;
+
+/** Static notes only: CLI output may repeat registry credentials and is never echoed. */
+const FAILURE_HINTS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/Plugin is not configured/i, "OC-Studio was not found in the active OpenCode server config for this workspace."],
+  [/requires a password|UnauthorizedError/i, "OpenCode server authentication was rejected."],
+  [/\b(?:EACCES|EPERM|EBUSY)\b/, "A file or cache lock, or a permission issue, blocked the update."],
+];
+
+const commandFor = (target: string): string => `opencode plugin update ${target}`;
+const isUpdateTarget = (spec: string): boolean => spec.length <= MAX_SPEC_CHARS && UPDATE_TARGET.test(spec);
 
 function isNewer(candidate: string, reference: string): boolean {
   return compareVersions(candidate, reference) === 1;
@@ -75,8 +90,8 @@ function installedVersion(deps: DoctorDeps): string {
   }
 }
 
-/** The exact-version `oc-studio` spec from any global or project OpenCode config. */
-function findPinnedSpec(deps: DoctorDeps): string | undefined {
+/** Plugin specifiers from every global and project OpenCode config, project first. */
+function* configuredSpecs(deps: DoctorDeps): Generator<string, void> {
   const candidates = opencodeConfigCandidates(deps, "all");
   const api = pathApiFor(deps.platform, deps.workspaceDir);
   const rootConfigs = ["opencode.json", "opencode.jsonc"]
@@ -86,17 +101,71 @@ function findPinnedSpec(deps: DoctorDeps): string | undefined {
     try {
       const text = deps.readText(path);
       if (text === undefined) continue;
-      const plugins = (parseJsonc(text) as { plugins?: unknown } | null)?.plugins;
-      if (!Array.isArray(plugins)) continue;
-      for (const entry of plugins) {
-        const raw: unknown = typeof entry === "string" ? entry : (entry as { package?: unknown } | null)?.package;
-        if (typeof raw === "string" && PINNED_SPEC.test(raw.trim())) return raw.trim().slice(0, MAX_PINNED_SPEC_CHARS);
+      const config = parseJsonc(text) as { plugins?: unknown; plugin?: unknown } | null;
+      for (const plugins of [config?.plugins, config?.plugin]) {
+        if (!Array.isArray(plugins)) continue;
+        for (const entry of plugins) {
+          const raw: unknown = typeof entry === "string" ? entry : (entry as { package?: unknown } | null)?.package;
+          if (typeof raw === "string") yield raw.trim();
+        }
       }
     } catch {
-      // An unreadable or malformed config cannot establish a pin.
+      // An unreadable or malformed config names no plugin.
     }
   }
+}
+
+/** The exact-version `oc-studio` spec from any global or project OpenCode config. */
+function findPinnedSpec(deps: DoctorDeps): string | undefined {
+  for (const spec of configuredSpecs(deps)) {
+    if (PINNED_SPEC.test(spec)) return spec.slice(0, MAX_SPEC_CHARS);
+  }
   return undefined;
+}
+
+/** The safe specifier of the active `oc-studio` package in a `ctx.plugin.list()` answer. */
+function listedTarget(answer: unknown): string | undefined {
+  const data = Array.isArray(answer) ? answer : (answer as { data?: unknown } | null | undefined)?.data;
+  if (!Array.isArray(data)) return undefined;
+  for (const entry of data) {
+    const info = entry as {
+      id?: unknown;
+      source?: { type?: unknown; target?: unknown };
+      state?: { status?: unknown };
+    } | null;
+    if (info?.id !== "oc-studio" || info.source?.type !== "package") continue;
+    if (info.state !== undefined && info.state.status !== "active") continue;
+    const target = info.source.target;
+    if (typeof target === "string" && isUpdateTarget(target)) return target;
+  }
+  return undefined;
+}
+
+/**
+ * `opencode plugin update` matches its argument literally against the configured specifier, so
+ * prefer what the host says it loaded, then what the config files declare.
+ */
+async function resolveUpdateTarget(deps: DoctorDeps, listPlugins?: () => Promise<unknown>): Promise<string> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const answer = await Promise.race([
+      listPlugins?.(),
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => resolve(undefined), PLUGIN_LIST_WAIT_MS);
+        timer.unref?.();
+      }),
+    ]);
+    const target = listedTarget(answer);
+    if (target !== undefined) return target;
+  } catch {
+    // Hosts without a usable plugin list fall back to the config files.
+  } finally {
+    clearTimeout(timer);
+  }
+  for (const spec of configuredSpecs(deps)) {
+    if (isUpdateTarget(spec)) return spec;
+  }
+  return DEFAULT_TARGET;
 }
 
 /**
@@ -118,6 +187,29 @@ function isWorkspaceBinary(deps: DoctorDeps, file: string): boolean {
     return false;
   }
   return isDirWithin(resolved, resolveNativePath(deps.workspaceDir)) || within(parent) || within(canonicalPath(resolved));
+}
+
+/**
+ * The CLI runs inside the workspace, so its PATH must not resolve helpers from there: drops empty,
+ * relative and workspace entries, keeping the variable's original name.
+ */
+function sanitizeChildPath(deps: DoctorDeps, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const windows = deps.platform === "win32";
+  const api = windows ? win32 : posix;
+  const delimiter = windows ? ";" : ":";
+  const result = { ...env };
+  for (const [key, value] of Object.entries(env)) {
+    if ((windows ? key.toUpperCase() : key) !== "PATH" || value === undefined) continue;
+    const safe = value.split(delimiter).filter((entry) => {
+      const dir = entry.trim().replace(/^"(.*)"$/, "$1");
+      // `_` stands for any executable looked up in this directory.
+      return api.isAbsolute(dir) && !isWorkspaceBinary(deps, api.join(dir, "_"));
+    });
+    // An empty PATH means the current directory on POSIX; an absent one means the system default.
+    if (safe.length > 0) result[key] = safe.join(delimiter);
+    else delete result[key];
+  }
+  return result;
 }
 
 /** First `opencode` on PATH (registry-refreshed on Windows) that is not workspace content. */
@@ -144,6 +236,7 @@ export function createPluginUpdateManager(options: PluginUpdateManagerOptions): 
   let updating = false;
   let updatedTo: string | undefined;
   let pin: { spec: string | undefined; expiresAt: number } | undefined;
+  let updateCommand = commandFor(DEFAULT_TARGET);
 
   const restartPending = (): boolean =>
     updatedTo !== undefined && !(latest !== undefined && isNewer(latest, updatedTo));
@@ -232,7 +325,7 @@ export function createPluginUpdateManager(options: PluginUpdateManagerOptions): 
   };
 
   const failure = (message: string): UpdatePluginOutput =>
-    ({ ok: false, status: "failed", current, command: UPDATE_COMMAND, message });
+    ({ ok: false, status: "failed", current, command: updateCommand, message });
 
   const runUpdate = async (): Promise<UpdatePluginOutput> => {
     if (installKind === "source") {
@@ -242,7 +335,9 @@ export function createPluginUpdateManager(options: PluginUpdateManagerOptions): 
       };
     }
     if (!recentlyChecked()) await check();
-    const pinnedSpec = findPinnedSpec(deps);
+    const targetSpec = await resolveUpdateTarget(deps, options.listPlugins);
+    updateCommand = commandFor(targetSpec);
+    const pinnedSpec = findPinnedSpec(deps) ?? (PINNED_SPEC.test(targetSpec) ? targetSpec : undefined);
     if (pinnedSpec !== undefined) {
       return {
         ok: false, status: "pinned", current, ...(latest !== undefined ? { latest } : {}),
@@ -264,26 +359,34 @@ export function createPluginUpdateManager(options: PluginUpdateManagerOptions): 
     const target = latest;
     const binary = await findOpencode(deps);
     if (binary === undefined) {
-      return failure(`The opencode command was not found on PATH. Run "${UPDATE_COMMAND}" in a terminal.`);
+      return failure(`The opencode command was not found on PATH. Run "${updateCommand}" in a terminal.`);
     }
+    const serverPassword = getEnvValue(deps.env, "OPENCODE_SERVER_PASSWORD");
+    const password = getEnvValue(deps.env, "OPENCODE_PASSWORD") || serverPassword;
     // CLI output is never returned: it may repeat registry credentials.
-    const result = await deps.exec(binary, ["plugin", "update", "oc-studio"], {
+    const result = await deps.exec(binary, ["plugin", "update", targetSpec], {
       env: {
-        ...scrubInstallerEnv(deps.env),
+        ...sanitizeChildPath(deps, scrubInstallerEnv(deps.env)),
+        ...(password ? { OPENCODE_PASSWORD: password } : {}),
+        ...(serverPassword ? { OPENCODE_SERVER_PASSWORD: serverPassword } : {}),
         ...(deps.platform === "win32" ? { NoDefaultCurrentDirectoryInExePath: "1" } : {}),
       },
-      cwd: tmpdir(),
+      preserveEnvKeys: SERVER_PASSWORD_KEYS,
+      // The server resolves configured plugins for the CLI's directory.
+      cwd: deps.existsSync(deps.workspaceDir) ? deps.workspaceDir : tmpdir(),
       timeoutMs: 120_000,
       ...(deps.signal ? { signal: deps.signal } : {}),
     });
     if (!result.ok) {
       const reason = result.timedOut ? "timed out" : result.aborted ? "was cancelled" : `failed (exit code ${result.status ?? "unknown"})`;
-      return failure(`The update command ${reason}. Run "${UPDATE_COMMAND}" in a terminal.`);
+      const output = `${result.stderr}\n${result.stdout}\n${result.errorCode ?? ""}`;
+      const hint = FAILURE_HINTS.find(([pattern]) => pattern.test(output))?.[1];
+      return failure(`The update command ${reason}.${hint ? ` ${hint}` : ""} Run "${updateCommand}" in a terminal.`);
     }
     updatedTo = target;
     notify();
     return {
-      ok: true, status: "updated", current, latest: target, restartRequired: true, command: UPDATE_COMMAND,
+      ok: true, status: "updated", current, latest: target, restartRequired: true, command: updateCommand,
       message: "Updated oc-studio. Reload the plugin (Settings > Extensions > Plugins > Reload) or restart OpenCode to activate.",
     };
   };
@@ -294,10 +397,11 @@ export function createPluginUpdateManager(options: PluginUpdateManagerOptions): 
       return { ok: false, status: "in_progress", current, message: "An OC-Studio update is already running." };
     }
     updating = true;
+    updateCommand = commandFor(DEFAULT_TARGET);
     try {
       return await runUpdate();
     } catch {
-      return failure(`The update could not be started. Run "${UPDATE_COMMAND}" in a terminal.`);
+      return failure(`The update could not be started. Run "${updateCommand}" in a terminal.`);
     } finally {
       updating = false;
     }

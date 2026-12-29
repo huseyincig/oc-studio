@@ -65,11 +65,27 @@ function resolveArgs(a, b, c, d) {
   }
   return { host: b || {}, asset: normalizeAsset(a), view: c && typeof c === "object" ? c : null, sessionId: typeof d === "string" ? d : (typeof c === "string" ? c : "") };
 }
-/** Schedule Inspect-tab video handle allocation outside render when missing. @param {any} host @param {string} path */
-function ensureVideoDeferred(host, path) {
+/** @param {any} state @param {string} path @returns {string} workspace-relative form used as the playback key */
+function canonical(state, path) { return helpers.relativizeWorkspacePath(path, [state.workspaceRoot, state.sessionDirectory]); }
+/** @param {any} state @param {string} path @returns {boolean} the shared video handle already shows `path` */
+function holdsVideo(state, path) { return Boolean(state.videoId && (!state.videoSrc || canonical(state, state.videoSrc) === canonical(state, path))); }
+/**
+ * Whether a render may open `path` on the single shared handle: never over another
+ * surface's handle or a playing one, and a file viewer never replaces any handle.
+ * @param {any} host @param {string} path @param {string} surface @returns {boolean}
+ */
+function mayOpenOnRender(host, path, surface) {
+  var state = stateOf(host);
+  if (holdsVideo(state, path)) return false;
+  if (!state.videoId) return true;
+  if (surface === "fileViewer" || (state.videoSurface && state.videoSurface !== surface)) return false;
+  try { var video = svcOf(host, "Video"); return !(video && video.State(state.videoId).playing); } catch (ignored) { return true; }
+}
+/** Schedule video handle allocation outside render when missing. @param {any} host @param {string} path @param {string} surface */
+function ensureVideoDeferred(host, path, surface) {
   var state = stateOf(host);
   if (!host || typeof host.ensureVideo !== "function" || !path) return;
-  if (state.videoId && (!state.videoSrc || state.videoSrc === path)) return;
+  if (!mayOpenOnRender(host, path, surface)) return;
   var sid = String(state.sessionId || "");
   var scope = helpers.workspaceScopeKey(state);
   var key = sid + "|" + scope + "|" + path;
@@ -77,14 +93,14 @@ function ensureVideoDeferred(host, path) {
   if (attempts[key]) return;
   attempts[key] = true;
   tasks.defer(function () {
+    delete attempts[key];
     var fresh = stateOf(host);
     if (String(fresh.sessionId || "") !== sid || helpers.workspaceScopeKey(fresh) !== scope) return;
-    if (fresh.videoId && (!fresh.videoSrc || fresh.videoSrc === path)) return;
+    if (!mayOpenOnRender(host, path, surface)) return;
     try {
-      host.ensureVideo(path);
-      if (fresh.videoId && (!fresh.videoSrc || fresh.videoSrc === path)) fire(host);
+      host.ensureVideo(path, surface);
+      if (holdsVideo(fresh, path)) fire(host);
     } catch (ignored) { /* allocation failed; a later render retries */ }
-    finally { delete attempts[key]; }
   });
 }
 /** @param {number} seconds @returns {string} */
@@ -217,8 +233,13 @@ function renderVideoPreview(asset, hostArg, view, sessionId, layout) {
       ui.text(path, { key: "preview-video-unsupported-path", size: 12, mono: true, selectable: true, truncate: true })
     ]);
   }
-  var id = state.videoId && (!state.videoSrc || state.videoSrc === path) ? state.videoId : null;
-  if (!id) ensureVideoDeferred(host, path);
+  var id = holdsVideo(state, path) ? state.videoId : null;
+  var surface = String(args.asset.surface || "preview");
+  // Without a handle of its own, an explicit Play opens or claims the shared one.
+  var claimable = typeof host.ensureVideo === "function";
+  if (!id) ensureVideoDeferred(host, path, surface);
+  /** @returns {any} the handle, now owned by this surface */
+  function claim() { return claimable ? host.ensureVideo(path, surface) : id; }
   var playing = false, muted = Boolean(state.videoMuted), time = 0, duration = 0, rate = Number(state.videoRate) || 1;
   var videoSvc = id ? svcOf(host, "Video") : null;
   if (id) {
@@ -236,14 +257,16 @@ function renderVideoPreview(asset, hostArg, view, sessionId, layout) {
     ? ui.video({ key: "preview-video", video: id, controls: true, w: "full", h: height, radius: 8 })
     : ui.video({ key: "preview-video", src: path, controls: true, w: "full", h: height, radius: 8, playing: false, muted: true });
   var controls = [
-    btn("video-play", playing ? tr(host, "preview.pause", "Pause") : tr(host, "preview.play", "Play"), { icon: playing ? "stop" : "eye", variant: "primary", disabled: !id }, function () {
-      if (!id || !videoSvc) return;
-      try { if (playing) videoSvc.Pause(id); else videoSvc.Play(id); } catch (ignored) { /* released */ }
+    btn("video-play", playing ? tr(host, "preview.pause", "Pause") : tr(host, "preview.play", "Play"), { icon: playing ? "stop" : "eye", variant: "primary", disabled: !id && !claimable }, function () {
+      try {
+        var handle = claim();
+        if (handle) { if (playing) svcOf(host, "Video").Pause(handle); else svcOf(host, "Video").Play(handle); }
+      } catch (ignored) { /* unavailable */ }
       fire(host);
     }),
     btn("video-restart", tr(host, "preview.seekStart", "Restart"), { icon: "refresh", disabled: !id }, function () {
       if (!id || !videoSvc) return;
-      try { videoSvc.Seek(id, 0); videoSvc.Play(id); } catch (ignored) { /* released */ }
+      try { claim(); videoSvc.Seek(id, 0); videoSvc.Play(id); } catch (ignored) { /* released */ }
       fire(host);
     }),
     btn("video-mute", muted ? tr(host, "preview.muted", "Muted") : tr(host, "preview.unmuted", "Sound on"), { icon: "outline-wave-audio", variant: muted ? "primary" : "ghost", pressed: muted, disabled: !id }, function () {
@@ -266,10 +289,10 @@ function renderVideoPreview(asset, hostArg, view, sessionId, layout) {
   ];
   return ui.col({ key: "preview-video-col", gap: 8 }, [player, ui.row({ key: "video-controls", gap: 6, wrap: true, align: "center" }, controls.filter(function (node) { return Boolean(node); }))]);
 }
-/** @param {any} host @param {any} audio @param {any} state @param {string} path @returns {Promise<void>} */
-async function startAudio(host, audio, state, path) {
+/** @param {any} host @param {any} audio @param {any} state @param {string} path @param {any} [options] { surface } @returns {Promise<void>} */
+async function startAudio(host, audio, state, path, options) {
   state.audioPaused = false;
-  if (host && typeof host.playAudioFile === "function") { await host.playAudioFile(path); return; }
+  if (host && typeof host.playAudioFile === "function") { await host.playAudioFile(path, options); return; }
   if (audio && typeof audio.PlayFileAsync === "function") {
     try { state.audioPlaying = true; state.audioPath = path; fire(host); await audio.PlayFileAsync(path); }
     catch (err) { logError(host, "audio play", err); }
@@ -295,7 +318,8 @@ function renderAudioPreview(asset, hostArg, view, sessionId) {
   var host = args.host;
   var state = stateOf(host);
   var path = helpers.assetPathOf(args.asset);
-  var playing = Boolean(state.audioPlaying && state.audioPath === path);
+  var playing = Boolean(state.audioPlaying && canonical(state, state.audioPath) === canonical(state, path));
+  var owner = args.asset.surface ? { surface: args.asset.surface } : undefined;
   var app = svcOf(host, "App");
   var platform = "";
   try { if (app && app.Platform) platform = String(app.Platform); } catch (ignored) { platform = ""; }
@@ -303,7 +327,8 @@ function renderAudioPreview(asset, hostArg, view, sessionId) {
   var audio = svcOf(host, "Audio");
   var pos = null;
   if (canPause && audio && typeof audio.Position === "function") { try { pos = audio.Position() || null; } catch (ignored) { pos = null; } }
-  var rich = Boolean(canPause && pos);
+  // The position belongs to whatever is playing; never show or seek another clip's clock.
+  var rich = Boolean(canPause && pos && (playing || !state.audioPath));
   var controls = [
     ui.icon("outline-audio", { key: "audio-icon", size: 16 }),
     playing
@@ -311,12 +336,12 @@ function renderAudioPreview(asset, hostArg, view, sessionId) {
           stopAudioPlayback(host, audio, state);
           fire(host);
         })
-      : btn("audio-play", tr(host, "preview.audioPlay", "Play audio"), { icon: "eye", variant: "primary" }, async function () { await startAudio(host, audio, state, path); })
+      : btn("audio-play", tr(host, "preview.audioPlay", "Play audio"), { icon: "eye", variant: "primary" }, async function () { await startAudio(host, audio, state, path, owner); })
   ];
   if (rich && playing) {
     controls.push(btn("audio-pause", state.audioPaused ? tr(host, "preview.resume", "Resume") : tr(host, "preview.pause", "Pause"), { icon: "stop" }, function () {
       if (state.audioPaused) {
-        if (host && typeof host.resumeAudio === "function") host.resumeAudio();
+        if (host && typeof host.resumeAudio === "function") host.resumeAudio(owner);
         else { try { if (audio && typeof audio.Resume === "function") audio.Resume(); } catch (ignored) { /* unavailable */ } state.audioPaused = false; }
       } else {
         if (host && typeof host.pauseAudio === "function") host.pauseAudio();
@@ -381,4 +406,4 @@ function registerMediaPreviewers(registry) {
   registry.registerPreviewer({ id: "audio", order: 40, matches: matchesAudio, render: function (/** @type {any} */ a, /** @type {any} */ h, /** @type {any} */ v, /** @type {any} */ s) { return renderAudioPreview(a, h, v, s); } });
   registry.registerPreviewer({ id: "web", order: 50, matches: matchesWeb, render: function (/** @type {any} */ a, /** @type {any} */ h, /** @type {any} */ v, /** @type {any} */ s) { return renderWebPreview(a, h, v, s); } });
 }
-module.exports = { registerMediaPreviewers: registerMediaPreviewers, renderImagePreview: renderImagePreview, renderVideoPreview: renderVideoPreview, renderAudioPreview: renderAudioPreview, renderWebPreview: renderWebPreview };
+module.exports = { registerMediaPreviewers: registerMediaPreviewers, renderImagePreview: renderImagePreview, renderVideoPreview: renderVideoPreview, renderAudioPreview: renderAudioPreview, renderWebPreview: renderWebPreview, mayOpenOnRender: mayOpenOnRender };

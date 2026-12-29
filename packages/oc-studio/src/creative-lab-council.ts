@@ -1,6 +1,7 @@
 /** Groups council seats into meetings per delegating session, persisted best-effort in host storage. */
 import { randomUUID } from "node:crypto";
 import { bareModelKey } from "./creative-lab-models.js";
+import { findProjectReferences } from "./delegation-receipt.js";
 import type { CreativeLabDecision } from "./rpc-creative-lab.js";
 import { normalizeSkillNames } from "./skill-names.js";
 import type { WorkerDetail } from "./worker-activity.js";
@@ -44,7 +45,6 @@ const MAX_TEXT_CHARS = 500;
 const MAX_RESULT_CHARS = 2_000;
 const MAX_SESSIONS = 200;
 const IDLE_MS = 10 * 60_000;
-const PROJECT_REF = /(?<![\p{L}\p{N}_-])projects[\\/]([^\\/\s"'`()[\]{}<>,;:*?!|]+)/gu;
 const ROW_TEXT = [
   "childSessionID", "startedAt", "taskSummary", "endedAt", "model", "variant", "effort", "parentId",
   "failureClass", "seatLabel", "seatRound", "seatLens", "resultExcerpt",
@@ -280,8 +280,10 @@ export function rememberCouncilDecision(
 
 /** The one project the assignment names; undefined when it names none or several. */
 function projectIdOf(prompt: string): string | undefined {
-  const ids = new Set([...prompt.matchAll(PROJECT_REF)].map((match) => match[1]!.replace(/\.+$/, "")));
-  ids.delete("");
+  const refs = findProjectReferences(prompt);
+  // An absolute spelling of a campaign also named by its channel is not a second campaign.
+  const qualified = new Set(refs.filter((ref) => ref.channel !== undefined).map((ref) => ref.slug));
+  const ids = new Set(refs.filter((ref) => !ref.unanchored || !qualified.has(ref.slug)).map((ref) => ref.id));
   return ids.size === 1 ? [...ids][0] : undefined;
 }
 

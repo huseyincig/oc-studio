@@ -1,4 +1,4 @@
-import { isWorkPath } from "./asset-priority.js";
+import { isChannelSegment, isWorkPath, parseProjectId, parseProjectPath } from "./asset-priority.js";
 const IMAGE_MASTER_EXTENSIONS = new Set(["svg", "xcf", "kra"]);
 const TIMELINE_MASTER_EXTENSIONS = new Set([
     "fcpxml",
@@ -46,20 +46,25 @@ function directoryOf(relativePath) {
     const slash = relativePath.lastIndexOf("/");
     return slash >= 0 && slash > 0 ? relativePath.slice(0, slash) : ".";
 }
-/** Returns the project id for paths under `projects/<id>/...`. */
+/** Returns the project id for files under `projects/<id>/` or `<channel>/projects/<id>/`. */
 export function projectOf(relativePath) {
-    const parts = relativePath.split("/");
-    if (parts.length < 3 || parts[0] !== "projects")
-        return undefined;
-    const id = parts[1];
-    return id && id !== "." && id !== ".." ? id : undefined;
+    const parsed = parseProjectPath(relativePath);
+    return parsed && relativePath.split("/").length > parsed.prefixSegments ? parsed.id : undefined;
+}
+function projectRootOf(project) {
+    return parseProjectId(project).projectRoot;
 }
 function inProjectSources(relativePath, project) {
-    return relativePath.startsWith(`projects/${project}/sources/`);
+    return relativePath.startsWith(`${projectRootOf(project)}/sources/`);
 }
 function inProjectOutput(relativePath, project) {
-    return (relativePath.startsWith(`projects/${project}/exports/`) ||
-        relativePath.startsWith(`projects/${project}/deliverables/`));
+    const root = projectRootOf(project);
+    return relativePath.startsWith(`${root}/exports/`) || relativePath.startsWith(`${root}/deliverables/`);
+}
+function isBrandPath(relativePath) {
+    const segments = relativePath.split("/");
+    const area = segments.length > 2 && isChannelSegment(segments[0]) ? segments[1] : segments[0];
+    return segments.length > 1 && area.toLowerCase() === "brand";
 }
 function exportSearchDirs(directory, project) {
     const dirs = [directory];
@@ -74,7 +79,8 @@ function exportSearchDirs(directory, project) {
         }
     }
     if (project !== undefined) {
-        dirs.push(`projects/${project}/exports`, `projects/${project}/deliverables`);
+        const root = projectRootOf(project);
+        dirs.push(`${root}/exports`, `${root}/deliverables`);
     }
     else {
         dirs.push("exports", "deliverables");
@@ -144,7 +150,7 @@ function describeAsset(asset) {
     const project = projectOf(asset.path);
     if (project !== undefined)
         asset.project = project;
-    if (asset.path.toLowerCase().startsWith("brand/")) {
+    if (isBrandPath(asset.path)) {
         asset.assetRole = "brand";
     }
     else if (isWorkPath(asset.path)) {

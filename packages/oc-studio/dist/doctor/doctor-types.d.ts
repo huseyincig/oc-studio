@@ -114,6 +114,8 @@ export interface DoctorExecOptions {
     signal?: AbortSignal;
     cwd?: string;
     env?: NodeJS.ProcessEnv;
+    /** Exact secret-looking env keys this one subprocess still receives; everything else stays scrubbed. */
+    preserveEnvKeys?: readonly string[];
     /** Tail capture size per stream; defaults to 4096, at most 65536. */
     maxCaptureChars?: number;
 }

@@ -133,6 +133,14 @@ function normalizeAssetRows(rows, roots) {
   }).filter(function (/** @type {any} */ a) { return a.path; });
 }
 
+/** Canonical folder of `<slug>` or `<channel>:<slug>`; "" for an unsafe id. @param {string} id @returns {string} */
+function projectFolder(id) {
+  var parts = id.split(":");
+  if (parts.length === 1) return helpers.isIdSegment(id) ? "projects/" + id : "";
+  var safe = parts.length === 2 && helpers.isChannelSegment(parts[0]) && helpers.isIdSegment(parts[1]);
+  return safe ? parts[0] + "/projects/" + parts[1] : "";
+}
+
 /**
  * Normalize discovered project rows for the Studio project scope bar.
  * @param {any} rows
@@ -145,19 +153,19 @@ function normalizeProjects(rows) {
   /** @type {any[]} */
   var result = [];
   rows.forEach(function (/** @type {any} */ row) {
-    var r = typeof row === "string" ? { id: row, path: "projects/" + row } : (row && typeof row === "object" ? row : null);
+    var r = typeof row === "string" ? { id: row } : (row && typeof row === "object" ? row : null);
     if (!r) return;
     var id = String(r.id || r.slug || r.name || "").trim();
     var lowerId = id.toLowerCase();
     if (!id || seen[id] || lowerId === "all" || lowerId === "__brand__") return;
-    if (id.indexOf("..") >= 0 || id.indexOf("/") >= 0 || id.indexOf("\\") >= 0 || id.indexOf("\0") >= 0 || id.charAt(0) === ".") return;
+    var folder = projectFolder(id);
+    if (!folder) return;
     seen[id] = 1;
-    var rawPath = typeof r.path === "string" && r.path.trim() ? r.path.trim() : "projects/" + id;
-    var path = rawPath.replace(/\\/g, "/").replace(/\/+$/, "");
     var count = typeof r.assetCount === "number" && Number.isFinite(r.assetCount) ? Math.max(0, Math.floor(r.assetCount)) : 0;
     result.push({
       id: id,
-      path: path,
+      // Always derived from the id: a server row must not point project actions elsewhere.
+      path: folder,
       hasBrief: Boolean(r.hasBrief),
       assetCount: count,
       modifiedAt: typeof r.modifiedAt === "string" ? r.modifiedAt : ""
@@ -168,10 +176,13 @@ function normalizeProjects(rows) {
 
 /** @type {Record<string, string>} */
 var BRAND_PATHS = { profile: "brand/profile.md", kit: "brand/brand-kit.json", voice: "brand/brand-voice.md" };
-/** @param {any} value @param {string} canonical @returns {string} */
+/** The canonical file at the workspace root or below one channel folder. @param {any} value @param {string} canonical @returns {string} */
 function allowedBrandPath(value, canonical) {
   if (typeof value !== "string") return "";
-  return value.trim().replace(/\\/g, "/") === canonical ? canonical : "";
+  var path = value.trim().replace(/\\/g, "/");
+  if (path === canonical) return canonical;
+  var channel = path.slice(0, path.indexOf("/"));
+  return path === channel + "/" + canonical && helpers.isChannelSegment(channel) ? path : "";
 }
 /**
  * Normalize the optional brand summary payload. Brand paths are allowlisted so

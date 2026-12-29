@@ -45,6 +45,7 @@ const TOOL_HEALTH_TRANSIENT_TTL_MS = 3_000;
 const CONNECTED_MCP_STATUS = /^(connected|ready|ok|active|online|running|healthy)$/i;
 const WORKSPACE_SCAN_TTL_MS = 1_500;
 const MCP_LIST_TIMEOUT_MS = 1_500;
+const MAX_BRAND_CACHE_ENTRIES = 64;
 const toolHealthTtlMs = (v) => !v.mcpServers || v.mcpServers.length === 0 || v.mcpServers.some((s) => !CONNECTED_MCP_STATUS.test(s.status.trim()))
     ? TOOL_HEALTH_TRANSIENT_TTL_MS : TOOL_HEALTH_TTL_MS;
 function withTimeout(promise, ms) {
@@ -97,6 +98,24 @@ export function createServerHandlers(options) {
             return cached.value;
         const value = listWorkspaceProjects(root);
         projectCache.set(root, { value, expiresAt: Date.now() + WORKSPACE_SCAN_TTL_MS });
+        return value;
+    };
+    const brandCache = new Map();
+    const dropBrand = (root) => {
+        for (const key of brandCache.keys())
+            if (key.startsWith(`${root}\0`))
+                brandCache.delete(key);
+    };
+    const cachedBrand = (root, projectSlug) => {
+        const key = `${root}\0${projectSlug}`;
+        const cached = brandCache.get(key);
+        if (cached && Date.now() < cached.expiresAt)
+            return cached.value;
+        const value = brandSummaryFor(root, projectSlug ? { projectSlug } : {});
+        brandCache.delete(key);
+        brandCache.set(key, { value, expiresAt: Date.now() + WORKSPACE_SCAN_TTL_MS });
+        if (brandCache.size > MAX_BRAND_CACHE_ENTRIES)
+            brandCache.delete(brandCache.keys().next().value);
         return value;
     };
     const emitToolSurface = async (data) => {
@@ -201,9 +220,12 @@ export function createServerHandlers(options) {
                 timestamp: preview.requestedAt,
             }));
         const sessionWorkspace = await resolveSessionWorkspaceRoot(host, rawSessionID || sessionID, workspaceDir);
-        if (refresh)
+        if (refresh) {
             assetCache.clear(sessionWorkspace);
-        const brandSummary = brandSummaryFor(sessionWorkspace);
+            dropBrand(sessionWorkspace);
+        }
+        const projectSlug = isRecord(input) ? textOf(input.projectSlug) : "";
+        const brandSummary = cachedBrand(sessionWorkspace, projectSlug);
         const toolHealth = await toolHealthPromise;
         let surfaceList = [];
         try {
@@ -214,7 +236,6 @@ export function createServerHandlers(options) {
         }
         const projects = cachedProjects(sessionWorkspace, refresh);
         const sharedLibraryDir = resolveSharedLibraryDir(config.global.sharedLibraryDir);
-        const projectSlug = isRecord(input) ? textOf(input.projectSlug) : "";
         const creativeLabDecision = readCreativeLabDecision(sessionWorkspace, projects, projectSlug || undefined);
         await hydrateCouncils(effortState, sessionID);
         const historyIds = new Set(rawWorkerHistory.map((row) => row.id));
@@ -306,6 +327,7 @@ export function createServerHandlers(options) {
         if (refresh) {
             assetCache.clear(sessionWorkspace);
             projectCache.delete(sessionWorkspace);
+            dropBrand(sessionWorkspace);
         }
         const cacheKey = JSON.stringify([sessionWorkspace, kind ?? "", limit, project ?? ""]);
         const cached = refresh ? undefined : assetCache.get(cacheKey);

@@ -7,6 +7,7 @@ export declare function buildCreativeLabMeetings(input: {
     root: string;
     projects: ReadonlyArray<{
         id: string;
+        path?: string;
     }>;
     projectSlug?: string;
     effortState: object;

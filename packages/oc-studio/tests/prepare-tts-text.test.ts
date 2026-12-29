@@ -672,4 +672,28 @@ describe("oc-voiceover-captions/SKILL.md", () => {
     const guardian = readFileSync(join(dirname(SCRIPT), "../../oc-brand-guardian-qa/SKILL.md"), "utf8");
     expect(guardian).toMatch(/one approval[\s\S]{0,100}`productionLanguages`[\s\S]{0,150}`targets: \["tesseract"\]`[\s\S]{0,50}`oc_doctor_apply`/);
   });
+
+  it("keeps AI-voice disclosure and technical TTS identifiers out of videos and visuals", () => {
+    const skillRoot = join(dirname(SCRIPT), "..");
+    const voiceover = readFileSync(join(skillRoot, "SKILL.md"), "utf8").replace(/\s+/g, " ");
+    const piperRef = readFileSync(join(skillRoot, "references/piper-multilingual-direction.md"), "utf8").replace(/\s+/g, " ");
+    const seslenRef = readFileSync(join(skillRoot, "references/seslen-turkish-direction.md"), "utf8").replace(/\s+/g, " ");
+    const qaSkill = readFileSync(join(skillRoot, "../oc-brand-guardian-qa/SKILL.md"), "utf8").replace(/\s+/g, " ");
+    const guardianPrompt = readFileSync(join(skillRoot, "../../prompts/brand-guardian.md"), "utf8").replace(/\s+/g, " ");
+
+    expect(voiceover).toMatch(/AI-voice disclosure \(delivery notes only — never on video\)/);
+    expect(voiceover).toMatch(/Never\*\* burn, render, or speak any AI\/model notice/i);
+    expect(voiceover).toMatch(/Never print internal engine, CLI, or voice-model identifiers[\s\S]{0,160}rendered video frames, end-cards, burned captions, or client visuals/);
+    expect(piperRef).toMatch(/delivery notes only \(never on video frames, end-cards/i);
+    expect(seslenRef).toMatch(/delivery notes only \(never on video frames, end-cards/i);
+    expect(qaSkill).toMatch(/unsolicited on-screen AI\/model notices[\s\S]{0,160}rendered frames, end-cards, captions, or client visuals/);
+    expect(guardianPrompt).toMatch(/unsolicited on-screen AI\/model notices[\s\S]{0,160}rendered frames, end-cards, captions, or visuals/);
+  });
+
+  it("enforces Turkish foreign-term pronunciation maps, syllable padding, and multi-aspect consistency", () => {
+    const voiceover = readFileSync(join(dirname(SCRIPT), "..", "SKILL.md"), "utf8").replace(/\s+/g, " ");
+    expect(voiceover).toMatch(/Foreign-term & brand pronunciation gate[\s\S]{0,400}pronunciation\.json[\s\S]{0,200}before\*\* running `seslen-tts`/);
+    expect(voiceover).toMatch(/silenceremove[\s\S]{0,160}80[–-]120 ms/);
+    expect(voiceover).toMatch(/Multi-aspect consistency[\s\S]{0,200}16:9[\s\S]{0,30}9:16[\s\S]{0,200}pronunciation\.json/);
+  });
 });

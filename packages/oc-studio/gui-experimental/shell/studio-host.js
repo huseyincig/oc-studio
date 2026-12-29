@@ -93,13 +93,19 @@ function createHost(ctx) {
     } catch (ignored) { /* Toast is best-effort chrome. */ }
   }
 
-  /** Release only the hardware video handle. */
+  /** Free the handle without a redraw, for callers that are mid-update. @returns {boolean} a live handle was released */
+  function dropVideo() {
+    state.videoSurface = "";
+    if (!state.videoId) return false;
+    try { svc("Video").Release(state.videoId); } catch (ignored) { /* already gone */ }
+    state.videoId = null;
+    state.videoSrc = "";
+    return true;
+  }
+
+  /** Release only the hardware video handle and redraw any viewer that showed it. */
   function releaseVideo() {
-    if (state.videoId) {
-      try { svc("Video").Release(state.videoId); } catch (ignored) { /* already gone */ }
-      state.videoId = null;
-      state.videoSrc = "";
-    }
+    if (dropVideo()) fire();
   }
 
   /** Release the clipboard image handle, if one is stored. */
@@ -136,7 +142,7 @@ function createHost(ctx) {
 
   /** Release video, stop audio, close embed, free clipboard and cached images. */
   function cleanupMedia() {
-    releaseVideo();
+    dropVideo();
     if (media && typeof media.stopAudio === "function") {
       media.stopAudio();
     } else {
@@ -216,15 +222,25 @@ function createHost(ctx) {
     state.sessionId = "";
   }
 
+  /** Server paths arrive absolute; playback state is keyed by the workspace-relative form. @param {string} path @returns {string} */
+  function canonicalPath(path) {
+    return helpers.relativizeWorkspacePath(path, [state.workspaceRoot, state.sessionDirectory]);
+  }
+
   /**
    * Open (or reuse) a hardware-accelerated Video handle for a video path.
-   * @param {string} path
+   * @param {string} source
+   * @param {string} [surface] "preview" (default) | "inspect" | "fileViewer": who owns the shared handle
    * @returns {any}
    */
-  function ensureVideo(path) {
+  function ensureVideo(source, surface) {
+    var path = canonicalPath(source);
     if (!helpers.isPlayableVideoPath(path)) return null;
-    if (state.videoId && state.videoSrc === path) return state.videoId;
-    releaseVideo();
+    if (state.videoId && canonicalPath(state.videoSrc) === path) {
+      state.videoSurface = surface || "preview";
+      return state.videoId;
+    }
+    dropVideo();
     var id = null;
     try {
       id = svc("Video").Open(path, { playing: false, muted: state.videoMuted, loop: false });
@@ -233,6 +249,7 @@ function createHost(ctx) {
     }
     state.videoId = id;
     state.videoSrc = id ? path : "";
+    state.videoSurface = id ? surface || "preview" : "";
     state.videoRate = 1;
     return id;
   }
@@ -241,7 +258,7 @@ function createHost(ctx) {
    * @param {string} path
    */
   function setPreviewPath(path) {
-    var next = String(path || "");
+    var next = canonicalPath(String(path || ""));
     if (next !== state.previewPath) {
       if (media && typeof media.stopAudio === "function") {
         media.stopAudio();
@@ -250,7 +267,8 @@ function createHost(ctx) {
         state.audioPlaying = false;
         state.audioPath = "";
       }
-      if (state.videoSrc && state.videoSrc !== next) releaseVideo();
+      var previewOwned = !state.videoSurface || state.videoSurface === "preview";
+      if (previewOwned && state.videoSrc && canonicalPath(state.videoSrc) !== next) dropVideo();
       // The browser-fallback embed only belongs to the URL it was opened for.
       if (state.embedId && state.embedUrl !== next) {
         try { svc("Embeds").Close(state.embedId); } catch (ignored) { /* already closed */ }
@@ -260,6 +278,8 @@ function createHost(ctx) {
       state.previewPath = next;
       if (next) editors.path.SetText(next);
       if (helpers.isPlayableVideoPath(next)) ensureVideo(next);
+    } else if (next && helpers.isPlayableVideoPath(next)) {
+      ensureVideo(next);
     }
     fire();
   }
@@ -475,7 +495,7 @@ function createHost(ctx) {
     if (normalized.path) state.selectedAssetPath = String(normalized.path);
     if (normalized.kind === "worker" && normalized.id) state.selectedWorkerId = String(normalized.id);
     else if (normalized.workerId) state.selectedWorkerId = String(normalized.workerId);
-    if (normalized.path && helpers.isPlayableVideoPath(String(normalized.path))) ensureVideo(String(normalized.path));
+    if (normalized.path && helpers.isPlayableVideoPath(String(normalized.path))) ensureVideo(String(normalized.path), "inspect");
     fire();
     return normalized;
   }

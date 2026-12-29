@@ -2,6 +2,8 @@
 
 // Pure helpers for the server's QA proof annotation on qa-report.json asset rows.
 
+var helpers = require("../rpc-helpers.js");
+
 var HASH_STATUSES = ["verified", "stale", "unverified", "unavailable"];
 var FILE_STATUSES = ["match", "changed", "missing", "unchecked"];
 
@@ -25,12 +27,6 @@ function normalizeQa(value) {
   return value.outdated === true ? Object.assign(out, { outdated: true }) : out;
 }
 
-/** @param {string} path @returns {string} */
-function projectRoot(path) {
-  var found = /^projects\/[^/]+\//.exec(path);
-  return found ? found[0] : "";
-}
-
 /**
  * Report entries may be workspace-, project- or report-directory-relative.
  * @param {any} entry
@@ -40,7 +36,7 @@ function projectRoot(path) {
  */
 function matchesPath(entry, selected, reportPath) {
   var path = safePath(entry).replace(/^(\.\/)+/, "");
-  var bases = ["", projectRoot(reportPath), reportPath.slice(0, reportPath.lastIndexOf("/") + 1)];
+  var bases = ["", helpers.projectRootOfPath(reportPath), reportPath.slice(0, reportPath.lastIndexOf("/") + 1)];
   return Boolean(path) && bases.some(function (base) { return base + path === selected; });
 }
 
@@ -56,7 +52,7 @@ function matchesPath(entry, selected, reportPath) {
 function coversPath(checked, selected, reportPath, listed) {
   var name = selected.slice(selected.lastIndexOf("/") + 1);
   var unique = !listed.some(function (path) {
-    return path !== selected && projectRoot(path) === projectRoot(selected) && path.slice(path.lastIndexOf("/") + 1) === name;
+    return path !== selected && helpers.projectRootOfPath(path) === helpers.projectRootOfPath(selected) && path.slice(path.lastIndexOf("/") + 1) === name;
   });
   return checked.some(function (entry) { return matchesPath(entry, selected, reportPath) || (unique && entry === name); });
 }

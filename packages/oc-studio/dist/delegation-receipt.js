@@ -1,4 +1,5 @@
 import { statSync } from "node:fs";
+import { parseProjectPath } from "./asset-priority.js";
 import { resolveWorkspacePath } from "./path-containment.js";
 import { resolveSessionWorkspaceRoot } from "./session-workspace.js";
 const MAX_SCAN_LENGTH = 64 * 1024;
@@ -60,6 +61,29 @@ function scanWindow(text) {
     const lineEnd = tail.indexOf("\n");
     return tail.slice((lineEnd >= 0 ? lineEnd : tail.search(/\s|$/)) + 1);
 }
+const PROJECT_REF = /(?<![\p{L}\p{N}_-])projects\/([^/\s"'`()[\]{}<>,;:*?!|=“”‘’«»]+)/gu;
+const PATH_BOUNDARY = /[\s"'`()[\]{}<>,;:*?!|=“”‘’«»]/;
+/** The text of a path written before `end`. */
+function pathBefore(text, end) {
+    let start = end;
+    while (start > 0 && end - start < MAX_PATH_LENGTH && !PATH_BOUNDARY.test(text[start - 1]))
+        start -= 1;
+    return text.slice(start, end);
+}
+/**
+ * Campaign folders named in prose, keeping a relative `<channel>/` prefix. A
+ * folder of ordinary content such as `assets/projects/x` is not a campaign.
+ */
+export function findProjectReferences(text) {
+    const normalized = text.replace(/\\/g, "/");
+    return [...normalized.matchAll(PROJECT_REF)].flatMap((match) => {
+        const prefix = pathBefore(normalized, match.index).replace(/^(?:\.\/)+/, "");
+        const slug = match[1].replace(/\.+$/, "");
+        const channelPrefix = /^[^/]+\/$/.test(prefix);
+        const parsed = parseProjectPath(`${channelPrefix ? prefix : ""}projects/${slug}`);
+        return parsed ? [{ ...parsed, unanchored: !channelPrefix && prefix !== "" }] : [];
+    });
+}
 export function extractClaimedPaths(text) {
     const scanned = scanWindow(text);
     const seen = new Set();
@@ -96,7 +120,8 @@ export function extractClaimedPaths(text) {
     }
     const mention = (candidate) => {
         const path = candidate.replace(/^\.\//, "");
-        if (path.startsWith("projects/") && DELIVERABLE.test(path) && isConcretePath(path)) {
+        const inProject = path.startsWith("projects/") || parseProjectPath(path) !== undefined;
+        if (inProject && DELIVERABLE.test(path) && isConcretePath(path)) {
             add(claims.mentioned, path);
         }
     };

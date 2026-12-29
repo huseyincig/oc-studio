@@ -158,9 +158,9 @@ function activeCard(host, sessionId, workers) {
   var state = host.state;
   var active = workers.filter(function (worker) {
     var bucket = teamData.bucketOf(worker);
-    // Stalled, looping and watchdog-interrupted runs still need eyes; plain failures are not active work.
+    // Attention runs that are still running need eyes; ended or failed runs are not active work.
     return bucket === "running" || bucket === "waiting" ||
-      (bucket === "attention" && (worker.phase === "running" || teamCards.telemetryOf(worker).signal === "interrupted"));
+      (bucket === "attention" && worker.phase === "running");
   }).sort(function (a, b) { return BUCKET_ORDER[teamData.bucketOf(a)] - BUCKET_ORDER[teamData.bucketOf(b)]; });
   /** @type {any[]} */
   var children = [ui.row({ key: "team-workers-head", gap: 6, align: "center", w: "full", minW: 0 }, [

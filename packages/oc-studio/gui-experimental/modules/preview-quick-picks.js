@@ -17,6 +17,33 @@ var LIMITS = [5, 10, 15];
 /** @type {Record<string, number>} */
 var AREA_ORDER = { deliverables: 0, outputs: 1, exports: 2 };
 
+var AREAS = [
+  { id: "all", key: "assets.folder.all", fallback: "All" },
+  { id: "deliverables", key: "assets.folder.deliverables", fallback: "Deliverables" },
+  { id: "exports", key: "assets.folder.exports", fallback: "Exports" },
+  { id: "outputs", key: "preview.area.outputs", fallback: "Outputs" }
+];
+
+/** @param {any} value @returns {string} */
+function normalizeArea(value) {
+  return AREAS.some(function (area) { return area.id === value; }) ? String(value) : "all";
+}
+
+/** @param {any} host @param {any} state @param {string} selected @returns {any} */
+function areaFilters(host, state, selected) {
+  return ui.row({ key: "preview-area-filters", gap: 4, wrap: true, w: "full", minW: 0 }, AREAS.map(function (area) {
+    var active = area.id === selected;
+    return ui.button({
+      key: "preview-area-" + area.id, text: tr(host, area.key, area.fallback), size: "small",
+      variant: active ? "primary" : "ghost", pressed: active,
+      onPress: function () {
+        state.previewAreaFilter = area.id;
+        if (host && typeof host.fire === "function") host.fire();
+      }
+    });
+  }));
+}
+
 /** @param {any} value @returns {number} */
 function normalizeLimit(value) {
   return LIMITS.indexOf(Number(value)) >= 0 ? Number(value) : LIMITS[0];
@@ -135,12 +162,14 @@ async function openPick(host, sessionId, path) {
 /** @param {any} host @param {string} sessionId @param {string} path @param {string} anchorKey */
 async function openPickMenu(host, sessionId, path, anchorKey) {
   try {
-    var picked = await host.svc("Menu").OpenAsync({ anchorKey: anchorKey, label: tr(host, "assets.actions", "Asset actions"), items: [
+    var items = [
       { id: "browser", title: tr(host, "preview.openBrowser", "Open in Browser"), icon: "globe" },
       { id: "local", title: tr(host, "preview.openLocal", "Open in Local App"), icon: "monitor" },
       { id: "reveal", title: tr(host, "preview.reveal", "Reveal in Folder"), icon: "folder" },
       { id: "copy", title: tr(host, "actions.copyPath", "Copy path"), icon: "copy" }
-    ] });
+    ];
+    if (helpers.classifyPath(path) === "audio" || helpers.isPlayableVideoPath(path)) items.shift();
+    var picked = await host.svc("Menu").OpenAsync({ anchorKey: anchorKey, label: tr(host, "assets.actions", "Asset actions"), items: items });
     if (picked === "browser") await host.requestOpen({ sessionId: String(sessionId || ""), path: path, mode: "browser" });
     else if (picked === "local") host.openLocalApp(path);
     else if (picked === "reveal") host.revealInExplorer(path);
@@ -177,7 +206,7 @@ function quickPickCard(host, sessionId, item, index, state) {
   var handle = quickThumbnail(host, item.asset, path, state) || (item.kind === "video"
     ? (companionPath(item.asset, state) ? quickThumbnail(host, { kind: "image" }, companionPath(item.asset, state), state) : assetsGroups.posterHandle(host, item.asset))
     : null);
-  var duration = item.kind === "video" ? studioUi.formatDurationClock(specSheet.durationOf(item.asset)) : "";
+  var duration = item.kind === "video" || item.kind === "audio" ? studioUi.formatDurationClock(specSheet.durationOf(item.asset)) : "";
   var meta = [studioUi.typeBadgeText(path), specSheet.dimensionsOf(item.asset)].filter(Boolean).join(" · ");
   var proof = assetsGroups.statusBadge(host, assetsGroups.qaStatusOf(state, item.asset));
   var thumb = handle
@@ -249,16 +278,17 @@ async function requestProjectOpen(host, sessionId, path, mode, compareWith) {
   }
 }
 
-/** Quick open and recents for a single-project scope. @param {any} host @param {any} state @param {string} sessionId @param {string} path @param {boolean} outOfScope @returns {any} */
+/** Quick open (single project) and recents. @param {any} host @param {any} state @param {string} sessionId @param {string} path @param {boolean} outOfScope @returns {any} */
 function renderProjectFocus(host, state, sessionId, path, outOfScope) {
   var scope = projectScope.normalizeScope(state.activeProject);
-  if (scope === "all") return null;
+  var all = scope === "all";
+  if (all && path) return null;
   var scopeText = projectScope.scopeLabel(host, scope);
   var latest = projectScope.latestProjectAsset(state);
   var recent = projectScope.recentInScope(state, 3);
   /** @type {any[]} */
   var children = [];
-  if (!path || outOfScope) {
+  if (!all && (!path || outOfScope)) {
     if (latest) {
       var latestPath = projectScope.relativizePath(state, helpers.assetPathOf(latest));
       var latestName = String((latest && latest.label) || helpers.baseName(latestPath));
@@ -278,7 +308,7 @@ function renderProjectFocus(host, state, sessionId, path, outOfScope) {
         onPress: async function () { await requestProjectOpen(host, sessionId, entry.path, mode, entry.compareWith); } });
     });
     children.push(ui.col({ key: "preview-recent-col", gap: 4, w: "full", minW: 0 }, [
-      ui.text(tr(host, "preview.recentProject", "Recent in {{project}}", { project: scopeText }), { key: "preview-recent-label", size: 11, weight: "semibold", wrap: true, w: "full", minW: 0 }),
+      ui.text(all ? tr(host, "preview.recentAll", "Recent previews") : tr(host, "preview.recentProject", "Recent in {{project}}", { project: scopeText }), { key: "preview-recent-label", size: 11, weight: "semibold", wrap: true, w: "full", minW: 0 }),
       ui.row({ key: "preview-recent-row", gap: 4, wrap: true }, buttons)
     ]));
   }
@@ -295,7 +325,9 @@ function renderProjectFocus(host, state, sessionId, path, outOfScope) {
 function renderQuickPickGallery(host, sessionId, state, layout) {
   var finished = finishedAssets(state);
   if (!finished.length) return null;
-  var picks = finished.slice(0, normalizeLimit(state.quickPickLimit));
+  var area = normalizeArea(state.previewAreaFilter);
+  var inArea = area === "all" ? finished : finished.filter(function (/** @type {any} */ item) { return assetPaths.areaOf(item.path) === area; });
+  var picks = inArea.slice(0, normalizeLimit(state.quickPickLimit));
   var width = studioUi.usableWidth(layout);
   var cols = layout && layout.isCompact ? 1 : width >= 900 ? 4 : width >= 640 ? 3 : width >= 380 ? 2 : 1;
   return ui.col({ key: "preview-quick-picks-section", gap: 6, w: "full", minW: 0 }, [
@@ -306,11 +338,14 @@ function renderQuickPickGallery(host, sessionId, state, layout) {
           key: "preview-quick-picks-title", size: 12, weight: "semibold", color: "text-strong", truncate: true
         })
       ]),
-      finished.length > LIMITS[0] ? limitSelect(host, state) : null
+      inArea.length > LIMITS[0] ? limitSelect(host, state) : null
     ]),
-    ui.box({ key: "preview-quick-picks", cols: cols, gap: 6, w: "full", minW: 0 }, picks.map(function (/** @type {any} */ item, /** @type {number} */ index) {
-      return quickPickCard(host, sessionId, item, index, state);
-    }))
+    areaFilters(host, state, area),
+    picks.length
+      ? ui.box({ key: "preview-quick-picks", cols: cols, gap: 6, w: "full", minW: 0 }, picks.map(function (/** @type {any} */ item, /** @type {number} */ index) {
+        return quickPickCard(host, sessionId, item, index, state);
+      }))
+      : ui.text(tr(host, "preview.areaEmpty", "No finished files in this area yet."), { key: "preview-area-empty", size: 12, color: "text-weak", wrap: true, w: "full", minW: 0 })
   ]);
 }
 

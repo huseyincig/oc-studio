@@ -56,7 +56,9 @@ Applies to every engine and to every later edit, mix or render step:
    `ffprobe` plus one Whisper transcript and offer the clip to the user. Technical verification
    (`ffprobe`, loudness, decode, Whisper transcript) is never auditory performance verification.
    When listening cannot be performed, including audio-only work, report
-   `Listening check: NOT_RUN`.
+   `Listening check: NOT_RUN`. In OpenCode Desktop, present finished or audition audio clips with
+   `oc_studio_preview { path, mode: "studio" }` (native audio player) rather than `open_file`, which
+   is only for when Studio Preview is unavailable.
 
 ## 1. Two-engine routing
 
@@ -111,13 +113,23 @@ node "<skill-dir>/scripts/prepare-tts-text.mjs" script.txt --lang <tr|en|de|fr> 
   copy (`spoken.txt`): speech only, never used as caption, cover, or description copy.
 - Never globally rewrite the original copy. Never hand-build large pronunciation dictionaries in
   context, and never call external APIs or LLMs to normalize a script.
-- Pass only `--map` files that exist (`brand/pronunciation.json`,
-  `projects/<slug>/pronunciation.json`); omit a missing map instead of failing the run.
+- **Foreign-term & brand pronunciation gate (Turkish):** before synthesizing Turkish speech, scan
+  the script (and `prepare-tts-text.mjs` `unresolvedTerms`) for foreign loanwords, acronyms, and
+  brand/product names (for example `resort`, `WhatsApp`, `CTA`, foreign brand/project names). When
+  any such term needs an explicit Turkish reading (e.g. `"resort": "rizort"`), write those entries
+  into `brand/pronunciation.json` (persistent brand terms) or `projects/<slug>/pronunciation.json`
+  (campaign-specific terms) **before** running `seslen-tts` and pass `--map`; omit `--map` only
+  when no map file is needed or present. Still never hand-build huge dictionaries or send
+  confidential codenames to third parties without user approval.
 - Research only the terms reported in `unresolvedTerms`. Even a single confidential client or brand
   codename in `unresolvedTerms` requires user approval before looking it up on an external
   third-party service; never send confidential full scripts to third parties.
 - Inline studio tags such as `[yavaş]`, `[duraklama 1.5]`, or `[neşeli]` are not engine syntax and
   get spoken aloud if not stripped; the helper strips them. Use punctuation for natural pauses.
+- **Boundary breath padding (no clipped syllables):** avoid splitting every line unnecessarily;
+  when assembling line-based TTS clips, never apply aggressive `silenceremove` or tight `atrim`
+  that swallows opening or closing syllables. Keep a short natural breath/tail pad (~80–120 ms) or
+  soft fade at each clip boundary.
 
 Then synthesize the spoken copy with the exact CLI path reported by `oc_doctor`, so an unmanaged
 copy on `PATH` cannot shadow the verified install:
@@ -196,6 +208,11 @@ or publish cue text taken directly from ASR output or the spoken copy.
    assets, workspace/shared audio libraries, or subtle FFmpeg-synthesized cues when no file exists.
 5. **QC:** check the final muxed deliverable, not only the raw WAV: `ffprobe` confirms an audible
    voice stream and tail integrity; check loudness and caption timing (see §5).
+6. **Multi-aspect consistency (e.g. 16:9 + 9:16):** when companion aspect ratios share a script,
+   reuse the same `pronunciation.json`, voice casting, direction, and natural speaking speed (or
+   the same approved stem); when a shorter cut uses trimmed copy, still apply the same
+   `pronunciation.json` and verify every clip keeps complete, unclipped opening and closing
+   syllables.
 
 **Loudness targets:** -14 LUFS integrated by default for web, social, and YouTube, true peak
 <= -1 dBTP. Use -16 LUFS only when a brief or destination platform explicitly specifies it.
@@ -255,14 +272,20 @@ ffmpeg -ss 00:00:02 -i delivery.mp4 -frames:v 1 glyph_check.png
   `de_DE-kerstin-medium` and `fr_FR-siwis-medium` require Hi-Fi TTS CC BY 4.0 attribution.
 - **CMUdict:** BSD-2-Clause (`cmusphinx/cmudict`, Copyright 1993–2015 Carnegie Mellon University);
   keep its attribution with redistributed dictionary data.
-- **AI-voice disclosure (mandatory):** synthetic speech must be disclosed to listeners (video
-  description, captions, or spoken/end-card notice as the platform requires). A delivery without
-  the disclosure note is incomplete.
+- **AI-voice disclosure (delivery notes only — never on video):** record the AI-voice disclosure
+  **strictly in delivery notes** (`ATTRIBUTION.md`, delivery report, or a separate platform
+  description note for the user). **Never** burn, render, or speak any AI/model notice (such as
+  "made with AI", "AI voice", or engine/model credits) onto video frames, end-cards, burned
+  captions, or client visuals unless the user explicitly asks for on-screen text.
 - **No impersonation:** never clone or imitate a real person's voice, or synthesize speech that
   implies a real person said something they did not say, without that person's explicit consent
   and a lawful basis. Third-party or cloned voices require documented consent.
-- **Record** engine, version, voice, direction (tone/style/speaker), license, disclosure and QC
-  results in the existing delivery notes or QA report; do not create a separate manifest file.
+- **Internal delivery notes only (never on screen):** record technical TTS engine, version, voice
+  model ID, direction (tone/style/speaker), license, disclosure and QC results **strictly in
+  internal delivery notes** (`ATTRIBUTION.md`, delivery notes, or the QA report; do not create a
+  separate manifest file). Never print internal engine, CLI, or voice-model identifiers
+  (`seslen-tts`, `piper-tts`, `fr_FR-siwis-medium`, `de_DE-kerstin-medium`, etc.) or unsolicited
+  AI/model notices onto rendered video frames, end-cards, burned captions, or client visuals.
 
 ## Quality checklist
 
@@ -275,5 +298,6 @@ ffmpeg -ss 00:00:02 -i delivery.mp4 -frames:v 1 glyph_check.png
   max 2 lines, inside 9:16 safe zones; preview frames checked for glyphs and rail clearance.
 - Raw WAV kept; final muxed deliverable on loudness target, normalized once; honest listening status
   (`NOT_RUN` when unlistened).
-- Voice license and attribution recorded, listener AI-voice disclosure included, no impersonation,
-  and any paid cloud voice explicitly opted in and approved.
+- Voice license, attribution, and AI-voice disclosure recorded in delivery notes only (never burned
+  onto video frames, end-cards, captions, or client visuals unless explicitly requested), no
+  impersonation, and any paid cloud voice explicitly opted in and approved.

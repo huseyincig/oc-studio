@@ -31,12 +31,15 @@ export interface FindOnPathOptions {
 }
 export type StreamCallback = (stream: "stdout" | "stderr", text: string) => void;
 
-/** Returns a copy of the environment with secret-looking variables removed. */
-export function scrubSecretEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+/** Returns a copy of the environment with secret-looking variables removed, except `preserveEnvKeys`. */
+export function scrubSecretEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  preserveEnvKeys: readonly string[] = [],
+): NodeJS.ProcessEnv {
   const result: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(env)) {
     if (value === undefined) continue;
-    if (SECRET_ENV_PATTERN.test(key)) continue;
+    if (SECRET_ENV_PATTERN.test(key) && !preserveEnvKeys.includes(key)) continue;
     result[key] = value;
   }
   return result;
@@ -357,7 +360,7 @@ async function executeCapture(
     return result;
   }
   const platform = options.platform ?? process.platform;
-  const env = scrubSecretEnv(options.env ?? process.env);
+  const env = scrubSecretEnv(options.env ?? process.env, options.preserveEnvKeys);
   const captureLimit = Math.min(65_536, Math.max(1, options.maxCaptureChars ?? MAX_CAPTURE_CHARS));
   let invocation: SpawnInvocation;
   try {

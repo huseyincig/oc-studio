@@ -39,10 +39,11 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    `oc_fonts { action: "install", ... }` if needed) instead of assuming system-font coverage.
    Review each asset at its intended viewing size and aspect ratio. Read one image per turn. Verify WCAG AA contrast
    (`>= 4.5:1` for body/proof copy, `>= 3:1` for large display text and UI elements/icons) on
-   rendered frames. Use `oc_studio_preview { path, mode: "compare", compareWith }`
-   (workspace-relative paths) beside the brief, a reference, or an earlier version; if the GUI
-   preview is unavailable, fall back to `open_file`, Browser, or `Session media` and state that
-   Split Compare was not available.
+   rendered frames. Present images, video, audio, and carousels (first slide) with
+   `oc_studio_preview { path, mode: "studio" }`, or `mode: "compare", compareWith`
+   (workspace-relative paths) beside the brief, a reference, or an earlier version. `open_file` is
+   for text/reports; only if the GUI preview is unavailable, fall back to `open_file`, Browser, or
+   `Session media` for media and state that Studio Preview or Split Compare was not available.
 3. Check copy against the visual or motion frame: headline accuracy, offer details, CTA wording when relevant,
    spelling, and claims that need verification. Apply oc-brand-guardian-qa §3 Craft/Meaning Blockers to actual page/frame/timecode evidence; missing essential meaning is a blocker. Where useful, add `hyperframes diff` for revisions
    and optional Tesseract OCR (doctor target `tesseract`; use the executable path and any
@@ -64,7 +65,11 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    `ffprobe` stream/tail integrity, caption cues aligned to central
    `whisper.cpp` word timestamps in 9:16 safe zones (<= 20 chars/s) with clean UTF-8 glyphs,
    captions encoded once from original-language text (no double-encoding), loudness passed once
-   (no double-normalization), phonetic TTS helper spelling never leaked into burned captions,
+   (no double-normalization), phonetic TTS helper spelling, unsolicited AI/model notices ("made
+   with AI", "AI voice", etc.), and internal tool/TTS engine/model IDs
+   (`piper-tts`, `seslen-tts`, `fr_FR-siwis-medium`, etc.) never leaked into rendered frames,
+   end-cards, burned captions, or client visuals (AI-voice disclosure stays in delivery notes only
+   unless the user explicitly requested on-screen text),
    and TTS/music/SFX licensing verified (paid cloud only if explicitly approved).
    **Spoken-video blocker:** if the brief requested narration, voiceover Reels/Shorts, or talking
    captions (and silent video was not explicitly requested), fail the review as a blocker when the
@@ -92,7 +97,10 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    collide or demote each other's verdict.
 6. Classify each finding by severity:
    - Blocker: wrong claim, clipped essential text, broken codec, `pix_fmt`, aspect ratio, audio
-     track, or clipped captions, missing disclosure, or clear brand violation.
+     track, or clipped captions, missing disclosure, unsolicited on-screen AI/model notices ("made
+     with AI", "AI voice", etc.) or leaked internal tool/TTS engine/model IDs
+     (`piper-tts`, `seslen-tts`, `fr_FR-siwis-medium`, etc.) in rendered frames, end-cards,
+     captions, or visuals, or clear brand violation.
    - Improvement: weak hierarchy, inconsistent spacing, mismatched tone, or other brief/brand
      issues — fix before delivery or record an explicit justification. Monotony/decoration: advisory.
    - Craft/Meaning Blocker: misidentified subject; wrong required product, count, or action; evident

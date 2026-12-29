@@ -247,6 +247,7 @@ export default Plugin.define({
             let invalidateToolHealth;
             const pluginUpdate = createPluginUpdateManager({
                 packageRoot, workspaceDir, signal: controller.signal, onUpdateAvailable: () => void emitState(""),
+                listPlugins: async () => ctx.plugin?.list?.(),
             });
             const handlers = createServerHandlers({
                 ctx, config, loaded, getConfig, getLoaded: () => currentLoaded, pluginUpdate,

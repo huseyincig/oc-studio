@@ -9,6 +9,7 @@ var teamSeat = require("./team-seat.js");
 var gantt = require("./team-trajectory-gantt.js");
 var models = require("./team-model-telemetry.js");
 var studioUi = require("../shell/studio-ui.js");
+var helpers = require("../rpc-helpers.js");
 
 var tr = teamCards.tr;
 var clippedText = teamCards.clippedText;
@@ -237,7 +238,7 @@ function proofOf(host, path) {
   assets.forEach(function (/** @type {any} */ asset) {
     var qa = asset && asset.qa;
     if (!qa || proof.hashStatus) return;
-    var root = (/^projects\/[^/]+\//.exec(qa.reportPath || asset.path || "") || [""])[0];
+    var root = helpers.projectRootOfPath(qa.reportPath || asset.path || "");
     var file = qa.files.filter(function (/** @type {any} */ entry) { return entry.path === path || root + entry.path === path; })[0];
     if (!file) return;
     if (file.hashStatus === "changed" || file.hashStatus === "missing" || qa.outdated) proof = { hashStatus: "stale", verdict: "" };

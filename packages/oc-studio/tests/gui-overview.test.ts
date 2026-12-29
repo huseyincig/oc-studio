@@ -277,6 +277,38 @@ describe("Overview cards", () => {
     expect(byKey(tree, "team-active-run-0")).toBeUndefined();
   });
 
+  it("excludes ended interrupted workers from Active workers while keeping genuinely running attention runs", () => {
+    const interrupted = worker("strategist", "interrupted", {
+      roleId: "brand-strategist",
+      health: "interrupted",
+      startedAt: "2026-12-28T10:00:00Z",
+      endedAt: "2026-12-28T10:04:00Z"
+    });
+    const stalled = worker("copywriter", "running", {
+      roleId: "copywriter",
+      health: "stalled_warning",
+      startedAt: "2026-12-28T10:01:00Z"
+    });
+    const running = worker("guardian", "running", {
+      roleId: "brand-guardian",
+      startedAt: "2026-12-28T10:02:00Z"
+    });
+    const tree = makeEnv({ workerDetails: [interrupted, stalled, running] }).render();
+    expect(byKey(tree, "team-donut-count-attention").props.text).toBe("2");
+    expect(byKey(tree, "team-donut-count-running").props.text).toBe("1");
+    expect(byKey(tree, "team-workers-count").props.text).toBe("2 active");
+    expect(findAll(tree, (node) => /^team-active-run-\d+$/.test(String(node.props?.key))).map((node) => node.props.label)).toEqual([
+      "copywriter",
+      "guardian"
+    ]);
+
+    const onlyInterrupted = makeEnv({ workerDetails: [interrupted] }).render();
+    expect(byKey(onlyInterrupted, "team-donut-count-attention").props.text).toBe("1");
+    expect(byKey(onlyInterrupted, "team-workers-count").props.text).toBe("0 active");
+    expect(byKey(onlyInterrupted, "workers-empty").props.text).toBe("No workers are running right now.");
+    expect(byKey(onlyInterrupted, "team-active-run-0")).toBeUndefined();
+  });
+
   it("omits the highlight card without a real result", () => {
     expect(byKey(makeEnv({ workerDetails: [worker("a", "completed")] }).render(), "team-result-card")).toBeUndefined();
   });

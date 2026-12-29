@@ -16,6 +16,7 @@ var specSheet = require("./preview-spec-sheet.js");
 var teamUi = require("../shell/team-ui-state.js");
 var studioUi = require("../shell/studio-ui.js");
 var storyboard = require("./preview-storyboard.js");
+var filePicker = require("./preview-file-picker.js");
 /** @type {any} */
 var builtinRegistry = null;
 /** @param {any} host @param {string} key @param {string} fallback @param {any} [args] @returns {string} */
@@ -156,7 +157,9 @@ function actionRow(host, sessionId) {
       } catch (ignored) { /* path may be remote */ }
     }),
     btn("preview-local", tr(host, "preview.openLocal", "Open in Local App"), { icon: "monitor" }, function () { openLocal(host, path); }),
-    btn("preview-browser", tr(host, "preview.openBrowser", "Open in Browser"), { icon: "globe" }, async function () { await openInBrowser(host, sid, path); }),
+    // The Browser pane has no player for local audio or video.
+    !helpers.isUrlLike(path) && (helpers.classifyPath(path) === "audio" || helpers.isPlayableVideoPath(path)) ? null
+      : btn("preview-browser", tr(host, "preview.openBrowser", "Open in Browser"), { icon: "globe" }, async function () { await openInBrowser(host, sid, path); }),
     compareWith("A"),
     compareWith("B")
   ];
@@ -164,7 +167,7 @@ function actionRow(host, sessionId) {
   if (media.canAttachQuote(host)) buttons.push(btn("preview-quote", tr(host, "actions.attachQuote", "Attach to chat"), { icon: "speech-bubble" }, function () {
     media.attachAssetQuote(host, path, helpers.baseName(path));
   }));
-  return [ui.row({ key: "preview-actions", gap: 6, wrap: true, w: "full", minW: 0 }, buttons)];
+  return [ui.row({ key: "preview-actions", gap: 6, wrap: true, w: "full", minW: 0 }, buttons.filter(Boolean))];
 }
 /** @type {Record<string, string>} */
 var KIND_LABELS = { video: "Video", image: "Image", audio: "Audio", document: "Document", master: "Master", web: "Web" };
@@ -196,13 +199,23 @@ function requestProjectOpen(host, sessionId, path, mode, compareWith) {
   if (compareWith) request.compareWith = String(compareWith);
   try { return Promise.resolve(host.requestOpen(request)); } catch (err) { logError(host, "open project path", err); return Promise.resolve(null); }
 }
+/** Keep the file being closed reachable from the recent previews. @param {any} state */
+function rememberClosed(state) {
+  if (!state.previewPath) return;
+  var path = projectScope.relativizePath(state, String(state.previewPath));
+  var rest = (Array.isArray(state.recentPreviews) ? state.recentPreviews : []).filter(function (/** @type {any} */ entry) {
+    return projectScope.relativizePath(state, String((typeof entry === "string" ? entry : entry && entry.path) || "")) !== path;
+  });
+  state.recentPreviews = [{ path: path, mode: "studio" }].concat(rest).slice(0, 10);
+}
 /** @param {any} host @returns {void} */
 function clearPreview(host) {
   var h = host || {};
   var state = h.state || {};
   try { if (typeof h.stopAudio === "function") h.stopAudio(); else if (typeof h.pauseAudio === "function") h.pauseAudio(); } catch (ignored) { /* audio */ }
-  try { if (typeof h.releaseVideo === "function") h.releaseVideo(); } catch (ignored) { /* video */ }
+  try { if ((!state.videoSurface || state.videoSurface === "preview") && typeof h.releaseVideo === "function") h.releaseVideo(); } catch (ignored) { /* video */ }
   try { if (typeof h.releaseClipboardImage === "function") h.releaseClipboardImage(); else state.clipboardImage = null; } catch (ignored) { state.clipboardImage = null; }
+  rememberClosed(state);
   if (typeof h.setPreviewPath === "function") { try { h.setPreviewPath(""); } catch (ignored) { state.previewPath = ""; } }
   else { state.previewPath = ""; }
   try { if (h.editors && h.editors.path && typeof h.editors.path.SetText === "function") h.editors.path.SetText(""); } catch (ignored) { /* editor */ }
@@ -211,8 +224,9 @@ function clearPreview(host) {
 /** @param {any} host @returns {void} */
 function pausePreviewMedia(host) {
   var state = (host && host.state) || {};
-  try { if (host && typeof host.pauseAudio === "function") host.pauseAudio(); } catch (ignored) { /* audio */ }
-  try { if (state.videoId) host.svc("Video").Pause(state.videoId); } catch (ignored) { /* released */ }
+  var previewOwned = !state.audioSurface || state.audioSurface === "preview";
+  try { if (previewOwned && host && typeof host.pauseAudio === "function") host.pauseAudio(); } catch (ignored) { /* audio */ }
+  try { if (state.videoId && (!state.videoSurface || state.videoSurface === "preview")) host.svc("Video").Pause(state.videoId); } catch (ignored) { /* released */ }
 }
 /** Return to the tab that opened Preview; a directly opened Preview clears back to its list. @param {any} host @returns {void} */
 function goBack(host) {
@@ -306,11 +320,19 @@ function renderPreview(view, host, sessionId, layout) {
   var originTab = state.returnTo && state.returnTo.tab;
   var backText = originTab && originTab !== "assets" && originTab !== "preview"
     ? tr(h, "team.lab.back", "Back") : tr(h, "preview.back", "Back to list");
+  // When Back leaves for another tab, the Preview list stays one press away.
+  var listButton = hasActivePreview && originTab && originTab !== "preview"
+    ? btn("preview-list", tr(h, "preview.back", "Back to list"), { icon: "folder", variant: "ghost" }, function () { clearPreview(h); })
+    : null;
   /** @type {any[]} */
-  var titleItems = [
+  var backItems = [
     hasActivePreview
       ? btn("preview-back", backText, { icon: "arrow-left", variant: "ghost" }, function () { goBack(h); })
       : null,
+    listButton
+  ];
+  /** @type {any[]} */
+  var titleItems = [
     ui.box({ key: "preview-heading-box", grow: 1, shrink: true, minW: 0, clip: true }, [
       ui.text(path ? helpers.baseName(path) : tr(h, "preview.title", "Deliverable preview"), { key: "preview-heading", size: 13, weight: "semibold", truncate: true, help: path || undefined })
     ]),
@@ -334,12 +356,14 @@ function renderPreview(view, host, sessionId, layout) {
   ];
   // One row crushes the title to a sliver on narrow panes.
   var split = Boolean(layout && (layout.isCompact || (typeof layout.width === "number" && layout.width < 460)));
+  // Two Back buttons would crush a narrow title, so they get their own row.
   var header = split
     ? ui.col({ key: "preview-header", gap: 6, w: "full", minW: 0 }, [
-      ui.row({ key: "preview-header-title", gap: 6, align: "center", w: "full", minW: 0 }, titleItems),
+      listButton ? ui.row({ key: "preview-header-back", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, backItems) : null,
+      ui.row({ key: "preview-header-title", gap: 6, align: "center", w: "full", minW: 0 }, listButton ? titleItems : backItems.concat(titleItems)),
       navItems.some(Boolean) ? ui.row({ key: "preview-header-nav", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, navItems) : null
-    ])
-    : ui.row({ key: "preview-header", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, titleItems.concat(navItems));
+    ].filter(Boolean))
+    : ui.row({ key: "preview-header", gap: 6, align: "center", wrap: true, w: "full", minW: 0 }, backItems.concat(titleItems, navItems));
   var focusNode = quickPicksModule.renderProjectFocus(h, state, sid, path, outOfScope);
   var registry = registryFor(h);
   var compact = Boolean(layout && (layout.isCompact || (typeof layout.width === "number" && layout.width < 380)));
@@ -383,6 +407,9 @@ function renderPreview(view, host, sessionId, layout) {
     if (target && h && typeof h.requestOpen === "function") { try { await h.requestOpen({ sessionId: sid, path: target, mode: "studio" }); } catch (err) { logError(h, "open path", err); } }
   }));
   var quickPicks = !path && !hasClipboard ? quickPicksModule.renderQuickPickGallery(h, sid, state, layout) : null;
+  var picker = filePicker.renderFilePicker(h, path, layout, function (/** @type {string} */ selected) {
+    return requestProjectOpen(h, sid, selected, "studio");
+  });
   var stageCard = ui.col({
     key: "preview-stage",
     fill: "surface-1",
@@ -417,9 +444,10 @@ function renderPreview(view, host, sessionId, layout) {
     // drop target wrapped around the stage so drops work across the preview.
     contentChildren = [header].concat(path ? actionRow(h, sid) : [], [stageDropZone]);
     if (focusNode) contentChildren.push(focusNode);
+    if (picker) contentChildren.push(picker);
     contentChildren.push(pathRow, importRow, dropHint);
   } else {
-    contentChildren = [header, focusNode, pathRow, importRow];
+    contentChildren = [header, focusNode, picker, pathRow, importRow].filter(Boolean);
     if (quickPicks) contentChildren.push(quickPicks);
     contentChildren.push(stageDropZone, dropHint);
   }

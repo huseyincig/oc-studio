@@ -337,7 +337,7 @@ function registerChrome(ctx, host, callbacks) {
         mode: {
           type: "string",
           enum: ["studio", "compare", "browser"],
-          description: "studio: Preview tab. compare: Split Compare. browser: Desktop Browser pane."
+          description: "studio (default, use for audio, video, images and carousel first slides): Preview tab. compare: Split Compare. browser: Desktop Browser pane for URLs, HTML and documents; local audio/video opens in studio."
         },
         compareWith: {
           type: "string",
@@ -373,19 +373,20 @@ function registerChrome(ctx, host, callbacks) {
       });
       var ok = Boolean(result && result.ok);
       var shownPath = String((result && result.normalizedPath) || path);
+      var effectiveMode = String((result && result.mode) || mode);
       var textKey = !ok
         ? "mcp.openFailed"
         : background
           ? "mcp.recordedBackground"
-          : mode === "browser"
+          : effectiveMode === "browser"
             ? "mcp.openedBrowser"
-            : mode === "compare"
+            : effectiveMode === "compare"
               ? "mcp.openedCompare"
               : "mcp.openedStudio";
       return {
         ok: ok,
         path: shownPath,
-        mode: mode,
+        mode: effectiveMode,
         background: background,
         message: host.t(textKey, { path: shownPath }),
         ...(!ok && result && result.error ? { error: String(result.error) } : {})

@@ -1,6 +1,6 @@
 /** Bounded, priority-ordered queue of directories for the asset scan. */
 import { relative, sep } from "node:path";
-import { scanRank } from "./asset-priority.js";
+import { parseProjectPath, scanRank } from "./asset-priority.js";
 
 const MAX_SCAN_DIRS = 5000;
 
@@ -28,8 +28,10 @@ export function createScanQueue(root: string) {
       }
       accepted.add(path);
       const relativeDir = relative(root, path).split(sep).join("/");
-      const [head, id] = relativeDir.split("/");
-      const entry = { path, depth, rank: scanRank(relativeDir), project: head === "projects" ? (id ?? "") : "" };
+      const parsed = parseProjectPath(relativeDir);
+      // Slug before channel, so newer campaigns lead whichever channel holds them.
+      const project = parsed ? `${parsed.slug}\0${parsed.channel ?? ""}` : "";
+      const entry = { path, depth, rank: scanRank(relativeDir), project };
       let low = 0;
       let high = entries.length;
       while (low < high) {

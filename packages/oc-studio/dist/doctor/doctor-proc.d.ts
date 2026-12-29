@@ -24,8 +24,8 @@ export interface FindOnPathOptions {
     extraDirs?: string[];
 }
 export type StreamCallback = (stream: "stdout" | "stderr", text: string) => void;
-/** Returns a copy of the environment with secret-looking variables removed. */
-export declare function scrubSecretEnv(env?: NodeJS.ProcessEnv): NodeJS.ProcessEnv;
+/** Returns a copy of the environment with secret-looking variables removed, except `preserveEnvKeys`. */
+export declare function scrubSecretEnv(env?: NodeJS.ProcessEnv, preserveEnvKeys?: readonly string[]): NodeJS.ProcessEnv;
 /** Drops variables that can inject code or configuration into package installers. */
 export declare function scrubInstallerEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv;
 /** Case-insensitive environment lookup (Windows commonly exposes `Path` rather than `PATH`). */

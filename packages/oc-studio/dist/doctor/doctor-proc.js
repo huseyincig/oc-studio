@@ -11,13 +11,13 @@ export const DEFAULT_TIMEOUT_MS = 15_000;
  * `HEYGEN_API_BASE` is not a secret, but HyperFrames `media-use` treats it as consent to bill the host.
  */
 export const SECRET_ENV_PATTERN = /TOKEN|SECRET|API_?KEY|(?:^|_)KEY(?:_|$)|PASS(?:WORD|WD)?|_PWD\b|PRIVATE|CREDENTIAL|AUTH|ACCESS_?KEY|SESSION|COOKIE|DATABASE_URL|REDIS_URL|DSN|BEARER|HOOK|^HEYGEN_API_BASE$/i;
-/** Returns a copy of the environment with secret-looking variables removed. */
-export function scrubSecretEnv(env = process.env) {
+/** Returns a copy of the environment with secret-looking variables removed, except `preserveEnvKeys`. */
+export function scrubSecretEnv(env = process.env, preserveEnvKeys = []) {
     const result = {};
     for (const [key, value] of Object.entries(env)) {
         if (value === undefined)
             continue;
-        if (SECRET_ENV_PATTERN.test(key))
+        if (SECRET_ENV_PATTERN.test(key) && !preserveEnvKeys.includes(key))
             continue;
         result[key] = value;
     }
@@ -322,7 +322,7 @@ async function executeCapture(file, args, options, onStream) {
         return result;
     }
     const platform = options.platform ?? process.platform;
-    const env = scrubSecretEnv(options.env ?? process.env);
+    const env = scrubSecretEnv(options.env ?? process.env, options.preserveEnvKeys);
     const captureLimit = Math.min(65_536, Math.max(1, options.maxCaptureChars ?? MAX_CAPTURE_CHARS));
     let invocation;
     try {

@@ -1,5 +1,5 @@
 import type { WorkspaceAsset } from "./workspace-assets.js";
-/** Returns the project id for paths under `projects/<id>/...`. */
+/** Returns the project id for files under `projects/<id>/` or `<channel>/projects/<id>/`. */
 export declare function projectOf(relativePath: string): string | undefined;
 /** Whether a file is a native design or timeline format that derivatives can be traced to. */
 export declare function isLineageMasterPath(filePath: string): boolean;

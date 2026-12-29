@@ -160,5 +160,6 @@ runs out of memory, report an explicit blocker. Do not switch engines.
 
 ## License and disclosure
 
-Code is MIT; voice weights are CC BY-SA 4.0. Output audio is commercially usable. Record attribution,
-disclose the AI voice to listeners, and never impersonate a real person.
+Code is MIT; voice weights are CC BY-SA 4.0. Output audio is commercially usable. Record
+attribution and the AI-voice disclosure in delivery notes only (never on video frames, end-cards,
+captions, or visuals unless explicitly requested), and never impersonate a real person.

@@ -18,6 +18,7 @@ var instanceTabs = require("./modules/instance-tabs.js");
 var teamSessions = require("./modules/team-sessions.js");
 var tasks = require("./studio-task.js");
 var textPreviewStore = require("./shell/text-preview-store.js");
+var fileViewers = require("./shell/file-viewers.js");
 
 module.exports = plugin.defineWindow(function (ctx) {
   var host = studioHost.createHost(ctx);
@@ -287,6 +288,7 @@ module.exports = plugin.defineWindow(function (ctx) {
     : null;
   var studioContribution = ctx.AddPanel(studioSpec);
   var inspectContribution = inspectSpec ? ctx.AddPanel(inspectSpec) : null;
+  fileViewers.registerFileViewers(ctx, host);
 
   /** Redraw both panel contributions after shared state changes. */
   function refreshPanels() {

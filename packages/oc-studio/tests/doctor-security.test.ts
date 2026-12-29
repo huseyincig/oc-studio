@@ -33,6 +33,7 @@ import {
   buildWindowsShimInvocation,
   refreshWindowsPathDirs,
   resolveWindowsSystemBinary,
+  runCapture,
   scrubSecretEnv,
 } from "../src/doctor/doctor-proc.js";
 import { probeGimp, probeKrita } from "../src/doctor/doctor-probes-apps.js";
@@ -194,6 +195,29 @@ describe("review regression: probes and installers", () => {
       KEYBOARD_LAYOUT: "keep",
     });
     expect(scrubbed).toEqual({ PATH: "/bin", KEYBOARD_LAYOUT: "keep" });
+  });
+
+  it("preserves only the exactly listed secret env keys, and only on request", async () => {
+    const env = {
+      PATH: "/bin",
+      OPENCODE_PASSWORD: "a",
+      OPENCODE_SERVER_PASSWORD: "b",
+      OPENCODE_PASSWORD_FILE: "c",
+      opencode_password: "d",
+      NPM_TOKEN: "e",
+      GITHUB_TOKEN: "f",
+      OPENAI_API_KEY: "g",
+    };
+    const preserveEnvKeys = ["OPENCODE_PASSWORD", "OPENCODE_SERVER_PASSWORD"];
+    const preserved = { PATH: "/bin", OPENCODE_PASSWORD: "a", OPENCODE_SERVER_PASSWORD: "b" };
+    expect(scrubSecretEnv(env)).toEqual({ PATH: "/bin" });
+    expect(scrubSecretEnv(env, preserveEnvKeys)).toEqual(preserved);
+
+    const script = "process.stdout.write(JSON.stringify(Object.keys(process.env).filter((k) => /PASSWORD|TOKEN|API_KEY/i.test(k)).sort()))";
+    const plain = await runCapture(process.execPath, ["-e", script], { env });
+    expect(JSON.parse(plain.stdout)).toEqual([]);
+    const opted = await runCapture(process.execPath, ["-e", script], { env, preserveEnvKeys });
+    expect(JSON.parse(opted.stdout)).toEqual(preserveEnvKeys);
   });
 });
 

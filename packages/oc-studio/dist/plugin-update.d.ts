@@ -22,6 +22,8 @@ export interface PluginUpdateManagerOptions extends Partial<Pick<DoctorDeps, "pl
     workspaceDir: string;
     now?: () => number;
     onUpdateAvailable?: () => void;
+    /** The host's plugin list, which carries the specifier OC-Studio was actually loaded from. */
+    listPlugins?: () => Promise<unknown>;
 }
 export interface PluginUpdateManager {
     /** Returns the cached status; `refresh` waits briefly for a new registry answer. */

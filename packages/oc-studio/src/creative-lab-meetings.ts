@@ -60,8 +60,16 @@ function archiveNames(directory: string): string[] {
   }
 }
 
-function readScope(rootReal: string, projectId?: string): Scope {
-  const scope = projectId ? `projects/${projectId}` : "";
+/** A prompt path yields only the slug, so a channel project is matched when it is the sole bearer. */
+function listedProjectId(projects: ReadonlyArray<{ id: string }>, named: string | undefined): string | undefined {
+  if (named === undefined || projects.some(({ id }) => id === named)) return named;
+  const matches = projects.filter(({ id }) => id.endsWith(`:${named}`));
+  return matches.length === 1 ? matches[0]!.id : named;
+}
+
+function readScope(rootReal: string, project?: { id: string; path?: string }): Scope {
+  const projectId = project?.id;
+  const scope = project ? project.path || `projects/${project.id}` : "";
   const read = (name: string) => readDecisionRecord(rootReal, scope, scope ? `${scope}/${name}` : name, projectId);
   const archives = archiveNames(join(rootReal, scope)).flatMap((name) => read(name) ?? []);
   return { current: read("concepts.md"), archives };
@@ -109,7 +117,7 @@ export async function refreshCouncilDecisions(
 
 export function buildCreativeLabMeetings(input: {
   root: string;
-  projects: ReadonlyArray<{ id: string }>;
+  projects: ReadonlyArray<{ id: string; path?: string }>;
   projectSlug?: string;
   effortState: object;
   sessionID: string;
@@ -118,7 +126,7 @@ export function buildCreativeLabMeetings(input: {
   const { effortState, sessionID, projects } = input;
   const rootReal = realpathOrUndefined(input.root);
   if (!rootReal) return [];
-  const scopes = projects.length > 0 ? projects.map(({ id }) => readScope(rootReal, id)) : [readScope(rootReal)];
+  const scopes = projects.length > 0 ? projects.map((project) => readScope(rootReal, project)) : [readScope(rootReal)];
   const current = scopes.flatMap((scope) => scope.current ?? []);
   const archives = scopes
     .flatMap((scope) => scope.archives)
@@ -130,7 +138,7 @@ export function buildCreativeLabMeetings(input: {
     .map((council) => ({
       council,
       rows: input.workers.filter((row) => row.councilId === council.id && row.status !== "superseded"),
-      projectId: council.projectId,
+      projectId: listedProjectId(projects, council.projectId),
     }))
     .filter((meeting) => meeting.rows.length > 0);
 
@@ -154,7 +162,7 @@ export function buildCreativeLabMeetings(input: {
     meetings.find(
       ({ council }) =>
         council.id === councilId &&
-        (council.projectId === undefined || council.projectId === decision.projectId) &&
+        (council.projectId === undefined || listedProjectId(projects, council.projectId) === decision.projectId) &&
         decision.updatedAt >= council.startedAt,
     );
   // A document naming its council goes there; `concepts.md` outranks older archived revisions.

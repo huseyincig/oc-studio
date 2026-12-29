@@ -4,11 +4,88 @@ const WORK_ROOTS: ReadonlySet<string> = new Set(["exports", "outputs", "delivera
 /** Page share in percent reserved for each asset rank; work files get none. */
 const RANK_SHARES: readonly number[] = [35, 10, 15, 25, 10, 0];
 
-/** Segments of a directory path, without a leading `projects/<id>/`. */
+/** Top-level folders whose `projects/` subfolder is ordinary content, not a channel's campaigns. */
+const AREA_ROOTS: ReadonlySet<string> = new Set([...WORK_ROOTS, "assets", "research", "brand", "projects", "capture"]);
+
+/** Directory names skipped at every recursion depth during asset scans. */
+export const SKIP_DIRS: ReadonlySet<string> = new Set([
+  "node_modules",
+  ".git",
+  ".hg",
+  ".svn",
+  "dist",
+  "build",
+  ".cache",
+  ".opencode",
+  ".hyperframes",
+  "coverage",
+  "__pycache__",
+  ".venv",
+  "target",
+]);
+
+/** Whether a folder name may be one segment of a project id. */
+function isIdSegment(segment: string): boolean {
+  return segment !== "" && !segment.startsWith(".") && !segment.includes("..") && !/[/\\\0:]/.test(segment);
+}
+
+/** Whether a top-level folder name may be a client or channel workspace. */
+export function isChannelSegment(segment: string): boolean {
+  const lower = segment.toLowerCase();
+  // One letter could be read as a Windows drive prefix.
+  return segment.length >= 2 && isIdSegment(segment) && !SKIP_DIRS.has(lower) && !AREA_ROOTS.has(lower);
+}
+
+export interface ProjectLocation {
+  channel: string | undefined;
+  slug: string;
+  /** Workspace-relative project folder. */
+  projectRoot: string;
+}
+
+export interface ProjectPath extends ProjectLocation {
+  /** `<slug>`, or `<channel>:<slug>` inside a channel. */
+  id: string;
+  prefixSegments: 2 | 3;
+}
+
+function locate(channel: string | undefined, slug: string): ProjectLocation {
+  return { channel, slug, projectRoot: channel === undefined ? `projects/${slug}` : `${channel}/projects/${slug}` };
+}
+
+/** Reads a project id, or nothing when either part could leave its folder. */
+export function parseProjectId(projectId: string): ProjectLocation | undefined {
+  const parts = projectId.split(":");
+  const slug = parts.pop()!;
+  const channel = parts.shift();
+  if (parts.length > 0 || !isIdSegment(slug)) return undefined;
+  if (channel !== undefined && !isChannelSegment(channel)) return undefined;
+  return locate(channel, slug);
+}
+
+/** The project a workspace-relative path (forward slashes) is, or lies under. */
+export function parseProjectPath(relPath: string): ProjectPath | undefined {
+  const [first = "", second, third] = relPath.split("/");
+  if (first === "projects") {
+    if (second === undefined || !isIdSegment(second)) return undefined;
+    return { ...locate(undefined, second), id: second, prefixSegments: 2 };
+  }
+  if (second !== "projects" || third === undefined || !isChannelSegment(first) || !isIdSegment(third)) return undefined;
+  return { ...locate(first, third), id: `${first}:${third}`, prefixSegments: 3 };
+}
+
+/** Length of a leading `projects/<id>` or `<channel>/projects/<id>`, or 0 when there is none. */
+export function projectPrefixLength(segments: readonly string[]): number {
+  if (segments[0]?.toLowerCase() === "projects") return 2;
+  const nested =
+    segments.length >= 3 && segments[1]!.toLowerCase() === "projects" && isChannelSegment(segments[0]!);
+  return nested ? 3 : 0;
+}
+
+/** Segments of a directory path, without its leading project folders. */
 function scopedSegments(relDir: string): string[] {
   const segments = relDir.split(/[\\/]/).filter((part) => part !== "" && part !== ".");
-  const scoped = segments[0]?.toLowerCase() === "projects" ? segments.slice(2) : segments;
-  return scoped.map((part) => part.toLowerCase());
+  return segments.slice(projectPrefixLength(segments)).map((part) => part.toLowerCase());
 }
 
 function directoryOfFile(relPath: string): string {
@@ -52,6 +129,7 @@ export function assetRank(relPath: string): number {
 export function scanRank(relDir: string): number {
   const segments = scopedSegments(relDir);
   if (segments.length === 0 || (segments.length === 1 && segments[0] === "projects")) return 0;
+  if (segments.length === 2 && segments[1] === "projects" && isChannelSegment(segments[0]!)) return 0;
   if (isWorkDir(segments)) return 6;
   switch (segments[0]) {
     case "deliverables":

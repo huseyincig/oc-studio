@@ -1,6 +1,7 @@
-import { statSync as fsStatSync, existsSync as fsExistsSync } from "node:fs";
+import { statSync as fsStatSync, existsSync as fsExistsSync, lstatSync as fsLstatSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, resolve as resolveNativePath } from "node:path";
+import { dirname, join, resolve as resolveNativePath } from "node:path";
+import { parseProjectId } from "./asset-priority.js";
 import { commandMatches, scrubSecretEnv } from "./doctor/doctor-proc.js";
 import { createCompositionLocator, HYPERFRAMES_NO_COMPOSITION_DETAIL, isDirWithin, pickHyperframesSession, targetKeyMatch, } from "./hyperframes-locator.js";
 import { buildContextSummary, createHyperframesLifecycle, hyperframesSurface, isForeignPreview, } from "./tool-surfaces-hyperframes.js";
@@ -19,6 +20,24 @@ function makemyclipSurface(status, fields = {}) {
 }
 function cloneSurface(surface) {
     return { ...surface, ...(surface.capabilities ? { capabilities: [...surface.capabilities] } : {}) };
+}
+/**
+ * Whether every existing part of a project folder is a real directory, so a
+ * link cannot redirect it to a sibling. A missing tail has nothing to follow.
+ */
+function isUnlinkedProjectRoot(root, projectRoot) {
+    let current = root;
+    for (const segment of projectRoot.split("/")) {
+        current = join(current, segment);
+        try {
+            if (!fsLstatSync(current).isDirectory())
+                return false;
+        }
+        catch (error) {
+            return error.code === "ENOENT";
+        }
+    }
+    return true;
 }
 /** Creates the injectable HyperFrames + MakeMyClip surface manager. */
 export function createToolSurfaceManager(options = {}) {
@@ -99,9 +118,10 @@ export function createToolSurfaceManager(options = {}) {
         if (rawProject) {
             if (rawProject === "all" || rawProject === "__brand__" || rawProject === ".")
                 return { dir: resolveNativePath(root) };
-            if (rawProject === ".." || /[\0/\\]/.test(rawProject))
+            const parsed = parseProjectId(rawProject);
+            if (!parsed || !isUnlinkedProjectRoot(root, parsed.projectRoot))
                 return { error: "Project path is outside the workspace." };
-            const resolved = resolveWorkspacePath(root, `projects/${rawProject}`);
+            const resolved = resolveWorkspacePath(root, parsed.projectRoot);
             return resolved ? { dir: resolveNativePath(resolved) } : { error: "Project path is outside the workspace." };
         }
         return { dir: resolveNativePath(root) };

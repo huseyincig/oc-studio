@@ -6,10 +6,10 @@ var helpers = require("../rpc-helpers.js");
 var projectScope = require("../shell/project-scope.js");
 var media = require("./media-quick-actions.js");
 var mediaCache = require("../shell/media-cache.js");
+var seriesName = require("../shell/series-name.js");
 
 var MAX_TILES = 12;
 var VARIANT = /[-_ .](v\d{1,3}|raw|clean|final)$/i;
-var SERIES = /^(.*?)[-_ ](\d{1,3}|[a-z])$/i;
 var tr = media.tr;
 
 /** @param {string} path */
@@ -23,12 +23,7 @@ function parseName(path) {
     base = base.slice(0, match.index);
     match = VARIANT.exec(base);
   }
-  var series = SERIES.exec(base);
-  return {
-    base: base, variants: variants,
-    series: series && series[1] ? series[1] + "|" + (/\d/.test(series[2]) ? "n" : "a") : "",
-    tag: series && series[1] ? series[2] : ""
-  };
+  return { base: base, variants: variants };
 }
 /** @param {string} path @returns {string} */
 function dirOf(path) { return path.slice(0, path.lastIndexOf("/") + 1).toLowerCase(); }
@@ -53,10 +48,10 @@ function listed(state) {
   });
   return out;
 }
-/** @param {string} path @param {boolean} series @returns {string} */
-function captionFor(path, series) {
+/** @param {string} path @param {string} tag slide position, "" outside a series @returns {string} */
+function captionFor(path, tag) {
   var name = parseName(path);
-  var parts = series && name.tag ? [name.tag].concat(name.variants) : name.variants;
+  var parts = tag ? [tag].concat(name.variants) : name.variants;
   if (parts.length) return parts.join(" · ");
   var base = helpers.baseName(path);
   return base.length > 14 ? base.slice(0, 6) + "…" + base.slice(-7) : base;
@@ -68,13 +63,17 @@ function findRelated(state, path) {
   var active = all.filter(function (entry) { return entry.path === path; })[0];
   var linked = active ? linkedPath(state, active.asset) : "";
   var series = false;
+  var slides = seriesName.seriesByBase(all.filter(function (entry) { return dirOf(entry.path) === dir && helpers.classifyPath(entry.path) === kind; })
+    .map(function (entry) { return parseName(entry.path).base; }).concat(me.base));
+  var mine = slides[me.base];
   var found = all.filter(function (entry) {
     if (entry.path === path) return false;
     if (helpers.projectOfPath(entry.path) !== helpers.projectOfPath(path)) return false;
     if (entry.path === linked || linkedPath(state, entry.asset) === path) return true;
     if (dirOf(entry.path) !== dir || helpers.classifyPath(entry.path) !== kind) return false;
     var other = parseName(entry.path);
-    var slide = Boolean(me.series) && other.series === me.series;
+    var theirs = slides[other.base];
+    var slide = Boolean(mine && theirs && theirs.key === mine.key);
     if (slide && other.base !== me.base) series = true;
     return slide || other.base === me.base;
   });
@@ -82,7 +81,10 @@ function findRelated(state, path) {
   found.push(active || { path: path, asset: { path: path } });
   return found.sort(function (a, b) {
     return helpers.baseName(a.path).localeCompare(helpers.baseName(b.path), undefined, { numeric: true, sensitivity: "base" }) || a.path.localeCompare(b.path);
-  }).map(function (entry) { return { path: entry.path, asset: entry.asset, caption: captionFor(entry.path, series) }; });
+  }).map(function (entry) {
+    var slot = series ? slides[parseName(entry.path).base] : null;
+    return { path: entry.path, asset: entry.asset, caption: captionFor(entry.path, slot ? slot.tag : "") };
+  });
 }
 /** The earlier revision (lower vN, raw before clean) or else the linked companion. @param {any} state @param {string} path @returns {{ path: string, asset: any } | null} */
 function previousSibling(state, path) {

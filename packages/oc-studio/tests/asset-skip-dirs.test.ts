@@ -46,6 +46,25 @@ describe("isSkippedAssetDir", () => {
       expect(skipped(path), path).toBe(false);
     }
   });
+
+  it("applies the project rules below a channel folder", () => {
+    const project = "yuvana-homes/projects/2026-12-29-launch";
+    for (const path of [
+      `${project}/deliverables/reel-work`, `${project}/outputs/a-work`, `${project}/exports/reel-work`,
+      `${project}/sources/snap-01`, `${project}/research/qc-frames`, "yuvana-homes\\Projects\\p\\exports\\x-work",
+    ]) {
+      expect(skipped(path), path).toBe(true);
+    }
+    for (const path of [
+      "yuvana-homes/projects/2026-12-29-social-work", "yuvana-homes/projects/qc-campaign",
+      "yuvana-homes/projects/crop_test", `${project}/assets/client-work`, `${project}/deliverables/qc-approved`,
+      "assets/projects/p/exports/reel-work", "brand/projects/p/exports/qc-frames",
+    ]) {
+      expect(skipped(path), path).toBe(false);
+    }
+    // Under a top-level area, `projects/<id>` is an ordinary folder pair.
+    expect(skipped("assets/projects/crop_test")).toBe(true);
+  });
 });
 
 describe("transient directories in workspace scans", () => {
@@ -72,6 +91,20 @@ describe("transient directories in workspace scans", () => {
     expect(listing.assets.map((asset) => asset.path).sort()).toEqual([...kept].sort());
     expect(listing.totalCount).toBe(kept.length);
     expect(listWorkspaceProjects(root)).toMatchObject([{ id: "p", assetCount: 4 }]);
+  });
+
+  it("hides scratch frames in channel projects and keeps their real files", () => {
+    const project = "yuvana-homes/projects/2026-12-29-launch";
+    const real = ["deliverables/final.mp4", "outputs/final.png", "exports/draft.mp4", "assets/ref.png", "sources/hero.svg"]
+      .map((file) => `${project}/${file}`);
+    const root = workspace([
+      ...real,
+      `${project}/exports/reel-work/tmp.mp4`,
+      "assets/projects/2026-12-29-launch/exports/reel-work/ref.png",
+    ]);
+    expect(pathsOf(root, ["yuvana-homes", "assets"])).toEqual(
+      [...real, "assets/projects/2026-12-29-launch/exports/reel-work/ref.png"].sort(),
+    );
   });
 
   it("hides HyperFrames internal state, cache and artifacts", () => {

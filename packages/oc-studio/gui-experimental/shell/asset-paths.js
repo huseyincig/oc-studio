@@ -5,13 +5,17 @@
 
 var WORK_ROOTS = /^(exports|outputs|deliverables|sources)$/;
 var FINISHED_AREAS = /^(exports|outputs|deliverables)$/;
-var FINISHED_FILE = /\.(png|jpe?g|webp|gif|avif|svg|bmp|tiff?|mp4|webm|mov|mkv|m4v|avi|mpg|mpeg|pdf)$/i;
+var FINISHED_FILE = /\.(png|jpe?g|webp|gif|avif|svg|bmp|tiff?|mp4|webm|mov|mkv|m4v|avi|mpg|mpeg|pdf|mp3|wav|ogg|m4a|flac|aac|opus)$/i;
 
-/** @param {any} path @returns {string[]} lowercased folders without a leading `projects/<id>/` */
+var AREA_FOLDERS = /^(deliverables|outputs|exports|assets|sources|research|brand)$/;
+
+/** @param {any} path @returns {string[]} lowercased folders without a leading `projects/<id>/` or `<client>/projects/<id>/` */
 function foldersOf(path) {
-  var parts = String(path || "").split(/[\\/]/).slice(0, -1).filter(function (part) { return part !== "" && part !== "."; });
-  if (String(parts[0] || "").toLowerCase() === "projects") parts = parts.slice(2);
-  return parts.map(function (part) { return part.toLowerCase(); });
+  var parts = String(path || "").split(/[\\/]/).slice(0, -1).filter(function (part) { return part !== "" && part !== "."; })
+    .map(function (part) { return part.toLowerCase(); });
+  if (parts[0] === "projects") return parts.slice(2);
+  if (parts.length >= 3 && parts[1] === "projects" && !AREA_FOLDERS.test(parts[0])) return parts.slice(3);
+  return parts;
 }
 
 /** @param {any} path @returns {string} first folder inside the workspace or project, or "" */

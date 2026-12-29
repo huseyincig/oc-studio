@@ -11,11 +11,11 @@ var brandColors = require("./brand-colors.js");
 var assetPaths = require("../shell/asset-paths.js");
 var studioUi = require("../shell/studio-ui.js");
 var specSheet = require("./preview-spec-sheet.js");
+var seriesName = require("../shell/series-name.js");
 
 var tr = media.tr;
 // Same name discipline as preview-filmstrip.js, so an opened group shows the same series.
 var VARIANT = /[-_ .](v\d{1,3}|raw|clean|final)$/i;
-var SERIES = /^(.*?)[-_ ](\d{1,3}|[a-z])$/i;
 var MIN_FRAMES = 3;
 var FINISHED_DIR = /^(?:(?:.*\/)?projects\/[^/]+\/)?(exports|deliverables|outputs)(\/|$)/;
 /** @type {Record<string, string[]>} */
@@ -98,16 +98,27 @@ function posterHandle(host, asset) {
   if (!url) return null;
   return mediaCache.viewImage(host, url, "thumb").handle;
 }
-/** @param {any} asset @returns {{ dir: string, prefix: string, key: string, tag: string } | null} */
-function seriesOf(asset) {
-  var path = helpers.assetPathOf(asset).replace(/\\/g, "/");
-  if (!path || (asset.kind && asset.kind !== "image") || helpers.classifyPath(path) !== "image") return null;
-  var base = helpers.baseName(path).replace(/\.[^.]+$/, "").toLowerCase();
-  for (var match = VARIANT.exec(base); match && match.index > 0; match = VARIANT.exec(base)) base = base.slice(0, match.index);
-  var series = SERIES.exec(base);
-  if (!series || !series[1]) return null;
-  var dir = path.slice(0, path.lastIndexOf("/") + 1).toLowerCase();
-  return { dir: dir, prefix: series[1], key: dir + series[1] + "|" + (/\d/.test(series[2]) ? "n" : "a"), tag: series[2] };
+/** @param {any[]} list @returns {({ dir: string, prefix: string, key: string, tag: string } | null)[]} series slot per asset */
+function seriesInfos(list) {
+  var names = list.map(function (/** @type {any} */ asset) {
+    var path = helpers.assetPathOf(asset).replace(/\\/g, "/");
+    if (!path || (asset.kind && asset.kind !== "image") || helpers.classifyPath(path) !== "image") return null;
+    var base = helpers.baseName(path).replace(/\.[^.]+$/, "").toLowerCase();
+    for (var match = VARIANT.exec(base); match && match.index > 0; match = VARIANT.exec(base)) base = base.slice(0, match.index);
+    return { dir: path.slice(0, path.lastIndexOf("/") + 1).toLowerCase(), base: base };
+  });
+  /** @type {Map<string, string[]>} */
+  var folders = new Map();
+  names.forEach(function (name) {
+    if (name) folders.set(name.dir, (folders.get(name.dir) || []).concat(name.base));
+  });
+  /** @type {Map<string, ReturnType<typeof seriesName.seriesByBase>>} */
+  var slots = new Map();
+  folders.forEach(function (bases, dir) { slots.set(dir, seriesName.seriesByBase(bases)); });
+  return names.map(function (name) {
+    var series = name ? (slots.get(name.dir) || {})[name.base] : null;
+    return name && series ? { dir: name.dir, prefix: series.prefix, key: name.dir + series.key, tag: series.tag } : null;
+  });
 }
 /**
  * Fold image series of at least three frames into one entry at the first member's position.
@@ -115,7 +126,7 @@ function seriesOf(asset) {
  */
 function groupDeliverableSeries(assets, state) {
   var list = Array.isArray(assets) ? assets : [];
-  var infos = list.map(seriesOf);
+  var infos = seriesInfos(list);
   /** @type {Map<string, any[]>} */
   var buckets = new Map();
   infos.forEach(function (info, index) {
@@ -136,7 +147,7 @@ function groupDeliverableSeries(assets, state) {
     if (bucket[0].asset !== asset) return;
     out.push({
       series: true, path: frames[0].path, dir: info.dir,
-      title: (info.dir.split("/").filter(Boolean).pop() || "") + "/" + info.prefix,
+      title: [info.dir.split("/").filter(Boolean).pop(), info.prefix].filter(Boolean).join("/") || helpers.baseName(frames[0].path),
       frames: frames, members: sorted,
       status: aggregateStatus(sorted.map(function (entry) { return qaStatusOf(state, entry.asset); }))
     });

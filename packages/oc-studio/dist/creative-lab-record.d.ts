@@ -12,6 +12,7 @@ export interface DecisionRecord {
  */
 export declare function readCreativeLabDecision(root: string, projects: ReadonlyArray<{
     id: string;
+    path?: string;
 }>, projectSlug?: string): CreativeLabDecision | undefined;
 /** Summarizes one decision document; `scope` limits the media it may reference. */
 export declare function readDecisionFile(rootReal: string, scope: string, path: string, projectId?: string): CreativeLabDecision | undefined;

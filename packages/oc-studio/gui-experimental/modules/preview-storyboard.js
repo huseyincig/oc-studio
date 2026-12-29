@@ -59,7 +59,8 @@ function candidates(files, video) {
 /** A declared owner is workspace-, project- or JSON-relative, or a bare file name. @param {string} declared @param {string} source @param {string} video */
 function namesVideo(declared, source, video) {
   var value = declared.trim().replace(/\\/g, "/").replace(/^(\.\/)+/, "");
-  var root = helpers.projectOfPath(video) ? video.split("/").slice(0, 2).join("/") + "/" : "";
+  var segments = video.split("/");
+  var root = helpers.projectOfPath(video) ? segments.slice(0, segments[0] === "projects" ? 2 : 3).join("/") + "/" : "";
   return value === video || root + value === video || resolveFrame(source, value) === video ||
     (value.indexOf("/") < 0 && value === helpers.baseName(video));
 }

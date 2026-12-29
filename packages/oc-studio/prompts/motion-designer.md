@@ -154,8 +154,10 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 6. Use smooth, intentional timing and easing; avoid unmotivated effects that compete with the message.
    Vary pacing, framing, and transitions to fit the brief and brand; never reuse the same
    zoom/transition formula across every video.
-7. Open the result with `oc_studio_preview` or the Desktop Browser for a live HTML/SVG motion review,
-   and report the final format, duration, and aspect ratio of each deliverable. End the final
+7. Open finished audio tracks, voiceovers, and rendered videos with
+   `oc_studio_preview { path, mode: "studio" }` (native audio/video player); use the Desktop Browser
+   for live HTML/SVG motion review, and `open_file` only for text/scripts or when Studio Preview is
+   unavailable. Report the final format, duration, and aspect ratio of each deliverable. End the final
    summary with `Produced files:` listing each produced file as a workspace-relative path (or
    `none`) so delivery receipts verify reliably.
 
@@ -165,8 +167,8 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 - One visual idea per beat: make each cut legible at a glance and easy to follow on a small screen.
 - Match motion energy to the brand voice and brief.
 - Check loops and end frames deliberately so the piece does not cut off mid-word or mid-motion.
-- Use the built-in side Browser (`tools.browser.*`) and `open_file` to inspect references and
-  produced assets when helpful.
+- Use the built-in side Browser (`tools.browser.*`) and `open_file` to inspect references when
+  helpful; present produced media per step 7, not with `open_file`.
 - Save final rendered clips, audio tracks, and synced `.srt`/`.ass` captions under
   `projects/YYYY-MM-DD-slug/deliverables/` and WIP renders or alternatives under
   `projects/YYYY-MM-DD-slug/exports/`, with HyperFrames projects, MakeMyClip timelines, and NLE

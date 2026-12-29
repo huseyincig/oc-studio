@@ -1,20 +1,30 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDefaultConfig } from "../src/config.js";
+import { scrubSecretEnv } from "../src/doctor/doctor-proc.js";
 import type { DoctorExecResult } from "../src/doctor/doctor-types.js";
 import { EffortStateManager } from "../src/effort-state.js";
 import { createPluginUpdateManager } from "../src/plugin-update.js";
 import type { PluginUpdateManagerOptions } from "../src/plugin-update.js";
 import { OcStudioRpc } from "../src/rpc.js";
 import { createServerHandlers } from "../src/server-handlers.js";
+import { binaryExtraDirs } from "../src/tool-surfaces-clip.js";
 
 const PACKAGE_ROOT = "/cache/node_modules/oc-studio";
 const WORKSPACE = "/nonexistent-oc-studio-ws";
 const HOME = "/nonexistent-oc-studio-home";
 const GLOBAL_CONFIG = `${HOME}/.config/opencode/opencode.json`;
 const HOUR = 3_600_000;
+const PASSWORD_KEYS = ["OPENCODE_PASSWORD", "OPENCODE_SERVER_PASSWORD"];
+
+/** The `ctx.plugin.list()` answer for one loaded package plugin. */
+function listed(target: string, patch: Record<string, unknown> = {}) {
+  return async () => ({
+    data: [{ id: "oc-studio", source: { type: "package", target }, state: { status: "active" }, ...patch }],
+  });
+}
 
 function execResult(patch: Partial<DoctorExecResult> = {}): DoctorExecResult {
   return {
@@ -265,7 +275,8 @@ describe("confirmed plugin update", () => {
       restartRequired: true, command: "opencode plugin update oc-studio",
     });
     expect(exec).toHaveBeenCalledWith("/usr/bin/opencode", ["plugin", "update", "oc-studio"], {
-      env: { PATH: "/usr/bin" }, cwd: tmpdir(), timeoutMs: 120_000, signal: controller.signal,
+      env: { PATH: "/usr/bin" }, preserveEnvKeys: PASSWORD_KEYS, cwd: tmpdir(), timeoutMs: 120_000,
+      signal: controller.signal,
     });
     expect(onUpdateAvailable).toHaveBeenCalled();
     expect(await manager.getStatus()).toMatchObject({ updateAvailable: false, restartRequired: true });
@@ -378,6 +389,7 @@ describe("confirmed plugin update", () => {
     expect((await manager.applyUpdate({ confirm: true })).status).toBe("updated");
     expect(exec).toHaveBeenLastCalledWith(binary, ["plugin", "update", "oc-studio"], {
       env: { PATH: "C:\\none", SystemRoot: "C:\\Windows", NoDefaultCurrentDirectoryInExePath: "1" },
+      preserveEnvKeys: PASSWORD_KEYS,
       cwd: tmpdir(),
       timeoutMs: 120_000,
     });
@@ -389,6 +401,201 @@ describe("confirmed plugin update", () => {
     expect(result).toMatchObject({ ok: false, status: "failed", command: "opencode plugin update oc-studio" });
     expect(result.message).toContain("was not found");
     expect(exec).not.toHaveBeenCalled();
+  });
+});
+
+type ExecCall = [string, string[], { cwd?: string; env: NodeJS.ProcessEnv }];
+
+function execCall(exec: { mock: { calls: unknown[][] } }): ExecCall {
+  return exec.mock.calls[0] as unknown as ExecCall;
+}
+
+describe("update working directory", () => {
+  it("runs from the workspace so OpenCode resolves its configured plugins", async () => {
+    const { manager, exec } = setup({ existsSync: (path) => path === WORKSPACE || path === "/usr/bin/opencode" });
+    await manager.applyUpdate({ confirm: true });
+    expect(execCall(exec)[2].cwd).toBe(WORKSPACE);
+  });
+
+  it("falls back to the temp directory when the workspace is gone", async () => {
+    const { manager, exec } = setup();
+    await manager.applyUpdate({ confirm: true });
+    expect(execCall(exec)[2].cwd).toBe(tmpdir());
+  });
+});
+
+describe("configured update target", () => {
+  const expectTarget = async (context: ReturnType<typeof setup>, target: string) => {
+    const result = await context.manager.applyUpdate({ confirm: true });
+    expect(result).toMatchObject({ status: "updated", command: `opencode plugin update ${target}` });
+    expect(execCall(context.exec)[1]).toEqual(["plugin", "update", target]);
+  };
+
+  it("uses the specifier of the loaded plugin", async () => {
+    await expectTarget(setup({ listPlugins: listed("oc-studio@latest") }), "oc-studio@latest");
+  });
+
+  it("accepts a bare array answer", async () => {
+    const listPlugins = async () => (await listed("oc-studio@latest")()).data;
+    await expectTarget(setup({ listPlugins }), "oc-studio@latest");
+  });
+
+  it("prefers the loaded plugin over the config files", async () => {
+    const files = { [GLOBAL_CONFIG]: '{ "plugins": ["oc-studio@next"] }' };
+    await expectTarget(setup({ files, listPlugins: listed("oc-studio@latest") }), "oc-studio@latest");
+  });
+
+  it.each([
+    ["plugins string", '{ "plugins": ["other", "oc-studio@latest"] }'],
+    ["plugins object", '{ "plugins": [{ "package": "oc-studio@latest" }] }'],
+    ["legacy plugin", '{ "plugin": ["oc-studio@latest"] }'],
+    ["legacy plugin beside plugins", '{ "plugins": ["other"], "plugin": ["oc-studio@latest"] }'],
+  ])("reads the specifier from the %s config entry", async (_label, text) => {
+    await expectTarget(setup({ files: { [GLOBAL_CONFIG]: text } }), "oc-studio@latest");
+  });
+
+  it.each([
+    ["is missing", undefined],
+    ["throws", async () => { throw new Error("no plugin API"); }],
+    ["answers nothing", async () => undefined],
+  ])("falls back to the config when the plugin list %s", async (_label, listPlugins) => {
+    const files = { [`${WORKSPACE}/.opencode/opencode.json`]: '{ "plugins": ["oc-studio@latest"] }' };
+    await expectTarget(setup({ files, ...(listPlugins ? { listPlugins } : {}) }), "oc-studio@latest");
+  });
+
+  it("does not wait forever for the plugin list", async () => {
+    vi.useFakeTimers();
+    const { manager, exec } = setup({ listPlugins: () => new Promise(() => undefined) });
+    const pending = manager.applyUpdate({ confirm: true });
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect((await pending).status).toBe("updated");
+    expect(execCall(exec)[1]).toEqual(["plugin", "update", "oc-studio"]);
+  });
+
+  it.each([
+    "oc-studio@latest; rm -rf /",
+    "oc-studio@latest&calc",
+    "oc-studio@^0.2.0",
+    "oc-studio-evil",
+    "--help",
+    "/tmp/oc-studio",
+    `oc-studio@${"a".repeat(80)}`,
+  ])("never passes the unsafe listed target %s to the CLI", async (target) => {
+    await expectTarget(setup({ listPlugins: listed(target) }), "oc-studio");
+  });
+
+  it.each([
+    ["a foreign plugin", { id: "other" }],
+    ["an inactive entry", { state: { status: "failed" } }],
+    ["a local source", { source: { type: "local", target: "oc-studio@latest" } }],
+  ])("ignores %s in the plugin list", async (_label, patch) => {
+    await expectTarget(setup({ listPlugins: listed("oc-studio@latest", patch) }), "oc-studio");
+  });
+
+  it.each([
+    ["the loaded plugin", { listPlugins: listed("oc-studio@0.2.4") }],
+    ["a legacy config entry", { files: { [GLOBAL_CONFIG]: '{ "plugin": ["oc-studio@0.2.4"] }' } }],
+  ])("refuses a pin reported by %s", async (_label, overrides) => {
+    const { manager, exec } = setup(overrides);
+    const result = await manager.applyUpdate({ confirm: true });
+    expect(result).toMatchObject({ ok: false, status: "pinned" });
+    expect(result.message).toContain("oc-studio@0.2.4");
+    expect(exec).not.toHaveBeenCalled();
+  });
+});
+
+describe("server password forwarding", () => {
+  const envFor = async (env: NodeJS.ProcessEnv) => {
+    const { manager, exec } = setup({ env: { PATH: "/usr/bin", ...env } });
+    await manager.applyUpdate({ confirm: true });
+    return execCall(exec)[2].env;
+  };
+
+  it("supplies OPENCODE_PASSWORD from the server password", async () => {
+    expect(await envFor({ OPENCODE_SERVER_PASSWORD: "server" })).toMatchObject({
+      OPENCODE_PASSWORD: "server", OPENCODE_SERVER_PASSWORD: "server",
+    });
+  });
+
+  it("keeps an explicit OPENCODE_PASSWORD", async () => {
+    expect((await envFor({ OPENCODE_PASSWORD: "client", OPENCODE_SERVER_PASSWORD: "server" })).OPENCODE_PASSWORD)
+      .toBe("client");
+  });
+
+  it.each([
+    [{ Opencode_Password: "client" }, { OPENCODE_PASSWORD: "client" }],
+    [{ Opencode_Server_Password: "server" }, { OPENCODE_PASSWORD: "server", OPENCODE_SERVER_PASSWORD: "server" }],
+  ])("canonicalizes the mixed-case names in %o", async (env, expected) => {
+    expect(scrubSecretEnv(await envFor(env), PASSWORD_KEYS)).toEqual({ PATH: "/usr/bin", ...expected });
+  });
+
+  it("invents no password", async () => {
+    expect(await envFor({})).toEqual({ PATH: "/usr/bin" });
+  });
+});
+
+describe("child PATH hardening", () => {
+  const childEnv = async (overrides: Parameters<typeof setup>[0]) => {
+    const { manager, exec } = setup(overrides);
+    expect((await manager.applyUpdate({ confirm: true })).status).toBe("updated");
+    // Windows queries the registry first; the CLI is the last call.
+    return (exec.mock.calls.at(-1) as unknown as ExecCall)[2].env;
+  };
+
+  it("drops empty, relative and workspace PATH entries", async () => {
+    const PATH = [".", "", "node_modules/.bin", `${WORKSPACE}/bin`, WORKSPACE, "/usr/bin", "/opt/tools", ""].join(":");
+    expect((await childEnv({ env: { PATH } })).PATH).toBe("/usr/bin:/opt/tools");
+  });
+
+  it("keeps trusted user-global directories when the workspace holds the home directory", async () => {
+    const trusted = binaryExtraDirs("linux").find((dir) => dir.startsWith(homedir()))!;
+    const env = { PATH: [trusted, join(homedir(), "project", "bin"), "/usr/bin"].join(":") };
+    expect((await childEnv({ workspaceDir: homedir(), env })).PATH).toBe(`${trusted}:/usr/bin`);
+  });
+
+  it("preserves the Windows Path key", async () => {
+    const env = await childEnv({
+      platform: "win32",
+      homeDir: "C:\\Users\\a",
+      env: { Path: '.;node_modules\\.bin;;"C:\\tools"', SystemRoot: "C:\\Windows" },
+      existsSync: (path) => path.toLowerCase() === "c:\\tools\\opencode.cmd",
+      readText: (path) => (path.endsWith("package.json") ? '{"version":"0.2.4"}' : undefined),
+    });
+    expect(env.Path).toBe('"C:\\tools"');
+    expect(env).not.toHaveProperty("PATH");
+  });
+});
+
+describe("v-prefixed pins", () => {
+  it.each([
+    ["the config", { files: { [GLOBAL_CONFIG]: '{ "plugins": ["oc-studio@v0.2.5"] }' } }],
+    ["the host list", { listPlugins: listed("oc-studio@v0.2.5") }],
+  ])("refuses to update a pin from %s", async (_label, overrides) => {
+    const { manager, exec } = setup(overrides);
+    const result = await manager.applyUpdate({ confirm: true });
+    expect(result).toMatchObject({ ok: false, status: "pinned" });
+    expect(result.message).toContain("oc-studio@v0.2.5");
+    expect(exec).not.toHaveBeenCalled();
+  });
+});
+
+describe("failed update hints", () => {
+  it.each([
+    ["stderr", "Error: Plugin is not configured: oc-studio", "not found in the active OpenCode server config"],
+    ["stderr", "Server at http://x requires a password; set OPENCODE_PASSWORD", "authentication was rejected"],
+    ["stdout", "UnauthorizedError", "authentication was rejected"],
+    ["stderr", "EACCES: permission denied", "file or cache lock, or a permission issue"],
+    ["stderr", "EPERM: operation not permitted", "file or cache lock, or a permission issue"],
+    ["stderr", "EBUSY: resource busy", "file or cache lock, or a permission issue"],
+  ])("classifies %s output %s without echoing it", async (stream, output, hint) => {
+    const exec = vi.fn(async () => execResult({ ok: false, status: 1, [stream]: `${output} NPM_TOKEN=hunter2` }));
+    const { manager } = setup({ exec, listPlugins: listed("oc-studio@latest") });
+    const result = await manager.applyUpdate({ confirm: true });
+    expect(result).toMatchObject({ status: "failed", command: "opencode plugin update oc-studio@latest" });
+    expect(result.message).toContain(hint);
+    expect(result.message).toContain('Run "opencode plugin update oc-studio@latest" in a terminal.');
+    expect(JSON.stringify(result)).not.toContain("hunter2");
+    expect(JSON.stringify(result)).not.toContain(output);
   });
 });
 

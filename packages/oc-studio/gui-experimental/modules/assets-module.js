@@ -102,7 +102,13 @@ function roleOf(asset) {
   var ext = extensionOf(assetPath(asset));
   if (ext === "svg" && (isIcon(asset) || inDir(asset, "capture"))) return "";
   if (ext === "xcf" || ext === "kra" || ext === "svg") return "master";
-  return assetPath(asset).replace(/\\/g, "/").toLowerCase().indexOf("brand/") === 0 ? "brand" : "";
+  var path = assetPath(asset).replace(/\\/g, "/").toLowerCase();
+  return path.indexOf("brand/") === 0 || inChannelArea(path, "brand") ? "brand" : "";
+}
+/** True below `<channel>/<area>/`. @param {string} path @param {string} area @returns {boolean} */
+function inChannelArea(path, area) {
+  var parts = path.split("/");
+  return parts[1] === area && helpers.isChannelSegment(parts[0]);
 }
 /** @param {any} asset @returns {string} */
 function assetDir(asset) {
@@ -150,12 +156,12 @@ function matchesFolder(asset, folder) {
   var id = String(folder || "all"); if (!id || id === "all") return true;
   if (id === "masters") return roleOf(asset) === "master";
   var role = roleOf(asset); var dir = relativeDir(asset); var work = assetPaths.isWorkPath(assetPath(asset));
-  if (id === "brand") return role === "brand" || dir === "brand" || dir.indexOf("brand/") === 0;
+  if (id === "brand") return role === "brand" || dir === "brand" || dir.indexOf("brand/") === 0 || inChannelArea(assetDir(asset) + "/", "brand");
   if (id === "exports") return !work && (dir === "exports" || dir.indexOf("exports/") === 0 || (role === "export" && assetPaths.areaOf(assetPath(asset)) !== "sources"));
   if (id === "deliverables") return !work && (dir === "deliverables" || dir.indexOf("deliverables/") === 0 || dir === "outputs" || dir.indexOf("outputs/") === 0);
   if (id === "sources") return work || dir === "sources" || dir.indexOf("sources/") === 0;
   if (id === "research") return dir === "research" || dir.indexOf("research/") === 0 || inDir(asset, "capture");
-  return id === "assets" ? dir === "assets" || dir.indexOf("assets/") === 0 || inDir(asset, "icons") : true;
+  return id === "assets" ? dir === "assets" || dir.indexOf("assets/") === 0 || inChannelArea(assetDir(asset) + "/", "assets") || inDir(asset, "icons") : true;
 }
 /** @param {any[]} assets @param {any} state @param {string} query @returns {any[]} */
 function filterAssets(assets, state, query) {

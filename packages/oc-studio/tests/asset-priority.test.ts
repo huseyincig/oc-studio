@@ -87,6 +87,38 @@ describe("ranks", () => {
   });
 });
 
+describe("channel projects", () => {
+  const project = "yuvana-homes/projects/2026-12-29-launch";
+
+  it.each([
+    [`${project}/deliverables/final.mp4`, 0],
+    [`${project}/outputs/final.mp4`, 0],
+    [`${project}/exports/draft.mp4`, 3],
+    [`${project}/assets/ref.png`, 2],
+    [`${project}/sources/hero.svg`, 4],
+    [`${project}/brief.md`, 4],
+    [`${project}/exports/reel-work/tmp.mp4`, 5],
+    ["Yuvana-Homes\\Projects\\p\\Exports\\draft.mp4", 3],
+  ])("ranks %s as %i", (path, rank) => {
+    expect(assetRank(path)).toBe(rank);
+    expect(isWorkPath(path)).toBe(rank === 5);
+  });
+
+  it.each(["deliverables", "outputs", "exports", "assets", "sources", "research", "brand", "Assets"])(
+    "keeps %s/projects/<id>/ under its own area",
+    (area) => {
+      const nested = `${area}/projects/2026-12-29-launch/exports/ref.png`;
+      expect(assetRank(nested)).toBe(assetRank(`${area}/ref.png`));
+    },
+  );
+
+  it("scans channel project folders like top-level project folders", () => {
+    for (const dir of ["", "/deliverables", "/exports", "/assets", "/sources", "/exports/reel-work"]) {
+      expect(scanRank(`${project}${dir}`), dir).toBe(scanRank(`projects/p${dir}`));
+    }
+  });
+});
+
 describe("selectByPriority", () => {
   const items = (paths: string[]) => paths.map((path) => ({ path }));
   const newest = items([

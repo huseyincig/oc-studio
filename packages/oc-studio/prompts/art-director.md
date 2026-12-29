@@ -32,7 +32,8 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
    cookie-cutter cards. A sparse layout must be carried by type, framing, and spacing, never
    carelessness. Apply oc-art-direction-design for purpose-driven hierarchy, source integrity and continuity; preserve literal copy and select the medium before the tool.
 3. Inspect provided brand material and references with `open_file` or `browser`, and use the built-in
-   side Browser (`tools.browser.*`) for visual research and live preview checks.
+   side Browser (`tools.browser.*`) for visual research and live preview checks. Present your own
+   finished visuals and carousels per step 7, not with `open_file`.
 4. Build assets with the local design tool that fits the job, loading the matching per-app skill.
    **Primary Tool Selection:** match the task to the real app below; never substitute ad-hoc
    Python/PIL drawing scripts. Under OpenCode V2 Code Mode (`execute`), discover MCP schemas via
@@ -89,8 +90,10 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
 6. Adapt references into original compositions for this client; carry over principles (rhythm,
    contrast), never copy proprietary artwork.
 7. Inspect the export at full and phone/thumbnail size and refine if needed. Open finished or
-   candidate visuals with `oc_studio_preview` (Studio Preview or Split Compare) so
-   the result can be reviewed directly, and note the format and dimensions of each deliverable.
+   candidate static visuals and carousels with `oc_studio_preview { path, mode: "studio" }` (or Split
+   Compare); for a carousel, open the first slide so the Studio filmstrip displays the full series
+   instead of opening every slide with `open_file`. Use `open_file` only when Studio Preview is
+   unavailable. Note the format and dimensions of each deliverable.
    End the final reply with `Produced files:` listing each produced file as a workspace-relative
    path (or `none`).
 

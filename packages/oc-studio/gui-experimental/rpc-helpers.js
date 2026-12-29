@@ -228,20 +228,43 @@ function relativizeWorkspacePath(path, roots) {
   }
   return normalized;
 }
+/** Workspace folders that are never a client/channel folder. */
+var AREA_NAMES = /^(deliverables|outputs|exports|assets|sources|research|brand|projects|capture)$/i;
+/** Folders the server never scans. Keep in step with SKIP_DIRS in src/asset-priority.ts. */
+var SKIP_DIRS = /^(node_modules|\.git|\.hg|\.svn|dist|build|\.cache|\.opencode|\.hyperframes|coverage|__pycache__|\.venv|target)$/i;
+/** Whether a folder name may be one segment of a project id. Same rule as the server. @param {string} value @returns {boolean} */
+function isIdSegment(value) {
+  var name = String(value || "");
+  return Boolean(name) && name.charAt(0) !== "." && name.indexOf("..") < 0 && !/[\\/:\0]/.test(name);
+}
+/** Whether a path segment can name a client/channel folder. A single letter is a Windows drive. @param {string} segment @returns {boolean} */
+function isChannelSegment(segment) {
+  var name = String(segment || "");
+  return name.length >= 2 && isIdSegment(name) && !SKIP_DIRS.test(name) && !AREA_NAMES.test(name);
+}
 /**
- * Detect a workspace-relative top-level brand scope path (`brand/...` or `assets/...`).
+ * Detect a workspace-relative brand scope path (`brand/...` or `assets/...`,
+ * optionally below one `<channel>/`).
  * @param {string} normalized
  * @returns {string}
  */
 function topLevelProjectScope(normalized) {
-  var path = String(normalized || "");
-  return path.indexOf("brand/") === 0 || path.indexOf("assets/") === 0 ? "__brand__" : "";
+  var match = /^(?:([^/]+)\/)??(?:brand|assets)\//.exec(String(normalized || ""));
+  return match && (match[1] === undefined || isChannelSegment(match[1])) ? "__brand__" : "";
 }
-/** Project slug encoded in a workspace-relative path (`projects/<id>/...`). @param {string} path @param {any} [roots] @returns {string} */
+/** Project id encoded in a workspace-relative path: `<slug>` for `projects/<slug>/...`, `<channel>:<slug>` below a channel. @param {string} path @param {any} [roots] @returns {string} */
 function projectOfPath(path, roots) {
   var target = roots !== undefined ? relativizeWorkspacePath(path, roots) : normalizedWorkspacePath(path);
-  var match = /^projects\/([^/]+)(?:\/|$)/.exec(target);
-  return match ? match[1] : "";
+  var match = /^(?:([^/]+)\/)??projects\/([^/]+)(?:\/|$)/.exec(target);
+  if (!match || !isIdSegment(match[2])) return "";
+  if (match[1] === undefined) return match[2];
+  return isChannelSegment(match[1]) ? match[1] + ":" + match[2] : "";
+}
+/** `projects/<slug>/` or `<channel>/projects/<slug>/` holding a path, or "". @param {string} path @param {any} [roots] @returns {string} */
+function projectRootOfPath(path, roots) {
+  var parts = projectOfPath(path, roots).split(":");
+  if (!parts[0]) return "";
+  return (parts.length === 2 ? parts[0] + "/" : "") + "projects/" + parts[parts.length - 1] + "/";
 }
 /** Project scope derived only from the workspace-relative path. @param {any} asset @param {any} [roots] @returns {string} */
 function assetProjectOf(asset, roots) {
@@ -252,8 +275,8 @@ function assetProjectOf(asset, roots) {
 }
 /**
  * Whether a workspace-relative path belongs to a project scope. `"all"` matches
- * everything; `"__brand__"` matches top-level `brand/` and `assets/` only;
- * other scopes match `projects/<id>/...` paths. Callers relativize absolute
+ * everything; `"__brand__"` matches `brand/` and `assets/` at the root or below a
+ * channel; other scopes match their project folder. Callers relativize absolute
  * paths against `state.workspaceRoot` / `state.sessionDirectory` first.
  * @param {string} projectId
  * @param {string} path
@@ -393,8 +416,8 @@ function createInitialState() {
     tab: "team", previewPath: "", selectedAssetPath: "", selectedWorkerId: "",
     compareA: "", compareB: "", compareSplit: 0, compareRatio: 0.5, textPreviews: {},
     compareMode: "split", compareCurtainRatio: 0.5, compareCurtain: 0.5, compareZoom: "fit", compareSafeZone: "off",
-    inspectTabs: {}, inspectTarget: null, inspectOpen: false, videoId: null, videoSrc: "",
-    videoRate: 1, videoMuted: false, audioPlaying: false, audioPath: "", audioTimer: null,
+    inspectTabs: {}, inspectTarget: null, inspectOpen: false, videoId: null, videoSrc: "", videoSurface: "",
+    videoRate: 1, videoMuted: false, audioPlaying: false, audioPath: "", audioSurface: "", audioTimer: null,
     clipboardImage: null, embedId: null, embedUrl: "", toolEmbedMeta: {}, loading: false, assetsLoading: false,
     error: "", refreshedAt: 0, pluginUpdate: null, pluginUpdating: false
   };
@@ -439,6 +462,7 @@ module.exports = {
   normalizedWorkspacePath: normalizedWorkspacePath, relativizeWorkspacePath: relativizeWorkspacePath,
   workspaceScopeKey: workspaceScopeKey, workspaceCacheKey: workspaceCacheKey,
   projectOfPath: projectOfPath, assetProjectOf: assetProjectOf, pathInProjectScope: pathInProjectScope,
+  isIdSegment: isIdSegment, isChannelSegment: isChannelSegment, projectRootOfPath: projectRootOfPath,
   mentionsRpcUnavailable: mentionsRpcUnavailable, responseIsRpcUnavailable: responseIsRpcUnavailable,
   serverError: serverError, errorText: errorText, unwrapEnvelope: unwrapEnvelope,
   responseErrorText: responseErrorText, unwrapResponse: unwrapResponse, isRetryableError: isRetryableError,

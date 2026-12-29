@@ -160,7 +160,7 @@ function scopedPath(rootReal, scope, raw) {
         candidate = relative(rootReal, candidate).split(sep).join("/");
     else if (/^[a-z][a-z0-9+.-]*:/i.test(candidate))
         return undefined;
-    else if (scope && !candidate.startsWith("projects/"))
+    else if (scope && !candidate.startsWith(`${scope}/`))
         candidate = `${scope}/${candidate}`;
     const normalized = posix.normalize(candidate);
     if (normalized === ".." || normalized.startsWith("../") || isAbsolute(normalized))
@@ -205,7 +205,7 @@ export function readCreativeLabDecision(root, projects, projectSlug) {
     const rootReal = realpathOrUndefined(root);
     if (!rootReal)
         return undefined;
-    const scope = project ? `projects/${project.id}` : "";
+    const scope = project ? project.path || `projects/${project.id}` : "";
     const path = scope ? `${scope}/concepts.md` : "concepts.md";
     return readDecisionFile(rootReal, scope, path, project?.id);
 }

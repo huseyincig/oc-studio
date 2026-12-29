@@ -98,7 +98,7 @@ describe("asset path rules", () => {
   it("counts finished deliverables by area and extension, never by kind", () => {
     expect(paths.areaOf("projects/p1/exports/a.png")).toBe("exports");
     expect(paths.areaOf("a.png")).toBe("");
-    for (const path of ["deliverables/a.PDF", "projects/p1/outputs/a.webm", "exports/deep/a.jpeg"]) expect(paths.isFinishedDeliverable(path), path).toBe(true);
+    for (const path of ["deliverables/a.PDF", "projects/p1/outputs/a.webm", "exports/deep/a.jpeg", "exports/mix.wav", "deliverables/a.mp3", "outputs/a.opus"]) expect(paths.isFinishedDeliverable(path), path).toBe(true);
     for (const path of ["exports/a.kdenlive", "exports/a.prproj", "exports/a.xcf", "exports/reel-work/a.mp4", "assets/a.png", "brand/logo.svg"]) {
       expect(paths.isFinishedDeliverable(path), path).toBe(false);
     }
@@ -121,6 +121,12 @@ describe("Quick Picks", () => {
     expect(plain(picks.latestQuickAssets(env.host.state).map((item: any) => item.path))).toEqual(["deliverables/old.png", "outputs/mid.png", "exports/new.png"]);
     env.host.state.assets = [asset("assets/photo.png", "2026-03-11T00:00:00Z")];
     expect(picks.renderQuickPickGallery(env.host, "s1", env.host.state)).toBeNull();
+  });
+
+  it("includes finished files of a channel project below <client>/projects/<id>/", () => {
+    const env = makeEnv({ assets: [asset("client/projects/p1/exports/done.png", "2026-03-01T00:00:00Z"), asset("client/projects/p1/exports/reel-work/frame.png", "2026-03-02T00:00:00Z")] });
+    const picks = env.load("modules/preview-quick-picks.js");
+    expect(plain(picks.latestQuickAssets(env.host.state).map((item: any) => item.path))).toEqual(["client/projects/p1/exports/done.png"]);
   });
 
   it("offers 5 / 10 / 15 only when more than five finished files exist", () => {

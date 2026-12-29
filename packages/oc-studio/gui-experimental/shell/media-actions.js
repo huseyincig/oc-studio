@@ -115,6 +115,10 @@ function createMediaActions(deps) {
     var mode = String(request.mode || "studio");
     var compareWith = request.compareWith ? String(request.compareWith) : "";
     var isUrl = helpers.isUrlLike(path);
+    // The Browser pane has no player for local audio or video.
+    var rerouted = mode === "browser" && !isUrl && (helpers.classifyPath(path) === "audio" || helpers.isPlayableVideoPath(path));
+    if (rerouted) mode = "studio";
+    var effective = rerouted ? { mode: mode } : {};
     var browserUrl = mode === "browser" && isUrl;
     var normalized = path;
     var normalizedCompare = compareWith;
@@ -138,6 +142,7 @@ function createMediaActions(deps) {
             ok: false,
             normalizedPath: path,
             ...(background ? { background: true } : {}),
+            ...effective,
             error: rejectReason
           };
         }
@@ -173,6 +178,7 @@ function createMediaActions(deps) {
         background: true,
         normalizedPath: normalized,
         compareWithPath: normalizedCompare,
+        ...effective,
         ...(serverError ? { error: serverError } : {})
       };
     }
@@ -186,8 +192,8 @@ function createMediaActions(deps) {
     if (state.sessionId !== sid) return { ok: false, normalizedPath: normalized };
     teamUi.rememberReturn(state, mode === "compare" ? "compare" : "preview");
     if (mode === "compare") {
-      if (state.audioPlaying || state.audioTimer) pauseAudio();
-      if (state.videoId) { try { svc("Video").Pause(state.videoId); } catch (ignored) { /* released */ } }
+      if ((state.audioPlaying || state.audioTimer) && (!state.audioSurface || state.audioSurface === "preview")) pauseAudio();
+      if (state.videoId && (!state.videoSurface || state.videoSurface === "preview")) { try { svc("Video").Pause(state.videoId); } catch (ignored) { /* released */ } }
       state.compareA = normalized;
       state.compareB = normalizedCompare || state.compareB || "";
       editors.compareA.SetText(state.compareA);
@@ -199,7 +205,7 @@ function createMediaActions(deps) {
     }
     try { svc("Layout").OpenPanel("studio"); } catch (ignored) { /* panel may already show */ }
     fire();
-    return { ok: true, normalizedPath: normalized, compareWithPath: normalizedCompare };
+    return { ok: true, normalizedPath: normalized, compareWithPath: normalizedCompare, ...effective };
   }
 
   /** @returns {number} */
@@ -312,9 +318,29 @@ function createMediaActions(deps) {
     } catch (ignored) { platform = ""; }
     return platform !== "linux";
   }
-  /** @returns {boolean} */
+  /** @param {string} path @returns {string} */
+  function canonicalPath(path) { return helpers.relativizeWorkspacePath(path, workspacePath.rootsOf(state)); }
+  /** @param {string} path @returns {boolean} an open Inspect tab shows `path` */
+  function inspectOwns(path) {
+    var target = canonicalPath(path);
+    var tabs = state.inspectTabs && typeof state.inspectTabs === "object" ? state.inspectTabs : {};
+    return Boolean(target) && Object.keys(tabs).some(function (key) {
+      var entry = tabs[key];
+      var owned = entry && typeof entry === "object" ? String(entry.path || "") : key.replace(/^asset:/, "");
+      return canonicalPath(owned) === target;
+    });
+  }
+  /** @param {string} path @param {string} [requested] @returns {string} "preview" | "inspect" | "fileViewer" */
+  function surfaceFor(path, requested) {
+    if (requested) return requested;
+    return state.tab !== "preview" && inspectOwns(path) ? "inspect" : "preview";
+  }
+  /** Only Preview-owned audio stops with its tab. @returns {boolean} */
   function audioPollAllowed() {
     if (!state.audioPlaying || state.audioPaused) return false;
+    // Contract 1.23 viewers have no onClose: their audio ends on completion, Stop, session switch or disposal.
+    if (state.audioSurface === "fileViewer") return true;
+    if (state.audioSurface === "inspect") return inspectOwns(state.audioPath);
     return String(state.tab || "team") === "preview";
   }
 
@@ -332,7 +358,7 @@ function createMediaActions(deps) {
       state.audioTimer = null;
       if (state.sessionId !== sid || state.audioPath !== target || !state.audioPlaying || audioSeq !== seq) return;
       if (!audioPollAllowed()) {
-        if (String(state.tab || "team") !== "preview") pauseAudio();
+        pauseAudio();
         return;
       }
       var clock = clockSignature();
@@ -352,9 +378,11 @@ function createMediaActions(deps) {
     state.audioPaused = true;
   }
 
-  /** Resume playback and restart the single host-owned clock poll. @returns {void} */
-  function resumeAudio() {
+  /** Resume playback and restart the single host-owned clock poll. @param {any} [options] { surface } @returns {void} */
+  function resumeAudio(options) {
     if (!state.audioPlaying) return;
+    if (options && options.surface) state.audioSurface = String(options.surface);
+    else if (state.tab === "preview") state.audioSurface = "preview";
     try {
       var audio = svc("Audio");
       if (audio && typeof audio.Resume === "function") audio.Resume();
@@ -370,18 +398,20 @@ function createMediaActions(deps) {
     try { svc("Audio").Stop(); } catch (ignored) { /* nothing playing */ }
     state.audioPlaying = false;
     state.audioPath = "";
+    state.audioSurface = "";
     state.audioPaused = false;
   }
 
-  /** Play an audio file to completion, stopping any previous clip first. @param {string} path @returns {Promise<void>} */
-  async function playAudioFile(path) {
-    var target = String(path || "");
+  /** Play an audio file to completion, stopping any previous clip first. @param {string} path @param {any} [options] { surface } @returns {Promise<void>} */
+  async function playAudioFile(path, options) {
+    var target = canonicalPath(String(path || ""));
     if (!target) return;
     var sid = state.sessionId;
     stopAudio();
     var seq = audioSeq;
     audioClock = "";
     state.audioPath = target;
+    state.audioSurface = surfaceFor(target, options && options.surface);
     state.audioPlaying = true;
     if (typeof fire === "function") fire();
     if (shouldPollAudio()) scheduleAudioPoll(sid, seq, target);
@@ -396,6 +426,7 @@ function createMediaActions(deps) {
         cancelAudioPoll();
         state.audioPlaying = false;
         state.audioPath = "";
+        state.audioSurface = "";
         if (typeof fire === "function") fire();
       }
     }

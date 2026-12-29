@@ -256,9 +256,12 @@ describe("OC-Studio Agency Command Center — worker liveness telemetry", () => 
     expect(findKey(tree, "worker-stall-reason-2").props.text).toBe("watchdog interrupted loop");
     expect(findKey(tree, "worker-live-2").props.text).toBe("shell");
 
-    expect(findKey(tree, "worker-health-3").props).toMatchObject({ text: "Interrupted", variant: "danger" });
-    expect(findKey(tree, "worker-stall-reason-3").props.text).toBe("watchdog interrupted stall");
-    expect(findKey(tree, "worker-status-3").props).toMatchObject({ text: "interrupted", variant: "danger" });
-    expect(findKey(tree, "worker-live-3").props.text).toBe("compacting");
+    // Ended/stopped status: "interrupted" workers stay out of Active workers, while their telemetry badges render in Inspector/telemetry row.
+    expect(findKey(tree, "worker-health-3")).toBeUndefined();
+    const mergedInt = env.load("modules/team-data.js").mergeWorkers(env.host.state, env.host, "s1").find((w: any) => w.id === "w-int");
+    const intTelemetry = env.load("modules/team-cards.js").workerTelemetryRow(env.host, mergedInt, 3);
+    expect(findKey(intTelemetry, "worker-health-3").props).toMatchObject({ text: "Interrupted", variant: "danger" });
+    expect(findKey(intTelemetry, "worker-stall-reason-3").props.text).toBe("watchdog interrupted stall");
+    expect(findKey(intTelemetry, "worker-live-3").props.text).toBe("compacting");
   });
 });

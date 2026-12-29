@@ -116,9 +116,10 @@ Inspect the extracted keyframes and the `list-scenes` CSV before any editing sta
 - **Legibility:** check whether faces, products, logos, and captions survive the intended crop
   (9:16, 4:5, 1:1, or 16:9).
 
-Use the Desktop side Browser (`tools.browser.*`), `open_file`, or `oc_studio_preview` to view the
-keyframes as a contact sheet or split comparison. Save compact structural notes beside the CSV in
-the same `research/scenes/<video-slug>/` or `assets/scenes/<video-slug>/` folder.
+Use `oc_studio_preview` (`mode: "studio"` or `"compare"`) to view the keyframes as a contact sheet
+or split comparison; fall back to the Desktop side Browser (`tools.browser.*`) or `open_file` only
+when Studio Preview is unavailable. Save compact structural notes beside the CSV in the same
+`research/scenes/<video-slug>/` or `assets/scenes/<video-slug>/` folder.
 
 ### Numbered shot sheet
 

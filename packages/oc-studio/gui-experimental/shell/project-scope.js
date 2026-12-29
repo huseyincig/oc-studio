@@ -259,7 +259,7 @@ function renderProjectBar(host, state, sessionId, directory, layout) {
     scopeBadge(host, state, "studio-project-active-badge")
   ];
   if (activeEntry && activeEntry.hasBrief === true && active !== "all" && active !== "__brand__") {
-    var briefPath = "projects/" + active + "/brief.md";
+    var briefPath = (activeEntry.path || ("projects/" + active)) + "/brief.md";
     var briefText = tr(host, "project.openBrief", "Brief");
     headChildren.push(ui.button({
       key: "studio-project-open-brief", text: briefText, icon: "file-document", size: "small", variant: "ghost",

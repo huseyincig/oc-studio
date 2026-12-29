@@ -48,7 +48,10 @@ function releaseStudioMedia(host) {
     state.embedId = null;
     state.embedUrl = "";
   }
-  if (typeof host.stopAudio === "function") {
+  // Inspect tabs and file viewers outlive this panel, and so does their media.
+  if (state.audioSurface && state.audioSurface !== "preview") {
+    /* keep playing */
+  } else if (typeof host.stopAudio === "function") {
     try { host.stopAudio(); } catch (ignored) { /* nothing playing */ }
   } else {
     try {
@@ -64,7 +67,7 @@ function releaseStudioMedia(host) {
     state.audioPath = "";
     state.audioPaused = false;
   }
-  if (state.videoId && !inspectOwnsPath(state, state.videoSrc)) {
+  if (state.videoId && (!state.videoSurface || state.videoSurface === "preview") && !inspectOwnsPath(state, state.videoSrc)) {
     if (typeof host.releaseVideo === "function") { try { host.releaseVideo(); } catch (ignored) { /* released */ } }
     else {
       try {
@@ -77,9 +80,10 @@ function releaseStudioMedia(host) {
   }
   embedSurface.closeAllToolEmbeds(host);
 }
-/** Pause or stop Studio-owned audio when leaving the Preview tab. @param {any} host @param {any} state */
+/** Pause or stop Preview-owned audio when leaving the Preview tab. @param {any} host @param {any} state */
 function suspendAudioForTab(host, state) {
   if (!state || (!state.audioPlaying && !state.audioTimer && !state.audioPaused)) return;
+  if (state.audioSurface && state.audioSurface !== "preview") return;
   if (typeof host.pauseAudio === "function") {
     try { host.pauseAudio(); } catch (ignored) { /* paused */ }
     return;
@@ -100,9 +104,9 @@ function suspendAudioForTab(host, state) {
   state.audioPath = "";
   state.audioPaused = false;
 }
-/** Pause the shared video handle when leaving the Preview tab. @param {any} host @param {any} state */
+/** Pause Preview-owned video when leaving the Preview tab. @param {any} host @param {any} state */
 function pauseVideoForTab(host, state) {
-  if (!state.videoId) return;
+  if (!state.videoId || (state.videoSurface && state.videoSurface !== "preview")) return;
   try {
     var video = serviceOf(host, "Video");
     if (video && typeof video.Pause === "function") video.Pause(state.videoId);

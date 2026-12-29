@@ -192,7 +192,9 @@ For rendered video, verify the technical container before visual sign-off (see
   `whisper.cpp` word timestamps and rendered cue frames, UTF-8 glyphs for the
   target script, 9:16 safe zones (including right action-rail clearance and <= 20 chars/s
   readability), TTS routing and licensing (Turkish `seslen-tts`; English/German/French
-  `piper-tts` with voice attribution; no silent fallback; AI-voice disclosure; paid cloud
+  `piper-tts` with voice attribution; no silent fallback; AI-voice disclosure in delivery notes
+  only — never burned onto video frames, end-cards, captions, or visuals unless explicitly
+  requested; paid cloud
   Azure/ElevenLabs only if explicitly opted in and approved), and music/SFX licensing (track license, attribution, and
   commercial clearance for
   every bed, sting, or effect).
@@ -303,8 +305,10 @@ consolidated audit.
 ## 3. Classify findings by severity
 
 - **Blocker:** incorrect claim, clipped or unreadable essential text, wrong aspect ratio, broken
-  video codec/`pix_fmt`/audio, missing mandatory disclosure, or clear brand violation. Do not
-  deliver until resolved.
+  video codec/`pix_fmt`/audio, missing mandatory disclosure, unsolicited on-screen AI/model notices
+  ("made with AI", "AI voice", etc.) or leaked internal tool/TTS engine/model
+  identifiers (`piper-tts`, `seslen-tts`, `fr_FR-siwis-medium`, etc.) on rendered frames,
+  end-cards, captions, or client visuals, or clear brand violation. Do not deliver until resolved.
 - **Improvement:** weak hierarchy, inconsistent spacing, off-brand accent, or uneven treatment
   across a set. Fix before delivery, or record an explicit justification for why it remains open.
 - **Note:** optional polish that does not affect understanding or delivery.

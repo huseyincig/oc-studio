@@ -123,8 +123,11 @@ HyperFrames Pro, and like all paid/cloud/telemetry workflows need explicit opt-i
 ## Host and workspace surface
 
 - **Native OpenCode Desktop Browser** (`tools.browser.*`) for research, live pages, and
-  viewport checks, including user-imported local browser sign-ins — plus `oc_studio_preview`,
-  `open_file`, and Session media for review.
+  viewport checks, including user-imported local browser sign-ins.
+- **Deliverable review:** `oc_studio_preview` (`mode: "studio"`) is the primary surface for audio,
+  video, image, and carousel deliverables; OpenCode Desktop also has native audio/video FileViewer
+  support when a media file is opened directly. `open_file` (text/code or fallback) and Session
+  media remain secondary.
 - **OpenCode Browse (optional, user-installed; not shipped or doctor-managed):** the `browse` MCP +
   Chromium extension for signed-in pages, tab lending, human-in-the-loop login/2FA, and authorized
   tab recording. Already permitted by `studio-isolation`; never required. Usage and security rules:

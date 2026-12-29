@@ -1,5 +1,7 @@
+import { parseProjectPath } from "./asset-priority.js";
 import { CampaignContinuity, verifyBackgroundClaimReceipt } from "./campaign-continuity.js";
 import { MAX_FALLBACKS, detailLists, displayPath, restorableFallbacks, retiredFallback, text as cleanText, } from "./campaign-continuity-entry.js";
+import { findProjectReferences } from "./delegation-receipt.js";
 import { adoptBackgroundWorker, bindChildToCall } from "./delegation-workers-model.js";
 import { releaseBackgroundChild } from "./delegation-workers.js";
 import { normalizeMcpEntries } from "./doctor/doctor-probes-env.js";
@@ -13,7 +15,7 @@ import { createShellEnvGuard } from "./shell-env-guard.js";
 import { parseModelRef } from "./variants.js";
 import { sessionProbe } from "./watchdog/session-probe.js";
 const MAX_TRACKED_SESSIONS = 1_000;
-const PROJECT_PATH = /\bprojects\/\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*/i;
+const CAMPAIGN_SLUG = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*/i;
 const BROKEN_MCP = /^(?:failed|disconnected|error|needs[_-]auth|needs[_-]client[_-]registration)$/i;
 /** The authoring servers a role cannot do its own work without. */
 const REQUIRED_MCPS = {
@@ -24,6 +26,22 @@ function isRecord(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 const text = (value) => (typeof value === "string" ? value : "");
+/** The first dated campaign folder a delegation names, as a workspace-relative path. */
+function campaignInPrompt(prompt, workspaceDir) {
+    const root = `${workspaceDir.replace(/\\/g, "/").replace(/\/+$/, "")}/`;
+    for (const { channel, slug } of findProjectReferences(prompt.replace(/\\/g, "/").replaceAll(root, ""))) {
+        const campaign = CAMPAIGN_SLUG.exec(slug)?.[0];
+        if (campaign)
+            return parseProjectPath(`${channel ? `${channel}/` : ""}projects/${campaign}`)?.projectRoot;
+    }
+    return undefined;
+}
+/** The campaign folder holding a produced file. */
+function campaignOfFile(path, workspaceDir) {
+    const segments = displayPath(path, workspaceDir).replace(/\\/g, "/").split("/");
+    const parsed = parseProjectPath(segments.join("/"));
+    return parsed && segments.length > parsed.prefixSegments ? parsed.projectRoot : undefined;
+}
 function remember(map, key, value) {
     map.delete(key);
     map.set(key, value);
@@ -205,7 +223,7 @@ export function createStudioRuntime(options) {
             effortState.recordActivity(root, { ...base, kind: "qa", label, status: "pending" });
         }
         await continuity.addVerifiedDeliverables(root, verifiedPaths.map((item) => ({ ...item, agent })));
-        const project = verifiedPaths.map((item) => PROJECT_PATH.exec(item.path)?.[0]).find(Boolean);
+        const project = verifiedPaths.map((item) => campaignOfFile(item.path, workspaceDir)).find(Boolean);
         if (project)
             await continuity.setActiveProject(root, project);
         refresh(root);
@@ -338,13 +356,17 @@ export function createStudioRuntime(options) {
         }
     };
     /** Runs on a fresh delegation that is about to launch. */
-    const onDelegated = (event) => {
+    const onDelegated = async (event) => {
         if (event.tool !== "subagent" || !isRecord(event.input))
             return;
         const input = event.input;
-        const project = PROJECT_PATH.exec(text(input.prompt))?.[0];
-        if (project)
-            void continuity.setActiveProject(event.sessionID, project);
+        const prompt = text(input.prompt);
+        if (/projects[\\/]/.test(prompt)) {
+            const workspaceDir = await resolveSessionWorkspaceRoot(ctx, event.sessionID, options.workspaceDir);
+            const project = campaignInPrompt(prompt, workspaceDir);
+            if (project)
+                void continuity.setActiveProject(event.sessionID, project);
+        }
         if (input.sessionID)
             return recordChild(event.sessionID, (d) => d.childSessionID === input.sessionID);
         const missing = (REQUIRED_MCPS[text(input.agent)] ?? []).filter((name) => brokenMcps.has(name));
@@ -359,7 +381,7 @@ export function createStudioRuntime(options) {
         wrapBefore: (base) => {
             const admit = gate.wrapBefore(async (event) => {
                 await base(event);
-                onDelegated(event);
+                await onDelegated(event);
             });
             // The lease is taken last, so it is not held while a call queues at the resource gate.
             return async (event) => {

@@ -298,6 +298,15 @@ describe("Quick picks", () => {
     expect(env.host.state.compareA).toBe(video.path);
     expect(byKey(tree, "preview-pick-more-0").props.text).toBe("…");
   });
+
+  it("offers area filters above the grid without changing the default list", () => {
+    const env = makeEnv({ assets: [video] });
+    const tree = env.load("preview-quick-picks").renderQuickPickGallery(env.host, "s1", env.host.state, { width: 320 });
+    const order = keys(tree);
+    expect(order.indexOf("preview-area-filters")).toBeGreaterThan(-1);
+    expect(order.indexOf("preview-area-filters")).toBeLessThan(order.indexOf("preview-quick-picks"));
+    expect(byKey(tree, "preview-quick-pick-0")).toBeTruthy();
+  });
 });
 
 describe("Compare", () => {

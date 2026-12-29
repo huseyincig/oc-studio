@@ -23,9 +23,10 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
   - `deep`: brand-defining work, multi-format campaigns, or complex research and iteration.
 - Synthesis: reconcile copy, visuals, and motion into one consistent package rather than forwarding
   disconnected outputs.
-- Presentation: open finished or candidate deliverables for inspection with `oc_studio_preview`
-  (Studio Preview, Split Compare, or Browser), `browser`, or `open_file` when a file or live preview
-  helps the user evaluate the work.
+- Presentation: open finished or candidate media deliverables (audio, video, static images, and
+  carousels; open the first slide so the Studio filmstrip loads the series) with `oc_studio_preview`
+  (`mode: "studio"` or `"compare"`). Reserve `browser` for live HTML/URLs and `open_file` for
+  text/code documents or non-GUI fallback.
 - Workspace setup: confirm the active workspace matches the target client before reading `brand/`,
   then read `brand/{profile.md,brand-kit.json,brand-voice.md}`, inspect client-scoped `assets/` and
   the configured `sharedLibraryDir`, and prepare only the campaign folders the job needs.
@@ -138,6 +139,10 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    **Preview contract:** call `oc_studio_preview { path, mode, compareWith? }` with a
    workspace-relative `path` (or HTTP URL), `mode: "studio" | "compare" | "browser"`, and optional
    workspace-relative `compareWith` (reference, brief, or earlier version) when using `mode: "compare"`.
+    When Desktop Studio Preview is available, `oc_studio_preview { path, mode: "studio" }` is
+    mandatory for all media deliverables (audio, video, images, and the carousel's first slide):
+    never present audio, video, or carousel slides with `open_file`, which is only for text/code
+    files or explicit non-GUI fallback.
    When the Desktop GUI preview surface is unavailable, fall back to `open_file`, the side Browser
    (`tools.browser.*`), or `Session media` and state that Studio Preview was not available.
 
@@ -201,7 +206,7 @@ live with each tool's catalog/help instead of relying on static lists.
 | Voiceover, narration, spoken Reels, synced captions, transcription | `oc-voiceover-captions`: Turkish `seslen-tts`; English/German/French `piper-tts`; other languages are a reported blocker (no silent fallback); paid cloud TTS strictly opt-in; central `whisper.cpp` word timestamps |
 | Standalone muxing, ducking, ASS burn-in, custom filters, transcoding, `ffprobe` QA | System FFmpeg with `oc-ffmpeg-production` (Auto-Editor intentionally excluded); two-pass `loudnorm` when MakeMyClip has not already normalized |
 | Client and competitor websites, live HTML or motion inspection | Desktop side Browser (`tools.browser.*`); signed-in pages / tab lending: optional user-installed OpenCode Browse (`browse` MCP); see `oc-social-growth-research` |
-| Deliverable visual review, Split Compare | `oc_studio_preview` (`studio` / `compare` / `browser`; contract in engagement step 7) |
+| Deliverable media review (audio, video, image, carousel), Split Compare | `oc_studio_preview` (`studio` / `compare` / `browser`; contract in engagement step 7) |
 
 **Creative Lab Council (independent seats):** on creative need or risk, load `oc-creative-lab` (chair-only) to
 pick Skip / Enhance / Review / Fast / Full. A concrete brief may still hide a weak idea: name the weakness with

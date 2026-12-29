@@ -18,9 +18,11 @@ export interface InitClientWorkspaceResult {
     skipped: string[];
 }
 /**
- * Lists immediate regular subdirectories of `projects/` inside the workspace,
- * counting recognized assets and detecting `brief.md`. Symlinks, dot entries,
- * and {@link SKIP_DIRS} are ignored; results are sorted newest-first.
+ * Lists campaign folders under `projects/` and `<channel>/projects/`, counting
+ * recognized assets and detecting `brief.md`. Symlinks, dot entries, and
+ * {@link SKIP_DIRS} are ignored; results are sorted newest-first. At most
+ * {@link MAX_PROJECTS} campaigns are listed, and once the shared scan budget is
+ * spent the older ones report no assets.
  */
 export declare function listWorkspaceProjects(workspaceDir: string): WorkspaceProjectSummary[];
 /** Expands `~`, trims, and resolves a configured shared library directory. */

@@ -1,7 +1,9 @@
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, statSync } from "node:fs";
 import type { Dirent } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import { isWorkDirSegment, selectByPriority } from "./asset-priority.js";
+import {
+  SKIP_DIRS, isChannelSegment, isWorkDirSegment, parseProjectId, projectPrefixLength, selectByPriority,
+} from "./asset-priority.js";
 import { createScanQueue } from "./asset-scan-queue.js";
 import {
   canonicalizeWithExistingParents,
@@ -14,6 +16,7 @@ import {
 import { enrichAssets, isLineageMasterPath, projectOf } from "./workspace-asset-lineage.js";
 
 export { escapesRelativePath, isPathInsideWorkspace, resolveWorkspacePath } from "./path-containment.js";
+export { SKIP_DIRS } from "./asset-priority.js";
 
 /** Media and document kinds recognized in workspace asset listings. */
 export type AssetKind = "image" | "video" | "audio" | "web" | "document";
@@ -109,23 +112,6 @@ export const ASSET_EXTENSIONS: Readonly<Record<string, AssetKind>> = {
   xml: "document",
 };
 
-/** Directory names skipped at every recursion depth during asset scans. */
-export const SKIP_DIRS: ReadonlySet<string> = new Set([
-  "node_modules",
-  ".git",
-  ".hg",
-  ".svn",
-  "dist",
-  "build",
-  ".cache",
-  ".opencode",
-  ".hyperframes",
-  "coverage",
-  "__pycache__",
-  ".venv",
-  "target",
-]);
-
 const TOOL_SCRATCH_DIR = /^(?:\.oc-work|crop_test.*)$/i;
 const CAPTURE_DIR = /^(?:qc|snap)-/i;
 const WORK_ROOTS: ReadonlySet<string> = new Set(["exports", "outputs", "deliverables", "sources", "research"]);
@@ -141,13 +127,69 @@ export function isSkippedAssetDir(relativeDir: string): boolean {
   const name = segments.at(-1);
   if (name === undefined) return false;
   if (SKIP_DIRS.has(name.toLowerCase())) return true;
-  const inProjects = segments[0]!.toLowerCase() === "projects";
-  if (inProjects && segments.length === 2) return false;
+  const prefix = projectPrefixLength(segments);
+  if (prefix > 0 && segments.length === prefix) return false;
   if (TOOL_SCRATCH_DIR.test(name)) return true;
-  const scoped = inProjects ? segments.slice(2) : segments;
+  const scoped = segments.slice(prefix);
   if (scoped.length < 2) return false;
   const root = scoped[0]!.toLowerCase();
   return (WORK_ROOTS.has(root) && isWorkDirSegment(name)) || (CAPTURE_ROOTS.has(root) && CAPTURE_DIR.test(name));
+}
+
+const CHANNEL_SUBDIRS = [
+  "brand", "assets", "projects", "deliverables", "outputs", "exports", "sources", "research", "capture",
+] as const;
+export const MAX_CHANNEL_DIRS = 64;
+/** Bounds the lookups spent on folders that turn out not to be channels. */
+export const MAX_CHANNEL_PROBES = 512;
+
+/** A real directory, not a link, that stays inside the workspace. */
+export function isContainedDirectory(rootReal: string, path: string): boolean {
+  try {
+    if (!lstatSync(path).isDirectory()) return false;
+  } catch {
+    return false;
+  }
+  return isRealPathContained(rootReal, path);
+}
+
+export interface ChannelDir {
+  name: string;
+  /** The standard workspace folders the channel has. */
+  subdirs: string[];
+}
+
+/** The channel's standard folders, or nothing when the name is not a usable channel. */
+export function channelDir(root: string, rootReal: string, name: string): ChannelDir | undefined {
+  const path = join(root, name);
+  if (!isChannelSegment(name) || !isContainedDirectory(rootReal, path)) return undefined;
+  const subdirs = CHANNEL_SUBDIRS.filter((subdir) => isContainedDirectory(rootReal, join(path, subdir)));
+  return subdirs.length > 0 ? { name, subdirs } : undefined;
+}
+
+/**
+ * Top-level client or channel workspaces by name, at most {@link MAX_CHANNEL_DIRS}
+ * out of the first {@link MAX_CHANNEL_PROBES} candidate folders.
+ */
+export function listChannelDirs(root: string, rootReal: string): { channels: ChannelDir[]; capped: boolean } {
+  const channels: ChannelDir[] = [];
+  let entries: Dirent[];
+  try {
+    entries = readdirSync(root, { withFileTypes: true });
+  } catch {
+    return { channels, capped: false };
+  }
+  let probes = 0;
+  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!entry.isDirectory() || !isChannelSegment(entry.name)) continue;
+    if (probes >= MAX_CHANNEL_PROBES) return { channels, capped: true };
+    probes += 1;
+    const channel = channelDir(root, rootReal, entry.name);
+    if (!channel) continue;
+    if (channels.length >= MAX_CHANNEL_DIRS) return { channels, capped: true };
+    channels.push(channel);
+  }
+  return { channels, capped: false };
 }
 
 /** Default and maximum number of assets returned by a workspace listing. */
@@ -187,23 +229,16 @@ function projectFilterOf(project: string | undefined): ProjectFilter {
   const trimmed = project.trim();
   if (trimmed.length === 0 || trimmed === "all") return { mode: "all" };
   if (trimmed === "__brand__") return { mode: "brand" };
-  if (
-    trimmed.includes("..") ||
-    trimmed.includes("/") ||
-    trimmed.includes("\\") ||
-    trimmed.includes("\0")
-  ) {
-    return { mode: "invalid" };
-  }
-  return { mode: "project", id: trimmed };
+  return parseProjectId(trimmed) ? { mode: "project", id: trimmed } : { mode: "invalid" };
 }
 
 function matchesProjectFilter(asset: WorkspaceAsset, filter: ProjectFilter): boolean {
   if (filter.mode === "all") return true;
   if (filter.mode === "brand") {
     if (asset.project !== undefined) return false;
-    const lower = asset.path.toLowerCase();
-    return lower.startsWith("brand/") || lower.startsWith("assets/");
+    const segments = asset.path.split("/");
+    const area = segments.length > 2 && isChannelSegment(segments[0]!) ? segments[1]! : segments[0]!;
+    return segments.length > 1 && ["brand", "assets"].includes(area.toLowerCase());
   }
   return filter.mode === "project" && asset.project === filter.id;
 }
@@ -218,11 +253,14 @@ export interface WorkspaceAssetListing {
 
 /** Whether a directory can hold assets (or their paired files) for the project filter. */
 function isDirInProjectScope(relativeDir: string, filter: ProjectFilter): boolean {
-  const [head, id] = relativeDir.split("/");
-  if (filter.mode === "brand") return head !== "projects";
+  const segments = relativeDir.split("/");
+  if (filter.mode === "brand") {
+    return segments[0] !== "projects" && !(segments[1] === "projects" && isChannelSegment(segments[0]!));
+  }
   if (filter.mode !== "project") return true;
   if (relativeDir === "") return true;
-  return head === "projects" && (id === undefined || id === filter.id);
+  const projectRoot = parseProjectId(filter.id)!.projectRoot.split("/");
+  return segments.slice(0, projectRoot.length).every((segment, index) => segment === projectRoot[index]);
 }
 
 /**
@@ -233,7 +271,9 @@ function isDirInProjectScope(relativeDir: string, filter: ProjectFilter): boolea
  * modification time (newest first, then path ascending). The page of at most
  * {@link MAX_ASSET_LIST_LIMIT} entries (100 by default) reserves a share per
  * asset rank (see `selectByPriority`). An optional
- * `project` filter accepts `all`/empty, `__brand__`, or a single project id.
+ * `project` filter accepts `all`/empty, `__brand__`, or a single project id
+ * (`<slug>` or `<channel>:<slug>`). Channel workspaces are scanned besides
+ * `assetDirs`.
  */
 export function listWorkspaceAssetsListing(
   workspaceDir: string,
@@ -343,6 +383,21 @@ export function listWorkspaceAssetsListing(
     }
     enqueue(resolved, 0);
   }
+  let channelsCapped = false;
+  if (rootReal !== undefined) {
+    let channels: ChannelDir[] = [];
+    if (filter.mode === "project") {
+      // Looked up directly, so the channel cap cannot hide the selected project.
+      const selected = parseProjectId(filter.id)!.channel;
+      const channel = selected === undefined ? undefined : channelDir(root, rootReal, selected);
+      if (channel) channels = [channel];
+    } else {
+      ({ channels, capped: channelsCapped } = listChannelDirs(root, rootReal));
+    }
+    for (const { name, subdirs } of channels) {
+      for (const subdir of subdirs) enqueue(join(root, name, subdir), 0);
+    }
+  }
   for (let next = queue.shift(); next && !truncated; next = queue.shift()) visit(next.path, next.depth);
 
   const enriched = [...found.values()];
@@ -356,7 +411,7 @@ export function listWorkspaceAssetsListing(
   return {
     assets: selectByPriority(matching, effectiveLimit),
     totalCount: matching.length,
-    truncated: truncated || queue.capped,
+    truncated: truncated || queue.capped || channelsCapped,
   };
 }
 

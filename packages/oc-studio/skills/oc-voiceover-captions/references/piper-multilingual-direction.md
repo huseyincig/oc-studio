@@ -123,4 +123,6 @@ Audition names, acronyms and foreign words on the chosen voice before a long ren
 - Keep `<voice>.MODEL_CARD` with each voice. Give Hi-Fi TTS CC BY 4.0 attribution when delivering
   audio from `de_DE-kerstin-medium` or `fr_FR-siwis-medium`, plus the siwis CC BY 4.0 attribution.
 - `piper-tts` stays an external GPL process; do not copy its code into a deliverable or a plugin.
-- Disclose the AI voice to listeners and never impersonate a real person.
+- Record voice attribution and the AI-voice disclosure in delivery notes only (never on video
+  frames, end-cards, captions, or visuals unless explicitly requested), and never impersonate a
+  real person.

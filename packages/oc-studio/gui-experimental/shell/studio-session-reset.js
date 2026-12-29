@@ -81,6 +81,8 @@ function resetSessionFields(state, editors) {
   state.compareB = "";
   state.assetFolder = "all";
   state.assetKind = "all";
+  state.previewAreaFilter = "all";
+  state.previewPickerFolder = "";
   if (state.sessionId) {
     state.tab = "team";
     state.returnTo = null;
@@ -145,6 +147,7 @@ function resetSessionFields(state, editors) {
   state.assetPageKey = "";
   state.audioPlaying = false;
   state.audioPath = "";
+  state.audioSurface = "";
   state.audioTimer = null;
   state.audioPaused = false;
   state.loading = false;

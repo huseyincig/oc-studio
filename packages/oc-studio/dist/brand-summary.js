@@ -1,5 +1,8 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, statSync } from "node:fs";
-import { resolveWorkspacePath } from "./workspace-assets.js";
+import { join, resolve } from "node:path";
+import { parseProjectId } from "./asset-priority.js";
+import { isRealPathContained, realpathOrUndefined } from "./path-containment.js";
+import { channelDir, isContainedDirectory, listChannelDirs, resolveWorkspacePath } from "./workspace-assets.js";
 const MAX_BRAND_KIT_BYTES = 64 * 1024;
 const BRAND_KIT_PATH = "brand/brand-kit.json";
 const BRAND_VOICE_PATH = "brand/brand-voice.md";
@@ -83,22 +86,65 @@ function collectBrandColors(value, output, seen, depth = 0) {
     for (const item of Object.values(value))
         collectBrandColors(item, output, seen, depth + 1);
 }
-/** Brand kit presence and summary for the Studio state view. */
-export function brandSummaryFor(workspaceDir) {
+const hasBrand = (summary) => summary.hasKit || summary.hasVoice || Boolean(summary.hasProfile);
+/** A channel's brand memory; unlike the root's, no link is followed. */
+function channelBrand(root, rootReal, channel) {
+    if (!channel.subdirs.includes("brand") || !isContainedDirectory(rootReal, join(root, channel.name, "brand"))) {
+        return undefined;
+    }
+    const summary = summarizeBrand(`${channel.name}/`, (relativePath) => {
+        const path = join(root, relativePath);
+        try {
+            return lstatSync(path).isFile() && isRealPathContained(rootReal, path) ? path : undefined;
+        }
+        catch {
+            return undefined;
+        }
+    });
+    return hasBrand(summary) ? summary : undefined;
+}
+/**
+ * Brand kit presence and summary for the Studio state view. A channel project
+ * reads its channel's brand, then the root's, and never another channel's.
+ */
+export function brandSummaryFor(workspaceDir, options = {}) {
+    const root = resolve(workspaceDir);
+    // A blank directory would resolve to the process cwd.
+    const rootReal = workspaceDir.trim() ? realpathOrUndefined(root) : undefined;
+    const selected = parseProjectId(options.projectSlug ?? "")?.channel;
+    if (selected !== undefined && rootReal) {
+        const channel = channelDir(root, rootReal, selected);
+        const own = channel && channelBrand(root, rootReal, channel);
+        if (own)
+            return own;
+    }
+    const top = summarizeBrand("", (relativePath) => workspaceFile(workspaceDir, relativePath));
+    if (selected !== undefined || hasBrand(top) || !rootReal)
+        return top;
+    let first;
+    for (const channel of listChannelDirs(root, rootReal).channels) {
+        const summary = channelBrand(root, rootReal, channel);
+        if (summary?.hasKit)
+            return summary;
+        first ??= summary;
+    }
+    return first ?? top;
+}
+function summarizeBrand(prefix, find) {
     const summary = { hasKit: false, hasVoice: false };
-    if (workspaceFile(workspaceDir, BRAND_PROFILE_PATH)) {
+    if (find(`${prefix}${BRAND_PROFILE_PATH}`)) {
         summary.hasProfile = true;
-        summary.profilePath = BRAND_PROFILE_PATH;
+        summary.profilePath = `${prefix}${BRAND_PROFILE_PATH}`;
     }
-    if (workspaceFile(workspaceDir, BRAND_VOICE_PATH)) {
+    if (find(`${prefix}${BRAND_VOICE_PATH}`)) {
         summary.hasVoice = true;
-        summary.voicePath = BRAND_VOICE_PATH;
+        summary.voicePath = `${prefix}${BRAND_VOICE_PATH}`;
     }
-    const kitPath = workspaceFile(workspaceDir, BRAND_KIT_PATH);
+    const kitPath = find(`${prefix}${BRAND_KIT_PATH}`);
     if (!kitPath)
         return summary;
     summary.hasKit = true;
-    summary.kitPath = BRAND_KIT_PATH;
+    summary.kitPath = `${prefix}${BRAND_KIT_PATH}`;
     const text = readCappedText(kitPath, MAX_BRAND_KIT_BYTES);
     if (text === undefined)
         return summary;
