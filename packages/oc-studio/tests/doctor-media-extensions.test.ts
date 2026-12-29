@@ -12,6 +12,7 @@ import {
   applyEarshotInstall, earshotCliPath, earshotVenvDir, earshotVenvPython, findThree, linkEarshot,
   planGltfTransformInstall, planOpenPencilInstall, planThreeInstall,
   probeEarshot, probeGltfTransform, probeOpenPencil, probeThree,
+  planEChartsInstall, planKatexInstall, planVizInstall, probeECharts, probeKatex, probeViz,
 } from "../src/doctor/doctor-media-extensions.js";
 import { managedNpmPrefixDir } from "../src/doctor/doctor-probe-helper.js";
 import { runDoctor } from "../src/doctor/doctor-probes-env.js";
@@ -150,7 +151,7 @@ describe("media extension doctor targets", () => {
       expect(DOCTOR_OPTIONAL_TARGETS).toContain(target);
       expect(DOCTOR_ALL_TARGETS).toContain(target);
     }
-    expect(DOCTOR_ALL_TARGETS).toHaveLength(26);
+    expect(DOCTOR_ALL_TARGETS).toHaveLength(32);
     expect(TARGETS.map(doctorTargetTitle)).toEqual([
       "OpenPencil CLI (@open-pencil/cli)",
       "Three.js offline library (three)",
@@ -285,6 +286,74 @@ describe("three", () => {
       exec: async (file, args) => { calls.push(args); return execFail(file, args); },
     }, { confirm: true, targets: ["openpencil", "three", "gltf-transform"] });
     expect(result.actions.map((action) => action.errorCode)).toEqual(["node-too-old", "node-too-old", "node-too-old"]);
+    expect(calls.some((args) => args[0] === "install")).toBe(false);
+  });
+});
+
+const LIBRARIES = [
+  {
+    target: "echarts", pkg: ["echarts"], probe: probeECharts, plan: planEChartsInstall,
+    files: ["dist/echarts.min.js", "dist/echarts.esm.min.mjs"], dirs: [],
+  },
+  {
+    target: "katex", pkg: ["katex"], probe: probeKatex, plan: planKatexInstall,
+    files: ["dist/katex.mjs", "dist/katex.min.css"], dirs: ["dist/fonts"],
+  },
+  {
+    target: "viz", pkg: ["@viz-js", "viz"], probe: probeViz, plan: planVizInstall,
+    files: ["dist/viz.js", "dist/viz.cjs"], dirs: [],
+  },
+] as const;
+
+describe.each(LIBRARIES)("$target library", ({ target, pkg, probe, plan, files, dirs }) => {
+  const tested = () => upstream[target].version;
+  const required: string[] = [...files, ...dirs];
+  const installed = (platform: "linux" | "win32", version: string, parts: string[] = required) => {
+    const sep = platform === "win32" ? "\\" : "/";
+    const dir = [PREFIX[platform], "node_modules", ...pkg].join(sep);
+    return {
+      dir,
+      files: {
+        [`${dir}${sep}package.json`]: JSON.stringify({ version }),
+        ...Object.fromEntries(parts.map((part) => [[dir, ...part.split("/")].join(sep), ""])),
+      },
+    };
+  };
+
+  it.each(["linux", "win32"] as const)("probes missing, current, outdated and incomplete on %s", async (platform) => {
+    expect(await probe(fakeDeps(platform))).toMatchObject({ target, fixable: true, optionalState: "not-installed" });
+    const ok = installed(platform, tested());
+    const item = await probe(fakeDeps(platform, ok.files));
+    expect(item).toMatchObject({ status: "ok", fixable: false, version: tested(), path: ok.dir });
+    expect(item.optionalState).toBeUndefined();
+    expect(await probe(fakeDeps(platform, installed(platform, "0.0.1").files)))
+      .toMatchObject({ fixable: true, optionalState: "update-available" });
+    for (const missing of required) {
+      const partial = installed(platform, tested(), required.filter((part) => part !== missing));
+      const broken = await probe(fakeDeps(platform, partial.files));
+      expect(broken).toMatchObject({ fixable: true, optionalState: "needs-repair" });
+      expect(broken.summary).toContain(missing);
+    }
+  });
+
+  it.each(["linux", "darwin", "win32"] as const)("plans a pinned, script-free install on %s", async (platform) => {
+    const deps = fakeDeps(platform);
+    const planned = plan(deps);
+    expect(planned.steps[0]?.args).toEqual([
+      "install", "-g", "--prefix", managedNpmPrefixDir(deps),
+      "--no-audit", "--no-fund", "--ignore-scripts", `${pkg.join("/")}@${tested()}`,
+    ]);
+    expect((await planInstallTarget(target, deps)).steps[0]?.args).toEqual(planned.steps[0]?.args);
+  });
+
+  it("refuses an unsupported Node.js before npm runs", async () => {
+    const calls: string[][] = [];
+    const result = await applyDoctor({
+      ...makeRepoFixture().deps,
+      existsSync: () => false,
+      exec: async (file, args) => { calls.push(args); return execFail(file, args); },
+    }, { confirm: true, targets: [target] });
+    expect(result.actions).toMatchObject([{ target, errorCode: "node-too-old" }]);
     expect(calls.some((args) => args[0] === "install")).toBe(false);
   });
 });

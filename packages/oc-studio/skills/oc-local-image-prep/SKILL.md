@@ -1,6 +1,6 @@
 ---
 name: oc-local-image-prep
-description: Prepare 100% local, zero-API-key image assets on standard desktop CPU and <= 4 GB VRAM hardware by upscaling with realesrgan-ncnn-vulkan first and removing backgrounds with rembg second, then handing clean sRGB PNGs to design and motion tools.
+description: Prepare 100% local, zero-API-key image assets on standard desktop CPU and <= 4 GB VRAM hardware by conditionally upscaling low-resolution or soft sources with realesrgan-ncnn-vulkan before removing backgrounds with rembg, then handing clean sRGB PNGs to design and motion tools.
 ---
 
 # Local Image Preparation Method
@@ -21,16 +21,22 @@ Output of this method is `projects/YYYY-MM-DD-slug/assets/clean/*.png`, ready fo
 ```text
 projects/YYYY-MM-DD-slug/assets/raw/
   --> 1) Inspect
-  --> 2) Upscale FIRST (realesrgan-ncnn-vulkan) --> projects/YYYY-MM-DD-slug/assets/work/
-  --> 3) Remove background SECOND (rembg)       --> projects/YYYY-MM-DD-slug/assets/clean/*.png
+  --> 2) Upscale ONLY IF NEEDED (realesrgan-ncnn-vulkan) --> projects/YYYY-MM-DD-slug/assets/work/
+  --> 3) Remove background if needed (rembg)             --> projects/YYYY-MM-DD-slug/assets/clean/*.png
 ```
 
-**Why upscaling must come before background removal:** `realesrgan-ncnn-vulkan` reconstructs detail
-across the entire raster. If `rembg` runs first, the upscaler enlarges and sharpens the alpha
-fringe, color bleed, and ragged edge of the rough mask into a visible halo. Upscaling the original
-photo first gives the segmentation model more real edge information (hair, fabric, glass, product
-contours) and produces a cleaner alpha boundary. The only exception is an image already at or above
-target resolution, where upscaling is skipped entirely.
+**AI upscaling is conditional, never mandatory:**
+
+- Run `realesrgan-ncnn-vulkan` before `rembg` **only when** the source photo is below target
+  resolution or visibly soft or compressed.
+- **Skip AI upscaling** when the source is already sharp at or above target resolution, or contains
+  fine product micro-text, labels, or details that AI upscaling could hallucinate or blur. Go straight
+  to `rembg` (if background removal is needed) or direct GIMP prep.
+
+**Why a needed upscale comes before background removal:** the upscaler reconstructs detail across the
+entire raster. If `rembg` runs first, it enlarges and sharpens the alpha fringe, color bleed, and
+ragged mask edge into a visible halo. Upscaling the original photo first gives the segmentation model
+more edge information (hair, fabric, glass, product contours) and a cleaner alpha boundary.
 
 ### Step 1: Inspect the source
 
@@ -38,7 +44,8 @@ Before running any tool, record:
 
 - **Dimensions and target canvas:** e.g., a 480x640 phone or WhatsApp photo destined for a
   `1080x1350` carousel slide or `1080x1920` vertical frame. Note whether upscaling is actually
-  needed (source smaller than target or visibly soft).
+  needed (source smaller than target, visibly soft, or compressed).
+- **Fine detail:** product micro-text, labels, and small marks that AI upscaling could alter.
 - **Compression artifacts:** JPEG blocking, chroma bleeding, motion blur, and heavy noise. Upscaling
   cannot recover detail lost to blur, but it can suppress blocking; flag unusable sources for
   replacement rather than shipping a mushy enlargement.
@@ -47,7 +54,10 @@ Before running any tool, record:
 - **Color profile and background:** background contrast against the subject and any mandatory
   branding colors that must be preserved.
 
-### Step 2: Upscale FIRST with `realesrgan-ncnn-vulkan`
+### Step 2: Conditionally upscale with `realesrgan-ncnn-vulkan`
+
+Run this step only when §1 calls for it; otherwise skip to Step 3 with the original file. When it
+runs, compare labels and fine detail against the original and discard the upscale if they changed.
 
 Use the Vulkan NCNN binary; it is local, zero-API-key, and needs no PyTorch. Before the first
 upscale, call `oc_doctor` once with `{ section: "hardware" }` and pass its `realesrganTileSize`
@@ -83,9 +93,11 @@ error at `-t 64`, retry on a smaller input crop, or fall back to GIMP 3 high-qua
 `projects/YYYY-MM-DD-slug/assets/work/` so the original
 `projects/YYYY-MM-DD-slug/assets/raw/` file remains untouched.
 
-### Step 3: Remove background SECOND with `rembg`
+### Step 3: Remove background with `rembg`
 
-Run `rembg` on the **upscaled** image, never on the original before upscaling.
+Run this step only when the layout needs a cutout. If Step 2 ran, use the **upscaled** image; if it
+was skipped, use the original from `assets/raw/` in place of the `work/*_up.jpg` paths below. Never
+remove the background first and upscale the cutout afterwards.
 
 ```bash
 # General products and clean subjects (ONNX CPU, 0 VRAM, typically ~1-3 s)
@@ -168,11 +180,12 @@ If `realesrgan-ncnn-vulkan` or `rembg` is missing or fails:
 ## Quality checklist
 
 - Source inspected for dimensions, compression artifacts, and target canvas before processing.
-- Upscaling ran FIRST with `realesrgan-ncnn-vulkan` (photo `x4plus`, flat art `x4plus-anime`,
-  `-t` from `realesrganTileSize` via `oc_doctor { section: "hardware" }`, else `-t 128`; OOM
-  retries at `-t 128`, then `-t 64`).
-- Background removal ran SECOND with `rembg` (`isnet-general-use`, `-a` for difficult edges,
-  `u2net` fallback); **never** before upscaling.
+- Upscaling ran only for a below-target, soft, or compressed source and was skipped for sharp or
+  fine-detail sources. When run: photo `x4plus`, flat art `x4plus-anime`, `-t` from
+  `realesrganTileSize` via `oc_doctor { section: "hardware" }`, else `-t 128`; OOM retries at
+  `-t 128`, then `-t 64`.
+- Background removal used `rembg` (`isnet-general-use`, `-a` for difficult edges, `u2net` fallback)
+  after any upscale, **never** before it.
 - Alpha, halos, and sRGB PNG output verified over light and dark backgrounds.
 - Final `projects/YYYY-MM-DD-slug/assets/clean/*.png` handed off to GIMP, Inkscape, Krita, or
   HyperFrames with `projects/YYYY-MM-DD-slug/assets/raw/` preserved (top-level `assets/` accepted

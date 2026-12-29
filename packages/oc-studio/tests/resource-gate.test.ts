@@ -136,6 +136,14 @@ describe("shell command classifier", () => {
     "openpencil convert design.fig design.pen",
     "gltf-transform optimize in.glb out.glb -v",
     "npx @gltf-transform/cli optimize in.glb out.glb",
+    "deep-filter noisy.wav -o out",
+    "/home/u/.local/bin/deep-filter -D noisy.wav",
+    "deep_filter -v noisy.wav",
+    "deep-filter.exe noisy.wav",
+    "rhubarb -o mouth.json voice.wav",
+    "rhubarb.exe voice.wav",
+    "cd audio && rhubarb -f json -r phonetic voice.wav",
+    "rhubarb -V voice.wav",
   ])("treats %j as heavy", (command) => {
     expect(classifyShellCommand(command)).toBe(true);
   });
@@ -192,6 +200,9 @@ describe("shell command classifier", () => {
     "earshot --threads make sounds",
     "gltf-transform -V",
     "gltf-transform -V optimize in.glb out.glb",
+    ...["-h", "--help", "-V", "--version"].map((flag) => `deep-filter ${flag}`),
+    "deep_filter --version",
+    ...["-h", "--help", "--version"].map((flag) => `rhubarb ${flag}`),
   ])("treats %j as light", (command) => {
     expect(classifyShellCommand(command)).toBe(false);
   });

@@ -111,7 +111,9 @@ function findEocdOffset(zip) {
     }
     archiveFailure("invalid-archive", "Downloaded Real-ESRGAN archive is not a valid ZIP file.");
 }
-function parseAndValidateZip(zip) {
+function parseAndValidateZip(zip, limits = {}) {
+    const maxEntries = limits.maxEntries ?? MAX_REALESRGAN_ENTRIES;
+    const maxUncompressed = limits.maxUncompressedBytes ?? MAX_REALESRGAN_UNCOMPRESSED_BYTES;
     const eocdOffset = findEocdOffset(zip);
     const disk = readU16(zip, eocdOffset + 4), directoryDisk = readU16(zip, eocdOffset + 6);
     const entriesOnDisk = readU16(zip, eocdOffset + 8), totalEntries = readU16(zip, eocdOffset + 10);
@@ -129,7 +131,7 @@ function parseAndValidateZip(zip) {
     if (directoryOffset > eocdOffset || directoryOffset + directorySize !== eocdOffset) {
         archiveFailure("invalid-archive", "Rejected invalid Real-ESRGAN ZIP directory bounds.");
     }
-    if (totalEntries === 0 || totalEntries > MAX_REALESRGAN_ENTRIES) {
+    if (totalEntries === 0 || totalEntries > maxEntries) {
         archiveFailure("invalid-archive", `Rejected Real-ESRGAN ZIP with ${totalEntries} entries.`);
     }
     const entries = [];
@@ -209,7 +211,7 @@ function parseAndValidateZip(zip) {
         }
         totalUncompressed += uncompressedSize;
         if (!Number.isSafeInteger(totalUncompressed) ||
-            totalUncompressed > MAX_REALESRGAN_UNCOMPRESSED_BYTES) {
+            totalUncompressed > maxUncompressed) {
             archiveFailure("invalid-archive", "Rejected Real-ESRGAN archive exceeding uncompressed size limit.");
         }
         entries.push({
@@ -257,6 +259,16 @@ export function assertNoSymlinkAncestors(targetPath, label = "Real-ESRGAN instal
         inspect(current);
     }
 }
+function withoutTopDirectory(entries) {
+    const top = entries[0]?.segments[0];
+    return entries.flatMap((entry) => {
+        const [first, ...segments] = entry.segments;
+        if (first !== top || (segments.length === 0 && !entry.isDirectory)) {
+            unsafeEntry(entry.name, "outside the single top-level directory");
+        }
+        return segments.length === 0 ? [] : [{ ...entry, segments }];
+    });
+}
 function extractEntries(zip, entries, destDir, options = {}) {
     const stagePrefix = options.stagePrefix ?? ".oc-realesrgan-stage-";
     const backupPrefix = options.backupPrefix ?? ".oc-realesrgan-backup-";
@@ -279,7 +291,7 @@ function extractEntries(zip, entries, destDir, options = {}) {
                 continue;
             }
             const compressed = zip.subarray(entry.dataStart, entry.dataStart + entry.compressedSize);
-            const remainingBudget = MAX_REALESRGAN_UNCOMPRESSED_BYTES - extractedBytes;
+            const remainingBudget = (options.maxUncompressedBytes ?? MAX_REALESRGAN_UNCOMPRESSED_BYTES) - extractedBytes;
             let output;
             if (entry.method === 0) {
                 output = Buffer.from(compressed);
@@ -296,9 +308,7 @@ function extractEntries(zip, entries, destDir, options = {}) {
                 archiveFailure("invalid-archive", `Entry "${entry.name}" decompressed to an unexpected size.`);
             }
             extractedBytes += output.byteLength;
-            if (extractedBytes > MAX_REALESRGAN_UNCOMPRESSED_BYTES) {
-                archiveFailure("invalid-archive", "Rejected Real-ESRGAN archive exceeding uncompressed size limit.");
-            }
+            // Declared sizes were summed against the limit, and each entry matched its declared size above.
             mkdirSync(dirname(targetPath), { recursive: true, mode: 0o755 });
             writeFileSync(targetPath, output, { mode: 0o644, flag: "wx" });
         }
@@ -382,7 +392,8 @@ function validateRealesrganStage(stageDir, platform) {
 }
 /** Safely validates and extracts any ZIP archive using staging, bounds, and zip-slip checks. */
 export function extractSafeZipArchive(zip, destDir, options = {}) {
-    extractEntries(zip, parseAndValidateZip(zip), destDir, options);
+    const entries = parseAndValidateZip(zip, options);
+    extractEntries(zip, options.stripTopDirectory ? withoutTopDirectory(entries) : entries, destDir, options);
 }
 /**
  * Verifies the pinned SHA-256 digest before validating and extracting the ZIP.

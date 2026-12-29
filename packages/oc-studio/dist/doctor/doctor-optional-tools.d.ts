@@ -25,7 +25,7 @@ export interface TesseractState {
 }
 export declare function inspectTesseract(deps: DoctorDeps): Promise<TesseractState>;
 /** Optional items stay `ok` so they never fail the report; `fixable` marks them installable. */
-export declare function optionalItem(target: "uv" | "tesseract" | "seslen-tts" | "piper-tts" | "cmudict" | "antv-infographic" | "openpencil" | "three" | "gltf-transform" | "earshot", fields: Pick<DoctorItem, "summary" | "fixable"> & Partial<DoctorItem>): DoctorItem;
+export declare function optionalItem(target: "uv" | "tesseract" | "seslen-tts" | "piper-tts" | "cmudict" | "antv-infographic" | "openpencil" | "three" | "gltf-transform" | "earshot" | "echarts" | "katex" | "viz" | "clip-onnx" | "deepfilternet" | "rhubarb", fields: Pick<DoctorItem, "summary" | "fixable"> & Partial<DoctorItem>): DoctorItem;
 export declare function probeTesseract(deps: DoctorDeps): Promise<DoctorItem>;
 export interface AntvInfographicInstall {
     dir: string;

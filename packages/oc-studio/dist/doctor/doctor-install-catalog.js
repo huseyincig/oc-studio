@@ -6,7 +6,8 @@ import { extraPathDirs } from "./doctor-probe-helper.js";
 import { findOnPath } from "./doctor-proc.js";
 import { findHyperframesBinary } from "./doctor-probes-apps.js";
 import { REALESRGAN_RELEASE_PAGE_URL, planRembgInstall, planUvPipxToolInstall, } from "./doctor-local-tools.js";
-import { earshotUnsupported, planGltfTransformInstall, planOpenPencilInstall, planThreeInstall, } from "./doctor-media-extensions.js";
+import { earshotUnsupported, planEChartsInstall, planGltfTransformInstall, planKatexInstall, planOpenPencilInstall, planThreeInstall, planVizInstall, } from "./doctor-media-extensions.js";
+import { binaryManualCommand, clipOnnxManualCommand } from "./doctor-audio-vision-tools.js";
 import { planAntvInfographicInstall } from "./doctor-optional-tools.js";
 import { planPiperTtsInstall } from "./doctor-piper-tts.js";
 import { planSeslenTtsInstall } from "./doctor-seslen-tts.js";
@@ -235,8 +236,18 @@ export async function planInstallTarget(target, deps) {
         const { url, sha256 } = upstream.earshot.assets.source;
         return { target, kind: "internal", steps: [], manualCommand: earshotUnsupported(deps) ?? `Download ${url} (SHA-256 ${sha256}) and install that file into a dedicated venv; the PyPI package named earshot is unrelated.` };
     }
-    if (target === "openpencil" || target === "three" || target === "gltf-transform") {
-        const planner = { openpencil: planOpenPencilInstall, three: planThreeInstall, "gltf-transform": planGltfTransformInstall };
+    if (target === "clip-onnx") {
+        return { target, kind: "internal", steps: [], manualCommand: clipOnnxManualCommand(deps) };
+    }
+    if (target === "deepfilternet" || target === "rhubarb") {
+        return { target, kind: "internal", steps: [], manualCommand: binaryManualCommand(target, deps) };
+    }
+    if (target === "openpencil" || target === "three" || target === "gltf-transform" ||
+        target === "echarts" || target === "katex" || target === "viz") {
+        const planner = {
+            openpencil: planOpenPencilInstall, three: planThreeInstall, "gltf-transform": planGltfTransformInstall,
+            echarts: planEChartsInstall, katex: planKatexInstall, viz: planVizInstall,
+        };
         const plan = planner[target](deps);
         return { target, kind: "command", steps: await resolveWindowsExecutables(deps, plan.steps), manualCommand: plan.manualCommand };
     }

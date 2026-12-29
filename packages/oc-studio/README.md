@@ -206,7 +206,8 @@ installers:
 - `skills/oc-art-direction-design/SKILL.md` - visual territory, reference adaptation, composition,
   type and color systems, exports.
 - `skills/oc-local-image-prep/SKILL.md` - 100% local, zero-API-key raster prep for <= 4 GB VRAM:
-  `realesrgan-ncnn-vulkan` 4x upscale FIRST, `rembg` background removal SECOND,
+  `realesrgan-ncnn-vulkan` upscaling only for undersized or soft sources, then `rembg` background
+  removal,
   `assets/raw/` -> `assets/clean/*.png`, isolated environment and GIMP fallback policy.
 - `skills/oc-scene-analysis/SKILL.md` - CPU-only PySceneDetect (`scenedetect-headless`) shot/scene
   boundary detection, `list-scenes` CSV, `save-images` reference keyframes, visual review, and
@@ -257,7 +258,7 @@ capabilities:
 - `oc_doctor` / `oc_doctor_apply`: read-only environment check and batch installs/fixes.
   `oc_doctor_apply` is available in primary sessions (including `build` and `creative-director`)
   and blocked only for delegated non-director studio subagents (both context-hook hiding and
-  execution-time refusal). `"all"` covers all 26 environment targets; only `oc-studio-models`,
+  execution-time refusal). `"all"` covers all 32 environment targets; only `oc-studio-models`,
   `studio-isolation`, and `repo-update` are explicit-only.
 - `tools.browser.*`: the built-in side Browser for client and competitor websites, public social
   research, and live HTML, SVG, or HyperFrames previews.
@@ -298,7 +299,11 @@ capabilities:
 | Voiceover, narration, spoken Reels, synced captions, multilingual transcription (TR/EN/DE/FR) | Turkish `seslen-tts` (doctor target `"seslen-tts"`); English/German/French `piper-tts` (doctor target `"piper-tts"`, pinned voices); both offline; other languages are a reported blocker with no silent fallback; paid cloud TTS strictly opt-in; central `whisper.cpp` (`whisper-cli` + `ggml-small.bin`) via bundled `oc-voiceover-captions` |
 | Custom filters (`blackdetect`/`freezedetect`), bespoke audio mixing, transcoding, `ffprobe` QA | System FFmpeg/ffprobe CLI + bundled `oc-ffmpeg-production` |
 | Hybrid social/video research, brand memory, growth formats, long-form repurposing | Desktop Browser (`tools.browser.*`) + `yt-dlp` + bundled `oc-social-growth-research` |
-| 4x raster upscale and background removal (<= 4 GB VRAM, 0 API keys) | `realesrgan-ncnn-vulkan` then `rembg` + bundled `oc-local-image-prep` |
+| Conditional 4x raster upscale and background removal (<= 4 GB VRAM, 0 API keys) | `realesrgan-ncnn-vulkan` (only when needed) then `rembg` + bundled `oc-local-image-prep` |
+| Offline numerical charts, math/science formulas, network diagrams | Apache ECharts, KaTeX, Viz.js (doctor targets `"echarts"`, `"katex"`, `"viz"`) |
+| English-prompt pre-filtering of large keyframe/B-roll archives (not visual QA) | CLIP ViT-B/32 ONNX (doctor target `"clip-onnx"`), CPU-only and offline |
+| Noisy raw speech cleanup (never TTS) | DeepFilterNet (doctor target `"deepfilternet"`) |
+| 2D character/mascot lip sync | Rhubarb Lip Sync (doctor target `"rhubarb"`; not on ARM64 Linux/Windows) |
 | Fonts for any language/script (keyless search, bounded install, real `checkText` glyph checks) | `oc_fonts` (`list` / `search` / `install`, 1 family / max 4 weights per call, optional `<sharedLibraryDir>/fonts` mirroring) |
 | Lucide SVG icons (keyless, on demand) | `oc_icons` (visible to `creative-director`, `art-director`, and `motion-designer`) |
 | Data, process, comparison infographics (still, or timed HyperFrames composition holding a static frame; any GSAP motion is authored separately) | `oc_infographic` (AntV, offline; visible to `creative-director`, `art-director`, and `motion-designer`) |
@@ -331,7 +336,7 @@ zero GPU/API/LLM requirement). Auto-Editor is intentionally excluded: licensing 
 ### Environment check and batch fixes
 
 Running `/oc-doctor` checks local applications and MCPs, then installs or fixes every pending,
-missing, or outdated tool among all 26 environment targets directly, without asking. Nothing is
+missing, or outdated tool among all 32 environment targets directly, without asking. Nothing is
 installed without a doctor setup you start or an explicit request. A direct
 `oc_doctor` call is read-only by itself: the agent applies the pending tools when you asked to set
 up, fix, or update, and only reports findings for a read-only inquiry or an internal re-check.
@@ -380,8 +385,10 @@ Doctor-managed local CLI targets also include `yt-dlp` (public metadata and auth
 The full setup (`/oc-doctor` or `targets: ["all"]`) also includes `uv` (fast isolated Python
 manager), `tesseract` (OCR), `seslen-tts` (Turkish TTS), `piper-tts` (English/German/French TTS),
 `cmudict` (CMUdict English pronunciation dictionary for Turkish TTS), `antv-infographic`,
-`openpencil` (headless design layout and export), `three` and `gltf-transform` (offline 3D), and
-`earshot` (base procedural SFX only; never its listening models).
+`openpencil` (headless design layout and export), `three` and `gltf-transform` (offline 3D),
+`earshot` (base procedural SFX only; never its listening models), `echarts`, `katex` and `viz`
+(offline charts, formulas and graph diagrams), `clip-onnx` (CPU media pre-filtering),
+`deepfilternet` (raw-speech denoising), and `rhubarb` (2D lip sync).
 Tools are reported with their actual state, never as installed while pending. When `uv` is missing, `oc_doctor_apply` automatically
 installs it first in the same batch as a prerequisite for Python-backed targets (`seslen-tts`,
 `piper-tts`, `earshot`, `rembg`, `scenedetect`, and Linux `yt-dlp`), falling back to `pipx` / system Python

@@ -90,10 +90,13 @@ const subcommand = (args, takesValue) => args[skipOptions(args, 0, takesValue)] 
 function isHeavy(name, args) {
     if (args.some((arg) => HELP_FLAGS.includes(arg) || arg === "--list-voices"))
         return false;
-    if (name === "gltf-transform" && args.includes("-V"))
+    if (["gltf-transform", "deep-filter", "deep_filter"].includes(name) && args.includes("-V"))
         return false;
     // `-v` is a log level or verbosity switch for these, not a version request.
-    const verbose = ["ffmpeg", "realesrgan-ncnn-vulkan", "scenedetect", "scenedetect-headless", "gltf-transform"];
+    const verbose = [
+        "ffmpeg", "realesrgan-ncnn-vulkan", "scenedetect", "scenedetect-headless", "gltf-transform",
+        "deep-filter", "deep_filter", "rhubarb",
+    ];
     if (!verbose.includes(name) && args.includes("-v"))
         return false;
     const operand = args.find((arg) => !arg.startsWith("-"));
@@ -115,6 +118,9 @@ function isHeavy(name, args) {
         case "piper":
         case "piper-tts":
         case "piper_tts":
+        case "deep-filter":
+        case "deep_filter":
+        case "rhubarb":
             return true;
         // `python -m earshot.cli` reaches here as `earshot.cli`.
         case "earshot":

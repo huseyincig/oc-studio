@@ -75,8 +75,8 @@ const hasIsolatedPython = (() => {
 })();
 
 describe("optional doctor targets", () => {
-  it("covers all 26 environment tools with all, leaving only the explicit-only targets out", () => {
-    expect(DOCTOR_ALL_TARGETS).toHaveLength(26);
+  it("covers all 32 environment tools with all, leaving only the explicit-only targets out", () => {
+    expect(DOCTOR_ALL_TARGETS).toHaveLength(32);
     expect(DOCTOR_TARGET_IDS.filter((target) => !DOCTOR_ALL_TARGETS.includes(target)))
       .toEqual(["oc-studio-models", "studio-isolation", "repo-update"]);
     expect(DOCTOR_ALL_TARGETS).toEqual(expect.arrayContaining([...DOCTOR_OPTIONAL_TARGETS]));
@@ -86,6 +86,7 @@ describe("optional doctor targets", () => {
     expect(DOCTOR_TARGET_IDS).not.toContain("ema-lightning");
     expect(DOCTOR_OPTIONAL_TARGETS).toEqual(["uv", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic",
       "openpencil", "three", "gltf-transform", "earshot",
+      "echarts", "katex", "viz", "clip-onnx", "deepfilternet", "rhubarb",
     ]);
     for (const name of ["EMA_TORCH_SPEC", "emaLightningVenvDir", "planEmaLightningInstall", "probeEmaLightning"]) {
       expect(publicApi).not.toHaveProperty(name);

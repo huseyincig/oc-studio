@@ -29,6 +29,12 @@ export const DOCTOR_TARGET_IDS = [
   "three",
   "gltf-transform",
   "earshot",
+  "echarts",
+  "katex",
+  "viz",
+  "clip-onnx",
+  "deepfilternet",
+  "rhubarb",
   "scenedetect",
   "makemyclip",
   "makemyclip-skills",
@@ -49,6 +55,7 @@ export type DoctorTargetId = (typeof DOCTOR_TARGET_IDS)[number];
 export const DOCTOR_OPTIONAL_TARGETS: readonly DoctorTargetId[] = [
   "uv", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic",
   "openpencil", "three", "gltf-transform", "earshot",
+  "echarts", "katex", "viz", "clip-onnx", "deepfilternet", "rhubarb",
 ];
 
 /** Targets expanded from `"all"`: every environment tool; the rest are explicit-only. */
@@ -355,6 +362,12 @@ export function doctorTargetTitle(target: DoctorTargetId): string {
     three: "Three.js offline library (three)",
     "gltf-transform": "glTF Transform CLI (@gltf-transform/cli)",
     earshot: "Earshot procedural SFX (base CPU)",
+    echarts: "Apache ECharts (echarts)",
+    katex: "KaTeX math renderer (katex)",
+    viz: "Viz.js Graphviz WASM (@viz-js/viz)",
+    "clip-onnx": "CLIP ViT-B/32 ONNX (@huggingface/transformers)",
+    deepfilternet: "DeepFilterNet speech denoiser (deep-filter)",
+    rhubarb: "Rhubarb Lip Sync (rhubarb)",
     scenedetect: "PySceneDetect (scenedetect-headless)",
     makemyclip: "MakeMyClip Editor CLI & MCP",
     "makemyclip-skills": "MakeMyClip upstream skill",

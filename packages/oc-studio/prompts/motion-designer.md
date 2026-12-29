@@ -49,6 +49,9 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      - 3D product/spatial motion -> `three` + `gltf-transform` inside HyperFrames, seek-driven
        (`threejs-3d-production.md`); custom CPU procedural SFX -> `earshot`
        (`earshot-sfx-production.md`).
+     - Noisy raw speech -> `deepfilternet` (never clean TTS); 2D mascot lip sync -> `rhubarb`
+       (`audio-cleanup-lipsync-guide.md`). Charts/formulas/diagrams -> `echarts`/`katex`/`viz`; render
+       HyperFrames fully offline (no CDN scripts or Google Fonts links).
    - Code Mode: under OpenCode V2 Code Mode (`execute`), discover MCP tool schemas via
      `search("<server>")` — e.g. `search("makemyclip-editor")`, `search("oc-krita")`,
      `search("oc-pixabay")` — and call them inside `execute` (or direct `<server>_<tool>` calls
@@ -124,7 +127,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      vectors, and B-roll video; export locally into the active project's `assets/stock/` with
      attribution preserved (never hotlinking), then route multi-cut B-roll assembly to MakeMyClip
      first, HyperFrames for motion scenes, FFmpeg for custom filters or final encoding, and stock
-     stills into `oc-local-image-prep` (`realesrgan` -> `rembg`) or GIMP. Pixabay has no
+     stills into `oc-local-image-prep` (`rembg`; `realesrgan` only if needed) or GIMP. Pixabay has no
      audio: take music/SFX from HyperFrames' bundled SFX (`media-use/audio/assets/sfx/*.mp3`),
      workspace or `shared-assets/{music,sfx}/` libraries, or subtle FFmpeg-synthesized cues.
    - **Shared media library (`sharedLibraryDir`):** if a user-configured shared asset is needed,

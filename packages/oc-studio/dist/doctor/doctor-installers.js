@@ -11,6 +11,7 @@ import { FLATHUB_REPO_URL, planInstallTarget, planNativeLinuxFallback } from "./
 import { applyRealesrganInstall, planUvPipxToolInstall } from "./doctor-local-tools.js";
 import { installPiperTts } from "./doctor-piper-tts.js";
 import { applyEarshotInstall } from "./doctor-media-extensions.js";
+import { applyClipOnnxInstall, applyDeepFilterNetInstall, applyRhubarbInstall, } from "./doctor-audio-vision-tools.js";
 import { pathApiFor } from "./doctor-path.js";
 import { scrubInstallerEnv } from "./doctor-proc.js";
 import { applyModelsWithReload } from "./doctor-models-apply.js";
@@ -25,6 +26,9 @@ import { isMakeMyClipInstalled, probeMakeMyClip } from "./doctor-video-tools.js"
 import { compareVersions, installSpec, shortVersion, upstream } from "./upstream-manifest.js";
 import { DOCTOR_ALL_TARGETS, DOCTOR_OPTIONAL_TARGETS, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, doctorTargetTitle, } from "./doctor-types.js";
 export { planInstallTarget } from "./doctor-install-catalog.js";
+const MANAGED_NPM_TARGETS = [
+    "openpencil", "three", "gltf-transform", "echarts", "katex", "viz",
+];
 function mergeCommandEnv(base, override) {
     const keys = new Set(Object.keys(override).map((key) => key.toLowerCase()));
     const merged = Object.fromEntries(Object.entries(base).filter(([key]) => !keys.has(key.toLowerCase())));
@@ -239,6 +243,12 @@ async function applyInstallTarget(deps, target, before, scope, signal, executedO
         return installPiperTts(deps, signal);
     if (target === "earshot")
         return applyEarshotInstall(deps, signal);
+    if (target === "clip-onnx")
+        return nodeGateFailure(before, target) ?? applyClipOnnxInstall(deps, signal);
+    if (target === "deepfilternet")
+        return applyDeepFilterNetInstall(deps, signal);
+    if (target === "rhubarb")
+        return applyRhubarbInstall(deps, signal);
     if (target === "tesseract" && deps.platform === "win32")
         return applyWindowsTesseract(deps, signal, executedOnce);
     if (target === "whisper-cpp")
@@ -252,7 +262,7 @@ async function applyInstallTarget(deps, target, before, scope, signal, executedO
         if (gate)
             return gate;
     }
-    if (["hyperframes", "hyperframes-skills", "openpencil", "three", "gltf-transform"].includes(target)) {
+    if (target === "hyperframes" || target === "hyperframes-skills" || MANAGED_NPM_TARGETS.includes(target)) {
         const gate = nodeGateFailure(before, target);
         if (gate)
             return gate;
@@ -317,7 +327,7 @@ async function applyInstallTarget(deps, target, before, scope, signal, executedO
         status: "installed",
         message: prewarm ? "Pre-warmed the Seslen TTS voice weights." : target === "antv-infographic"
             ? `Installed ${doctorTargetTitle(target)}; oc_infographic can render now.`
-            : target === "openpencil" || target === "three" || target === "gltf-transform"
+            : MANAGED_NPM_TARGETS.includes(target)
                 ? `Installed ${doctorTargetTitle(target)} into the managed npm prefix; oc_doctor reports its path.`
                 : `Installed ${doctorTargetTitle(target)}. Open a new session or restart OpenCode if the CLI is not yet on PATH.`,
     };
@@ -403,8 +413,9 @@ export async function applyDoctor(deps, options) {
         const selfChecksOk = target === "repo-update" || target === "oc-studio-models" || target === "studio-isolation" || (target === "uv" && !current?.path);
         const forceOpencodeAfterMakeMyClip = makeMyClipInBatch && target === "opencode-config";
         const optionalPending = DOCTOR_OPTIONAL_TARGETS.includes(target) && current?.fixable === true;
-        // The Piper probe compares voice sizes only; an explicit request lets the installer verify digests.
-        const verifyDigests = target === "piper-tts" && explicitTargets.has(target) && current?.optionalState !== "unavailable";
+        // These probes check file sizes or `--version`, not digests; an explicit request lets the installer verify them.
+        const verifyDigests = (target === "piper-tts" || target === "clip-onnx" || target === "deepfilternet") &&
+            explicitTargets.has(target) && current?.optionalState !== "unavailable";
         if (!selfChecksOk && !optionalPending && !verifyDigests && !forceOpencodeAfterMakeMyClip && (current?.status === "ok" || (current?.status === "warning" && !current.fixable))) {
             actions.push({ target, status: "already_ok", message: current?.status === "ok" && current.optionalState !== "unavailable" ? `${doctorTargetTitle(target)} is already up to date.` : `${doctorTargetTitle(target)} needs no automatic change: ${current?.summary}` });
             continue;

@@ -41,6 +41,13 @@ const PIPER_VOICES = [
 ] as const;
 const PIPER_VOICE_FILES = ["onnx", "onnx.json", "MODEL_CARD"] as const;
 type PiperVoiceAsset = `${typeof PIPER_VOICES[number]}.${typeof PIPER_VOICE_FILES[number]}`;
+const CLIP_MODEL_FILES = [
+  "config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "onnx/model_quantized.onnx",
+] as const;
+const DEEPFILTERNET_PLATFORMS = ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64"] as const;
+const RHUBARB_PLATFORMS = ["linux-x64", "darwin-x64", "win32-x64"] as const;
+type ReleaseBinaries<Keys extends string> = ArtifactComponent<Keys>
+  & { releasePage: string; assets: Record<Keys, Required<UpstreamAsset>> };
 
 export interface UpstreamComponents {
   hyperframes: PinnedComponent;
@@ -55,6 +62,15 @@ export interface UpstreamComponents {
   three: PinnedComponent;
   "gltf-transform": PinnedComponent;
   earshot: ArtifactComponent<"source"> & { releasePage: string; assets: { source: Required<UpstreamAsset> } };
+  echarts: PinnedComponent;
+  katex: PinnedComponent;
+  viz: PinnedComponent;
+  "clip-onnx": PinnedComponent;
+  "clip-model": {
+    policy: "exact"; version: string; assets: Record<typeof CLIP_MODEL_FILES[number], Required<UpstreamAsset>>;
+  };
+  deepfilternet: ReleaseBinaries<typeof DEEPFILTERNET_PLATFORMS[number]>;
+  rhubarb: ReleaseBinaries<typeof RHUBARB_PLATFORMS[number]>;
   "whisper-cpp": ArtifactComponent<"linux-x64" | "linux-arm64" | "win32-x64" | "win32-arm64"> & { releasePage: string };
   realesrgan: ArtifactComponent<"win32" | "darwin" | "linux"> & { releasePage: string };
   tessdata: ArtifactComponent<"tur" | "deu" | "eng"> & { baseUrl: string };
@@ -109,6 +125,15 @@ const REQUIRED: Record<keyof UpstreamComponents, Requirement> = {
   three: { policy: "tested", fields: PINNED_FIELDS },
   "gltf-transform": { policy: "tested", fields: PINNED_FIELDS },
   earshot: { policy: "artifact", fields: ["version", "source", "releasePage"], assets: ["source"], bytes: true },
+  echarts: { policy: "tested", fields: PINNED_FIELDS },
+  katex: { policy: "tested", fields: PINNED_FIELDS },
+  viz: { policy: "tested", fields: PINNED_FIELDS },
+  "clip-onnx": { policy: "tested", fields: PINNED_FIELDS },
+  "clip-model": { policy: "exact", fields: ["version"], assets: CLIP_MODEL_FILES, bytes: true },
+  deepfilternet: {
+    policy: "artifact", fields: ["version", "source", "releasePage"], assets: DEEPFILTERNET_PLATFORMS, bytes: true,
+  },
+  rhubarb: { policy: "artifact", fields: ["version", "source", "releasePage"], assets: RHUBARB_PLATFORMS, bytes: true },
   "whisper-cpp": {
     policy: "artifact", fields: ["version", "source", "releasePage"],
     assets: ["linux-x64", "linux-arm64", "win32-x64", "win32-arm64"],

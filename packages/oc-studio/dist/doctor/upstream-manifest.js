@@ -5,6 +5,11 @@ const PIPER_VOICES = [
     "de_DE-kerstin-medium", "fr_FR-siwis-medium", "fr_FR-gilles-medium",
 ];
 const PIPER_VOICE_FILES = ["onnx", "onnx.json", "MODEL_CARD"];
+const CLIP_MODEL_FILES = [
+    "config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "onnx/model_quantized.onnx",
+];
+const DEEPFILTERNET_PLATFORMS = ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64"];
+const RHUBARB_PLATFORMS = ["linux-x64", "darwin-x64", "win32-x64"];
 const PINNED_FIELDS = ["version", "spec", "source"];
 const FLOOR = { policy: "floor", fields: ["min"] };
 const ROLLING = { policy: "rolling" };
@@ -26,6 +31,15 @@ const REQUIRED = {
     three: { policy: "tested", fields: PINNED_FIELDS },
     "gltf-transform": { policy: "tested", fields: PINNED_FIELDS },
     earshot: { policy: "artifact", fields: ["version", "source", "releasePage"], assets: ["source"], bytes: true },
+    echarts: { policy: "tested", fields: PINNED_FIELDS },
+    katex: { policy: "tested", fields: PINNED_FIELDS },
+    viz: { policy: "tested", fields: PINNED_FIELDS },
+    "clip-onnx": { policy: "tested", fields: PINNED_FIELDS },
+    "clip-model": { policy: "exact", fields: ["version"], assets: CLIP_MODEL_FILES, bytes: true },
+    deepfilternet: {
+        policy: "artifact", fields: ["version", "source", "releasePage"], assets: DEEPFILTERNET_PLATFORMS, bytes: true,
+    },
+    rhubarb: { policy: "artifact", fields: ["version", "source", "releasePage"], assets: RHUBARB_PLATFORMS, bytes: true },
     "whisper-cpp": {
         policy: "artifact", fields: ["version", "source", "releasePage"],
         assets: ["linux-x64", "linux-arm64", "win32-x64", "win32-arm64"],

@@ -41,7 +41,8 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
    when Code Mode is off). Once the medium is chosen, load the matching `oc-inkscape-*` /
    `oc-gimp-*` / `oc-krita-*` / `oc-pixabay-stock` skill on demand via `skill`.
    - **`oc-local-image-prep` (before compositing):** for low-resolution client photos or product
-     cutouts, upscale FIRST with `realesrgan-ncnn-vulkan` (4x), then remove the background SECOND
+     cutouts, upscale with `realesrgan-ncnn-vulkan` only if undersized or soft (skip sharp or
+     micro-text/label detail), then remove the background
      with `rembg` to produce `projects/YYYY-MM-DD-slug/assets/clean/*.png` inside the active project
      without alpha halos; fall back to GIMP masks and GIMP 3 **LoHalo** / **NoHalo** interpolation
      in the Scale Image dialog when a CLI is unavailable (Lanczos is not a GIMP 3 interpolation
@@ -56,6 +57,8 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
      with local `oc_icons` SVGs and fonts to HyperFrames HTML (`hyperframes snapshot` for 2x PNG).
      Its `<foreignObject>` text does not work in Inkscape; use `oc-inkscape` for editable SVG. Setup
      is the optional doctor target `antv-infographic`.
+   - **`echarts` / `katex` / `viz`:** offline quantitative charts, formulas, and network diagrams
+     (`oc-art-direction-design` reference `charts-formulas-diagrams-guide.md`).
    - **`oc-art-direction-design`:** make its Art Direction Decision (medium first) before
       picking a tool; load `static-design-recipes.md`,
      `carousel-design-recipes.md`, or `infographic-design-guide.md` as needed.
@@ -69,7 +72,7 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
    - **Pixabay (`oc-pixabay`, `oc-pixabay-stock` skill):** stock photography, illustrations, and
      vectors; export locally into `projects/YYYY-MM-DD-slug/assets/stock/` with attribution
      preserved (never hotlinking), then feed stock visuals into `oc-local-image-prep`
-     (`realesrgan` -> `rembg`) or GIMP for compositing and retouching.
+     (`rembg`; `realesrgan` only if needed) or GIMP for compositing and retouching.
    - **Shared media library (`sharedLibraryDir`):** if a user-configured shared asset is needed,
      copy it into `projects/YYYY-MM-DD-slug/assets/` with attribution preserved; never link or
      hotlink outside the workspace and do not duplicate the central `oc-pixabay` stock library.

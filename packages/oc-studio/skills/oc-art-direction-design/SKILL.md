@@ -57,7 +57,9 @@ approach first, then load the matching tool skill.
 - Type-led, vector, geometric, logo, technical diagram: `oc-inkscape-core`, plus
   `oc-inkscape-visual-polish` when studio polish fits.
 - Data: AntV `oc_infographic`, or custom editorial topology in Inkscape; never a bare unstyled
-  spreadsheet bar chart.
+  spreadsheet bar chart. Quantitative charts with real axes, formulas, and network or architecture
+  diagrams: ECharts, KaTeX, Viz.js
+  ([`references/charts-formulas-diagrams-guide.md`](references/charts-formulas-diagrams-guide.md)).
 - Hybrid, collage, or layered stills: prepare layers in GIMP or Krita, then give one tool final
   layout and export.
 - Multi-artboard, multi-ratio or component-based sets (auto-layout carousels, ad campaigns): the
@@ -127,6 +129,8 @@ type, contrast, whitespace and optical alignment; decoration must not hide neces
   slide archetypes, swipe rhythm, format presets.
 - [`references/infographic-design-guide.md`](references/infographic-design-guide.md): topology-based
   layouts, evidence pack, anti-slop craft, AntV DSL.
+- [`references/charts-formulas-diagrams-guide.md`](references/charts-formulas-diagrams-guide.md):
+  offline numerical charts, math/science formulas, automatic network diagrams.
 
 **Infographics:** where available, `oc_infographic` covers ready-made data, process, and comparison
 graphics offline (`templates` -> install icons with `oc_icons` -> `render` -> `hyperframes snapshot`
@@ -156,7 +160,8 @@ for local HTML) to pull production assets, sections, fonts, tokens, and Lottie (
 - Avoid reproducing proprietary artwork, distinctive lockups, or recognizable compositions from
   another brand.
 - For low-resolution client photos or product cutouts, follow `oc-local-image-prep` first:
-  upscale with `realesrgan-ncnn-vulkan`, then remove the background with `rembg` inside the active project (`assets/raw/` ->
+  upscale with `realesrgan-ncnn-vulkan` only when the source is undersized, soft, or compressed, then
+  remove the background with `rembg` inside the active project (`assets/raw/` ->
   `assets/clean/*.png`) so clean sRGB PNGs enter compositing without alpha halos.
 
 The test is whether the result could belong only to this client.

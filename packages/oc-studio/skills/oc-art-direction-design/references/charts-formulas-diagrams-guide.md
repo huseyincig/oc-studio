@@ -1,0 +1,52 @@
+# Charts, Formulas and Diagrams
+
+Offline numerical charts, science notation and automatic graph layout. Use the `echarts`, `katex` and
+`viz` paths reported by `oc_doctor`; versions are pinned in `upstream-manifest.json`. Load libraries,
+styles and fonts from those local paths (copy what a composition needs into the project), never from
+a CDN.
+
+| Need | Use |
+| --- | --- |
+| Narrative data, process or comparison infographic | AntV `oc_infographic` ([infographic guide](infographic-design-guide.md)) |
+| Quantitative chart with axes, scales and series | Apache ECharts |
+| Math, physics or chemistry formula | KaTeX |
+| Network topology, system architecture, dependency graph | Viz.js |
+
+## Apache ECharts
+
+For time series, bar, line, scatter, candlestick, radar and heatmap charts.
+
+- Static SVG with Node server-side rendering:
+  `echarts.init(null, null, { renderer: "svg", ssr: true, width, height })`, then `setOption(...)`,
+  `renderToSVGString()` and `dispose()`. SSR requires an explicit `width` and `height`.
+- In a composition, load the local `dist/echarts.min.js` or `dist/echarts.esm.min.mjs`.
+- Set `animation: false` for rendered frames; drive any motion from the HyperFrames timeline.
+- Use real data only. Label units and the source, start bar axes at zero and state any truncated or
+  dual axis.
+
+## KaTeX
+
+- Pre-render with `katex.renderToString(source, { displayMode: true, throwOnError: true })`.
+- Copy `dist/katex.min.css` together with `dist/fonts/`, keeping their relative paths.
+- Chemistry `\ce{...}` needs the local mhchem extension under `dist/contrib/`.
+- In HyperFrames, render synchronously (or ahead of time into the HTML) before the first captured
+  frame, and check the glyphs in a snapshot.
+- Verify every symbol, subscript and unit against the source.
+
+## Viz.js
+
+Graphviz compiled to WebAssembly (`@viz-js/viz`); no system Graphviz install is needed.
+
+- Load `dist/viz.js` (ES module) or `dist/viz.cjs` (CommonJS).
+- `instance()` resolves to a renderer; export with
+  `viz.renderString(dot, { format: "svg", engine: "dot" })`. Pick the engine that fits the topology.
+- Nodes and edges must reflect real relationships. Restyle colors and type to the visual system and
+  check label legibility at delivery size.
+
+## Tool health and export ownership
+
+- Never run an entry that `oc_doctor` marks unmanaged, not-installed or needs-repair; report it
+  instead.
+- One export owner per asset: generate the SVG or markup here, then let a single tool (HyperFrames,
+  Inkscape or the layout owner) produce the final file. Check that the owner renders the SVG
+  faithfully before delivery.

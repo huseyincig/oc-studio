@@ -69,10 +69,10 @@ Registered in memory from the loaded package (`ctx.mcp.transform`); user
 Doctor-managed (not bundled): the `makemyclip-editor` MCP from `@makemyclip/editor`
 (talking-head/multi-cut editing, transcript edits, captions, NLE XML).
 
-## Doctor targets (29) and pinned components
+## Doctor targets (35) and pinned components
 
 `DOCTOR_TARGET_IDS` in `src/doctor/doctor-types.ts`. `"all"` (and a `/oc-doctor` setup)
-expands to all **26** environment targets; only **3** targets remain explicit-only. Nothing
+expands to all **32** environment targets; only **3** targets remain explicit-only. Nothing
 installs without a user-started doctor/setup.
 
 - **Core apps/CLIs (in `"all"`):** `inkscape`, `gimp`, `krita`, `krita-bridge`, `ffmpeg`,
@@ -84,18 +84,23 @@ installs without a user-started doctor/setup.
 - **Design/3D/SFX tools (in `"all"`):** `openpencil` (headless `.pen`/`.fig` layout and export),
   `three` (offline 3D module for HyperFrames), `gltf-transform` (3D asset optimization), `earshot`
   (base procedural SFX only).
+- **Chart/formula/graph, search, speech and lip-sync tools (in `"all"`):** `echarts` (offline
+  quantitative charts), `katex` (formulas), `viz` (WASM Graphviz diagrams), `clip-onnx`
+  (English-prompt media pre-filtering with the pre-cached CLIP model), `deepfilternet` (raw-speech
+  denoising), `rhubarb` (2D lip sync; unavailable on `linux-arm64`/`win32-arm64`).
 - **OpenCode config (in `"all"`):** `opencode-config`.
 - **Explicit-only (not in `"all"`):** `oc-studio-models`, `studio-isolation` (project-config
   only), `repo-update` (checkout update / status report).
 
 The pinned stack lives solely in `packages/oc-studio/upstream-manifest.json`
-(28 component keys; exact versions, download URLs, and SHA-256 pins are authoritative
+(35 component keys; exact versions, download URLs, and SHA-256 pins are authoritative
 there — never duplicate a second copy or a floating `@latest` in prose):
 `hyperframes`, `makemyclip`, `seslen-tts`, `piper-tts`, `piper-voices`, `uv`, `antv-infographic`,
 `whisper-cpp`, `realesrgan`, `tessdata`, `whisper-model`, `cmudict`, `node`,
 `node-makemyclip`, `inkscape`, `gimp`, `krita`, `yt-dlp`,
 `scenedetect`, `rembg`, `ffmpeg`, `tesseract`, `opencode`, `gui-contract`, `openpencil`, `three`,
-`gltf-transform`, `earshot`.
+`gltf-transform`, `earshot`, `echarts`, `katex`, `viz`, `clip-onnx`, `clip-model`, `deepfilternet`,
+`rhubarb`.
 
 Version floors/policy (host contract `@opencode/plugin >=2.6.0 <3`, Rune GUI contract
 `1.23`) and per-target readiness are reported live by `oc_doctor`, not frozen here.
@@ -160,12 +165,17 @@ Check this table before suggesting anything external — the built-in path is li
 | Music/SFX scraper or audio library site | HyperFrames bundled SFX, workspace/shared libraries, `earshot` base procedural SFX, or FFmpeg-synthesized cues (Pixabay has no audio) |
 | `earshot[listen]`, PyTorch or CLAP audio models | `earshot` base procedural synthesis only; listening stays a human check |
 | Another 3D engine (Babylon, React Three Fiber, Manim) | `three` + `gltf-transform` inside HyperFrames |
-| Extra CLIP or Sharp image stack | `oc-local-image-prep`, GIMP, and `gltf-transform` for model textures |
+| Extra CLIP or Sharp image stack | `clip-onnx` (English-prompt pre-filtering only); `oc-local-image-prep`, GIMP, and `gltf-transform` for model textures |
+| Mermaid, Vega-Lite or AntV G2 | `echarts` (quantitative charts), `viz` (graph diagrams), `oc_infographic` (narrative infographics) |
+| ImageMagick | GIMP (`oc-gimp`) for raster work; FFmpeg for media conversion |
+| Manim, OpenToonz or Blender | HyperFrames with `three`/`katex`; Krita for frame animation; `rhubarb` for lip sync |
+| stable-diffusion.cpp or IOPaint | Licensed/stock assets, Krita illustration, GIMP masks and retouching |
+| Another speech denoiser | `deepfilternet` for noisy raw recordings; FFmpeg `afftdn` for light cleanup |
 | Cloud design tool for multi-artboard layouts | `openpencil` CLI, one export owner per asset |
 | Second Whisper install or model download | Central `whisper.cpp`: literal `whisper-model` path reported by `oc_doctor`; one transcription owner per source |
 | Duplicate scene detection | `oc-scene-analysis` assigned to exactly one specialist per video; reuse cached CSV/keyframes |
 | Generic TTS/caption cloud service | `seslen-tts` (Turkish) / `piper-tts` (English, German, French), both offline, via `oc-voiceover-captions`, including its caption leak gate |
-| Separate upscaler/cutout utilities | `oc-local-image-prep`: `realesrgan` -> `rembg` -> GIMP masks |
+| Separate upscaler/cutout utilities | `oc-local-image-prep`: `realesrgan` (only if undersized/soft) -> `rembg` -> GIMP masks |
 | OCR add-on service | `tesseract` doctor target (advisory in QA; packs per `oc_doctor`) |
 | Standalone infographic generator | `oc_infographic` (AntV doctor target `antv-infographic`); Inkscape only when an editable SVG master is required |
 

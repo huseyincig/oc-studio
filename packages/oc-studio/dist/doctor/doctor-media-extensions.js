@@ -1,4 +1,4 @@
-/** Lightweight add-on media tools: OpenPencil, Three.js, glTF Transform and Earshot. */
+/** Lightweight add-on media tools: OpenPencil, glTF Transform, Earshot and the offline JS libraries. */
 import { createHash, randomBytes } from "node:crypto";
 import { unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,9 +9,9 @@ import { managedNpmBinDir, managedNpmPrefixDir } from "./doctor-probe-helper.js"
 import { scrubInstallerEnv } from "./doctor-proc.js";
 import { downloadBufferWithPolicy } from "./doctor-video-download.js";
 import { installSpec, isOlderVersion, newerThanTestedNote, upstream } from "./upstream-manifest.js";
-const hint = (target) => `with oc_doctor_apply targets: ["${target}"]`;
-const joinFor = (deps, base, ...parts) => basePathApi(deps.platform, base).join(base, ...parts);
-function exists(deps, candidate) {
+export const hint = (target) => `with oc_doctor_apply targets: ["${target}"]`;
+export const joinFor = (deps, base, ...parts) => basePathApi(deps.platform, base).join(base, ...parts);
+export function exists(deps, candidate) {
     try {
         return deps.existsSync(candidate);
     }
@@ -20,7 +20,7 @@ function exists(deps, candidate) {
     }
 }
 /** Only the managed prefix is trusted: a client workspace's node_modules is never inspected. */
-function managedModule(deps, name) {
+export function managedModule(deps, name) {
     const prefix = managedNpmPrefixDir(deps);
     // `npm -g` writes to lib/ on POSIX, so it wins over a stale local copy.
     const roots = [...(deps.platform === "win32" ? [] : [["lib", "node_modules"]]), ["node_modules"]];
@@ -41,7 +41,7 @@ function managedModule(deps, name) {
     return undefined;
 }
 /** Classifies an installed version against the tested pin. */
-function versioned(target, label, version, path) {
+export function versioned(target, label, version, path) {
     const tested = upstream[target].version;
     const older = isOlderVersion(version, tested);
     const note = newerThanTestedNote(version, tested);
@@ -55,11 +55,11 @@ function versioned(target, label, version, path) {
             : `${label} ${version} is installed${note ? ` (${note})` : ""}.`,
     });
 }
-function pending(target, optionalState, summary, path) {
+export function pending(target, optionalState, summary, path) {
     return optionalItem(target, { fixable: true, optionalState, summary, ...(path ? { path } : {}) });
 }
 /** No `path`: agents must not run an unverified binary that merely shares the name. */
-function unmanagedItem(target, found, summary) {
+export function unmanagedItem(target, found, summary) {
     return { ...pending(target, "update-available", summary), detail: `Unmanaged binary on PATH: ${found}` };
 }
 async function probeNpmCli(deps, target, label) {
@@ -85,10 +85,11 @@ async function probeNpmCli(deps, target, label) {
     return pending(target, "not-installed", `Optional ${label} is not installed; install on demand ${hint(target)}.`);
 }
 /** A pinned, script-free install into the managed npm prefix. */
-function planNpmInstall(deps, target, global) {
+// Global: a local install into the shared prefix could prune the other managed packages.
+export function planNpmGlobalInstall(deps, target) {
     const prefix = managedNpmPrefixDir(deps);
     const args = [
-        "install", ...(global ? ["-g"] : []), "--prefix", prefix,
+        "install", "-g", "--prefix", prefix,
         "--no-audit", "--no-fund", "--ignore-scripts", installSpec(target),
     ];
     return {
@@ -97,26 +98,54 @@ function planNpmInstall(deps, target, global) {
     };
 }
 export const probeOpenPencil = (deps) => probeNpmCli(deps, "openpencil", "OpenPencil CLI");
-export const planOpenPencilInstall = (deps) => planNpmInstall(deps, "openpencil", true);
+export const planOpenPencilInstall = (deps) => planNpmGlobalInstall(deps, "openpencil");
 export const probeGltfTransform = (deps) => probeNpmCli(deps, "gltf-transform", "glTF Transform CLI");
-export const planGltfTransformInstall = (deps) => planNpmInstall(deps, "gltf-transform", true);
+export const planGltfTransformInstall = (deps) => planNpmGlobalInstall(deps, "gltf-transform");
+/** Libraries that projects copy out of the managed prefix, with the files they need from it. */
+const LIBRARIES = {
+    three: {
+        label: "Three.js", use: "offline HyperFrames 3D scenes",
+        // The module build imports the core build.
+        files: ["build/three.module.js", "build/three.core.js"],
+        detail: "Copy build/three.module.js (and the three.core.js it imports) into the project; no CDN.",
+    },
+    echarts: {
+        label: "Apache ECharts", use: "offline charts",
+        files: ["dist/echarts.min.js", "dist/echarts.esm.min.mjs"],
+        detail: "Copy dist/echarts.min.js or dist/echarts.esm.min.mjs into the project; no CDN.",
+    },
+    katex: {
+        label: "KaTeX", use: "offline math typesetting",
+        files: ["dist/katex.mjs", "dist/katex.min.css", "dist/fonts"],
+        detail: "Copy dist/katex.mjs, dist/katex.min.css and dist/fonts into the project; no CDN.",
+    },
+    viz: {
+        label: "Viz.js", use: "offline Graphviz diagrams",
+        files: ["dist/viz.js", "dist/viz.cjs"],
+        detail: "Copy dist/viz.js (ESM) into the project, or load dist/viz.cjs from Node; no CDN.",
+    },
+};
 export const findThree = (deps) => managedModule(deps, "three");
-// Global like the CLIs: a local install into the shared prefix could prune them.
-export const planThreeInstall = (deps) => planNpmInstall(deps, "three", true);
-// The module build imports the core build.
-const THREE_BUILDS = ["three.module.js", "three.core.js"];
-export async function probeThree(deps) {
-    const found = findThree(deps);
+async function probeLibrary(deps, target) {
+    const { label, use, files, detail } = LIBRARIES[target];
+    const found = managedModule(deps, upstream[target].source.name);
     if (!found) {
-        return pending("three", "not-installed", `Optional Three.js is not installed; install on demand ${hint("three")} for offline HyperFrames 3D scenes.`);
+        return pending(target, "not-installed", `Optional ${label} is not installed; install on demand ${hint(target)} for ${use}.`);
     }
-    const missing = THREE_BUILDS.filter((name) => !exists(deps, joinFor(deps, found.dir, "build", name)));
+    const missing = files.filter((file) => !exists(deps, joinFor(deps, found.dir, ...file.split("/"))));
     if (missing.length > 0) {
-        return pending("three", "needs-repair", `Three.js lacks build/${missing.join(", build/")}; repair it ${hint("three")}.`, found.dir);
+        return pending(target, "needs-repair", `${label} lacks ${missing.join(", ")}; repair it ${hint(target)}.`, found.dir);
     }
-    const item = versioned("three", "Three.js", found.version, found.dir);
-    return { ...item, detail: "Copy build/three.module.js (and the three.core.js it imports) into the project; no CDN." };
+    return { ...versioned(target, label, found.version, found.dir), detail };
 }
+export const probeThree = (deps) => probeLibrary(deps, "three");
+export const planThreeInstall = (deps) => planNpmGlobalInstall(deps, "three");
+export const probeECharts = (deps) => probeLibrary(deps, "echarts");
+export const planEChartsInstall = (deps) => planNpmGlobalInstall(deps, "echarts");
+export const probeKatex = (deps) => probeLibrary(deps, "katex");
+export const planKatexInstall = (deps) => planNpmGlobalInstall(deps, "katex");
+export const probeViz = (deps) => probeLibrary(deps, "viz");
+export const planVizInstall = (deps) => planNpmGlobalInstall(deps, "viz");
 export const earshotVenvDir = (deps) => inDataDir(deps, "venvs", "earshot");
 function venvBinary(deps, name) {
     const dir = earshotVenvDir(deps);

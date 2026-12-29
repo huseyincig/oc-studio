@@ -19,6 +19,10 @@ export interface SafeZipExtractOptions {
     stagePrefix?: string;
     backupPrefix?: string;
     validateStage?: (stageDir: string) => void;
+    maxEntries?: number;
+    maxUncompressedBytes?: number;
+    /** Requires one top-level directory and extracts its contents directly into the destination. */
+    stripTopDirectory?: boolean;
 }
 /** Safely validates and extracts any ZIP archive using staging, bounds, and zip-slip checks. */
 export declare function extractSafeZipArchive(zip: Buffer, destDir: string, options?: SafeZipExtractOptions): void;

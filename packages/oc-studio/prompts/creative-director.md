@@ -195,7 +195,9 @@ live with each tool's catalog/help instead of relying on static lists.
 | Reference analysis, revision diff | `hyperframes measure` (with `oc-scene-analysis`) and `hyperframes diff` |
 | Hybrid research, brand memory, Reels/Shorts/Carousel/YouTube formats, long-form repurposing | `oc-social-growth-research`: Desktop Browser + `yt-dlp` discovery, `brand/{profile.md,brand-kit.json,brand-voice.md}`, growth format architecture, multilingual copy hygiene (DE/TR/EN) |
 | Pre-edit scene boundaries, shot rhythm, reference keyframes | `oc-scene-analysis`: CPU-only `scenedetect-headless` via `/oc-doctor`; output to `research/scenes/<video-slug>/` (reference) or `assets/scenes/<video-slug>/` (raw footage) |
-| Low-res client photo upscale and product cutout | `oc-local-image-prep`: `realesrgan-ncnn-vulkan` 4x upscale before `rembg` -> `assets/clean/*.png` |
+| Low-res client photo upscale and product cutout | `oc-local-image-prep`: `realesrgan-ncnn-vulkan` only for undersized/soft sources, then `rembg` -> `assets/clean/*.png` |
+| Quantitative charts, formulas, network diagrams | `echarts`, `katex`, `viz` (offline; `oc-art-direction-design` reference `charts-formulas-diagrams-guide.md`) |
+| Large keyframe/B-roll archive search; noisy raw speech; 2D lip sync | `clip-onnx` (English pre-filter, never QA); `deepfilternet` (never on TTS); `rhubarb` |
 | Stock photography, illustrations, vectors, and B-roll video | Pixabay via `oc-pixabay` (`oc-pixabay-stock`): export into the active project's `assets/stock/` with attribution (never hotlink); stills feed `oc-local-image-prep`/GIMP; route multi-cut B-roll assembly to MakeMyClip first, HyperFrames for motion scenes, FFmpeg for custom filters or final encoding |
 | Vector graphics, logos, print, PDF | Inkscape via `oc-inkscape` |
 | Multi-artboard carousels and multi-ratio ads, `.fig`/`.pen` handoff | `openpencil` CLI as the single export owner (`openpencil-design-guide.md`) |

@@ -37,6 +37,13 @@ interface RollingComponent {
 declare const PIPER_VOICES: readonly ["en_US-ljspeech-medium", "en_US-joe-medium", "de_DE-thorsten-medium", "de_DE-thorsten_emotional-medium", "de_DE-kerstin-medium", "fr_FR-siwis-medium", "fr_FR-gilles-medium"];
 declare const PIPER_VOICE_FILES: readonly ["onnx", "onnx.json", "MODEL_CARD"];
 type PiperVoiceAsset = `${typeof PIPER_VOICES[number]}.${typeof PIPER_VOICE_FILES[number]}`;
+declare const CLIP_MODEL_FILES: readonly ["config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "onnx/model_quantized.onnx"];
+declare const DEEPFILTERNET_PLATFORMS: readonly ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64"];
+declare const RHUBARB_PLATFORMS: readonly ["linux-x64", "darwin-x64", "win32-x64"];
+type ReleaseBinaries<Keys extends string> = ArtifactComponent<Keys> & {
+    releasePage: string;
+    assets: Record<Keys, Required<UpstreamAsset>>;
+};
 export interface UpstreamComponents {
     hyperframes: PinnedComponent;
     makemyclip: PinnedComponent;
@@ -63,6 +70,17 @@ export interface UpstreamComponents {
             source: Required<UpstreamAsset>;
         };
     };
+    echarts: PinnedComponent;
+    katex: PinnedComponent;
+    viz: PinnedComponent;
+    "clip-onnx": PinnedComponent;
+    "clip-model": {
+        policy: "exact";
+        version: string;
+        assets: Record<typeof CLIP_MODEL_FILES[number], Required<UpstreamAsset>>;
+    };
+    deepfilternet: ReleaseBinaries<typeof DEEPFILTERNET_PLATFORMS[number]>;
+    rhubarb: ReleaseBinaries<typeof RHUBARB_PLATFORMS[number]>;
     "whisper-cpp": ArtifactComponent<"linux-x64" | "linux-arm64" | "win32-x64" | "win32-arm64"> & {
         releasePage: string;
     };

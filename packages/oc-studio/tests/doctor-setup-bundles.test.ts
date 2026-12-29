@@ -365,7 +365,7 @@ describe("all is the full setup", () => {
     registerDoctorTools({ add: (entry) => { tools.push(entry); } }, { ...makeRepoFixture(), packageRoot: "/p" });
     const description = tools.find((entry) => entry.name === "oc_doctor_apply")!.description;
     expect(description).not.toContain("extended");
-    expect(description).toContain("all 26");
+    expect(description).toContain("all 32");
     await expect(tool().run({ confirm: true, targets: ["extended"] })).rejects.toThrow(/invalid-targets/);
     await expect(applyDoctor(makeRepoFixture().deps, { confirm: true, targets: ["extended"] }))
       .rejects.toThrow(/invalid-targets/);

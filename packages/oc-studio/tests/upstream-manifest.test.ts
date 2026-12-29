@@ -173,6 +173,46 @@ describe("manifest validation", () => {
     expect(() => loadUpstreamManifest(mutated(mutate))).toThrow(`upstream-manifest-invalid: ${path}`);
   });
 
+  it("declares the audio and vision pins", () => {
+    for (const [id, name, version] of [
+      ["echarts", "echarts", "6.1.0"],
+      ["katex", "katex", "0.19.4"],
+      ["viz", "@viz-js/viz", "3.32.0"],
+      ["clip-onnx", "@huggingface/transformers", "4.4.0"],
+    ] as const) {
+      expect(upstream[id]).toEqual({
+        policy: "tested", source: { type: "npm", name }, version, spec: `${name}@${version}`,
+      });
+    }
+    const clip = upstream["clip-model"];
+    expect(clip).toMatchObject({ policy: "exact", version: "6b7c523703ae26e39be4b03774966f8571c7f523" });
+    expect(Object.values(clip.assets).map((asset) => asset.bytes)).toEqual([4524, 520, 2224119, 775, 153695702]);
+    for (const [name, asset] of Object.entries(clip.assets)) {
+      expect(asset.url).toBe(`https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/${clip.version}/${name}`);
+    }
+    expect(upstream.deepfilternet).toMatchObject({ version: "0.5.6", source: { repo: "Rikorose/DeepFilterNet" } });
+    expect(Object.keys(upstream.deepfilternet.assets))
+      .toEqual(["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64"]);
+    expect(upstream.rhubarb).toMatchObject({ version: "1.14.0", source: { repo: "DanielSWolf/rhubarb-lip-sync" } });
+    expect(Object.keys(upstream.rhubarb.assets)).toEqual(["linux-x64", "darwin-x64", "win32-x64"]);
+  });
+
+  it.each<[string, (components: any) => void]>([
+    ["echarts.spec", (c) => { delete c.echarts.spec; }],
+    ["katex.version", (c) => { delete c.katex.version; }],
+    ["viz.source", (c) => { delete c.viz.source; }],
+    ["clip-onnx.policy", (c) => { c["clip-onnx"].policy = "exact"; }],
+    ["clip-model.assets.tokenizer.json.bytes", (c) => { delete c["clip-model"].assets["tokenizer.json"].bytes; }],
+    ["clip-model.assets.onnx/model_quantized.onnx", (c) => { delete c["clip-model"].assets["onnx/model_quantized.onnx"]; }],
+    ["deepfilternet.assets.win32-x64.bytes", (c) => { delete c.deepfilternet.assets["win32-x64"].bytes; }],
+    ["deepfilternet.releasePage", (c) => { delete c.deepfilternet.releasePage; }],
+    ["rhubarb.assets.linux-x64.sha256", (c) => { c.rhubarb.assets["linux-x64"].sha256 = "abc"; }],
+    ["rhubarb.assets.darwin-x64.bytes", (c) => { delete c.rhubarb.assets["darwin-x64"].bytes; }],
+  ])("rejects an invalid %s", (path, mutate) => {
+    expect(() => loadUpstreamManifest(mutated((m) => mutate(m.components))))
+      .toThrow(`upstream-manifest-invalid: components.${path}`);
+  });
+
   it("pins the CMUdict dictionary and license to one commit", () => {
     const base = "https://raw.githubusercontent.com/cmusphinx/cmudict/74790861f652b15e4ac49015a90074ad62a27690/";
     expect(upstream.cmudict.assets).toEqual({
@@ -265,6 +305,8 @@ describe("manifest validation", () => {
       upstream["whisper-cpp"].version, upstream.realesrgan.version, upstream.tessdata.version,
       upstream.openpencil.version, upstream.three.version, upstream["gltf-transform"].version,
       upstream.earshot.assets.source.sha256,
+      upstream.echarts.version, upstream.katex.version, upstream.viz.version, upstream["clip-onnx"].version,
+      upstream["clip-model"].version, upstream.deepfilternet.version, upstream.rhubarb.version,
     ];
     for (const name of readdirSync(dir).filter((entry) => entry.endsWith(".ts"))) {
       const code = readFileSync(join(dir, name), "utf8")
@@ -545,6 +587,12 @@ describe("upstream drift script", () => {
       "api.github.com/repos/astral-sh/uv/releases": json([
         release(upstream.uv.version, assetName(m.uv.assets["linux-x64"].url)),
       ]),
+      "registry.npmjs.org/echarts/latest": json({ version: upstream.echarts.version }),
+      "registry.npmjs.org/katex/latest": json({ version: upstream.katex.version }),
+      "registry.npmjs.org/@viz-js/viz/latest": json({ version: upstream.viz.version }),
+      "registry.npmjs.org/@huggingface/transformers/latest": json({ version: upstream["clip-onnx"].version }),
+      "api.github.com/repos/Rikorose/DeepFilterNet/releases": json([release(`v${upstream.deepfilternet.version}`, "x")]),
+      "api.github.com/repos/DanielSWolf/rhubarb-lip-sync/releases": json([release(`v${upstream.rhubarb.version}`, "x")]),
       ...overrides,
     };
     const seen: Array<{ url: string; authorization: string | null; signal: boolean }> = [];
@@ -574,8 +622,9 @@ describe("upstream drift script", () => {
   it("reports every tracked component as current", async () => {
     const { results, byId, seen } = await check();
     expect(results.map((entry: { id: string }) => entry.id).sort()).toEqual([
-      "antv-infographic", "earshot", "gltf-transform", "hyperframes", "makemyclip",
-      "opencode", "openpencil", "piper-tts", "realesrgan", "seslen-tts", "tessdata", "three", "uv", "whisper-cpp",
+      "antv-infographic", "clip-onnx", "deepfilternet", "earshot", "echarts", "gltf-transform", "hyperframes",
+      "katex", "makemyclip", "opencode", "openpencil", "piper-tts", "realesrgan", "rhubarb", "seslen-tts",
+      "tessdata", "three", "uv", "viz", "whisper-cpp",
     ]);
     expect(results.every((entry: { status: string }) => entry.status === "current")).toBe(true);
     expect(byId("hyperframes").engines).toBe(">=22.19");
@@ -754,7 +803,7 @@ describe("upstream drift script", () => {
       active -= 1;
       return new Response("", { status: 503 });
     }) as typeof fetch;
-    expect(await script.checkDrift(many(12), { fetchImpl, env: {} })).toHaveLength(26);
+    expect(await script.checkDrift(many(12), { fetchImpl, env: {} })).toHaveLength(32);
     expect(peak).toBe(4);
     await expect(script.checkDrift(many(41), { fetchImpl, env: {} }))
       .rejects.toThrow("upstream-manifest-invalid: components");

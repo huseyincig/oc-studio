@@ -91,6 +91,12 @@ renderer framework required):
   ([earshot SFX production](references/earshot-sfx-production.md)).
 - **3D product, science or spatial motion:** Three.js with glTF Transform inside HyperFrames, offline
   and seek-driven ([3D production](references/threejs-3d-production.md)).
+- **Charts, formulas and network diagrams:** ECharts, KaTeX or Viz.js inside HyperFrames science,
+  data and network compositions
+  ([charts, formulas and diagrams](../oc-art-direction-design/references/charts-formulas-diagrams-guide.md)).
+- **Raw speech cleanup and 2D lip sync:** `deepfilternet` for noisy raw user recordings only (never
+  clean TTS); `rhubarb` for cartoon or mascot mouth cues, using `-r phonetic` for Turkish with lower
+  precision ([audio cleanup and lip sync](references/audio-cleanup-lipsync-guide.md)).
 - **Spoken-footage cuts:** cut on clean word or breath boundaries. At each audio splice use a ~30 ms
   fade-out then fade-in that do not overlap; overlapping crossfades shorten the timeline and desync
   captions.
@@ -186,6 +192,15 @@ copying static block/effect lists into briefs.
 | `hyperframes grade-compare --for <target>` with `--grades` or `--luts` | Compare color grades or LUTs |
 | `hyperframes keyframes` | Inspect animation keyframes of authored compositions (`--selector`, `--runtime gsap\|css\|anime`); does not extract video frames |
 | `hyperframes snapshot` | Capture a composition snapshot for live/review presentation |
+
+### Offline rendering and CDN check
+
+Before the final render, inspect the composition and every HyperFrames catalog or registry template
+it uses. Replace external CDN scripts and Google Fonts links with local TTF/OTF files from
+`oc_fonts` (`@font-face`) and the local libraries managed by `oc_doctor` (`three`, `echarts`,
+`katex`, `viz`), copied into the project. Search HTML, CSS and JS for `http://`, `https://` and
+protocol-relative `//` asset references, including `@import` and `url()`. The render must succeed
+with zero network access; if a dependency has no local equivalent, replace the block or report it.
 
 ### Upstream skills: local reading vs paid workflows
 
@@ -410,6 +425,7 @@ previous cut so reviewers can judge pacing and legibility directly.
 - Craft acceptance measured where the reference requires it: beat residual, impact spacing, brand
   hold, phone-readable text size, and Checkpoint-K on major edits.
 - Captions readable without sound at phone size; safe zones and ratios checked on the final export.
+- HyperFrames sources carry no CDN scripts or remote font links (§4 offline check).
 - `ffprobe` and frame spot-checks confirm codec, `yuv420p`, ratio, fps, audible audio, and captions.
 - Final-mix loudness normalized once by a single owner (§6).
 - Motion character matches the brand and the campaign concept.

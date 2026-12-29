@@ -104,6 +104,10 @@ reference sequence, or select story-bearing material, read
 A cut detector supplies boundaries and visual evidence, not semantic highlights. Reuse the one
 existing transcript and scene map; distinguish observed reach, replay and editorial selection.
 
+For large keyframe or B-roll archives, an English-prompt CLIP pre-filter can shortlist candidates
+before this visual review, never replace it:
+[CLIP semantic search](references/clip-semantic-search-guide.md).
+
 Inspect the extracted keyframes and the `list-scenes` CSV before any editing starts:
 
 - **Opening hook:** does frame 1 carry a visual surprise, clear subject, or readable on-screen hook?

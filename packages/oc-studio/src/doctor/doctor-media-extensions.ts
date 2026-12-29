@@ -1,4 +1,4 @@
-/** Lightweight add-on media tools: OpenPencil, Three.js, glTF Transform and Earshot. */
+/** Lightweight add-on media tools: OpenPencil, glTF Transform, Earshot and the offline JS libraries. */
 import { createHash, randomBytes } from "node:crypto";
 import { unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,19 +15,20 @@ import { downloadBufferWithPolicy } from "./doctor-video-download.js";
 import { installSpec, isOlderVersion, newerThanTestedNote, upstream } from "./upstream-manifest.js";
 
 type NpmCli = "openpencil" | "gltf-transform";
-type MediaTarget = NpmCli | "three" | "earshot";
-interface Plan { steps: DoctorInstallStep[]; manualCommand: string }
+type NpmLibrary = "three" | "echarts" | "katex" | "viz";
+export type MediaTarget = NpmCli | NpmLibrary | "earshot" | "clip-onnx" | "deepfilternet" | "rhubarb";
+export interface Plan { steps: DoctorInstallStep[]; manualCommand: string }
 
-const hint = (target: MediaTarget): string => `with oc_doctor_apply targets: ["${target}"]`;
-const joinFor = (deps: DoctorDeps, base: string, ...parts: string[]): string =>
+export const hint = (target: MediaTarget): string => `with oc_doctor_apply targets: ["${target}"]`;
+export const joinFor = (deps: DoctorDeps, base: string, ...parts: string[]): string =>
   basePathApi(deps.platform, base).join(base, ...parts);
 
-function exists(deps: DoctorDeps, candidate: string): boolean {
+export function exists(deps: DoctorDeps, candidate: string): boolean {
   try { return deps.existsSync(candidate); } catch { return false; }
 }
 
 /** Only the managed prefix is trusted: a client workspace's node_modules is never inspected. */
-function managedModule(deps: DoctorDeps, name: string): { dir: string; version: string } | undefined {
+export function managedModule(deps: DoctorDeps, name: string): { dir: string; version: string } | undefined {
   const prefix = managedNpmPrefixDir(deps);
   // `npm -g` writes to lib/ on POSIX, so it wins over a stale local copy.
   const roots = [...(deps.platform === "win32" ? [] : [["lib", "node_modules"]]), ["node_modules"]];
@@ -46,7 +47,7 @@ function managedModule(deps: DoctorDeps, name: string): { dir: string; version: 
 }
 
 /** Classifies an installed version against the tested pin. */
-function versioned(target: MediaTarget, label: string, version: string, path: string): DoctorItem {
+export function versioned(target: MediaTarget, label: string, version: string, path: string): DoctorItem {
   const tested = upstream[target].version;
   const older = isOlderVersion(version, tested);
   const note = newerThanTestedNote(version, tested);
@@ -61,7 +62,7 @@ function versioned(target: MediaTarget, label: string, version: string, path: st
   });
 }
 
-function pending(
+export function pending(
   target: MediaTarget, optionalState: "not-installed" | "needs-repair" | "update-available",
   summary: string, path?: string,
 ): DoctorItem {
@@ -69,7 +70,7 @@ function pending(
 }
 
 /** No `path`: agents must not run an unverified binary that merely shares the name. */
-function unmanagedItem(target: MediaTarget, found: string, summary: string): DoctorItem {
+export function unmanagedItem(target: MediaTarget, found: string, summary: string): DoctorItem {
   return { ...pending(target, "update-available", summary), detail: `Unmanaged binary on PATH: ${found}` };
 }
 
@@ -97,10 +98,11 @@ async function probeNpmCli(deps: DoctorDeps, target: NpmCli, label: string): Pro
 }
 
 /** A pinned, script-free install into the managed npm prefix. */
-function planNpmInstall(deps: DoctorDeps, target: NpmCli | "three", global: boolean): Plan {
+// Global: a local install into the shared prefix could prune the other managed packages.
+export function planNpmGlobalInstall(deps: DoctorDeps, target: NpmCli | NpmLibrary | "clip-onnx"): Plan {
   const prefix = managedNpmPrefixDir(deps);
   const args = [
-    "install", ...(global ? ["-g"] : []), "--prefix", prefix,
+    "install", "-g", "--prefix", prefix,
     "--no-audit", "--no-fund", "--ignore-scripts", installSpec(target),
   ];
   return {
@@ -111,33 +113,60 @@ function planNpmInstall(deps: DoctorDeps, target: NpmCli | "three", global: bool
 
 export const probeOpenPencil = (deps: DoctorDeps): Promise<DoctorItem> =>
   probeNpmCli(deps, "openpencil", "OpenPencil CLI");
-export const planOpenPencilInstall = (deps: DoctorDeps): Plan => planNpmInstall(deps, "openpencil", true);
+export const planOpenPencilInstall = (deps: DoctorDeps): Plan => planNpmGlobalInstall(deps, "openpencil");
 export const probeGltfTransform = (deps: DoctorDeps): Promise<DoctorItem> =>
   probeNpmCli(deps, "gltf-transform", "glTF Transform CLI");
-export const planGltfTransformInstall = (deps: DoctorDeps): Plan => planNpmInstall(deps, "gltf-transform", true);
+export const planGltfTransformInstall = (deps: DoctorDeps): Plan => planNpmGlobalInstall(deps, "gltf-transform");
+
+/** Libraries that projects copy out of the managed prefix, with the files they need from it. */
+const LIBRARIES: Record<NpmLibrary, { label: string; use: string; files: readonly string[]; detail: string }> = {
+  three: {
+    label: "Three.js", use: "offline HyperFrames 3D scenes",
+    // The module build imports the core build.
+    files: ["build/three.module.js", "build/three.core.js"],
+    detail: "Copy build/three.module.js (and the three.core.js it imports) into the project; no CDN.",
+  },
+  echarts: {
+    label: "Apache ECharts", use: "offline charts",
+    files: ["dist/echarts.min.js", "dist/echarts.esm.min.mjs"],
+    detail: "Copy dist/echarts.min.js or dist/echarts.esm.min.mjs into the project; no CDN.",
+  },
+  katex: {
+    label: "KaTeX", use: "offline math typesetting",
+    files: ["dist/katex.mjs", "dist/katex.min.css", "dist/fonts"],
+    detail: "Copy dist/katex.mjs, dist/katex.min.css and dist/fonts into the project; no CDN.",
+  },
+  viz: {
+    label: "Viz.js", use: "offline Graphviz diagrams",
+    files: ["dist/viz.js", "dist/viz.cjs"],
+    detail: "Copy dist/viz.js (ESM) into the project, or load dist/viz.cjs from Node; no CDN.",
+  },
+};
 
 export const findThree = (deps: DoctorDeps): { dir: string; version: string } | undefined =>
   managedModule(deps, "three");
 
-// Global like the CLIs: a local install into the shared prefix could prune them.
-export const planThreeInstall = (deps: DoctorDeps): Plan => planNpmInstall(deps, "three", true);
-
-// The module build imports the core build.
-const THREE_BUILDS = ["three.module.js", "three.core.js"];
-
-export async function probeThree(deps: DoctorDeps): Promise<DoctorItem> {
-  const found = findThree(deps);
+async function probeLibrary(deps: DoctorDeps, target: NpmLibrary): Promise<DoctorItem> {
+  const { label, use, files, detail } = LIBRARIES[target];
+  const found = managedModule(deps, (upstream[target].source as { name: string }).name);
   if (!found) {
-    return pending("three", "not-installed",
-      `Optional Three.js is not installed; install on demand ${hint("three")} for offline HyperFrames 3D scenes.`);
+    return pending(target, "not-installed", `Optional ${label} is not installed; install on demand ${hint(target)} for ${use}.`);
   }
-  const missing = THREE_BUILDS.filter((name) => !exists(deps, joinFor(deps, found.dir, "build", name)));
+  const missing = files.filter((file) => !exists(deps, joinFor(deps, found.dir, ...file.split("/"))));
   if (missing.length > 0) {
-    return pending("three", "needs-repair", `Three.js lacks build/${missing.join(", build/")}; repair it ${hint("three")}.`, found.dir);
+    return pending(target, "needs-repair", `${label} lacks ${missing.join(", ")}; repair it ${hint(target)}.`, found.dir);
   }
-  const item = versioned("three", "Three.js", found.version, found.dir);
-  return { ...item, detail: "Copy build/three.module.js (and the three.core.js it imports) into the project; no CDN." };
+  return { ...versioned(target, label, found.version, found.dir), detail };
 }
+
+export const probeThree = (deps: DoctorDeps): Promise<DoctorItem> => probeLibrary(deps, "three");
+export const planThreeInstall = (deps: DoctorDeps): Plan => planNpmGlobalInstall(deps, "three");
+export const probeECharts = (deps: DoctorDeps): Promise<DoctorItem> => probeLibrary(deps, "echarts");
+export const planEChartsInstall = (deps: DoctorDeps): Plan => planNpmGlobalInstall(deps, "echarts");
+export const probeKatex = (deps: DoctorDeps): Promise<DoctorItem> => probeLibrary(deps, "katex");
+export const planKatexInstall = (deps: DoctorDeps): Plan => planNpmGlobalInstall(deps, "katex");
+export const probeViz = (deps: DoctorDeps): Promise<DoctorItem> => probeLibrary(deps, "viz");
+export const planVizInstall = (deps: DoctorDeps): Plan => planNpmGlobalInstall(deps, "viz");
 
 export const earshotVenvDir = (deps: DoctorDeps): string => inDataDir(deps, "venvs", "earshot");
 

@@ -61,7 +61,8 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    explicit user approval. Keep to one bounded video pass: no probe, OCR, or
    source-audit loops once `oc_qa_check` and frames settle it. In 3D shots, a generic model standing
    in for the client's real product is a blocker; `earshot` synthesis is not listening
-   (`Listening check: NOT_RUN` stays when unheard). When voiceover or captions are present, apply the `oc-voiceover-captions`
+   (`Listening check: NOT_RUN` stays when unheard). CLIP scores never replace visual QA, and
+    DeepFilterNet denoising never replaces listening QA. When voiceover or captions are present, apply the `oc-voiceover-captions`
    checks (that skill owns engines, flags, and loudness numbers): audible speech on the destination loudness target,
    normalized once by a single owner (MakeMyClip for its timelines, otherwise two-pass `loudnorm`),
    `ffprobe` stream/tail integrity, caption cues aligned to central

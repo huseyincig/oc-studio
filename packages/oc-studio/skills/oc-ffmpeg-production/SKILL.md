@@ -178,6 +178,10 @@ ffmpeg -i raw_voice.wav -af "highpass=f=80,afftdn=nr=12:nf=-30" -c:a pcm_s16le v
 
 Tune `nf` (noise floor, dB) by ear; too much reduction sounds watery. Keep the original file.
 
+`afftdn` suits light cleanup. For heavy speech noise on raw recordings, use `deepfilternet` instead
+([audio cleanup guide](../oc-motion-video-production/references/audio-cleanup-lipsync-guide.md));
+never run either denoiser on clean TTS.
+
 List silent gaps to plan tight cuts:
 
 ```bash
