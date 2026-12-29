@@ -1,4 +1,5 @@
 /** Structural contracts of the delegation tool and its hooks. */
+import type { ScratchHooks } from "./cleanup/cleanup-types.js";
 import type { EffortMode, EffortTier, LoadedConfig, OcStudioConfig } from "./config.js";
 import type { WorkerChangeHandler } from "./delegation-workers.js";
 import type { HardwareBudget } from "./hardware-budget.js";
@@ -140,6 +141,8 @@ export interface BeforeExecuteHookOptions {
   cooldowns?: ModelCooldownStore;
   /** Adds the machine's concurrency advice to fresh visual assignments. */
   hardware?: Pick<HardwareBudget, "limits" | "workerLine">;
+  /** Gives a delegation that names one existing project its own scratch folder. */
+  scratch?: ScratchHooks;
 }
 
 /** Options accepted by `createAfterExecuteHook`. */
@@ -152,4 +155,5 @@ export interface AfterExecuteHookOptions {
   getModelCatalog?: () => readonly ModelInfoLike[] | Promise<readonly ModelInfoLike[]>;
   onWorkerChange?: WorkerChangeHandler;
   cooldowns?: ModelCooldownStore;
+  scratch?: ScratchHooks;
 }

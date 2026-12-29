@@ -62,6 +62,8 @@ export interface FileWriteLease {
   handleEvent(event: unknown): void;
   /** Held writes, the most contended first; never exposes host paths. */
   snapshot(): ActiveWrite[];
+  /** True while a write under this canonical directory is held or waiting. */
+  touches(directory: string): boolean;
   dispose(): void;
 }
 
@@ -437,6 +439,11 @@ export function createFileWriteLease(options: FileWriteLeaseOptions): FileWriteL
     },
     handleEvent,
     snapshot,
+    touches: (directory) => {
+      const root = foldCase ? directory.toLowerCase() : directory;
+      return [...held, ...[...waiters].map((waiter) => waiter.call)].some((call) =>
+        call.paths.some((path) => path === root || path.startsWith(`${root}${sep}`)));
+    },
     dispose: () => {
       if (disposed) return;
       disposed = true;

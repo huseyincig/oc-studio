@@ -113,6 +113,20 @@ describe("nested path classification", () => {
   });
 });
 
+describe("assets/work internal files", () => {
+  const assetPaths = load("shell/asset-paths.js");
+
+  it.each(["assets/work/tmp.png", `projects/${SLUG}/assets/work/tmp.png`, `acme/projects/${SLUG}/assets/work/tmp.png`, "Assets/Work/tmp.png"])(
+    "treats %s as internal work", (path) => {
+      expect(assetPaths.isWorkPath(path)).toBe(true);
+    });
+
+  it.each(["assets/client-work/hero.png", `acme/projects/${SLUG}/assets/client-work/hero.png`, `acme/projects/${SLUG}/assets/sub/work/file.png`])(
+    "does not treat %s as internal work", (path) => {
+      expect(assetPaths.isWorkPath(path)).toBe(false);
+    });
+});
+
 describe("channel project QA proofs", () => {
   const report = "acme/projects/x/qa/qa-report.json";
   const acme = "acme/projects/x/exports/a.png";

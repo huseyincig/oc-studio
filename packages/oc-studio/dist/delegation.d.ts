@@ -80,6 +80,7 @@ export declare function registerDelegationTool(editor: ToolEditorLike, config?: 
  * Creates a session `context` hook that shapes tool visibility per agent:
  *
  * - `oc_delegate` is director-only.
+ * - `oc_cleanup` is director-only, fail-closed: unnamed and primary agents lose it too.
  * - `oc_doctor_apply` and `oc_client_init` are hidden from studio subagents;
  *   the director and primary agents such as `build` keep them.
  * - `oc_icons`/`oc_infographic` are limited to the director and visual roles.

@@ -1,0 +1,1 @@
+{"version":3,"file":"cleanup-journal.d.ts","sources":["../../src/cleanup/cleanup-journal.ts"],"names":[],"mappings":"AAMA,OAAO,KAAK,EAAE,eAAe,EAAE,MAAM,yBAAyB,CAAC;AAE/D,OAAO,KAAK,EAAiB,aAAa,EAAe,MAAM,oBAAoB,CAAC;AAkEpF,kGAAkG;AAClG,wBAAsB,gBAAgB,CAAC,KAAK,EAAE,eAAe,EAAE,OAAO,EAAE,aAAa,GAAG,OAAO,CAAC,MAAM,EAAE,CAAC,CAexG"}

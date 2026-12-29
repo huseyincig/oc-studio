@@ -1,8 +1,11 @@
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createDefaultConfig } from "../src/config.js";
 import { mergeQaReport, resolveQaReportPath, writeQaReport } from "../src/qa/qa-report.js";
+import { registerQaTool } from "../src/qa/qa-tool.js";
 import type { QaResult } from "../src/qa/qa-types.js";
 
 const NOW = "2026-12-26T10:00:00.000Z";
@@ -220,5 +223,91 @@ describe("report persistence", () => {
     seed(content);
     await expect(write()).rejects.toThrow(/64 KB/);
     expect(readFileSync(join(root, report), "utf8")).toBe(content);
+  });
+});
+
+describe("oc_qa_check report location", () => {
+  const input = "sources/ad-for-review.png";
+  const campaign = "projects/2026-12-29-bulutkalkan-review/qa/ad-for-review/qa-report.json";
+  const warning = "reportPath points inside sources/assets/brand; campaign QA reports belong under qa/<deliverable>/qa-report.json";
+  let root: string;
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "qa-loc-"));
+    mkdirSync(join(root, "sources"));
+    writeFileSync(join(root, input), "reviewed bytes");
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  const sha = () => createHash("sha256").update(readFileSync(join(root, input))).digest("hex");
+  const tool = (): any => {
+    const tools: any[] = [];
+    const stdout = JSON.stringify({
+      streams: [{ codec_type: "video", width: 320, height: 240, codec_name: "png", pix_fmt: "rgb24" }],
+      format: { format_name: "png_pipe" },
+    });
+    registerQaTool({ add: (entry: unknown) => tools.push(entry) }, {
+      workspaceDir: root, ctx: {}, config: createDefaultConfig(),
+      runner: {
+        find: async (name) => name,
+        exec: async (file) => ({
+          ok: true, code: 0, stdout: file === "ffprobe" ? stdout : "", stderr: "",
+          truncated: false, timedOut: false, aborted: false, missingBinary: false,
+        }),
+      },
+    });
+    return tools[0];
+  };
+  const check = (reportPath: string) => tool().execute({ files: [input], reportPath });
+
+  it("tells the model where reports belong", () => {
+    const { description } = tool().input.properties.reportPath;
+    for (const text of [
+      "projects/<slug>/qa/<deliverable>/qa-report.json",
+      "<client>/projects/<slug>/qa/<deliverable>/qa-report.json",
+      "Flat legacy workspace: qa/<deliverable>/qa-report.json",
+      "Never inside sources/, assets/ or brand/",
+    ]) expect(description).toContain(text);
+  });
+
+  it("writes a campaign report for an input under sources/ without touching it", async () => {
+    const before = sha();
+    const { content, output } = await check(campaign);
+    expect(output.reportPath).toBe(campaign);
+    expect(output).not.toHaveProperty("warnings");
+    expect(content).not.toContain(warning);
+    const saved = JSON.parse(readFileSync(join(root, campaign), "utf8"));
+    expect(saved.fileHashes).toEqual([expect.objectContaining({ path: input, sha256: before })]);
+    expect(sha()).toBe(before);
+    expect(existsSync(join(root, "sources/qa"))).toBe(false);
+  });
+
+  it.each([
+    "sources/qa/ad-for-review/qa-report.json",
+    "assets/qa-report.json",
+    "Brand/qa/qa-report.json",
+    "projects/p1/sources/qa/qa-report.json",
+    "acme/projects/p1/assets/qa/qa-report.json",
+    "acme/brand/qa-report.json",
+  ])("honours the explicit %s but warns", async (reportPath) => {
+    const before = sha();
+    const { content, output } = await check(reportPath);
+    expect(output.reportPath).toBe(reportPath);
+    expect(output.warnings).toEqual([warning]);
+    expect(content).toContain(warning);
+    expect(tool().output.properties).toHaveProperty("warnings");
+    expect(existsSync(join(root, reportPath))).toBe(true);
+    expect(sha()).toBe(before);
+  });
+
+  it.each([
+    "qa/ad-for-review/qa-report.json",
+    "qa/brand/qa-report.json",
+    "projects/p1/qa/assets/qa-report.json",
+    "acme/projects/p1/qa/ad/qa-report.json",
+    "exports/assets/qa-report.json",
+    "projects/brand/qa/qa-report.json",
+  ])("does not warn for %s", async (reportPath) => {
+    const { output } = await check(reportPath);
+    expect(output).not.toHaveProperty("warnings");
   });
 });

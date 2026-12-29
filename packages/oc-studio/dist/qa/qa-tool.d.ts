@@ -1,4 +1,3 @@
-/** Native OpenCode V2 `oc_qa_check` tool: technical media QA with SHA-256 proofs. */
 import type { OcStudioConfig } from "../config.js";
 import type { QaRunnerDeps } from "./qa-runner.js";
 export declare const OC_QA_CHECK_TOOL_NAME = "oc_qa_check";

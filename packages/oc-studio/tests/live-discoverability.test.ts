@@ -424,9 +424,11 @@ describe("live validation discoverability", () => {
   it("keeps goal-before-tool balance across the other studio skills", () => {
     const direction = flat("skills/oc-creative-direction/SKILL.md");
     expect(direction.split("## 1. Frame the objective")[1]?.split("## 2.")[0]).toMatch(/goal before tool/i);
+    expect(direction).toContain("(references/adaptive-production-routes.md)");
+    const routes = read("skills/oc-creative-direction/references/adaptive-production-routes.md").split("\n");
     for (const intent of ["Social carousel", "Single ad / poster"]) {
-      const row = direction.split(`| ${intent} |`)[1]?.split("| |")[0] ?? "";
-      expect(row, intent).toMatch(/chosen approach/);
+      const rule = routes.find((line) => line.startsWith(`${intent}:`)) ?? "";
+      expect(rule, intent).toMatch(/tool follows the chosen approach/);
     }
     const brief = flat("skills/oc-brand-strategy-research/SKILL.md")
       .split("## 5. Write the creative brief")[1]?.split("## 6.")[0] ?? "";
@@ -471,6 +473,7 @@ describe("live validation discoverability", () => {
       "oc-advertising-copywriting/references/editorial-writing-craft.md",
       "oc-advertising-copywriting/references/video-and-animation-script-craft.md",
       "oc-brand-strategy-research/references/editorial-and-reference-research.md",
+      "oc-creative-direction/references/adaptive-production-routes.md",
       "oc-creative-direction/references/editorial-direction.md",
       "oc-motion-video-production/references/editorial-shot-and-animation-craft.md",
       "oc-scene-analysis/references/source-footage-editorial-mining.md",
@@ -481,6 +484,7 @@ describe("live validation discoverability", () => {
     ]) {
       const text = read(`skills/${path}`);
       expect(text, path).not.toMatch(role);
+      expect(text, path).not.toMatch(/\b(Creative Director|Brand Strategist|Art Director|Motion Designer|Brand Guardian)\b/);
       if (path !== "oc-creative-lab/SKILL.md") expect(text, path).not.toContain("creative-lab-seat");
     }
   });

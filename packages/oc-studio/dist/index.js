@@ -25,7 +25,12 @@ import { loadModelCatalog } from "./variants.js";
 import { registerDoctorCommand } from "./doctor/doctor-command.js";
 import { createDoctorDeps } from "./doctor/doctor-types.js";
 import { createHardwareBudget } from "./hardware-budget.js";
-import { activeWorkerCount } from "./delegation-workers.js";
+import { activeWorkerCount, hasTrackedWorkers } from "./delegation-workers.js";
+import { createCleanupEngine } from "./cleanup/cleanup-engine.js";
+import { createProvenanceStore } from "./cleanup/cleanup-provenance.js";
+import { createScratchTracker } from "./cleanup/cleanup-scratch.js";
+import { createResearchAccessWiring } from "./research-access-wiring.js";
+import { sessionProbe } from "./watchdog/session-probe.js";
 import { RESOURCE_GATE_UPDATED_EVENT } from "./rpc-resource-gate.js";
 export { OcStudioRpc, OcStudioRpcId } from "./rpc.js";
 export { BUILT_IN_ROLES, DEFAULT_ASSET_DIRS, DEFAULT_CONFIG, DEFAULT_ROLES, DEFAULT_WATCHDOG_CONFIG, createDefaultConfig, getGlobalConfigPath, getProjectConfigPath, isEffortMode, isEffortTier, loadConfig, resolveWatchdogConfig, } from "./config.js";
@@ -125,6 +130,20 @@ export default Plugin.define({
                 remove: async (key) => ctx.storage.remove(key),
             };
             const effortState = new EffortStateManager(storageAdapter, config.global.defaultEffort);
+            const cleanupStore = createProvenanceStore(storageAdapter);
+            const scratch = createScratchTracker({ store: cleanupStore, ctx, probe: sessionProbe(ctx) });
+            const cleanup = createCleanupEngine({
+                store: cleanupStore,
+                settleStale: (projectRoot) => scratch.settleStale(projectRoot),
+                getActivity: (projectRoot) => {
+                    if (hasTrackedWorkers(effortState))
+                        return "a delegated worker is still active.";
+                    if (!runtime)
+                        return "the activity state is unknown.";
+                    return runtime.leaseTouches(projectRoot) ? "a file write is held or waiting in this project." : undefined;
+                },
+            });
+            const research = createResearchAccessWiring({ ctx, effortState });
             const getModelCatalog = async () => loadModelCatalog(ctx);
             const commandCtx = ctx;
             const doctorModelHost = ctx;
@@ -199,6 +218,7 @@ export default Plugin.define({
                     listModels: listDoctorModels,
                     seatSummary: seats.summary(),
                     syncDirectorSession: (sessionID) => directorModel.resync(sessionID),
+                    cleanup,
                 });
             }));
             handles.push(await ctx.command.transform((editor) => {
@@ -227,22 +247,41 @@ export default Plugin.define({
                 signal: controller.signal, emitState, emitWorker: (event) => emitAuxEvent("worker.updated", { ...event }),
                 getStaticActive: () => activeWorkerCount(effortState, "art-director"),
                 onGateChange: () => void emitAuxEvent(RESOURCE_GATE_UPDATED_EVENT, { sessionID: "" }),
+                onChildSettled: (sessionID) => void scratch.childEnded(sessionID),
+                onChildBound: (parentID, callID, childID) => void scratch.bindCall(parentID, callID, childID),
+                onLaunchRefused: (event) => void scratch.abandonRefused(event.input),
             });
             const onWorkerChange = runtime.onWorkerChange;
             const delegationOptions = {
                 ctx, config, getConfig, effortState, getModelCatalog, cooldowns, hardware, onWorkerChange,
                 getChildReuseState: (id) => watchdog?.getChildReuseState(id),
                 getCouncilModels: seats.councilModels,
+                scratch,
             };
-            handles.push(await ctx.session.hook("context", hardware.withDirectorHint(createContextHook(getConfig))));
+            const contextHook = hardware.withDirectorHint(createContextHook(getConfig));
+            handles.push(await ctx.session.hook("context", async (event) => {
+                await contextHook(event);
+                await research.shapeContext(event);
+            }));
             try {
-                handles.push(await ctx.session.hook("prompt", (event) => directorModel.alignOnce(event.sessionID)));
+                handles.push(await ctx.session.hook("prompt", async (event) => {
+                    await research.onPrompt(event.sessionID);
+                    await directorModel.alignOnce(event.sessionID);
+                }));
             }
             catch {
                 console.warn("[oc-studio] The host does not support the prompt hook; director model recovery is off.");
             }
-            handles.push(await ctx.tool.hook("execute.before", runtime.wrapBefore(createBeforeExecuteHook(delegationOptions))));
-            handles.push(await ctx.tool.hook("execute.after", runtime.wrapAfter(createAfterExecuteHook(delegationOptions))));
+            const beforeExecute = runtime.wrapBefore(createBeforeExecuteHook(delegationOptions));
+            handles.push(await ctx.tool.hook("execute.before", async (event) => {
+                await research.checkBefore(event);
+                await beforeExecute(event);
+            }));
+            const afterExecute = runtime.wrapAfter(createAfterExecuteHook(delegationOptions));
+            handles.push(await ctx.tool.hook("execute.after", async (event) => {
+                await research.recordAfter(event);
+                await afterExecute(event);
+            }));
             await runtime.registerHooks(delegationOptions, handles);
             let invalidateToolHealth;
             const pluginUpdate = createPluginUpdateManager({
@@ -276,8 +315,17 @@ export default Plugin.define({
                 watchdog,
                 onWorkerChange,
                 ...runtime.lifecycleOptions,
+                onExecutionStarted: (sessionID) => {
+                    runtime?.lifecycleOptions.onExecutionStarted(sessionID);
+                    void scratch.childStarted(sessionID);
+                },
+                onTerminalSession: (sessionID, status, event) => {
+                    runtime?.lifecycleOptions.onTerminalSession(sessionID, status, event);
+                    void scratch.childEnded(sessionID);
+                },
                 onSessionDeleted: (sessionID) => {
                     directorModel.forget(sessionID);
+                    void scratch.childEnded(sessionID);
                     runtime?.lifecycleOptions.onSessionDeleted(sessionID);
                 },
                 onMcpStatusChanged: () => { invalidateToolHealth?.(); void runtime?.refreshMcps(); return emitState(""); },

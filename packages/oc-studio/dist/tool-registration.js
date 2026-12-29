@@ -1,3 +1,4 @@
+import { registerCleanupTool } from "./cleanup/cleanup-tool.js";
 import { registerClientWorkspaceTool } from "./client-workspace-tool.js";
 import { registerDelegationTool } from "./delegation.js";
 import { registerDoctorTools } from "./doctor/doctor-tools.js";
@@ -42,5 +43,12 @@ export function registerStudioTools(editor, deps) {
         ctx: ctx,
     });
     registerQaTool(editor, { workspaceDir, ctx, config, ...(deps.getConfig ? { getConfig: deps.getConfig } : {}) });
+    if (deps.cleanup) {
+        registerCleanupTool(editor, {
+            ctx: ctx,
+            getConfig: deps.getConfig ?? (() => config),
+            engine: deps.cleanup,
+        });
+    }
 }
 //# sourceMappingURL=tool-registration.js.map

@@ -165,7 +165,10 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    for live HTML/SVG motion review, and `open_file` only for text/scripts or when Studio Preview is
    unavailable. Report the final format, duration, and aspect ratio of each deliverable. End the final
    summary with `Produced files:` listing each produced file as a workspace-relative path (or
-   `none`) so delivery receipts verify reliably.
+   `none`) so delivery receipts verify reliably. After one preview catalog miss, tool error,
+   or an unavailable-surface notice, use local file evidence and report the unavailable surface. No preview-search loop.
+   For footage-led structured edits load the upstream `editor` skill before custom assembly if
+   available. Use one final cut-relative timeline for both burned and sidecar captions.
 
 ## Working principles
 

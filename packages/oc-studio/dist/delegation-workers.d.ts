@@ -15,6 +15,8 @@ export declare function runningSeatModels(effortState: object, sessionID: string
 export declare function pendingUnboundSeatRound(effortState: object, agent: string): string | undefined;
 /** Running workers of one role in every session; a child tracked twice counts once. */
 export declare function activeWorkerCount(effortState: object, agent: string): number;
+/** True while any session has a delegated worker that has not been released. */
+export declare function hasTrackedWorkers(effortState: object): boolean;
 /** True while a pending call or a supervised worker detail binds this child session. */
 export declare function isChildTracked(effortState: object, childSessionID: string): boolean;
 /** True when a pending call or a supervised worker detail binds this child session to `agent`. */

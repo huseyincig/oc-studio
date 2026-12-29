@@ -36,7 +36,7 @@ via `oc_doctor_apply { confirm: true, ... }` (coordinator/primary session only).
 - `creative-lab-seat` — read-only Creative Lab seat participant (delegation-only, not a
   production role or final reviewer; direct native launches are blocked).
 
-## Built-in plugin tools (8)
+## Built-in plugin tools (9)
 
 Registered by the `oc-studio` server plugin (`src/tool-registration.ts`):
 
@@ -50,6 +50,8 @@ Registered by the `oc-studio` server plugin (`src/tool-registration.ts`):
 - `oc_icons` — keyless Lucide SVG search/install into the local icon library.
 - `oc_infographic` — offline AntV data/process/comparison infographics (static or HyperFrames).
 - `oc_client_init` — initialize a client workspace (coordinator/primary session only).
+- `oc_cleanup` — Director only: `plan`/`apply`/`restore`/`purge` of finished delegations' `.oc-work`
+  temporary files; quarantine first, everything without host provenance is only reported.
 
 Slash commands: `/oc-doctor`, `/oc-init`, `/oc-client`, `/oc-effort`.
 

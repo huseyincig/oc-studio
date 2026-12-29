@@ -100,7 +100,10 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
    candidate static visuals and carousels with `oc_studio_preview { path, mode: "studio" }` (or Split
    Compare); for a carousel, open the first slide so the Studio filmstrip displays the full series
    instead of opening every slide with `open_file`. Use `open_file` only when Studio Preview is
-   unavailable. Note the format and dimensions of each deliverable.
+   unavailable. Note the format and dimensions of each deliverable. After one preview catalog miss,
+   tool error, or an unavailable-surface notice, use available file evidence and return paths; no more preview discovery.
+   For multiple editable ratios, compare shared components/artboards versus independent artwork
+   before authoring; read the appropriate carousel reference, and recompose rather than pad.
    End the final reply with `Produced files:` listing each produced file as a workspace-relative
    path (or `none`).
 

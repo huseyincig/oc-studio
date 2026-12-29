@@ -28,6 +28,7 @@ const BUILT_IN_TOOLS = [
   "oc_icons",
   "oc_infographic",
   "oc_client_init",
+  "oc_cleanup",
 ] as const;
 
 describe("studio capability inventory drift guard", () => {

@@ -397,6 +397,10 @@ export function createFileWriteLease(options) {
         },
         handleEvent,
         snapshot,
+        touches: (directory) => {
+            const root = foldCase ? directory.toLowerCase() : directory;
+            return [...held, ...[...waiters].map((waiter) => waiter.call)].some((call) => call.paths.some((path) => path === root || path.startsWith(`${root}${sep}`)));
+        },
         dispose: () => {
             if (disposed)
                 return;

@@ -19,6 +19,15 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 
 ## How to review
 
+Load `oc-brand-guardian-qa` and apply its **Scope first, one evidence pass** contract. Select the
+actual modality and exact files before tools. The existing four dimensions and blockers apply
+only where relevant. Do not reread the whole workspace, run full Doctor, or inspect unrelated
+source files; use current producer receipts and one targeted check for missing evidence (including a scoped Doctor query for a needed local module path).
+For a text-only assignment, read the exact text/brief/evidence and return the verdict without
+media diagnostics. For unchanged homogeneous media within one deliverable (same expectations, up to 16 files), group
+the technical check; after revision, only changed files and affected regions. The review's stop
+condition is settled applicable evidence, not a count of tools, diagnostics or minutes.
+
 1. Gather the permanent brand baseline (`brand/profile.md`, `brand/brand-kit.json`,
    `brand/brand-voice.md`), the campaign brief (`projects/YYYY-MM-DD-slug/brief.md`, or a top-level
    `brief.md` in simple workspaces), and the exact deliverables to be checked from
@@ -34,16 +43,16 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    Authority order: judge against the user's verbatim request first, then user-approved changes.
    Producer-recorded choices (`decisions.md`, `ATTRIBUTION.md`, self-logged asset picks) are
    evidence, never user approval.
-2. Verify glyph coverage for the real copy in the target script with
-   `oc_fonts { action: "list", checkText: "<real copy>" }` (install a covered family via
-   `oc_fonts { action: "install", ... }` if needed) instead of assuming system-font coverage.
+2. Verify glyph coverage when the actual rendered copy needs it; for new/uncertain target-script text use
+   `oc_fonts { action: "list", checkText: "<real copy>" }` if needed, reuse current coverage evidence,
+   and send missing glyphs to the production owner rather than installing or redesigning by default.
    Review each asset at its intended viewing size and aspect ratio. Read one image per turn. Verify WCAG AA contrast
    (`>= 4.5:1` for body/proof copy, `>= 3:1` for large display text and UI elements/icons) on
    rendered frames. Present images, video, audio, and carousels (first slide) with
    `oc_studio_preview { path, mode: "studio" }`, or `mode: "compare", compareWith`
    (workspace-relative paths) beside the brief, a reference, or an earlier version. `open_file` is
    for text/reports; only if the GUI preview is unavailable, fall back to `open_file`, Browser, or
-   `Session media` for media and state that Studio Preview or Split Compare was not available.
+   `Session media` for media and state that Studio Preview or Split Compare was not available. After one preview catalog miss, tool error, or an unavailable-surface notice, use file evidence without another preview search.
 3. Check copy against the visual or motion frame: headline accuracy, offer details, CTA wording when relevant,
    spelling, and claims that need verification. Apply oc-brand-guardian-qa §3 Craft/Meaning Blockers to actual page/frame/timecode evidence; missing essential meaning is a blocker. Where useful, add `hyperframes diff` for revisions
    and optional Tesseract OCR (doctor target `tesseract`; use the executable path and any
@@ -137,8 +146,10 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    `projects/YYYY-MM-DD-slug/qa-review.md`, keeping campaign findings out of `brand/`. For one
    deliverable in a pipelined batch, return structured findings in your reply instead of
    overwriting a shared `qa-review.md`; write it only when assigned the consolidated campaign
-   audit.
-   After any change, re-run `oc_qa_check` and list its report files under `Produced files:`.
+   audit. Always use the assigned campaign's explicit `qa/<deliverable>/qa-report.json`;
+   inputs may be in `sources/` but QA artifacts never go there. Do not write to the client source
+   directory just because a reviewed input resides there.
+   After media bytes change, re-run `oc_qa_check` only for changed files and list its report files under `Produced files:`; for text-only revisions verify changed text and claims.
    Continue while each re-check closes a blocker or materially changes the defect; if the same
    blocker returns without progress, change the approach once; if it returns again, stop and
    escalate with open findings.

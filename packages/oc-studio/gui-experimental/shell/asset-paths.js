@@ -21,9 +21,10 @@ function foldersOf(path) {
 /** @param {any} path @returns {string} first folder inside the workspace or project, or "" */
 function areaOf(path) { return foldersOf(path)[0] || ""; }
 
-/** True for files inside a `*-work/` folder below an output or source folder. @param {any} path @returns {boolean} */
+/** True for files inside `assets/work/`, or a `*-work/` folder below an output or source folder. @param {any} path @returns {boolean} */
 function isWorkPath(path) {
   var folders = foldersOf(path);
+  if (folders[0] === "assets" && folders[1] === "work") return true;
   return WORK_ROOTS.test(folders[0] || "") && folders.slice(1).some(function (name) { return /^.+-work$/.test(name); });
 }
 

@@ -179,6 +179,11 @@ export function activeWorkerCount(effortState: object, agent: string): number {
   return workers.size;
 }
 
+/** True while any session has a delegated worker that has not been released. */
+export function hasTrackedWorkers(effortState: object): boolean {
+  return [...(trackers.get(effortState)?.bySession.values() ?? [])].some((list) => list.length > 0);
+}
+
 /** True while a pending call or a supervised worker detail binds this child session. */
 export function isChildTracked(effortState: object, childSessionID: string): boolean {
   return delegatingSessionOf(effortState, childSessionID) !== undefined;

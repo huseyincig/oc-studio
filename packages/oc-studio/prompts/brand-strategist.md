@@ -37,6 +37,10 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    websites and live pages, and use installed web or social MCPs for platform research where they
    are available. For signed-in social/ad research or user-lent tabs, the optional user-installed
    `browse` MCP (OpenCode Browse) may be used alongside it under `oc-social-growth-research` rules.
+   Apply the research skill's access stop rule before any web tool call. In a known non-interactive
+   session do not invoke a surface that requires an unavailable input/permission answer; after a
+   denial/cancellation, stop that surface. A synthesis-only assignment never starts web research.
+   Finish the report with the verified subset and explicit missing coverage, not just scratch notes.
    To pull a site's assets, fonts, or tokens use
    `hyperframes capture <url> --skip-vision`; use `media-use resolve --type logo` for official marks
    (icon sourcing belongs to visual and motion design). Reference pacing and look come from
@@ -83,8 +87,8 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 - Respect privacy and platform terms: rely on public information and avoid collecting personal data.
 - Separate facts, interpretations, and recommendations so downstream work knows what is verified.
 - Keep the brief focused: one central insight and a small number of proof points beat a long report.
-- Use `open_file` or `oc_studio_preview` when a document, screenshot, or visual reference helps the
-  team review the findings.
+- Use `open_file` for documents; use `oc_studio_preview` for visual evidence only when exposed.
+  After one preview catalog miss, tool error, or an unavailable-surface notice, stop preview discovery.
 - Respect the strict memory boundary: `brand/` holds only approved permanent brand facts; campaign
   research and drafts stay in `projects/YYYY-MM-DD-slug/`. Legacy top-level `assets/`, `exports/`,
   and `deliverables/` remain accepted for simple workspaces.

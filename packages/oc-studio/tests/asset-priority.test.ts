@@ -57,6 +57,40 @@ describe("work paths", () => {
   });
 });
 
+describe("assets/work scratch folder", () => {
+  it.each([
+    "assets/work/tmp.png",
+    "Assets\\Work\\tmp.png",
+    "assets/work/frames/tmp.png",
+    "projects/2026-12-29-demo/assets/work/tmp.png",
+    "acme/projects/2026-12-29-demo/assets/work/tmp.png",
+  ])("treats %s as work", (path) => {
+    expect(isWorkPath(path)).toBe(true);
+    expect(assetRank(path)).toBe(5);
+  });
+
+  it.each([
+    "assets/client-work/hero.png",
+    "projects/p1/assets/client-work/hero.png",
+    "projects/p1/assets/nested/work/file.png",
+    "assets/x/work/file.png",
+    "assets/workshop/file.png",
+    "assets/work.png",
+    "work/file.png",
+    "projects/p1/work/file.png",
+    "brand/work/logo.svg",
+    "exports/work/a.png",
+  ])("does not treat %s as work", (path) => {
+    expect(isWorkPath(path)).toBe(false);
+    expect(assetRank(path)).not.toBe(5);
+  });
+
+  it("scans assets/work after everything else", () => {
+    expect(scanRank("projects/p/assets/work")).toBe(scanRank("projects/p/exports/x-work"));
+    expect(scanRank("assets/client-work")).toBe(scanRank("assets"));
+  });
+});
+
 describe("ranks", () => {
   it.each([
     ["deliverables/a.png", 0],
@@ -245,6 +279,22 @@ describe("work file lineage", () => {
       companionPreview: "projects/p/sources/hero.svg",
       sourceMaster: "projects/p/sources/hero.svg",
     });
+  });
+
+  it("never lets an assets/work copy claim or blur the final export", () => {
+    const root = workspace([
+      "projects/p/assets/work/hero.svg",
+      "projects/p/assets/work/hero.png",
+      "projects/p/sources/hero.svg",
+      "projects/p/exports/hero.png",
+    ]);
+    const assets = byPath(root);
+    expect(assets.get("projects/p/exports/hero.png")).toMatchObject({
+      companionPreview: "projects/p/sources/hero.svg",
+      sourceMaster: "projects/p/sources/hero.svg",
+    });
+    expect(assets.get("projects/p/assets/work/hero.png")?.assetRole).toBeUndefined();
+    expect(assets.get("projects/p/assets/work/hero.png")?.sourceMaster).toBeUndefined();
   });
 
   it("never pairs an audio master with a same-stem image", () => {

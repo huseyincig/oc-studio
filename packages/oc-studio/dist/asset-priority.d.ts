@@ -22,7 +22,7 @@ export declare function parseProjectPath(relPath: string): ProjectPath | undefin
 export declare function projectPrefixLength(segments: readonly string[]): number;
 /** True for intermediate folders such as `reel-work`. */
 export declare function isWorkDirSegment(segment: string): boolean;
-/** True for files inside a `*-work/` folder below an output or source directory. */
+/** True for files inside `assets/work/`, or a `*-work/` folder below an output or source directory. */
 export declare function isWorkPath(relPath: string): boolean;
 /** 0 deliverables, 1 brand, 2 assets, 3 exports, 4 everything else, 5 work files. */
 export declare function assetRank(relPath: string): number;

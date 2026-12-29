@@ -81,5 +81,15 @@ project's `sources/`:
   tool is available (see `infographic-design-guide.md`), exported with `hyperframes snapshot` at 2x
   PNG (confirm flags with `--help`).
 
+When a brief asks for editable copy across several artboards and ratios, assess the shared
+component/text editing path (OpenPencil or reproducible HTML/CSS where compatible) before creating
+separate sessions/documents. Existing vector or photo masters remain valid if they satisfy the same
+editability and composition. Recompose each ratio: reposition the focal subject, heading, supporting
+text and action using that ratio's space and UI safety; do not place the unchanged feed layout inside
+a taller canvas with arbitrary blank bands. Inspect first/last and every actual exported slide,
+including line/object intersections, near-tangents, margin and baseline rhythm. A deliberate quiet
+margin is valid; empty space that merely pads the wrong ratio is not. Keep one master/export owner
+and avoid redundant intermediate full-resolution previews.
+
 Name exports in swipe order (`01-cover.png`, `02-stat.png`, ...), then view them in sequence and at
 thumbnail size.

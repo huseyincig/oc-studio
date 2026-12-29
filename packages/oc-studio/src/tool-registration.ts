@@ -1,3 +1,6 @@
+import type { CleanupEngine } from "./cleanup/cleanup-engine.js";
+import { registerCleanupTool } from "./cleanup/cleanup-tool.js";
+import type { CleanupToolEditorLike } from "./cleanup/cleanup-tool.js";
 import { registerClientWorkspaceTool } from "./client-workspace-tool.js";
 import type { ClientWorkspaceToolEditorLike } from "./client-workspace-tool.js";
 import type { OcStudioConfig } from "./config.js";
@@ -28,6 +31,8 @@ export interface StudioToolDeps {
   onSteered?: (sessionID: string) => void;
   /** Moves the calling director session onto its configured model after a preset apply. */
   syncDirectorSession?: (sessionID: string) => Promise<string | undefined>;
+  /** Without an engine `oc_cleanup` is not offered. */
+  cleanup?: CleanupEngine;
 }
 
 /** Adds every studio tool to the host editor. Synchronous: it runs inside `tool.transform`. */
@@ -67,4 +72,11 @@ export function registerStudioTools(editor: unknown, deps: StudioToolDeps): void
     ctx: ctx as SessionWorkspaceContextLike,
   });
   registerQaTool(editor, { workspaceDir, ctx, config, ...(deps.getConfig ? { getConfig: deps.getConfig } : {}) });
+  if (deps.cleanup) {
+    registerCleanupTool(editor as CleanupToolEditorLike, {
+      ctx: ctx as SessionWorkspaceContextLike,
+      getConfig: deps.getConfig ?? (() => config),
+      engine: deps.cleanup,
+    });
+  }
 }

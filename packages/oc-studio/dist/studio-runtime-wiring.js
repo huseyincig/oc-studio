@@ -101,6 +101,7 @@ export function createStudioRuntime(options) {
                 void watchdog?.handleEvent({ type, data: { sessionID: childID } });
                 gate.releaseStaticChild(childID);
                 releaseBackgroundChild(effortState, childID, outcome, onWorkerChange);
+                options.onChildSettled?.(childID);
                 retireFallback(root, childID);
                 children.delete(childID);
                 refresh(root);
@@ -190,6 +191,7 @@ export function createStudioRuntime(options) {
         return options.emitWorker(event);
     };
     const onChildBoundByCall = (parentID, callID, childID) => {
+        options.onChildBound?.(parentID, callID, childID);
         if (!bindChildToCall(effortState, parentID, callID, childID))
             return;
         recordChild(parentID, (detail) => detail.childSessionID === childID);
@@ -378,6 +380,7 @@ export function createStudioRuntime(options) {
     const releaseSlot = gate.wrapAfter(async () => undefined);
     return {
         onWorkerChange,
+        leaseTouches: (directory) => lease.touches(directory),
         wrapBefore: (base) => {
             const admit = gate.wrapBefore(async (event) => {
                 await base(event);
@@ -385,13 +388,19 @@ export function createStudioRuntime(options) {
             });
             // The lease is taken last, so it is not held while a call queues at the resource gate.
             return async (event) => {
-                await admit(event);
                 try {
-                    await acquireLease(event);
+                    await admit(event);
+                    try {
+                        await acquireLease(event);
+                    }
+                    catch (error) {
+                        // A refused call never runs, so it must not keep the slot it was just given.
+                        await releaseSlot({ ...event, status: "error" });
+                        throw error;
+                    }
                 }
                 catch (error) {
-                    // A refused call never runs, so it must not keep the slot it was just given.
-                    await releaseSlot({ ...event, status: "error" });
+                    options.onLaunchRefused?.(event);
                     throw error;
                 }
             };

@@ -92,7 +92,9 @@ function directoryOfFile(relPath: string): string {
   return relPath.split(/[\\/]/).slice(0, -1).join("/");
 }
 
+/** Takes {@link scopedSegments}, so `assets/work` is matched at the workspace or project root only. */
 function isWorkDir(segments: readonly string[]): boolean {
+  if (segments[0] === "assets" && segments[1] === "work") return true;
   return WORK_ROOTS.has(segments[0] ?? "") && segments.slice(1).some(isWorkDirSegment);
 }
 
@@ -101,7 +103,7 @@ export function isWorkDirSegment(segment: string): boolean {
   return /^.+-work$/i.test(segment);
 }
 
-/** True for files inside a `*-work/` folder below an output or source directory. */
+/** True for files inside `assets/work/`, or a `*-work/` folder below an output or source directory. */
 export function isWorkPath(relPath: string): boolean {
   return isWorkDir(scopedSegments(directoryOfFile(relPath)));
 }

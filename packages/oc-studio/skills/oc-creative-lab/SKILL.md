@@ -30,6 +30,19 @@ factual truth.
 - **Full Council (max 2 rounds):** 3-4 blind ideation seats plus a fresh anonymized critique seat.
   Use for high-stakes campaign concepts, ad angles, brand launches, or contested direction.
 
+**Review coverage:** choose the distinct unanswered review dimensions, then one fresh critique
+seat plus only specialists needed to cover gaps the critique cannot reliably assess (for example
+a claim/evidence or accessibility check). Group compatible dimensions into one scoped review where
+it can verify them; default to no further specialists for a sufficient critique-only task.
+Use independent formal QA where the user asks for it or the delivery gate requires it.
+A prior review counts only when an independent reviewer performed it and its recorded hashes match the
+current file bytes. Producer receipts save redundant probing; they never replace the reviewer's own
+verdict or reduce QA depth (Technical/Fidelity/Craft/Impact). Do not commission a second review of the
+same facts when such a review exists, or a review of the chair's review document. For wider multi-dimensional risks, expand only against a
+named unresolved dimension. Do not reduce diverse independent ideation for Enhance or Council.
+For Enhance of text only, judge the actual revised text, locks, comprehension, read-time and claims
+in one scoped content pass; no media build or media QA.
+
 **Mode guard (overrides Enhance):** Use Enhance only when the user wants to keep the existing core.
 If they ask for independent or open exploration, or question that core, run a Fast or Full Council
 without the prior draft, its examples, or its paths (including `storyboard.md`, earlier drafts, and

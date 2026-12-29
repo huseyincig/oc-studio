@@ -1,3 +1,5 @@
+/** Native OpenCode V2 `oc_qa_check` tool: technical media QA with SHA-256 proofs. */
+import { isChannelSegment, projectPrefixLength } from "../asset-priority.js";
 import { resolveSessionWorkspaceRoot } from "../session-workspace.js";
 import { isRecord, resolveQaReportPath, writeQaReport } from "./qa-report.js";
 import { runQaCheck, workspaceTarget } from "./qa-runner.js";
@@ -5,6 +7,8 @@ import { seedHashCache } from "./qa-status.js";
 export const OC_QA_CHECK_TOOL_NAME = "oc_qa_check";
 const MAX_FILES = 16;
 const MAX_CONTENT_FINDINGS = 20;
+const INPUT_AREAS = new Set(["sources", "assets", "brand"]);
+const MISPLACED_REPORT_WARNING = "reportPath points inside sources/assets/brand; campaign QA reports belong under qa/<deliverable>/qa-report.json";
 const string = { type: "string" };
 const number = { type: "number" };
 const boolean = { type: "boolean" };
@@ -14,7 +18,14 @@ export const OC_QA_CHECK_INPUT_SCHEMA = object({
         type: "array", items: { type: "string", minLength: 1 }, minItems: 1, maxItems: MAX_FILES,
         description: "Workspace files to check.",
     },
-    reportPath: { ...string, description: "qa-report.json to update. Default: projects/<id>/qa/qa-report.json." },
+    reportPath: {
+        ...string,
+        description: "qa-report.json to update, under the assigned campaign's qa/ folder: projects/<slug>/qa/<deliverable>/qa-report.json. " +
+            "Nested client workspace: <client>/projects/<slug>/qa/<deliverable>/qa-report.json. " +
+            "Flat legacy workspace: qa/<deliverable>/qa-report.json. " +
+            "Never inside sources/, assets/ or brand/, even when the checked files are there. " +
+            "Default: projects/<slug>/qa/qa-report.json.",
+    },
     expect: {
         ...object({
             width: { type: "integer", minimum: 1 }, height: { type: "integer", minimum: 1 },
@@ -48,6 +59,7 @@ export const OC_QA_CHECK_OUTPUT_SCHEMA = object({
         }, ["source", "severity", "code", "message", "asset"]),
     },
     demotedVerdict: boolean,
+    warnings: { type: "array", items: string },
 }, ["status", "reportPath", "files", "findings", "demotedVerdict"]);
 const invalid = (message) => {
     throw new Error(`oc_qa_check ${message}`);
@@ -89,6 +101,16 @@ function parseInput(input) {
         ...(expect !== undefined ? { expect: parseExpect(expect) } : {}),
     };
 }
+/** Whether a workspace-relative report path lies in a workspace, client or project input folder. */
+function isInInputArea(reportPath) {
+    const segments = reportPath.split("/").slice(0, -1);
+    const prefix = projectPrefixLength(segments);
+    const [first = "", second = ""] = segments.slice(prefix).map((part) => part.toLowerCase());
+    if (INPUT_AREAS.has(first))
+        return true;
+    // A client folder outside any project; a flat `qa/<deliverable>/` is not one.
+    return prefix === 0 && first !== "qa" && isChannelSegment(first) && INPUT_AREAS.has(second);
+}
 /** Matches the context hook's visibility: the director, Brand Guardian, or a direct host call. */
 function assertCaller(config, agent) {
     const directorId = config.global.directorId?.trim() || "creative-director";
@@ -115,6 +137,8 @@ export function registerQaTool(editor, deps) {
                 : deps.workspaceDir;
             // Settle the report path before the media work so a bad one fails fast.
             const reportPath = resolveQaReportPath(workspaceRoot, request.files.map((file) => workspaceTarget(workspaceRoot, file).path), request.reportPath);
+            // An explicit path is honoured; the anomaly is only surfaced.
+            const warnings = request.reportPath !== undefined && isInInputArea(reportPath) ? [MISPLACED_REPORT_WARNING] : [];
             const totalTimeoutMs = (deps.getConfig?.() ?? deps.config).global.qa?.totalTimeoutMs;
             const result = await runQaCheck(request, {
                 ...deps.runner, workspaceRoot, onProof: seedHashCache, ...(signal ? { signal } : {}),
@@ -124,6 +148,7 @@ export function registerQaTool(editor, deps) {
             const { demotedVerdict, reportStatus } = await writeQaReport(workspaceRoot, reportPath, result, new Date().toISOString());
             const content = [
                 `Technical QA: ${result.status}. ${result.files.length} file(s), report ${reportPath}.`,
+                ...warnings.map((warning) => `Warning: ${warning}.`),
                 ...(reportStatus !== result.status ? [`Report overall, including earlier checks: ${reportStatus}.`] : []),
                 ...result.findings.slice(0, MAX_CONTENT_FINDINGS).map((entry) => `- [${entry.severity}] ${entry.asset}: ${entry.message}${entry.location ? ` (${entry.location})` : ""}`),
                 ...(result.findings.length > MAX_CONTENT_FINDINGS ? [`- +${result.findings.length - MAX_CONTENT_FINDINGS} more in the report.`] : []),
@@ -131,7 +156,7 @@ export function registerQaTool(editor, deps) {
             ].join("\n");
             // Full spans live in the report; returning them would flood the model context.
             const findings = result.findings.map(({ spans: _spans, ...entry }) => entry);
-            return { content, output: { ...result, findings, reportPath, demotedVerdict } };
+            return { content, output: { ...result, findings, reportPath, demotedVerdict, ...(warnings.length > 0 ? { warnings } : {}) } };
         },
     });
 }

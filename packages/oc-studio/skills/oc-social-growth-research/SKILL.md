@@ -10,6 +10,10 @@ inside the active workspace, and turn findings into platform-specific structures
 video, carousels, and YouTube packaging. It is role-agnostic: any contributor can apply it without
 assuming who writes, designs, or edits the final assets.
 
+Apply the access stop rule in `oc-brand-strategy-research` when discovering channels, ads, or
+competitors; use only authorized exposed surfaces and return bounded evidence/unknowns on access
+failure. Do not require live browser access for an offline editorial task.
+
 ## 1. Hybrid Discovery Matrix
 
 For any requested competitor/channel/content audit or series opportunity analysis, read

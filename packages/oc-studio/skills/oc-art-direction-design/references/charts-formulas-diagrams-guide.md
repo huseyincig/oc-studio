@@ -50,3 +50,10 @@ Graphviz compiled to WebAssembly (`@viz-js/viz`); no system Graphviz install is 
 - One export owner per asset: generate the SVG or markup here, then let a single tool (HyperFrames,
   Inkscape or the layout owner) produce the final file. Check that the owner renders the SVG
   faithfully before delivery.
+
+For a multi-series quantitative chart or mathematically typeset formula, evaluate the installed
+ECharts/KaTeX route before writing custom geometry or superscripts. Custom layout is valid only
+when it preserves precise values, axes, units, notation and readability with a concrete reason.
+For motion, map each factual/value proof to its caption/narration time and show the matching
+curve, label or formula at that beat. Small, presentation-oriented diagrams may use deliberate
+vector placement; dense graph or auto-layout constraints favor Viz.js without a node-count rule.

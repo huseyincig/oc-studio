@@ -1,8 +1,12 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Plugin } from "@opencode/plugin";
+import { createCleanupEngine } from "../src/cleanup/cleanup-engine.js";
+import { createProvenanceStore } from "../src/cleanup/cleanup-provenance.js";
+import { createStudioRuntime } from "../src/studio-runtime-wiring.js";
+import { createScratchTracker } from "../src/cleanup/cleanup-scratch.js";
 import { createDefaultConfig } from "../src/config.js";
 import type { OcStudioConfig } from "../src/config.js";
 import { EffortStateManager } from "../src/effort-state.js";
@@ -484,6 +488,138 @@ describe("oc_client_init trust boundary", () => {
   });
 });
 
+describe("oc_cleanup trust boundary", () => {
+  const visible = (agent: string | undefined): boolean => {
+    const event = { ...(agent === undefined ? {} : { agent }), tools: { oc_cleanup: {}, read: {} } };
+    createContextHook(makeConfig())(event as never);
+    return "oc_cleanup" in event.tools;
+  };
+  const call = (agent: string | undefined, extra: Record<string, unknown> = {}, ctx?: DelegationContextLike) =>
+    Promise.resolve(makeHook(ctx ? { ctx } : {}).hook({
+      tool: "oc_cleanup", sessionID: "cleanup-caller", ...(agent === undefined ? {} : { agent }), input: {}, ...extra,
+    } as unknown as BeforeExecuteEventLike));
+  const refused = [
+    "build", "plan", "art-director", "copywriter", "motion-designer", "brand-strategist", "brand-guardian",
+    "creative-lab-seat", "", undefined,
+  ];
+
+  it("stays visible and callable for the director only", async () => {
+    expect(visible("creative-director")).toBe(true);
+    await expect(call("creative-director")).resolves.toBeUndefined();
+    for (const agent of refused) {
+      expect(visible(agent), String(agent)).toBe(false);
+      await expect(call(agent), String(agent)).rejects.toThrow(/oc_cleanup/);
+    }
+  });
+
+  it("resolves an unnamed caller from the host and refuses Code Mode", async () => {
+    const named = (agent: string) => makeCtx({ sessionResult: { id: "cleanup-caller", agent } });
+    await expect(call(undefined, {}, named("creative-director"))).resolves.toBeUndefined();
+    await expect(call(undefined, {}, named("build"))).rejects.toThrow(/director/);
+    await expect(call("creative-director", { codemode: true })).rejects.toThrow(/director/);
+  });
+});
+
+describe("scratch folders for delegated work", () => {
+  it("adds one to an assignment naming an existing project and follows the call", async () => {
+    const workspace = makeTempDir();
+    mkdirSync(join(workspace, "projects/p1"), { recursive: true });
+    const data = new Map<string, unknown>();
+    const store = createProvenanceStore({
+      get: async (key) => data.get(key),
+      set: async (key, value) => void data.set(key, value),
+      remove: async (key) => void data.delete(key),
+    });
+    const ctx: DelegationContextLike = {
+      ...makeCtx(),
+      session: { get: async () => ({ location: { directory: workspace }, model: { providerID: "openai", id: "gpt-test" } }) },
+    };
+    const scratch = createScratchTracker({ store, ctx: ctx as never });
+    const options = {
+      ctx, config: makeConfig(), effortState: new EffortStateManager(), scratch,
+      getModelCatalog: async () => [modelWith(FULL_VARIANTS)],
+    };
+    const event = { ...delegateEvent({ prompt: "Retouch projects/p1/sources/a.png" }), id: "call-1" } as BeforeExecuteEventLike;
+    await createBeforeExecuteHook(options)(event);
+    const prompt = String((event.input as { prompt: string }).prompt);
+    const [, callId] = /projects\/p1\/\.oc-work\/(call-[a-f0-9]+)\//.exec(prompt)!;
+    expect(existsSync(join(workspace, "projects/p1/.oc-work", callId!))).toBe(true);
+    const state = async () => {
+      const read = await store.read(join(realpathSync(workspace), "projects/p1"));
+      return read.status === "ok" ? read.record.roots.map((root) => root.state) : read.status;
+    };
+    expect(await state()).toEqual(["active"]);
+    await createAfterExecuteHook(options)({ ...event, status: "completed", result: { content: "done" } } as never);
+    expect(await state()).toEqual(["terminal"]);
+  });
+});
+
+describe("scratch folders of launches that never finish", () => {
+  async function setup() {
+    const workspace = realpathSync(makeTempDir());
+    const project = join(workspace, "projects/p1");
+    mkdirSync(project, { recursive: true });
+    const data = new Map<string, unknown>();
+    const storage = {
+      get: async (key: string) => data.get(key),
+      set: async (key: string, value: unknown) => void data.set(key, value),
+      remove: async (key: string) => void data.delete(key),
+    };
+    const store = createProvenanceStore(storage);
+    const ctx: DelegationContextLike = {
+      ...makeCtx(),
+      session: { get: async () => ({ location: { directory: workspace }, model: { providerID: "openai", id: "gpt-test" } }) },
+    };
+    const scratch = createScratchTracker({ store, ctx: ctx as never });
+    const effortState = new EffortStateManager();
+    const before = createBeforeExecuteHook({
+      ctx, config: makeConfig(), effortState, scratch, getModelCatalog: async () => [modelWith(FULL_VARIANTS)],
+    });
+    const event = {
+      ...delegateEvent({ prompt: "Retouch projects/p1/sources/a.png" }), id: "call-1",
+    } as BeforeExecuteEventLike;
+    const roots = async () => {
+      const read = await store.read(project);
+      return read.status === "ok" ? read.record.roots : [];
+    };
+    return { workspace, project, storage, store, ctx, scratch, effortState, before, event, roots };
+  }
+
+  it("rolls the folder back when admission refuses the launch after it was recorded", async () => {
+    const env = await setup();
+    const runtime = createStudioRuntime({
+      ctx: env.ctx, getConfig: makeConfig, effortState: env.effortState, storage: env.storage,
+      workspaceDir: env.workspace, cooldowns: {}, hardware: {}, getModelCatalog: async () => [],
+      signal: new AbortController().signal, emitWorker: async () => undefined,
+      getStaticActive: () => 0, onGateChange: () => undefined,
+      onLaunchRefused: (event: BeforeExecuteEventLike) => void env.scratch.abandonRefused(event.input),
+    } as unknown as Parameters<typeof createStudioRuntime>[0]);
+    let recorded = 0;
+    const refused = runtime.wrapBefore(async (event) => {
+      await env.before(event);
+      recorded = (await env.roots()).length;
+      throw new Error("admission refused");
+    });
+    await expect(refused(env.event)).rejects.toThrow("admission refused");
+    expect(recorded).toBe(1);
+    await vi.waitFor(async () => expect(await env.roots()).toEqual([]));
+    expect(readdirSync(join(env.project, ".oc-work"))).toEqual([]);
+    await runtime.dispose();
+  });
+
+  it("reconciles an unbound root left by a restart before execute.after", async () => {
+    const env = await setup();
+    await env.before(env.event);
+    expect((await env.roots()).map((root) => root.state)).toEqual(["active"]);
+    const restarted = createScratchTracker({ store: env.store, ctx: env.ctx as never });
+    const engine = createCleanupEngine({
+      store: env.store, getActivity: () => undefined, settleStale: (root) => restarted.settleStale(root),
+    });
+    expect((await engine.plan(env.workspace, "p1")).readOnly).toEqual([]);
+    expect((await env.roots()).map((root) => root.state)).toEqual(["orphaned"]);
+  });
+});
+
 interface HostMock {
   ctx: Plugin.Context;
   agents: Map<string, Record<string, unknown>>;
@@ -700,6 +836,7 @@ describe("plugin setup and dispose lifecycle", () => {
     expect(host.tools.has("oc_doctor")).toBe(true);
     expect(host.tools.has("oc_doctor_apply")).toBe(true);
     expect(host.tools.has("oc_client_init")).toBe(true);
+    expect(host.tools.has("oc_cleanup")).toBe(true);
     expect(host.hooks.map((entry) => `${entry.domain}:${entry.name}`)).toEqual([
       "session:context",
       "session:prompt",

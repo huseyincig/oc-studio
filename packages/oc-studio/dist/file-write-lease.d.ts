@@ -19,6 +19,8 @@ export interface FileWriteLease {
     handleEvent(event: unknown): void;
     /** Held writes, the most contended first; never exposes host paths. */
     snapshot(): ActiveWrite[];
+    /** True while a write under this canonical directory is held or waiting. */
+    touches(directory: string): boolean;
     dispose(): void;
 }
 /** The files a tool call is about to write, as given; empty when it names none. */

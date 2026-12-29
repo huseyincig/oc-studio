@@ -1,7 +1,7 @@
 /** Connects the resilience, continuity, fallback, lease and telemetry modules to the live server. */
 import type { Plugin } from "@opencode/plugin";
 import type { OcStudioConfig } from "./config.js";
-import type { AfterExecuteHook, BeforeExecuteHook } from "./delegation-types.js";
+import type { AfterExecuteHook, BeforeExecuteEventLike, BeforeExecuteHook } from "./delegation-types.js";
 import type { EffortStateManager, StorageLike } from "./effort-state.js";
 import type { HardwareBudget } from "./hardware-budget.js";
 import { registerModelFallbackHooks } from "./model-fallback-hooks.js";
@@ -27,9 +27,15 @@ export interface StudioRuntimeOptions {
     emitState: (sessionID: string) => Promise<void>;
     emitWorker: (event: WorkerUpdatedEvent) => Promise<void>;
     onGateChange: () => void;
+    /** A child whose terminal event was lost, confirmed finished by reconciliation. */
+    onChildSettled?: (childSessionID: string) => void;
+    onChildBound?: (parentID: string, callID: string, childID: string) => void;
+    /** A launch refused after the delegation hook ran, which gets no `execute.after`. */
+    onLaunchRefused?: (event: BeforeExecuteEventLike) => void;
 }
 export declare function createStudioRuntime(options: StudioRuntimeOptions): {
     onWorkerChange: (event: WorkerUpdatedEvent) => Promise<void>;
+    leaseTouches: (directory: string) => boolean;
     wrapBefore: (base: BeforeExecuteHook) => BeforeExecuteHook;
     wrapAfter: (base: AfterExecuteHook) => AfterExecuteHook;
     registerHooks(delegation: Omit<Parameters<typeof registerModelFallbackHooks>[1], "onFallbackChange">, handles: RegistrationLike[]): Promise<void>;

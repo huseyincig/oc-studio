@@ -1,0 +1,98 @@
+/** Read-only classification of a project's files. */
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { collectEvidence, normalizeEvidencePath } from "./cleanup-evidence.js";
+import { readIdentity } from "./cleanup-hash.js";
+import { isInside, isSafeName, lstatBig, realDirectory } from "./cleanup-paths.js";
+import { CLEANUP_LIMITS, LOCK_NAME, QUARANTINE_DIR, WORK_DIR } from "./cleanup-types.js";
+import { walk } from "./cleanup-walk.js";
+const LEGACY_AREAS = new Set(["sources", "qa", "exports"]);
+/** Quarantine folders the host record knows nothing about; reported, never deleted. */
+function orphanQuarantine(project, record) {
+    const directory = realDirectory(project.root, [WORK_DIR, QUARANTINE_DIR]);
+    if (!directory)
+        return [];
+    const known = new Set(record?.roots.flatMap((root) => [
+        ...root.quarantineEntries.map((entry) => entry.id),
+        ...(root.pendingIntent ? [root.pendingIntent.quarantineId] : []),
+    ]));
+    let entries;
+    try {
+        entries = readdirSync(directory, { withFileTypes: true });
+    }
+    catch {
+        return [];
+    }
+    return entries.filter((entry) => !known.has(entry.name)).slice(0, CLEANUP_LIMITS.maxScanEntries).map((entry) => ({
+        path: `${WORK_DIR}/${QUARANTINE_DIR}/${entry.name}`, class: "REVIEW",
+        reason: "quarantine folder without host provenance", bytes: 0,
+    }));
+}
+export async function scanProject(project, record, options) {
+    const found = walk(project.root, true);
+    const evidence = collectEvidence(project, found.files);
+    const blockers = [found.problem, evidence.problem].filter((reason) => !!reason);
+    const active = record?.roots.filter((root) => root.state === "active") ?? [];
+    if (active.length > 0)
+        blockers.push(`scratch folder(s) still active: ${active.map((root) => root.callId).join(", ")}.`);
+    let hashed = 0;
+    const classify = async ({ rel, link }) => {
+        const parts = rel.split("/");
+        const scratch = parts[0] === WORK_DIR;
+        if (!scratch && !LEGACY_AREAS.has(parts[0].toLowerCase()) && parts[0].toLowerCase() !== WORK_DIR)
+            return undefined;
+        if (rel === `${WORK_DIR}/${LOCK_NAME}` || rel.startsWith(`${WORK_DIR}/${LOCK_NAME}.stale-`))
+            return undefined;
+        const path = join(project.root, ...parts);
+        const stat = lstatBig(path);
+        const candidate = (kind, reason) => ({ path: rel, class: kind, reason, bytes: stat?.isFile() ? Number(stat.size) : 0 });
+        if (link || !stat?.isFile())
+            return candidate("REVIEW", "link or special file");
+        if (evidence.files.has(`${stat.dev}:${stat.ino}`)
+            || evidence.paths.has(normalizeEvidencePath(`${project.relative}/${rel}`))) {
+            return candidate("PROTECT", "QA evidence");
+        }
+        if (!scratch)
+            return candidate("REVIEW", "existing project folder; never cleaned");
+        const root = parts.length > 2 ? record?.roots.find((item) => item.callId === parts[1]) : undefined;
+        if (!root)
+            return candidate("REVIEW", "no host provenance");
+        if (root.state === "orphaned")
+            return candidate("REVIEW", "no confirmed owner");
+        const directory = realDirectory(project.root, [WORK_DIR, root.callId]);
+        const rootStat = directory ? lstatBig(directory) : undefined;
+        if (!rootStat || String(rootStat.dev) !== root.rootDev || String(rootStat.ino) !== root.rootIno) {
+            return candidate("REVIEW", "scratch folder does not match its provenance");
+        }
+        if (!parts.slice(2).every(isSafeName))
+            return candidate("REVIEW", "unsafe file name");
+        if (stat.nlink !== 1n)
+            return candidate("REVIEW", "hard link");
+        if (!isInside(project.root, path))
+            return candidate("REVIEW", "resolves outside the project");
+        // Filesystem clocks can run slightly ahead, so zero switches the age rule off.
+        if (options.minAgeMs > 0 && options.now - Number(stat.mtimeMs) < options.minAgeMs) {
+            return candidate("REVIEW", "changed too recently");
+        }
+        const size = Number(stat.size);
+        if (size > CLEANUP_LIMITS.maxFileBytes)
+            return candidate("REVIEW", "too large or unreadable");
+        hashed += size;
+        const identity = hashed <= CLEANUP_LIMITS.maxHashBytes ? await readIdentity(path) : undefined;
+        if (!identity)
+            return candidate("REVIEW", "too large or unreadable");
+        return { ...candidate("QUARANTINE", "temporary file of a finished delegation"), callId: root.callId, identity };
+    };
+    const candidates = [];
+    for (const file of found.files) {
+        const item = await classify(file);
+        if (item)
+            candidates.push(item);
+    }
+    return { candidates: [...candidates, ...orphanQuarantine(project, record)], blockers, evidence };
+}
+/** A blocked project offers nothing to move. */
+export function demote(candidates, reason) {
+    return candidates.map(({ identity: _identity, ...item }) => item.class === "QUARANTINE" ? { ...item, class: "REVIEW", reason } : item);
+}
+//# sourceMappingURL=cleanup-scan.js.map

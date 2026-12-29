@@ -40,6 +40,38 @@ example a wrong product or count) from blocker to note.
 
 For substantive creative deliverables, inspect the actual artifact as a first-time viewer: orientation/context, meaningful progression or spatial hierarchy, earned resolution, tone and actual evidence. Apply the existing four dimensions; no new check fields or approval layers. The format and purpose decide whether a title, voice, music, CTA or commercial promise is needed.
 
+**Scope first, one evidence pass.** Establish the exact files, brief, applicable checks and existing
+producer receipts before any probes. Review the actual deliverables; use the producer's current
+evidence to avoid repeating environment discovery or preparation. Use one technical QA call for a
+homogeneous assigned deliverable batch of up to 16 unchanged media files with the same expected properties; split
+different ratios/expectations and rerun only changed files. Keep each group/report scoped to the
+assigned campaign. Read a report once; examine relevant findings/spans, not every source and cache.
+A prior review counts only when an independent reviewer performed it and its recorded hashes match the
+current file bytes. Producer receipts save redundant probing; they never replace the reviewer's own
+verdict or reduce QA depth (Technical/Fidelity/Craft/Impact).
+Use supported checks for the actual medium:
+- Text/script/strategy-only: read literal text and brief/evidence once, check claims, meaning,
+  natural language, scope and timing arithmetic where relevant; return concise findings/verdict.
+  No media probes, fonts, image/frame searches or synthetic render; a hash is not a content pass.
+- Mechanical image or single still: dimensions/alpha only as requested plus actual visual inspection
+  for halos, clipping, crop, required content and applicable brand/legibility/provenance; skip
+  unrelated checks, not essential ones. Use known hex contrast or the existing bounded spot-check.
+- Series/PDF/data: inspect each final page/slide once at real size (and one batch thumbnail sheet
+  when needed); verify each ratio is recomposed, focal objects/text don't collide, labels/axes/
+  numbers are correct, and the series reads coherently.
+- Audio: Audio-only delivery checks below; use reported current transcript/loudness evidence,
+  probe only missing facts. No video/font/picture checks.
+- Video: Bounded video pass below; choose proof and caption timecodes from the actual timeline,
+  not only evenly spaced frames. Check each claim/result is visible by its narration/caption
+  beat and holds long enough to comprehend; burned and sidecar captions use the same final timebase.
+Stop once all applicable checks are verified or the essential unresolved findings are recorded.
+A visible unintended overlap/tangent, clipped focal shape, or layout padding masquerading as a
+recomposition is actionable Craft/Fidelity evidence, not an invitation to pixel-forensics loops.
+If visible intent is unclear, distinguish intentional contact/negative space from a real defect.
+After one preview catalog miss, tool error, or an unavailable-surface notice, inspect available files
+directly; no repeated preview discovery, and no placeholder or no-op delegation to simulate preview.
+Record modality limits truthfully.
+
 Open the deliverable in a preview that matches its intended placement, and compare it side by side
 with the brief or reference when possible: call
 `oc_studio_preview { path, mode: "compare", compareWith }` with a workspace-relative `path` and
@@ -221,7 +253,11 @@ For rendered video, verify the technical container before visual sign-off (see
   timestamp (burnt in, or counted in row-major order from the `fps` value); non-image reads
   (`oc_qa_check`, `brief.md`, source metadata) stay parallel.
   `ffmpeg -i delivery.mp4 -vf "fps=1,scale=270:-2,tile=4x4" -fps_mode vfr -frames:v 1 sheet.jpg -ss <t> -frames:v 1 hook.jpg -ss <t> -frames:v 1 caption.jpg -ss <t> -frames:v 1 final.jpg`
-  (`fps=1` covers 16 s; for longer clips use `fps=16/<duration>` so the sheet spans the whole video).
+  Choose the fps to cover the whole clip (about 16 samples, adjusted for actual duration);
+  confirm the tile grid has multiple real samples and spans the intended interval once. A single
+  frame or empty/duplicate tiles are not a valid sheet. If invalid, use the available full-size
+  targeted stills and one corrected batch for missing evidence, then record any essential unknown
+  instead of repeating extraction. Do not generate a second custom script.
 - **Bounded video pass:** Pair `oc_qa_check` with one batched frame pass, or reuse the producer's QA
   keyframes/contact sheet named in the brief when they were extracted from the current deliverable
   file (not a pre-rerender cut) and cover hook, midpoints, captions, and final frame. A contact sheet

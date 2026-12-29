@@ -32,6 +32,7 @@ import { applyReuseDecision, consumeSteeredAfterCall, executePendingSteer, prepa
 import type { SteerCallContext } from "./session-reuse-gate.js";
 import { OC_DOCTOR_APPLY_TOOL_NAME } from "./doctor/doctor-tools.js";
 import { OC_CLIENT_INIT_TOOL_NAME } from "./client-workspace-tool.js";
+import { OC_CLEANUP_TOOL_NAME } from "./cleanup/cleanup-types.js";
 import { OC_ICONS_TOOL_NAME } from "./icons/icons-tool.js";
 import { OC_INFOGRAPHIC_TOOL_NAME } from "./infographic/infographic-tool.js";
 import { OC_QA_CHECK_TOOL_NAME } from "./qa/qa-tool.js";
@@ -172,6 +173,7 @@ function rememberSessionAgent(config: OcStudioConfig | undefined, sessionID: unk
  * Creates a session `context` hook that shapes tool visibility per agent:
  *
  * - `oc_delegate` is director-only.
+ * - `oc_cleanup` is director-only, fail-closed: unnamed and primary agents lose it too.
  * - `oc_doctor_apply` and `oc_client_init` are hidden from studio subagents;
  *   the director and primary agents such as `build` keep them.
  * - `oc_icons`/`oc_infographic` are limited to the director and visual roles.
@@ -202,6 +204,7 @@ export function createContextHook(
       if (String(event.agent ?? "") !== directorId) {
         const record = tools as Record<string, unknown>;
         delete record[DELEGATE_TOOL_NAME];
+        delete record[OC_CLEANUP_TOOL_NAME];
         // Only studio subagents lose these writers; build, plan and custom agents keep them.
         const agent = String(event.agent ?? "");
         if (!agent || isStudioSubagent(unwrapConfig(typeof config === "function" ? config() : config), agent)) {
@@ -266,6 +269,14 @@ export function createBeforeExecuteHook(
         throw new Error(`${event.tool} is not available to the studio subagent "${effectiveRole}".`);
       }
     }
+    if (event.tool === OC_CLEANUP_TOOL_NAME) {
+      const director = directorIdOf(config);
+      const caller = effectiveRole ?? stringValue(event.agent) ?? (await sessionAgentOf(ctx, event.sessionID));
+      if (caller !== director || event.codemode === true) {
+        throw new Error(`${event.tool} is restricted to direct calls by the director agent "${director}".`);
+      }
+      return;
+    }
     if (event.tool !== DELEGATE_TOOL_NAME && event.tool !== SUBAGENT_TOOL_NAME) return;
     const directorId = directorIdOf(config);
     // Before the non-studio early return: no caller may launch a seat natively.
@@ -319,6 +330,7 @@ export function createBeforeExecuteHook(
       if (agent === "motion-designer" || agent === "art-director") {
         await options.hardware?.limits().catch(() => undefined);
       }
+      const scratchPlan = seat ? undefined : await options.scratch?.prepare(sessionID, stringValue(input.prompt) ?? "");
       const gate = await reuseGate(requestedChild, agent, sessionID);
       // No await from here to tracking: parallel calls must see each other.
       const decision = gate?.();
@@ -354,11 +366,14 @@ export function createBeforeExecuteHook(
         const skillLine = taskSkillLine({ ...skillRequest, session: childSessionID ? "reuse" : "fresh" });
         rewritten.prompt = `${skillLine}${String(rewritten.prompt)}`;
       }
+      const scratch = scratchPlan && options.scratch?.create(scratchPlan);
+      if (scratch) rewritten.prompt = `${String(rewritten.prompt)}\n\n${scratch.line}`;
       trackDelegatedWorker(effortState, event, agent, childSessionID, {
         ...(options.onWorkerChange ? { onWorkerChange: options.onWorkerChange } : {}),
         ...modelMetadata(resolvedModelRef, base, pinWins ? undefined : tier, parentIdOf(input)),
         ...seatTracking(seat, effortState, sessionID, resolvedModelRef, prompt),
       });
+      if (scratch) await options.scratch?.commit(scratch, sessionID, callIdOf(event), childSessionID);
       return;
     }
 
@@ -414,6 +429,8 @@ export function createBeforeExecuteHook(
   };
 }
 
+const callIdOf = (event: { id?: string; callID?: string }): string => event.id ?? event.callID ?? "";
+
 /** Child session id of a `subagent` call that returned while the child is still running. */
 function backgroundChildOf(event: AfterExecuteEventLike): string | undefined {
   if (event.status === "error" || !isRecord(event.result)) return undefined;
@@ -456,6 +473,14 @@ export function createAfterExecuteHook(
     if (consumeSteeredAfterCall(effortState, event)) return;
     if (event.tool !== DELEGATE_TOOL_NAME && event.tool !== SUBAGENT_TOOL_NAME) return;
     const backgroundChild = backgroundChildOf(event);
+    const input = isRecord(event.input) ? event.input : {};
+    const reported = isRecord(event.result) && isRecord(event.result.metadata) ? event.result.metadata : {};
+    const child = backgroundChild ?? stringValue(input.sessionID) ?? stringValue(reported.sessionID);
+    await options.scratch?.settle(event.sessionID, callIdOf(event), {
+      prompt: stringValue(input.prompt) ?? "",
+      running: backgroundChild !== undefined,
+      ...(child ? { childSessionId: child } : {}),
+    });
     const councilId = councilIdOfCall(effortState, event);
     if (backgroundChild) {
       attachDelegatedChild(effortState, event, backgroundChild, options.onWorkerChange);

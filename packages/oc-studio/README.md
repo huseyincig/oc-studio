@@ -255,6 +255,9 @@ capabilities:
 - `oc_qa_check`: automated technical QA on finished files (streams, black/frozen/silent ranges,
   expected dimensions/duration) with SHA-256 proofs in `qa-report.json`; it does not judge content
   quality (director and Brand Guardian only).
+- `oc_cleanup`: `plan` / `apply` / `restore` / `purge` for plugin-created `.oc-work/<callId>/`
+  scratch folders verified by host-storage provenance; quarantine first, purge only after 7-day
+  retention (root Director session only, `codemode: false`).
 - `oc_doctor` / `oc_doctor_apply`: read-only environment check and batch installs/fixes.
   `oc_doctor_apply` is available in primary sessions (including `build` and `creative-director`)
   and blocked only for delegated non-director studio subagents (both context-hook hiding and

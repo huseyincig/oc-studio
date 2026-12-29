@@ -1,3 +1,4 @@
+import type { CleanupEngine } from "./cleanup/cleanup-engine.js";
 import type { OcStudioConfig } from "./config.js";
 export interface StudioToolDeps {
     workspaceDir: string;
@@ -13,6 +14,8 @@ export interface StudioToolDeps {
     onSteered?: (sessionID: string) => void;
     /** Moves the calling director session onto its configured model after a preset apply. */
     syncDirectorSession?: (sessionID: string) => Promise<string | undefined>;
+    /** Without an engine `oc_cleanup` is not offered. */
+    cleanup?: CleanupEngine;
 }
 /** Adds every studio tool to the host editor. Synchronous: it runs inside `tool.transform`. */
 export declare function registerStudioTools(editor: unknown, deps: StudioToolDeps): void;
