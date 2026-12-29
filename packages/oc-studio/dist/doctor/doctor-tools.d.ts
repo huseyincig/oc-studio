@@ -85,10 +85,6 @@ export declare const OC_DOCTOR_OUTPUT_SCHEMA: {
                         readonly type: "string";
                         readonly enum: readonly ["global", "project"];
                     };
-                    readonly optionalState: {
-                        readonly type: "string";
-                        readonly enum: readonly ["not-installed", "update-available", "needs-repair", "unavailable"];
-                    };
                 };
                 readonly required: readonly ["id", "title", "status", "summary", "fixable"];
             };
@@ -288,7 +284,7 @@ export declare const OC_DOCTOR_APPLY_INPUT_SCHEMA: {
             readonly minItems: 1;
             readonly items: {
                 readonly type: "string";
-                readonly enum: readonly ["all", "recommended", "uv", "inkscape", "gimp", "krita", "krita-bridge", "ffmpeg", "hyperframes", "hyperframes-skills", "yt-dlp", "realesrgan", "rembg", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic", "openpencil", "three", "gltf-transform", "earshot", "echarts", "katex", "viz", "clip-onnx", "deepfilternet", "rhubarb", "zxing", "scenedetect", "makemyclip", "makemyclip-skills", "whisper-cpp", "whisper-model", "opencode-config", "oc-studio-models", "studio-isolation", "repo-update"];
+                readonly enum: readonly ["all", "recommended", "uv", "retired-tools", "inkscape", "gimp", "krita", "krita-bridge", "ffmpeg", "hyperframes", "hyperframes-skills", "yt-dlp", "realesrgan", "rembg", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic", "openpencil", "three", "gltf-transform", "earshot", "echarts", "katex", "viz", "clip-onnx", "deepfilternet", "rhubarb", "zxing", "scenedetect", "makemyclip", "makemyclip-skills", "whisper-cpp", "whisper-model", "opencode-config", "oc-studio-models", "studio-isolation", "repo-update"];
             };
             readonly description: `One or more target ids, "all", or "recommended" for the tools the saved production languages call for ("all" sent with productionLanguages includes them). ${string}; oc-studio-models, studio-isolation, and repo-update are explicit-only.`;
         };
@@ -431,10 +427,6 @@ export declare const OC_DOCTOR_APPLY_OUTPUT_SCHEMA: {
                             readonly replaceScope: {
                                 readonly type: "string";
                                 readonly enum: readonly ["global", "project"];
-                            };
-                            readonly optionalState: {
-                                readonly type: "string";
-                                readonly enum: readonly ["not-installed", "update-available", "needs-repair", "unavailable"];
                             };
                         };
                         readonly required: readonly ["id", "title", "status", "summary", "fixable"];
@@ -690,10 +682,6 @@ export declare const OC_DOCTOR_APPLY_OUTPUT_SCHEMA: {
                             readonly replaceScope: {
                                 readonly type: "string";
                                 readonly enum: readonly ["global", "project"];
-                            };
-                            readonly optionalState: {
-                                readonly type: "string";
-                                readonly enum: readonly ["not-installed", "update-available", "needs-repair", "unavailable"];
                             };
                         };
                         readonly required: readonly ["id", "title", "status", "summary", "fixable"];

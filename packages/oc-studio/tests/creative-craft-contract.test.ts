@@ -1,0 +1,151 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const flat = (path: string) => readFileSync(resolve(PACKAGE_ROOT, path), "utf8").replace(/\s+/g, " ");
+const between = (path: string, from: string, to: string) => flat(path).split(from)[1]?.split(to)[0] ?? "";
+
+const DIRECTOR = "prompts/creative-director.md";
+const ART_SKILL = "skills/oc-art-direction-design/SKILL.md";
+const SOURCING = "skills/oc-art-direction-design/references/real-visual-sourcing.md";
+const MOTION_SKILL = "skills/oc-motion-video-production/SKILL.md";
+const QA_SKILL = "skills/oc-brand-guardian-qa/SKILL.md";
+const PIXABAY = "../../mcps/oc-pixabay/skills/oc-pixabay-stock/SKILL.md";
+
+describe("medium fit and real visual sourcing", () => {
+  it("has one owner for medium and asset source, referenced by producers", () => {
+    const decision = between(ART_SKILL, "## Art Direction Decision", "## 1.");
+    expect(decision).toContain("the medium **and the asset source class** before any layout or authoring tool");
+    expect(decision).toContain("Never silently substitute crude hand-coded SVG primitives");
+    for (const path of [
+      MOTION_SKILL, DIRECTOR, "prompts/art-director.md", "prompts/motion-designer.md",
+      "skills/oc-creative-direction/references/adaptive-production-routes.md",
+      "skills/oc-creative-lab/references/council-templates.md",
+      "skills/oc-art-direction-design/references/static-design-recipes.md",
+    ]) expect(flat(path), path).toContain("Art Direction Decision");
+  });
+
+  it("states that Pixabay works without a user key", () => {
+    expect(flat(PIXABAY)).toContain("works out of the box");
+    expect(flat(PIXABAY)).toContain("built-in demo key");
+    expect(flat(PIXABAY)).toContain("`using_demo_key`");
+    expect(flat(MOTION_SKILL)).not.toContain("needs its Pixabay API key");
+  });
+
+  it("names keyless licensed fallbacks and forbids a silent downgrade", () => {
+    const chain = flat(SOURCING);
+    for (const source of [
+      "https://api.openverse.org/v1/images/?q=<query>&license=cc0,pdm,by",
+      "https://commons.wikimedia.org/w/api.php", "Poly Haven",
+    ]) expect(chain).toContain(source);
+    expect(chain).toContain("reject NC and ND");
+    expect(chain).toContain("never substitute crude vector clipart");
+    for (const path of [
+      MOTION_SKILL, PIXABAY, "skills/oc-creative-direction/references/adaptive-production-routes.md",
+      "skills/oc-creative-direction/references/studio-capability-inventory.md",
+    ]) expect(flat(path), path).toContain("real-visual-sourcing.md");
+  });
+});
+
+describe("keyless download safety", () => {
+  it("restricts hosts, URLs, filenames, transport and content", () => {
+    const chain = flat(SOURCING);
+    for (const rule of [
+      "Accept only `https://` URLs on the source's expected media host",
+      "`upload.wikimedia.org`", "`dl.polyhaven.org`",
+      "quotes, whitespace, control characters or shell metacharacters",
+      "one quoted argument after `--`", "ASCII slug filename",
+      "never interpolate or reuse a remote title or filename",
+      "--proto '=https' --proto-redir '=https' --max-redirs 3 --max-filesize 26214400 --max-time 30",
+      "-- '<https-url>'", "verify the real media type", "never accept a scripted SVG",
+    ]) expect(chain).toContain(rule);
+  });
+
+  it("applies the commercial licence and rights limits to every keyless source", () => {
+    const rights = between(SOURCING, "**Licence and rights (every step-3 source):**", "## Safe download");
+    expect(rights).toContain("only CC0, public domain or CC-BY; reject NC and ND");
+    expect(rights).toContain("on the original source landing page");
+    expect(rights).toContain("No open licence (CC0, PDM or CC-BY included) clears");
+    expect(rights).toContain("identifiable-person model releases or property rights");
+  });
+});
+
+describe("doctor wording", () => {
+  const texts = ["prompts", "skills"].flatMap((dir) =>
+    (readdirSync(resolve(PACKAGE_ROOT, dir), { recursive: true }) as string[])
+      .filter((name) => name.endsWith(".md"))
+      .map((name) => `${dir}/${name}`),
+  );
+
+  it("uses no removed state names or optional-target labels", () => {
+    expect(texts.length).toBeGreaterThan(20);
+    const stale = /not-installed|needs-repair|optional (doctor )?target|optional doctor/i;
+    expect(texts.filter((path) => stale.test(flat(path)))).toEqual([]);
+  });
+});
+
+describe("director preparation", () => {
+  it("loads no specialist skills in the coordinator session", () => {
+    const director = flat(DIRECTOR);
+    expect(director).toContain("load ONLY `oc-creative-direction`");
+    expect(director).toContain("NEVER load specialist production or tool skills (`hyperframes`,");
+    expect(director).not.toContain("load `hyperframes`");
+    expect(director).not.toContain("`media-use` grading/mixing");
+    expect(director).toContain("done/acceptance criteria");
+    expect(director).toContain("medium and asset-source choice");
+  });
+});
+
+describe("stop discipline", () => {
+  it("is decision-based and protects healthy heavy work", () => {
+    for (const path of [DIRECTOR, ART_SKILL, MOTION_SKILL]) {
+      expect(flat(path), path).toMatch(/named,? concrete defect/);
+      expect(flat(path), path).toMatch(/never cuts? short a healthy[^.]*heavy/i);
+    }
+    expect(flat("skills/oc-brand-strategy-research/SKILL.md")).toContain("Stop and lock once 1-2 verified");
+    expect(flat("skills/oc-creative-direction/references/adaptive-production-routes.md"))
+      .toContain("Stop by decision, not by clock or call count");
+    for (const path of ["prompts/art-director.md", "prompts/motion-designer.md", "prompts/brand-strategist.md"]) {
+      expect(flat(path), path).toMatch(/stop discipline/i);
+    }
+    expect(flat(MOTION_SKILL)).not.toContain("deleted individually");
+  });
+});
+
+describe("guardian craft gate", () => {
+  it("judges as a first viewer before technical checks, for stills and motion", () => {
+    const inspect = between(QA_SKILL, "## 2. Inspect each asset", "## 3.");
+    expect(inspect.indexOf("First-viewer judgment, before any technical check")).toBeGreaterThanOrEqual(0);
+    expect(inspect.indexOf("First-viewer judgment")).toBeLessThan(inspect.indexOf("**Technical:**"));
+    const blockers = between(QA_SKILL, "**Craft/Meaning Blocker.**", "## 4.");
+    expect(blockers).toContain("stills and motion as much as 3D");
+    expect(blockers).toContain("brand identity (name or mark)");
+    expect(blockers).toContain("broken visual hierarchy");
+    expect(flat(DIRECTOR)).toContain("medium credibility, narrative clarity, brand presence and visual craft");
+  });
+
+  it("runs oc_qa_check only after the first-viewer judgment", () => {
+    expect(flat(QA_SKILL)).toContain("run it after the first-viewer judgment and before writing the final reviewer verdict");
+    expect(flat(QA_SKILL)).not.toContain("run it first");
+  });
+
+  it("reuses a warm guardian session for the consistency pass", () => {
+    expect(flat(DIRECTOR)).toContain("consistency pass in an existing warm `brand-guardian` `sessionID`");
+    expect(flat(DIRECTOR)).toContain("open a fresh session only when none is reusable");
+  });
+});
+
+describe("Turkish terminology", () => {
+  it("never uses the forbidden root in prompts or skills", () => {
+    const files = ["prompts", "skills", "../../mcps/oc-pixabay/skills"].flatMap((dir) =>
+      (readdirSync(resolve(PACKAGE_ROOT, dir), { recursive: true }) as string[])
+        .filter((name) => name.endsWith(".md"))
+        .map((name) => `${dir}/${name}`),
+    );
+    expect(files.length).toBeGreaterThan(20);
+    const root = new RegExp(["yar", "at"].join(""), "i");
+    expect(files.filter((path) => root.test(flat(path)))).toEqual([]);
+  });
+});

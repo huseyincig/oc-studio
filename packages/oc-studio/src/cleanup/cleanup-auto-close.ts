@@ -46,6 +46,9 @@ export interface AutoCloseDeps {
   tidy: (project: ProjectTarget, emptied: readonly string[], owned: (root: ScratchRoot) => boolean) => Promise<void>;
 }
 
+/** The normal state of a campaign that is still being worked on. */
+export const NOT_DELIVERED = "project has no finished deliverables yet";
+
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** A worker that finished cleanly, launched by the closing session, whose file nobody asked back. */
@@ -74,7 +77,7 @@ async function reclaim(
   }
   // The age rule is off: the owner of every candidate is checked to have finished cleanly.
   const { record, candidates, blockers } = await deps.inspect(project, anomalies, 0);
-  if (blockers.length === 0 && !campaignDelivered(project)) blockers.push("project has no finished deliverables yet");
+  if (blockers.length === 0 && !campaignDelivered(project)) blockers.push(NOT_DELIVERED);
   if (blockers.length > 0) {
     result.blockers.push(...blockers);
     result.busy = !!deps.activity(project) || !!record?.roots.some((root) => root.state === "active");

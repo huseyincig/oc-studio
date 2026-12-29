@@ -80,13 +80,14 @@ describe("live validation discoverability", () => {
     ]) expect(policy).toContain(excluded);
     expect(policy).toContain("never cloud or billing approval");
 
-    for (const path of ["prompts/creative-director.md", "prompts/motion-designer.md"]) {
-      const prompt = flat(path);
-      expect(prompt, path).toContain("`oc-motion-video-production`");
-      expect(prompt, path).toContain("load `hyperframes` (not just `hyperframes-registry`)");
-      expect(prompt, path).toContain("`media-use` grading/mixing references");
-      expect(prompt, path).not.toContain("do not load `media-use`");
-    }
+    const motion = flat("prompts/motion-designer.md");
+    expect(motion).toContain("`oc-motion-video-production`");
+    expect(motion).toContain("load `hyperframes` (not just `hyperframes-registry`)");
+    expect(motion).toContain("grading/mixing references");
+    expect(motion).not.toContain("do not load `media-use`");
+    const director = flat("prompts/creative-director.md");
+    expect(director).toContain("`oc-motion-video-production`");
+    expect(director).not.toContain("load `hyperframes`");
   });
 
   it("says where the managed rembg binary lives when it is not on PATH", () => {
@@ -214,8 +215,6 @@ describe("live validation discoverability", () => {
     expect(video).toContain("re-read that same file once on its own or cross-check it against the labeled sheet");
     expect(video).toContain("if still unresolved, mark that check unverified");
     expect(video).toContain("never loop into `frames2`/`frames3`/`frames4` re-extractions");
-    const review = flat("prompts/brand-guardian.md").split("2. Verify glyph coverage")[1]!.split("3. Check copy")[0]!;
-    expect(review).toContain("Read one image per turn");
   });
 
   it("bounds static QA to one bounded pass and at most one batched spot-check sheet", () => {
@@ -319,7 +318,12 @@ describe("live validation discoverability", () => {
     for (const text of [prompt, skill, table]) {
       expect(text).not.toMatch(/never block alone|score or blocker|not a score or an approval gate|never blocks delivery by itself/i);
     }
-    for (const text of [prompt, skill]) {
+    // The skill owns the blocker list; the prompt points to it.
+    expect(prompt).toContain("`oc-brand-guardian-qa` §3");
+    expect(prompt).toContain("Craft/Meaning Blocker");
+    expect(prompt).toMatch(/brief requirement.*visible evidence/i);
+    expect(prompt).toMatch(/never block.*deliberate minimalism/i);
+    for (const text of [skill]) {
       expect(text).toContain("Craft/Meaning Blocker");
       expect(text).toMatch(/misidentif/i);
       expect(text).toMatch(/required product, count, or action/i);
@@ -509,9 +513,9 @@ describe("live validation discoverability", () => {
     expect(prompt.indexOf("3. Check copy")).toBeGreaterThan(prompt.indexOf("2. Verify glyph coverage"));
   });
 
-  it("names missing meaning and audible evidence in the guardian severity list", () => {
+  it("names missing meaning in the severity owner and audible evidence in the guardian prompt", () => {
     const severity = between("prompts/brand-guardian.md", "6. Classify each finding", "7. Return a concise review");
-    expect(severity).toMatch(/missing essential context or meaning/);
+    expect(flat("skills/oc-brand-guardian-qa/SKILL.md")).toMatch(/essential content, narrative context.*is missing/);
     expect(severity).toMatch(/visible evidence, or audible evidence/);
   });
 

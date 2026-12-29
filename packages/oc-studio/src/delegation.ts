@@ -373,6 +373,7 @@ export function createBeforeExecuteHook(
         ...modelMetadata(resolvedModelRef, base, pinWins ? undefined : tier, parentIdOf(input)),
         ...seatTracking(seat, effortState, sessionID, resolvedModelRef, prompt),
       });
+      if (childSessionID) await options.scratch?.sealChild(childSessionID);
       if (scratch) await options.scratch?.commit(scratch, sessionID, callIdOf(event), childSessionID);
       return;
     }
@@ -426,6 +427,8 @@ export function createBeforeExecuteHook(
       ...(options.onWorkerChange ? { onWorkerChange: options.onWorkerChange } : {}),
       ...modelMetadata(modelRef, base, modelRef ? effort : undefined, parentIdOf(input)),
     });
+    const reused = stringValue(input.sessionID);
+    if (reused) await options.scratch?.sealChild(reused);
   };
 }
 

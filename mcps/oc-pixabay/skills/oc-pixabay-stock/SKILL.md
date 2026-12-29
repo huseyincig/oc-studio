@@ -32,22 +32,21 @@ the client's target language (`de`, `tr`, `en`, or as briefed); never translate 
 
 ## Stage 1 — Readiness and honest key handling
 
-1. Call `pixabay_status` before any search. Read the reported key mode and any rate-limit notice.
-2. **Demo key:** usable for a capability check or a small exploratory lookup, but it is shared and
-   tightly rate-limited. Treat demo results as provisional, not as cleared production assets.
-3. **User key:** requires `PIXABAY_API_KEY` or `~/.config/opencode/oc-pixabay.json`. When present,
-   proceed with normal sourcing. When `pixabay_status`
-   reports `using_demo_key: true`, instruct the user to write
-   `{ "apiKey": "<their key>" }` to `~/.config/opencode/oc-pixabay.json` themselves —
-   `oc-pixabay` hot-reloads it on the next tool call without restart. Never ask the user to
-   paste the key into chat or tool args, and never echo or log API keys, so secrets stay
-   out of transcripts.
-4. If the key is missing, invalid, or rate-limited, **say so plainly**. Never fabricate stock
-   assets, invent attribution records, substitute random remote URLs, or present a placeholder as
-   a licensed Pixabay asset. Still useful without live results: write the shot list, define search
-   criteria, orientation, and color constraints, and prepare the layout so sourcing can resume
-   once the key or quota is available. On rate limits, back off and retry later rather than
-   hammering the endpoint.
+`oc-pixabay` works out of the box: it uses the user's key when configured, otherwise a built-in
+demo key. A missing user key is never a reason to skip searching.
+
+1. Call `pixabay_status` before any search. Read `using_demo_key` and the rate-limit snapshot.
+2. **Demo key** (`using_demo_key: true`): search and download normally, but it is shared and tightly
+   rate-limited, so keep queries few. Assets carry the same Pixabay terms (Stage 5).
+3. **User key** (`PIXABAY_API_KEY` or `~/.config/opencode/oc-pixabay.json`) raises the limits. If
+   limits bite on the demo key, tell the user they can write `{ "apiKey": "<their key>" }` to that
+   file themselves; it is hot-reloaded without restart. Never ask for the key in chat or tool args,
+   and never echo or log it.
+4. A rejected key (HTTP error), an exhausted quota or no suitable hit: **say so plainly**, back off
+   instead of hammering the endpoint, and continue down the acquisition order in
+   `oc-art-direction-design` `references/real-visual-sourcing.md` (which also owns the
+   no-silent-downgrade rule). Never fabricate stock assets or attribution records, and never present
+   a placeholder or a file of unknown licence as a licensed asset.
 
 ## Stage 2 — Token-lean search discipline
 
@@ -156,7 +155,7 @@ Keep the original downloaded stock file untouched (under `assets/stock/` or
 
 ## Non-negotiable rules
 
-1. `pixabay_status` first; never fake assets when the key is missing or rate-limited.
+1. `pixabay_status` first; never fake assets when a search fails or is rate-limited.
 2. Constrain searches (`orientation`, `image_type`, `category`, `colors`, `editors_choice`, `order`,
    `min_width`/`min_height`, `safesearch`, `lang`, `full_tags`); paginate and inspect details from
    cache before downloading.

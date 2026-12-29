@@ -1,7 +1,6 @@
-/** CMUdict pronunciation dictionary: opt-in doctor probe and verified install into the managed cache. */
+/** CMUdict pronunciation dictionary: doctor probe and verified install into the managed cache. */
 import { failedAction } from "./doctor-apply-results.js";
-import { inDataDir } from "./doctor-optional-tools.js";
-import { doctorTargetTitle } from "./doctor-types.js";
+import { inDataDir, notInstalledSummary, toolItem } from "./doctor-optional-tools.js";
 import type { DoctorApplyAction, DoctorDeps, DoctorItem } from "./doctor-types.js";
 import { downloadPinnedFile, isPinnedFile, VideoDownloadError } from "./doctor-video-download.js";
 import { upstream } from "./upstream-manifest.js";
@@ -18,21 +17,17 @@ export const cmudictLicensePath = (deps: DoctorDeps): string => inDataDir(deps, 
 /** `assets` is overridable for tests only. */
 export function probeCmudict(deps: DoctorDeps, assets: CmudictAssets = upstream.cmudict.assets): DoctorItem {
   const path = cmudictPath(deps);
-  const item = (summary: string, optionalState?: DoctorItem["optionalState"]): DoctorItem => ({
-    id: "cmudict", target: "cmudict", title: doctorTargetTitle("cmudict"), status: "ok",
-    fixable: optionalState !== undefined, ...(optionalState ? { optionalState } : {}), summary,
-  });
   const hint = 'with oc_doctor_apply targets: ["cmudict"]';
   if (!deps.existsSync(path)) {
-    return item(`Optional CMUdict pronunciation dictionary is not installed; install on demand ${hint}.`, "not-installed");
+    return toolItem("cmudict", "missing", notInstalledSummary("CMUdict pronunciation dictionary"));
   }
   if (!isPinnedFile(path, assets.dict)) {
-    return item(`CMUdict dictionary is corrupt or differs from the pinned copy; reinstall it ${hint}.`, "needs-repair");
+    return toolItem("cmudict", "error", `CMUdict dictionary is corrupt or differs from the pinned copy; reinstall it ${hint}.`);
   }
   if (!isPinnedFile(cmudictLicensePath(deps), assets.license)) {
-    return item(`CMUdict license file is missing or differs from the pinned copy; repair it ${hint}.`, "needs-repair");
+    return toolItem("cmudict", "error", `CMUdict license file is missing or differs from the pinned copy; repair it ${hint}.`);
   }
-  return { ...item("CMUdict pronunciation dictionary is installed."), path };
+  return toolItem("cmudict", "ok", "CMUdict pronunciation dictionary is installed.", { path });
 }
 
 /** Installs the license before the dictionary, so a valid dictionary implies its license is present. */

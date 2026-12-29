@@ -75,8 +75,8 @@ const hasIsolatedPython = (() => {
 })();
 
 describe("optional doctor targets", () => {
-  it("covers all 33 environment tools with all, leaving only the explicit-only targets out", () => {
-    expect(DOCTOR_ALL_TARGETS).toHaveLength(33);
+  it("covers all 33 environment tools and retired cleanup with all, leaving only the explicit-only targets out", () => {
+    expect(DOCTOR_ALL_TARGETS).toHaveLength(34);
     expect(DOCTOR_TARGET_IDS.filter((target) => !DOCTOR_ALL_TARGETS.includes(target)))
       .toEqual(["oc-studio-models", "studio-isolation", "repo-update"]);
     expect(DOCTOR_ALL_TARGETS).toEqual(expect.arrayContaining([...DOCTOR_OPTIONAL_TARGETS]));
@@ -95,15 +95,18 @@ describe("optional doctor targets", () => {
     expect(optionalTools).not.toHaveProperty("PYTORCH_CPU_INDEX_URL");
   });
 
-  it("reports missing tools as non-blocking and installable", async () => {
+  it("reports missing tools as missing and installable", async () => {
     const deps = fakeDeps("linux");
     const item = await probeTesseract(deps);
-    expect(item).toMatchObject({ status: "ok", fixable: true });
+    expect(item).toMatchObject({ status: "missing", fixable: true });
     expect(item.summary).toContain("oc_doctor_apply");
-    const report = await runDoctor(makeRepoFixture().deps, { scope: "project" });
-    const optional = report.items.filter((entry) => entry.target === "tesseract");
-    expect(optional.map((entry) => entry.status)).toEqual(["ok"]);
-    expect(report.missing).not.toContain("tesseract");
+    const fx = makeRepoFixture();
+    const report = await runDoctor({
+      ...fx.deps, existsSync: (candidate) => candidate.startsWith(fx.root) && fx.deps.existsSync(candidate),
+    }, { scope: "project" });
+    const tesseract = report.items.filter((entry) => entry.target === "tesseract");
+    expect(tesseract.map((entry) => entry.status)).toEqual(["missing"]);
+    expect(report.missing).toContain("tesseract");
     expect(report.items.map((entry) => entry.id)).not.toContain("ema-lightning");
   });
 
@@ -113,7 +116,7 @@ describe("optional doctor targets", () => {
     expect(complete).toMatchObject({ status: "ok", fixable: false, version: "5.3.4" });
     const partialDeps = fakeDeps("linux", files, tesseractExec(["eng", "osd"]));
     const partial = await probeTesseract(partialDeps);
-    expect(partial).toMatchObject({ status: "ok", fixable: true });
+    expect(partial).toMatchObject({ status: "error", fixable: true });
     expect(partial.summary).toContain("tur, deu");
     const userDir = await probeTesseract({
       ...partialDeps,
@@ -263,16 +266,16 @@ describe("optional doctor targets", () => {
     expect(again.actions[0]?.status).toBe("already_ok");
   });
 
-  it("keeps antv-infographic non-blocking when missing", async () => {
+  it("reports antv-infographic as missing when absent", async () => {
     expect(DOCTOR_TARGET_IDS).toContain("antv-infographic");
     expect(DOCTOR_ALL_TARGETS).toContain("antv-infographic");
     expect(doctorTargetTitle("antv-infographic")).toBe("AntV Infographic (@antv/infographic)");
     const item = await probeAntvInfographic(fakeDeps("linux"));
-    expect(item).toMatchObject({ target: "antv-infographic", status: "ok", fixable: true });
-    expect(item.summary).toContain('targets: ["antv-infographic"]');
+    expect(item).toMatchObject({ target: "antv-infographic", status: "missing", fixable: true });
+    expect(item.summary).toContain('targets: ["all"]');
     const report = await runDoctor(makeRepoFixture().deps, { scope: "project" });
-    expect(report.items.find((entry) => entry.target === "antv-infographic")?.status).toBe("ok");
-    expect(report.missing).not.toContain("antv-infographic");
+    expect(report.items.find((entry) => entry.target === "antv-infographic")?.status).toBe("missing");
+    expect(report.missing).toContain("antv-infographic");
     expect(report.outdated).not.toContain("antv-infographic");
   });
 

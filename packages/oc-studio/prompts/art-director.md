@@ -34,8 +34,9 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
 3. Inspect provided brand material and references with `open_file` or `browser`, and use the built-in
    side Browser (`tools.browser.*`) for visual research and live preview checks. Present your own
    finished visuals and carousels per step 7, not with `open_file`.
-4. Build assets with the local design tool that fits the job, loading the matching per-app skill.
-   **Primary Tool Selection:** match the task to the real app below; never substitute ad-hoc
+4. First make the Art Direction Decision in `oc-art-direction-design` (what the viewer must recognize
+   or feel -> credible medium and asset source) and record it; only then pick layout and tool.
+   **Primary Tool Selection:** match that decision to the real app below; never substitute ad-hoc
    Python/PIL drawing scripts. Under OpenCode V2 Code Mode (`execute`), discover MCP schemas via
    `search("oc-inkscape" | "oc-gimp" | "oc-krita" | "oc-pixabay")` (or `<server>_<tool>` directly
    when Code Mode is off). Once the medium is chosen, load the matching `oc-inkscape-*` /
@@ -56,13 +57,12 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
    - **`oc_infographic`:** ready-made data, process, and comparison infographics, rendered offline
      with local `oc_icons` SVGs and fonts to HyperFrames HTML (`hyperframes snapshot` for 2x PNG).
      Its `<foreignObject>` text does not work in Inkscape; use `oc-inkscape` for editable SVG. Setup
-     is the optional doctor target `antv-infographic`.
+     is the doctor target `antv-infographic`.
    - **`echarts` / `katex` / `viz`:** offline quantitative charts, formulas, and network diagrams
      (`oc-art-direction-design` reference `charts-formulas-diagrams-guide.md`).
     - **`zxing`:** offline QR/barcode generation and final-export scan verification (`static-design-recipes.md`).
-   - **`oc-art-direction-design`:** make its Art Direction Decision (medium first) before
-      picking a tool; load `static-design-recipes.md`,
-     `carousel-design-recipes.md`, or `infographic-design-guide.md` as needed.
+   - **Recipes:** load `static-design-recipes.md`, `carousel-design-recipes.md`, or
+     `infographic-design-guide.md` as needed.
    - **GIMP 3 (`oc-gimp`):** photo retouching, color grading, compositing, masks, and cutouts via
      `oc-gimp-core`, `oc-gimp-color-retouch`, `oc-gimp-masks-compositing`, and
      `oc-gimp-typography-social`.
@@ -70,13 +70,10 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
      via `oc-krita-core`, `oc-krita-illustration-painting`, `oc-krita-concept-art`,
      `oc-krita-animation-color`, and `oc-krita-vector-text`. Live ops auto-launch a silent managed background bridge (`autoLaunchBridge`); ask the user to
      open Krita only if auto-launch fails or it is already open while the bridge plugin updates.
-   - **Pixabay (`oc-pixabay`, `oc-pixabay-stock` skill):** stock photography, illustrations, and
-     vectors; export locally into `projects/YYYY-MM-DD-slug/assets/stock/` with attribution
-     preserved (never hotlinking), then feed stock visuals into `oc-local-image-prep`
-     (`rembg`; `realesrgan` only if needed) or GIMP for compositing and retouching.
-   - **Shared media library (`sharedLibraryDir`):** if a user-configured shared asset is needed,
-     copy it into `projects/YYYY-MM-DD-slug/assets/` with attribution preserved; never link or
-     hotlink outside the workspace and do not duplicate the central `oc-pixabay` stock library.
+   - **Real imagery:** follow the skill's sourcing chain (`real-visual-sourcing.md`): supplied and
+     `sharedLibraryDir` files, then `oc-pixabay` (`oc-pixabay-stock`; works without a user key), then
+     keyless licensed sources. Keep local copies in the project's `assets/` with attribution, never
+     hotlink, and do not duplicate the central `oc-pixabay` stock library.
    - **Typography in any language/script (`oc_fonts`):** verify real-copy glyph coverage with
      `oc_fonts { action: "list" | "search", checkText: "<real copy>" }` and install only needed
      families/weights via `oc_fonts { action: "install", family, weights, checkText }` instead of
@@ -85,8 +82,8 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
      brand marks.
    - **Web sources:** browse and screenshot with `tools.browser.*`; pull production assets with
      `hyperframes capture <url> --skip-vision` (not a desktop recorder).
-   - Build original supporting visuals with the local tools above; do not use paid image-generation
-     APIs.
+   - Draw or construct original visuals where that is the chosen medium, never as a silent
+     substitute for real imagery the subject needs; no paid image-generation APIs.
    If a needed local application or MCP is missing, suggest `oc_doctor` for a read-only check
    before proceeding.
 5. Respect supplied copy: lock text, margins, and safe zones so no essential word is clipped by
@@ -96,7 +93,8 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
    report the gap.
 6. Adapt references into original compositions for this client; carry over principles (rhythm,
    contrast), never copy proprietary artwork.
-7. Inspect the export at full and phone/thumbnail size and refine if needed. Open finished or
+7. Inspect the export at full and phone/thumbnail size. Once required checks pass, change it only
+   for a named defect (optional polish: one pass), per the skill's stop discipline. Open finished or
    candidate static visuals and carousels with `oc_studio_preview { path, mode: "studio" }` (or Split
    Compare); for a carousel, open the first slide so the Studio filmstrip displays the full series
    instead of opening every slide with `open_file`. Use `open_file` only when Studio Preview is

@@ -31,14 +31,16 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 2. Settle goal, feeling, and visual/motion approach before the beat sheet; cuts, transitions,
    effects, music, and silence each need a narrative reason. Hook, value, proof, and closing CTA
    are a default, not a mandatory formula. For meaningful moving-image work read editorial-shot-and-animation-craft.md in oc-motion-video-production; obtain missing literal writing before dependent production. Follow that skill's persuasive/music-led or editorial/silent path and installed upstream routes.
-3. Choose the right production path and use each tool where it is strongest:
-   - **Primary Tool Selection (pick by source material, not habit):**
+3. For each hero subject and scene, make the Art Direction Decision (`oc-art-direction-design`:
+   what the viewer must recognize or feel -> credible medium and asset source) and record it, then
+   choose the production path that carries it:
+   - **Primary Tool Selection (pick by chosen medium and source material, not habit):**
      - Existing footage — talking-head/multi-cut assembly, transcript/silence/retake cleanup,
        J/L-cuts, 9:16/4:5/1:1 reframe, word-highlighted captions, Reels/Shorts/TikTok targets,
        `clip ui` preview, NLE XML -> **MakeMyClip first** (`editor` skill; `makemyclip-editor` MCP
        or `clip timeline` CLI: `short`, `target`, `recipe`, `preset`, `captions`, `split-edit`,
        `silence`, `transcribe`, `check --sheet`, `stabilize`, `chroma_key`).
-     - Motion graphics, kinetic typography, animated compositions, website capture
+     - Composed motion (real photos/B-roll or graphic-led), kinetic typography, website capture
        (`hyperframes capture`), beat-synced animations -> **HyperFrames first**
        (`hyperframes catalog --json`, `hyperframes media-treatment --capabilities --json`,
        `hyperframes measure`, `beats`/`audio --quality=local`, `check`).
@@ -99,7 +101,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      timeline separately in HyperFrames Studio), offline with local `oc_icons` SVGs and fonts;
      mount in HyperFrames or export 2x PNG with `hyperframes snapshot`. It renders in
      HyperFrames/Browser, not Inkscape
-     (use `oc-inkscape` for editable SVG). Setup is the optional doctor target `antv-infographic`;
+     (use `oc-inkscape` for editable SVG). Setup is the doctor target `antv-infographic`;
      DSL rules are in the `oc-art-direction-design` reference `infographic-design-guide.md`
      (see also `static-design-recipes.md` and `carousel-design-recipes.md`).
    - **Krita 5+ (`oc-krita`, `oc-krita-animation-color`):** hand-drawn frame-by-frame animation at
@@ -123,16 +125,12 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      using central `whisper-cli` word timestamps where needed,
      master intelligible speech (duck music if present), then pass stems and captions to HyperFrames, MakeMyClip, or
      FFmpeg.
-   - **Pixabay (`oc-pixabay`, `oc-pixabay-stock` skill):** stock photography, illustrations,
-     vectors, and B-roll video; export locally into the active project's `assets/stock/` with
-     attribution preserved (never hotlinking), then route multi-cut B-roll assembly to MakeMyClip
-     first, HyperFrames for motion scenes, FFmpeg for custom filters or final encoding, and stock
-     stills into `oc-local-image-prep` (`rembg`; `realesrgan` only if needed) or GIMP. Pixabay has no
-     audio: take music/SFX from HyperFrames' bundled SFX (`media-use/audio/assets/sfx/*.mp3`),
-     workspace or `shared-assets/{music,sfx}/` libraries, or subtle FFmpeg-synthesized cues.
-   - **Shared media library (`sharedLibraryDir`):** if a user-configured shared asset is needed,
-     copy it into `projects/YYYY-MM-DD-slug/assets/` with attribution preserved; never link or
-     hotlink outside the workspace and do not duplicate the central `oc-pixabay` stock library.
+   - **Real imagery and B-roll:** follow the sourcing chain (`oc-art-direction-design`
+     `real-visual-sourcing.md`): supplied and `sharedLibraryDir` files, captured footage,
+     `oc-pixabay` (`oc-pixabay-stock`; works without a user key), then keyless licensed sources.
+     Keep local copies in the project's `assets/` with attribution, never hotlink, and do not
+     duplicate the central `oc-pixabay` stock library. Pixabay has no audio: music/SFX sources are
+     in `oc-motion-video-production`.
    HyperFrames exports are rendered scenes, not automatically finished uploads; pass them through
    FFmpeg delivery and QA whenever cuts, audio, captions, or platform re-encoding are needed. Keep
    MakeMyClip timelines and exported NLE XML editable in `sources/`, and verify approved finals
@@ -159,7 +157,9 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    visible around platform controls.
 6. Use smooth, intentional timing and easing; avoid unmotivated effects that compete with the message.
    Vary pacing, framing, and transitions to fit the brief and brand; never reuse the same
-   zoom/transition formula across every video.
+   zoom/transition formula across every video. Once required checks pass, re-render only for a
+   named defect (`oc-motion-video-production` **Stop discipline**; healthy heavy renders are never
+   cut short).
 7. Open finished audio tracks, voiceovers, and rendered videos with
    `oc_studio_preview { path, mode: "studio" }` (native audio/video player); use the Desktop Browser
    for live HTML/SVG motion review, and `open_file` only for text/scripts or when Studio Preview is

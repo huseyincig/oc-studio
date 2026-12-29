@@ -35,38 +35,29 @@ const report = (items: DoctorItem[]): DoctorReport => ({
   missing: [], outdated: [], warnings: [],
 });
 
-describe("honest optional tool reporting", () => {
+describe("honest tool reporting", () => {
   const value = report([
     item("gimp", { status: "ok", fixable: false, version: "3.0" }),
-    item("cmudict", { status: "ok", optionalState: "not-installed" }),
-    item("seslen-tts", { status: "ok", path: "/x/seslen", version: "1.2", optionalState: "update-available" }),
-    item("tesseract", { status: "ok", fixable: false }),
+    item("cmudict"),
+    item("seslen-tts", { status: "outdated", path: "/x/seslen", version: "1.2" }),
   ]);
 
-  it("never labels a pending optional tool [ok] and summarizes them", () => {
+  it("labels each tool with its real status and has no optional split", () => {
     const text = formatDoctorReport(value);
-    expect(text).toContain("- [optional: not installed] title-cmudict: summary-cmudict");
-    expect(text).toContain("- [optional: update available] title-seslen-tts 1.2: summary-seslen-tts");
+    expect(text).toContain("- [missing] title-cmudict: summary-cmudict");
+    expect(text).toContain("- [outdated] title-seslen-tts 1.2: summary-seslen-tts");
     expect(text).toContain("- [ok] title-gimp 3.0: summary-gimp");
-    expect(text).toContain("- [ok] title-tesseract: summary-tesseract");
-    expect(text).toContain("optional (not installed/pending): cmudict, seslen-tts");
-    expect(value.ok).toBe(true);
-    expect(value.items[1]?.status).toBe("ok");
+    expect(text).not.toMatch(/optional/i);
   });
 
-  it("adds no optional summary when nothing is pending", () => {
-    expect(formatDoctorReport(report([item("cmudict", { status: "ok", fixable: false })])))
-      .not.toContain("optional (not installed/pending)");
-  });
-
-  it("tells /oc-doctor to report core and optional items separately", () => {
+  it("tells /oc-doctor never to overclaim", () => {
     const outside = buildDoctorCommandText(value).split("<<<OC_DOCTOR_REPORT_BEGIN>>>")[0]!;
-    expect(outside).toMatch(/installed core items and uninstalled optional items separately/);
     expect(outside).toMatch(/[Nn]ever claim that everything is installed/);
+    expect(outside).not.toMatch(/optional (item|tool|target)/i);
   });
 });
 
-describe("optional tool states from the real probes", () => {
+describe("tool states from the real probes", () => {
   const line = async (probe: (deps: DoctorDeps) => DoctorItem | Promise<DoctorItem>, deps: DoctorDeps) => {
     const found = await probe(deps);
     const text = formatDoctorReport(report([found]));
@@ -81,44 +72,36 @@ describe("optional tool states from the real probes", () => {
   };
 
   it("reports an absent, installable tool as not installed", async () => {
-    const { label, text } = await line(probeCmudict, makeRepoFixture().deps);
-    expect(label).toBe("optional: not installed");
-    expect(text).toContain("optional (not installed/pending): cmudict");
+    const { label } = await line(probeCmudict, makeRepoFixture().deps);
+    expect(label).toBe("missing");
   });
 
-  it("reports an older installed tool as an available update", async () => {
-    expect((await line(probeAntvInfographic, antvAt("0.0.1"))).label).toBe("optional: update available");
+  it("reports an older installed tool as outdated", async () => {
+    expect((await line(probeAntvInfographic, antvAt("0.0.1"))).label).toBe("outdated");
   });
 
-  it("reports a broken or incomplete install as needing repair", async () => {
+  it("reports a broken or incomplete install as an error", async () => {
     const fx = makeRepoFixture();
     mkdirSync(dirname(cmudictPath(fx.deps)), { recursive: true });
     writeFileSync(cmudictPath(fx.deps), "corrupt");
-    expect((await line(probeCmudict, fx.deps)).label).toBe("optional: needs repair");
+    expect((await line(probeCmudict, fx.deps)).label).toBe("error");
     // A venv interpreter that exists but cannot import anything.
     const broken = makeRepoFixture({ existsSync: (path) => path.includes("venvs") }).deps;
-    expect((await line(probeSeslenTts, broken)).label).toBe("optional: needs repair");
+    expect((await line(probeSeslenTts, broken)).label).toBe("error");
     const noLanguages = makeRepoFixture({
       existsSync: (path) => path === "/usr/bin/tesseract",
       exec: async (file, args) => execResult(file, args, {
         stdout: args.includes("--list-langs") ? "eng\n" : "tesseract 5.3.4\n",
       }),
     }).deps;
-    expect((await line(probeTesseract, noLanguages)).label).toBe("optional: needs repair");
+    expect((await line(probeTesseract, noLanguages)).label).toBe("error");
   });
 
-  it("reports a tool that cannot be installed here as unavailable, not ok", async () => {
+  it("reports a tool that cannot be installed here as unsupported, not ok", async () => {
     const { found, label, text } = await line(probeUv, makeRepoFixture({ arch: "mips" }).deps);
-    expect(found).toMatchObject({ status: "ok", fixable: false });
-    expect(label).toBe("optional: unavailable");
-    expect(text).toContain("optional (unavailable): uv");
-    expect(text).not.toContain("optional (not installed/pending)");
-  });
-
-  it("declares the state in the report item schema", async () => {
-    const tools: DoctorToolDefinitionLike[] = [];
-    registerDoctorTools({ add: (entry) => { tools.push(entry); } }, { ...makeRepoFixture(), packageRoot: "/p" });
-    expect(JSON.stringify(tools.find((entry) => entry.name === "oc_doctor"))).toContain('"optionalState"');
+    expect(found).toMatchObject({ status: "unsupported", fixable: false });
+    expect(label).toBe("unsupported");
+    expect(text).toContain("unsupported on this platform: uv");
   });
 });
 
@@ -142,16 +125,16 @@ describe("detected findings are applied directly", () => {
     expect(outside(value)).not.toMatch(/Then ask|Do not install/i);
   });
 
-  it("selects every missing, broken and pending tool, core and optional", () => {
+  it("selects every missing, outdated and broken tool", () => {
     const value = report([
       item("gimp", { title: "EVIL", summary: "EVIL" }),
       item("ffmpeg", { status: "unsupported" }),
       item("opencode-config", { status: "warning" }),
       item("whisper-model", { status: "error" }),
-      item("uv", { status: "ok", optionalState: "not-installed" }),
-      item("antv-infographic", { status: "ok", optionalState: "not-installed" }),
-      item("seslen-tts", { status: "ok", optionalState: "update-available" }),
-      item("cmudict", { status: "ok", optionalState: "needs-repair" }),
+      item("uv"),
+      item("antv-infographic"),
+      item("seslen-tts", { status: "outdated" }),
+      item("cmudict", { status: "error" }),
     ]);
     expectDirect(value, [
       "gimp", "ffmpeg", "opencode-config", "whisper-model", "uv", "antv-infographic", "seslen-tts", "cmudict",
@@ -163,7 +146,7 @@ describe("detected findings are applied directly", () => {
 
   it("leaves out unfixable, healthy, skipped and separately chosen targets", () => {
     const value = report([
-      item("uv", { status: "ok", fixable: false, optionalState: "unavailable" }),
+      item("uv", { status: "unsupported", fixable: false, errorCode: "unsupported" }),
       item("gimp", { status: "ok", fixable: false }),
       item("inkscape", { status: "ok" }),
       item("krita", { status: "skipped" }),
@@ -191,7 +174,7 @@ describe("detected findings are applied directly", () => {
   it("asks only about the models, first, and then applies everything", () => {
     const value = report([
       item("krita-bridge", { status: "outdated" }),
-      item("seslen-tts", { status: "ok", optionalState: "not-installed" }),
+      item("seslen-tts"),
       item("oc-studio-models", { status: "warning" }),
     ]);
     expect(autoFixableDoctorTargets(value)).toEqual(["krita-bridge", "seslen-tts"]);
@@ -339,7 +322,7 @@ describe("all is the full setup", () => {
     return { ...fx, run };
   }
 
-  it("selects pending core and optional tools without saved languages", async () => {
+  it("selects core and add-on tools without saved languages", async () => {
     const fx = tool({ arch: "x64" });
     const result = await fx.run({ confirm: true, targets: ["all"] });
     expect(result.requested).toEqual(expect.arrayContaining([...DOCTOR_OPTIONAL_TARGETS]));
@@ -352,7 +335,8 @@ describe("all is the full setup", () => {
     ["uv", { arch: "mips" }],
   ] as const)("leaves an unavailable %s out without failing it", async (target, overrides) => {
     const result = await tool(overrides).run({ confirm: true, targets: ["all"] });
-    expect(result.before.items.find((entry) => entry.target === target)?.optionalState).toBe("unavailable");
+    expect(result.before.items.find((entry) => entry.target === target))
+      .toMatchObject({ status: "unsupported", fixable: false });
     expect(result.requested).not.toContain(target);
     expect(result.actions.map((action) => action.target)).not.toContain(target);
     expect(result.diff.remaining).not.toContain(target);

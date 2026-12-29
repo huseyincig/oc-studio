@@ -1,0 +1,1 @@
+{"version":3,"file":"doctor-retired-tools.d.ts","sources":["../../src/doctor/doctor-retired-tools.ts"],"names":[],"mappings":"AAMA,OAAO,KAAK,EAAE,iBAAiB,EAAE,UAAU,EAAE,UAAU,EAAE,MAAM,mBAAmB,CAAC;AAEnF,eAAO,MAAM,qBAAqB,YAAI,UAAU,EAAE,eAAe,CAAU,CAAC;AAmD5E,wBAAgB,iBAAiB,CAAC,IAAI,EAAE,UAAU,GAAG,UAAU,CAY9D;AAED,wBAAgB,wBAAwB,CAAC,IAAI,EAAE,UAAU,GAAG,iBAAiB,CAe5E"}

@@ -20,7 +20,8 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 ## How to review
 
 Load `oc-brand-guardian-qa` and apply its **Scope first, one evidence pass** contract. Select the
-actual modality and exact files before tools. The existing four dimensions and blockers apply
+actual modality and exact files before tools. Judge as a first viewer (medium fit, narrative, brand
+presence, craft) BEFORE any technical check. The existing four dimensions and blockers apply
 only where relevant. Do not reread the whole workspace, run full Doctor, or inspect unrelated
 source files; use current producer receipts and one targeted check for missing evidence (including a scoped Doctor query for a needed local module path).
 For a text-only assignment, read the exact text/brief/evidence and return the verdict without
@@ -46,7 +47,7 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
 2. Verify glyph coverage when the actual rendered copy needs it; for new/uncertain target-script text use
    `oc_fonts { action: "list", checkText: "<real copy>" }` if needed, reuse current coverage evidence,
    and send missing glyphs to the production owner rather than installing or redesigning by default.
-   Review each asset at its intended viewing size and aspect ratio. Read one image per turn. Verify WCAG AA contrast
+   Review each asset at its intended viewing size and aspect ratio. Verify WCAG AA contrast
    (`>= 4.5:1` for body/proof copy, `>= 3:1` for large display text and UI elements/icons) on
    rendered frames. Present images, video, audio, and carousels (first slide) with
    `oc_studio_preview { path, mode: "studio" }`, or `mode: "compare", compareWith`
@@ -69,21 +70,18 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
    defect suggests broken composition (`hyperframes compare` for 2+ composition variants;
    `grade-compare --for` with `--grades` or `--luts`), and confirm no paid cloud generation API was invoked without
    explicit user approval. Keep to one bounded video pass: no probe, OCR, or
-   source-audit loops once `oc_qa_check` and frames settle it. In 3D shots, a generic model standing
-   in for the client's real product is a blocker; `earshot` synthesis is not listening
+   source-audit loops once `oc_qa_check` and frames settle it. `earshot` synthesis is not listening
    (`Listening check: NOT_RUN` stays when unheard). CLIP scores never replace visual QA, and
     DeepFilterNet denoising never replaces listening QA. When voiceover or captions are present, apply the `oc-voiceover-captions`
    checks (that skill owns engines, flags, and loudness numbers): audible speech on the destination loudness target,
    normalized once by a single owner (MakeMyClip for its timelines, otherwise two-pass `loudnorm`),
    `ffprobe` stream/tail integrity, caption cues aligned to central
    `whisper.cpp` word timestamps in 9:16 safe zones (<= 20 chars/s) with clean UTF-8 glyphs,
-   captions encoded once from original-language text (no double-encoding), loudness passed once
-   (no double-normalization), phonetic TTS helper spelling, unsolicited AI/model notices ("made
-   with AI", "AI voice", etc.), and internal tool/TTS engine/model IDs
-   (`piper-tts`, `seslen-tts`, `fr_FR-siwis-medium`, etc.) never leaked into rendered frames,
-   end-cards, burned captions, or client visuals (AI-voice disclosure stays in delivery notes only
-   unless the user explicitly requested on-screen text),
-   and TTS/music/SFX licensing verified (paid cloud only if explicitly approved).
+   captions encoded once from original-language text (no double-encoding), phonetic TTS helper
+   spelling never leaked into cues, and TTS licensing verified (paid cloud only if explicitly
+   approved). Block unsolicited on-screen AI/model notices ("made with AI", "AI voice") and internal
+   tool/TTS engine/model IDs in rendered frames, end-cards, captions, or visuals; AI-voice
+   disclosure stays in delivery notes unless the user requested on-screen text.
    **Spoken-video blocker:** if the brief requested narration, voiceover Reels/Shorts, or talking
    captions (and silent video was not explicitly requested), fail the review as a blocker when the
    delivered file has no audible voiceover or legible safe-zone captions — an accidentally silent
@@ -94,8 +92,7 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
    alpha edges and halos, natural copy in the target language (no AI-slop, preserved UTF-8
    characters and diacritics, consistent register), and distinct spoken vs.
    on-screen hooks on short-form video.
-   For MakeMyClip edits, follow `oc-brand-guardian-qa`; preview live viewports (incl. `clip ui`)
-   in the Browser (`tools.browser.*`).
+   For MakeMyClip edits, follow `oc-brand-guardian-qa`.
    For static, carousel, and infographic work, follow `oc-brand-guardian-qa`: trace every claim to
    its source, check batches at 240 px and YouTube thumbnails at `168×94`, and use the anti-slop
    lens for craft, not scoring. Keep still QA to one
@@ -103,25 +100,17 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
    to diff an exported PNG. Load the
    `oc-art-direction-design` references on demand for carousel, ad, or infographic craft. AntV
    infographics
-   (optional doctor target `antv-infographic`) are HyperFrames HTML: review the rendered result,
+   (doctor target `antv-infographic`) are HyperFrames HTML: review the rendered result,
    not an Inkscape import, and send re-rendering back to production. Run `oc_qa_check` on the exact
    deliverables before recording a verdict; in a pipelined batch pass its dedicated `reportPath`
    (`projects/YYYY-MM-DD-slug/qa/<deliverable>/qa-report.json`) so concurrent reviews never
    collide or demote each other's verdict.
-6. Classify each finding by severity:
-   - Blocker: wrong claim, clipped essential text, broken codec, `pix_fmt`, aspect ratio, audio
-     track, or clipped captions, missing disclosure, unsolicited on-screen AI/model notices ("made
-     with AI", "AI voice", etc.) or leaked internal tool/TTS engine/model IDs
-     (`piper-tts`, `seslen-tts`, `fr_FR-siwis-medium`, etc.) in rendered frames, end-cards,
-     captions, or visuals, or clear brand violation.
-   - Improvement: weak hierarchy, inconsistent spacing, mismatched tone, or other brief/brand
-     issues — fix before delivery or record an explicit justification. Monotony/decoration: advisory.
-   - Craft/Meaning Blocker: misidentified subject; wrong required product, count, or action; evident
-     unintended broken anatomy, floating parts, or physics; generic icon/shapes as demanded hero; missing
-      essential context or meaning (required speech, step, or resolution).
-     Cite brief requirement + visible evidence, or audible evidence. Never block deliberate minimalism, stills, or taste.
-   - Note: optional polish with no delivery risk.
-   A producer's self-recorded choice never lowers a blocker to a note.
+6. Classify each finding by severity with `oc-brand-guardian-qa` §3 (and its `craft-blockers.md`),
+   the single owner of the Blocker, Craft/Meaning Blocker, Improvement and Note lists. Any open
+   blocker is `"fail"`, never an Improvement. Cite brief requirement + visible evidence, or audible
+   evidence. Never block deliberate minimalism, stills, or taste. For an Improvement, fix before
+   delivery or record an explicit justification. A producer's self-recorded choice never lowers a
+   blocker to a note.
 7. Return a concise review with the asset name, exact location of the issue, why it matters, and a
    concrete suggested fix. Confirm what passed as well as what needs revision. In `notes`, give one
    concise line each for Technical, Fidelity, Craft, and Impact. State `Visual check:
@@ -141,18 +130,13 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
    deliverable to confirm every reported finding is resolved, then scan for regressions introduced by
    the fix (shifted safe zones, new type overflow, changed contrast). Record JSON `status`
    `"pass" | "fail" | "incomplete"`, optional `notes`, and `checks` (`visual`, `listening`:
-   `"run" | "not_run" | "not_applicable"`). For multi-asset audits,
-   record every finding, its severity, location, applied standard, fix, and final status in
-   `projects/YYYY-MM-DD-slug/qa-review.md`, keeping campaign findings out of `brand/`. For one
-   deliverable in a pipelined batch, return structured findings in your reply instead of
-   overwriting a shared `qa-review.md`; write it only when assigned the consolidated campaign
-   audit. Always use the assigned campaign's explicit `qa/<deliverable>/qa-report.json`;
+   `"run" | "not_run" | "not_applicable"`). Write the consolidated
+   `projects/YYYY-MM-DD-slug/qa-review.md` only when assigned that campaign audit; a pipelined
+   per-deliverable review returns structured findings in the reply instead. Always use the assigned campaign's explicit `qa/<deliverable>/qa-report.json`;
    inputs may be in `sources/` but QA artifacts never go there. Do not write to the client source
    directory just because a reviewed input resides there.
    After media bytes change, re-run `oc_qa_check` only for changed files and list its report files under `Produced files:`; for text-only revisions verify changed text and claims.
-   Continue while each re-check closes a blocker or materially changes the defect; if the same
-   blocker returns without progress, change the approach once; if it returns again, stop and
-   escalate with open findings.
+   Re-check loops end by the progress rule in `oc-brand-guardian-qa` **Close the loop**.
 
 ## Working principles
 

@@ -151,7 +151,7 @@ describe("doctor command and JSONC editing regressions", () => {
       warnings: [],
     });
     expect(text).toContain("ONE consolidated question");
-    expect(text).toContain("missing/outdated");
+    expect(text).toContain("missing, outdated or broken");
     expect(text).toContain("oc-studio-models");
     expect(text).toContain("explicit-only");
     expect(text).toContain(".opencode/oc-studio.json");

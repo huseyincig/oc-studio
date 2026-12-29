@@ -1,4 +1,4 @@
-/** Opt-in doctor targets (Tesseract OCR, AntV Infographic) and their shared helpers. */
+/** Tesseract OCR and AntV Infographic doctor targets, plus helpers shared with other add-on tools. */
 import { createHash, randomBytes } from "node:crypto";
 import { lstatSync, mkdirSync, realpathSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,7 +12,9 @@ import {
 } from "./doctor-probe-helper.js";
 import { findOnPath, getEnvValue } from "./doctor-proc.js";
 import { doctorTargetTitle } from "./doctor-types.js";
-import type { DoctorApplyAction, DoctorDeps, DoctorExecResult, DoctorItem } from "./doctor-types.js";
+import type {
+  DoctorApplyAction, DoctorDeps, DoctorExecResult, DoctorItem, DoctorStatus, DoctorTargetId,
+} from "./doctor-types.js";
 import { downloadBufferWithPolicy } from "./doctor-video-download.js";
 import { installSpec, upstream } from "./upstream-manifest.js";
 
@@ -114,43 +116,39 @@ export async function inspectTesseract(deps: DoctorDeps): Promise<TesseractState
   };
 }
 
-/** Optional items stay `ok` so they never fail the report; `fixable` marks them installable. */
-export function optionalItem(
-  target: "uv" | "tesseract" | "seslen-tts" | "piper-tts" | "cmudict" | "antv-infographic"
-    | "openpencil" | "three" | "gltf-transform" | "earshot"
-    | "echarts" | "katex" | "viz" | "clip-onnx" | "deepfilternet" | "rhubarb" | "zxing",
-  fields: Pick<DoctorItem, "summary" | "fixable"> & Partial<DoctorItem>,
+export const notInstalledSummary = (label: string): string =>
+  `${label} is not installed; run /oc-doctor or oc_doctor_apply targets: ["all"] to install.`;
+
+/** Everything but `ok` and `unsupported` is fixable unless `extra` says otherwise. */
+export function toolItem(
+  target: DoctorTargetId, status: DoctorStatus, summary: string, extra: Partial<DoctorItem> = {},
 ): DoctorItem {
-  return { id: target, target, title: doctorTargetTitle(target), status: "ok", ...fields };
+  const unsupported = status === "unsupported";
+  return {
+    id: target, target, title: doctorTargetTitle(target), status, summary,
+    fixable: status !== "ok" && !unsupported,
+    ...(unsupported ? { errorCode: "unsupported" as const } : {}),
+    ...extra,
+  };
 }
 
 export async function probeTesseract(deps: DoctorDeps): Promise<DoctorItem> {
   const state = await inspectTesseract(deps);
   if (!state.path) {
-    return optionalItem("tesseract", {
-      fixable: true,
-      optionalState: "not-installed",
-      summary: 'Optional Tesseract OCR is not installed; install on demand with oc_doctor_apply targets: ["tesseract"] for deterministic text/glyph QA.',
-    });
+    return toolItem("tesseract", "missing", notInstalledSummary("Tesseract OCR"));
   }
   const found = { path: state.path, ...(state.version ? { version: state.version } : {}) };
   const label = `Tesseract ${state.version ?? "OCR"}`;
   if (state.missingLangs.length > 0) {
-    return optionalItem("tesseract", {
-      ...found,
-      fixable: true,
-      optionalState: "needs-repair",
-      summary: `${label} is installed but lacks OCR languages: ${state.missingLangs.join(", ")}. Add them with oc_doctor_apply targets: ["tesseract"].`,
-    });
+    return toolItem("tesseract", "error",
+      `${label} is installed but lacks OCR languages: ${state.missingLangs.join(", ")}. Add them with oc_doctor_apply targets: ["tesseract"].`,
+      found);
   }
   // Every pinned pack on disk, so a narrower saved list never hides what is installed.
   const available = state.useUserDir ? state.userLangs : state.systemLangs;
-  return optionalItem("tesseract", {
-    ...found,
-    fixable: false,
-    summary: `${label} is installed with ${TESSERACT_LANGS.filter((lang) => available.includes(lang)).join(", ")}.`,
-    ...(state.useUserDir ? { detail: `Pass --tessdata-dir ${tessdataUserDir(deps)}` } : {}),
-  });
+  return toolItem("tesseract", "ok",
+    `${label} is installed with ${TESSERACT_LANGS.filter((lang) => available.includes(lang)).join(", ")}.`,
+    { ...found, ...(state.useUserDir ? { detail: `Pass --tessdata-dir ${tessdataUserDir(deps)}` } : {}) });
 }
 
 export interface AntvInfographicInstall {
@@ -192,22 +190,13 @@ export async function probeAntvInfographic(deps: DoctorDeps): Promise<DoctorItem
   const found = findAntvInfographic(deps);
   const hint = 'with oc_doctor_apply targets: ["antv-infographic"]';
   if (!found) {
-    return optionalItem("antv-infographic", {
-      fixable: true,
-      optionalState: "not-installed",
-      summary: `Optional AntV Infographic (@antv/infographic) is not installed; install on demand ${hint} for ~200 offline HyperFrames/browser infographic templates.`,
-    });
+    return toolItem("antv-infographic", "missing", notInstalledSummary("AntV Infographic (@antv/infographic)"));
   }
   const pinned = found.version === ANTV_INFOGRAPHIC_VERSION;
-  return optionalItem("antv-infographic", {
-    fixable: !pinned,
-    ...(pinned ? {} : { optionalState: "update-available" as const }),
-    version: found.version,
-    path: found.dir,
-    summary: pinned
-      ? `AntV Infographic ${found.version} is installed.`
-      : `AntV Infographic ${found.version} is installed; install the tested ${ANTV_INFOGRAPHIC_VERSION} ${hint}.`,
-  });
+  return toolItem("antv-infographic", pinned ? "ok" : "outdated", pinned
+    ? `AntV Infographic ${found.version} is installed.`
+    : `AntV Infographic ${found.version} is installed; install the tested ${ANTV_INFOGRAPHIC_VERSION} ${hint}.`,
+  { version: found.version, path: found.dir });
 }
 
 /** Plans the pinned, script-free install into the managed npm prefix. */

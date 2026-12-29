@@ -1,11 +1,11 @@
-/** Opt-in doctor target: Seslen TTS (expressive offline Turkish voiceover) in a dedicated managed venv. */
+/** Doctor target: Seslen TTS (expressive offline Turkish voiceover) in a dedicated managed venv. */
 import { tmpdir } from "node:os";
 import type { DoctorInstallStep } from "./doctor-install-catalog.js";
 import {
-  basePathApi, findUserTool, inDataDir, linkVenvCli, optionalItem, planManagedVenvInstall, run,
+  basePathApi, findUserTool, inDataDir, linkVenvCli, notInstalledSummary, planManagedVenvInstall, run, toolItem,
 } from "./doctor-optional-tools.js";
 import { findSeslenVoiceCache, SESLEN_VOICE_CACHED, SESLEN_VOICE_MISSING } from "./doctor-seslen-cache.js";
-import type { DoctorApplyAction, DoctorDeps, DoctorItem } from "./doctor-types.js";
+import type { DoctorApplyAction, DoctorDeps, DoctorItem, DoctorStatus } from "./doctor-types.js";
 import { installSpec, isOlderVersion, newerThanTestedNote, upstream } from "./upstream-manifest.js";
 
 const PACKAGE = installSpec("seslen-tts");
@@ -57,22 +57,21 @@ function exists(deps: DoctorDeps, candidate: string): boolean {
 export async function probeSeslenTts(deps: DoctorDeps): Promise<DoctorItem> {
   const { cached } = findSeslenVoiceCache(deps);
   const detail = cached ? SESLEN_VOICE_CACHED : SESLEN_VOICE_MISSING;
-  const item = (fixable: boolean, summary: string, extra: Partial<DoctorItem> = {}): DoctorItem =>
-    optionalItem("seslen-tts", { ...extra, detail, fixable, summary: `${summary} ${LICENSE_NOTE}` });
+  const item = (status: DoctorStatus, summary: string, extra: Partial<DoctorItem> = {}): DoctorItem =>
+    toolItem("seslen-tts", status, `${summary} ${LICENSE_NOTE}`, { ...extra, detail });
   const python = seslenTtsVenvPython(deps);
   if (!exists(deps, python)) {
     const unmanaged = await findUserTool(deps, "seslen-tts");
     if (unmanaged) {
-      return item(true, `An unmanaged Seslen TTS CLI is installed (usable, version not verified); install the managed copy ${HINT}.`,
-        { path: unmanaged, optionalState: "update-available" });
+      return item("outdated", `An unmanaged Seslen TTS CLI is installed (usable, version not verified); install the managed copy ${HINT}.`,
+        { path: unmanaged });
     }
-    return item(true, `Optional expressive offline Turkish TTS (Seslen TTS) is not installed; install on demand ${HINT}.`,
-      { optionalState: "not-installed" });
+    return item("missing", notInstalledSummary("Seslen TTS (expressive offline Turkish voiceover)"));
   }
   const cli = seslenTtsCliPath(deps);
   const result = exists(deps, cli) ? await run(deps, python, ["-I", "-c", PROBE_SCRIPT], 60_000, tmpdir()) : undefined;
   if (!result?.ok) {
-    return item(true, `Optional Seslen TTS environment is incomplete; repair it ${HINT}.`, { optionalState: "needs-repair" });
+    return item("error", `The Seslen TTS environment is incomplete; repair it ${HINT}.`);
   }
   const version = result.stdout.trim().split(/\r?\n/).at(-1)?.trim() || "unknown";
   const tested = upstream["seslen-tts"].version;
@@ -84,8 +83,7 @@ export async function probeSeslenTts(deps: DoctorDeps): Promise<DoctorItem> {
     : cached
       ? `Seslen TTS ${version} (offline Turkish TTS) is installed (voice weights cached)${suffix}.`
       : `Seslen TTS ${version} (offline Turkish TTS) is installed${suffix}; voice weights (~330 MB) are not cached yet — pre-warm ${HINT}.`;
-  const optionalState = older ? "update-available" : cached ? undefined : "needs-repair";
-  return item(older || !cached, summary, { version, path: cli, ...(optionalState ? { optionalState } : {}) });
+  return item(older ? "outdated" : cached ? "ok" : "error", summary, { version, path: cli });
 }
 
 /** The single download-only step that fetches the voice weights into the cache. */

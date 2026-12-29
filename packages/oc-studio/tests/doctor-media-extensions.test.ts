@@ -145,14 +145,14 @@ describe("media extension manifest pins", () => {
 });
 
 describe("media extension doctor targets", () => {
-  it("registers four non-blocking add-ons included in all", () => {
+  it("registers four add-ons included in all", () => {
     const at = DOCTOR_TARGET_IDS.indexOf("antv-infographic");
     expect(DOCTOR_TARGET_IDS.slice(at + 1, at + 5)).toEqual([...TARGETS]);
     for (const target of TARGETS) {
       expect(DOCTOR_OPTIONAL_TARGETS).toContain(target);
       expect(DOCTOR_ALL_TARGETS).toContain(target);
     }
-    expect(DOCTOR_ALL_TARGETS).toHaveLength(33);
+    expect(DOCTOR_ALL_TARGETS).toHaveLength(34);
     expect(TARGETS.map(doctorTargetTitle)).toEqual([
       "OpenPencil CLI (@open-pencil/cli)",
       "Three.js offline library (three)",
@@ -162,11 +162,12 @@ describe("media extension doctor targets", () => {
     expect(PYTHON_UV_CONSUMERS).toContain("earshot");
   });
 
-  it("reports all four in runDoctor without failing the report", async () => {
+  it("reports all four as missing in runDoctor", async () => {
     const report = await runDoctor(makeRepoFixture().deps, { scope: "project" });
+    expect(report.ok).toBe(false);
     for (const target of TARGETS) {
-      expect(report.items.find((item) => item.target === target)).toMatchObject({ status: "ok", fixable: true });
-      expect(report.missing).not.toContain(target);
+      expect(report.items.find((item) => item.target === target)).toMatchObject({ status: "missing", fixable: true });
+      expect(report.missing).toContain(target);
       expect(report.outdated).not.toContain(target);
     }
   });
@@ -176,7 +177,7 @@ describe.each(CLI)("$target CLI", ({ target, pkg, bin, probe, plan }) => {
   const tested = () => upstream[target].version;
 
   it.each(["linux", "win32"] as const)("probes missing, managed, outdated, broken and unmanaged on %s", async (platform) => {
-    expect(await probe(fakeDeps(platform))).toMatchObject({ target, fixable: true, optionalState: "not-installed" });
+    expect(await probe(fakeDeps(platform))).toMatchObject({ target, fixable: true, status: "missing" });
 
     const ok = managedFiles(platform, pkg, bin, tested());
     const calls: Array<[string, string[]]> = [];
@@ -185,27 +186,26 @@ describe.each(CLI)("$target CLI", ({ target, pkg, bin, probe, plan }) => {
       return execResult(file, args);
     }));
     expect(item).toMatchObject({ status: "ok", fixable: false, version: tested(), path: ok.binary });
-    expect(item.optionalState).toBeUndefined();
     expect(calls).toEqual([[ok.binary, ["--version"]]]);
 
     expect(await probe(fakeDeps(platform, managedFiles(platform, pkg, bin, "0.0.1").files, healthy)))
-      .toMatchObject({ fixable: true, optionalState: "update-available", version: "0.0.1" });
+      .toMatchObject({ fixable: true, status: "outdated", version: "0.0.1" });
     expect(await probe(fakeDeps(platform, managedFiles(platform, pkg, bin, "999.0.0").files, healthy)))
       .toMatchObject({ fixable: false, version: "999.0.0" });
 
     // Present on disk but unable to run.
     const broken = await probe(fakeDeps(platform, ok.files));
     expect(broken).toMatchObject({
-      status: "ok", fixable: true, optionalState: "needs-repair", version: tested(), path: ok.binary,
+      status: "error", fixable: true, version: tested(), path: ok.binary,
     });
     expect(broken.summary).toContain("--version");
     expect(await probe(fakeDeps(platform, { [ok.manifest]: ok.files[ok.manifest]! })))
-      .toMatchObject({ fixable: true, optionalState: "needs-repair" });
+      .toMatchObject({ fixable: true, status: "error" });
 
     const unmanaged = platform === "win32" ? `C:\\Users\\Alice\\.local\\bin\\${bin}.cmd` : `/home/u/.local/bin/${bin}`;
     const found = await probe(fakeDeps(platform, { [unmanaged]: "" }));
     expect(found).toMatchObject({
-      fixable: true, optionalState: "update-available", detail: `Unmanaged binary on PATH: ${unmanaged}`,
+      fixable: true, status: "outdated", detail: `Unmanaged binary on PATH: ${unmanaged}`,
     });
     expect(found).not.toHaveProperty("path");
   });
@@ -238,22 +238,21 @@ describe("zxing", () => {
     };
   };
 
-  it("registers after rhubarb as a non-blocking add-on included in all", () => {
+  it("registers after rhubarb as an add-on included in all", () => {
     expect(upstream.zxing).toEqual({
       policy: "tested", source: { type: "npm", name: "zxing-wasm" }, version: "3.1.9", spec: "zxing-wasm@3.1.9",
     });
     expect(DOCTOR_TARGET_IDS[DOCTOR_TARGET_IDS.indexOf("rhubarb") + 1]).toBe("zxing");
-    expect(DOCTOR_TARGET_IDS).toHaveLength(36);
+    expect(DOCTOR_TARGET_IDS).toHaveLength(37);
     expect(DOCTOR_OPTIONAL_TARGETS).toContain("zxing");
     expect(DOCTOR_ALL_TARGETS).toContain("zxing");
     expect(doctorTargetTitle("zxing")).toBe("ZXing-C++ QR/barcode WASM (zxing-wasm)");
   });
 
-  it("is reported by runDoctor without failing the report", async () => {
+  it("is reported as missing by runDoctor", async () => {
     const report = await runDoctor(makeRepoFixture().deps, { scope: "project" });
-    expect(report.items.find((item) => item.target === "zxing"))
-      .toMatchObject({ status: "ok", fixable: true, optionalState: "not-installed" });
-    expect(report.missing).not.toContain("zxing");
+    expect(report.items.find((item) => item.target === "zxing")).toMatchObject({ status: "missing", fixable: true });
+    expect(report.missing).toContain("zxing");
   });
 
   it.each(dirs)("probes a healthy managed module on %s", async (platform, dir) => {
@@ -262,19 +261,18 @@ describe("zxing", () => {
       target: "zxing", status: "ok", fixable: false, version: "3.1.9", path: dir,
       detail: "Load dist/es/full/index.js with local dist/full/zxing_full.wasm via wasmBinary; no CDN.",
     });
-    expect(item.optionalState).toBeUndefined();
   });
 
   it("reports missing, broken and outdated installs", async () => {
     const dir = `${PREFIX.linux}/lib/node_modules/zxing-wasm`;
     const version = upstream.zxing.version;
-    expect(await probeZxing(fakeDeps("linux"))).toMatchObject({ fixable: true, optionalState: "not-installed" });
+    expect(await probeZxing(fakeDeps("linux"))).toMatchObject({ fixable: true, status: "missing" });
     for (const present of [[], [FILES[0]!], [FILES[1]!]]) {
       expect(await probeZxing(fakeDeps("linux", files("linux", dir, version, present))))
-        .toMatchObject({ fixable: true, optionalState: "needs-repair" });
+        .toMatchObject({ fixable: true, status: "error" });
     }
     expect(await probeZxing(fakeDeps("linux", files("linux", dir, "3.0.0"))))
-      .toMatchObject({ fixable: true, optionalState: "update-available", version: "3.0.0" });
+      .toMatchObject({ fixable: true, status: "outdated", version: "3.0.0" });
   });
 
   it.each(["linux", "darwin", "win32"] as const)("plans a pinned, script-free managed global install on %s", async (platform) => {
@@ -316,12 +314,12 @@ describe("three", () => {
 
   it("reports missing, outdated and broken installs", async () => {
     const dir = `${PREFIX.linux}/node_modules/three`;
-    expect(await probeThree(fakeDeps("linux"))).toMatchObject({ fixable: true, optionalState: "not-installed" });
+    expect(await probeThree(fakeDeps("linux"))).toMatchObject({ fixable: true, status: "missing" });
     expect(await probeThree(fakeDeps("linux", files("linux", dir, "0.0.1"))))
-      .toMatchObject({ fixable: true, optionalState: "update-available" });
+      .toMatchObject({ fixable: true, status: "outdated" });
     for (const builds of [[], [BUILDS[0]!], [BUILDS[1]!]]) {
       expect(await probeThree(fakeDeps("linux", files("linux", dir, upstream.three.version, builds))))
-        .toMatchObject({ fixable: true, optionalState: "needs-repair" });
+        .toMatchObject({ fixable: true, status: "error" });
     }
   });
 
@@ -388,17 +386,16 @@ describe.each(LIBRARIES)("$target library", ({ target, pkg, probe, plan, files, 
   };
 
   it.each(["linux", "win32"] as const)("probes missing, current, outdated and incomplete on %s", async (platform) => {
-    expect(await probe(fakeDeps(platform))).toMatchObject({ target, fixable: true, optionalState: "not-installed" });
+    expect(await probe(fakeDeps(platform))).toMatchObject({ target, fixable: true, status: "missing" });
     const ok = installed(platform, tested());
     const item = await probe(fakeDeps(platform, ok.files));
     expect(item).toMatchObject({ status: "ok", fixable: false, version: tested(), path: ok.dir });
-    expect(item.optionalState).toBeUndefined();
     expect(await probe(fakeDeps(platform, installed(platform, "0.0.1").files)))
-      .toMatchObject({ fixable: true, optionalState: "update-available" });
+      .toMatchObject({ fixable: true, status: "outdated" });
     for (const missing of required) {
       const partial = installed(platform, tested(), required.filter((part) => part !== missing));
       const broken = await probe(fakeDeps(platform, partial.files));
-      expect(broken).toMatchObject({ fixable: true, optionalState: "needs-repair" });
+      expect(broken).toMatchObject({ fixable: true, status: "error" });
       expect(broken.summary).toContain(missing);
     }
   });
@@ -434,7 +431,7 @@ describe("earshot probe", () => {
 
   it.each(["linux", "win32"] as const)("covers missing, ok, outdated, broken and unmanaged on %s", async (platform) => {
     expect(await probeEarshot(fakeDeps(platform)))
-      .toMatchObject({ target: "earshot", fixable: true, optionalState: "not-installed" });
+      .toMatchObject({ target: "earshot", fixable: true, status: "missing" });
 
     const calls: string[][] = [];
     const ok = await probeEarshot(fakeDeps(platform, managed(platform), async (file, args) => {
@@ -447,14 +444,14 @@ describe("earshot probe", () => {
     expect(calls[0]?.[2]).toContain("earshot.cli");
 
     expect(await probeEarshot(fakeDeps(platform, managed(platform), answering("0.0.1"))))
-      .toMatchObject({ fixable: true, optionalState: "update-available" });
+      .toMatchObject({ fixable: true, status: "outdated" });
     expect(await probeEarshot(fakeDeps(platform, managed(platform))))
-      .toMatchObject({ fixable: true, optionalState: "needs-repair" });
+      .toMatchObject({ fixable: true, status: "error" });
 
     const unmanaged = platform === "win32" ? "C:\\Users\\Alice\\.local\\bin\\earshot.exe" : "/home/u/.local/bin/earshot";
     const found = await probeEarshot(fakeDeps(platform, { [unmanaged]: "" }));
     expect(found).toMatchObject({
-      fixable: true, optionalState: "update-available", detail: `Unmanaged binary on PATH: ${unmanaged}`,
+      fixable: true, status: "outdated", detail: `Unmanaged binary on PATH: ${unmanaged}`,
     });
     expect(found).not.toHaveProperty("path");
   });
@@ -468,7 +465,7 @@ describe("earshot probe", () => {
       fetchImpl: (async () => { fetched += 1; return new Response(""); }) as typeof fetch,
     };
     const item = await probeEarshot(deps);
-    expect(item).toMatchObject({ status: "ok", fixable: false, optionalState: "unavailable" });
+    expect(item).toMatchObject({ status: "unsupported", fixable: false });
     expect(item.summary).toContain("win32-arm64");
     expect(await applyEarshotInstall(deps))
       .toMatchObject({ status: "failed", errorCode: "not-found", message: expect.stringContaining("win32-arm64") });

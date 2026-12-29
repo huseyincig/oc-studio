@@ -32,6 +32,8 @@ export interface StudioRuntimeOptions {
     onChildBound?: (parentID: string, callID: string, childID: string) => void;
     /** A launch refused after the delegation hook ran, which gets no `execute.after`. */
     onLaunchRefused?: (event: BeforeExecuteEventLike) => void;
+    /** A session is about to go idle with no background work left; awaited, so it must be bounded. */
+    onIdle?: (sessionID: string) => Promise<void>;
 }
 export declare function createStudioRuntime(options: StudioRuntimeOptions): {
     onWorkerChange: (event: WorkerUpdatedEvent) => Promise<void>;

@@ -63,6 +63,8 @@ export interface StudioRuntimeOptions {
   onChildBound?: (parentID: string, callID: string, childID: string) => void;
   /** A launch refused after the delegation hook ran, which gets no `execute.after`. */
   onLaunchRefused?: (event: BeforeExecuteEventLike) => void;
+  /** A session is about to go idle with no background work left; awaited, so it must be bounded. */
+  onIdle?: (sessionID: string) => Promise<void>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -466,8 +468,11 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
       const shell = (ctx as unknown as { shell?: Plugin.Context["shell"] }).shell;
       if (shell?.hook) handles.push(await shell.hook("create.before", createShellEnvGuard()));
       try {
-        handles.push(await ctx.session.hook("experimental.idle", (event) => {
+        handles.push(await ctx.session.hook("experimental.idle", async (event) => {
           gate.reconcileIdle(event.sessionID, event.background);
+          if (event.background.length > 0) return;
+          // Housekeeping only: it must never fail the host's execution.
+          await options.onIdle?.(event.sessionID).catch(() => undefined);
         }));
       } catch {
         // Older hosts lack the hook; leases still expire on their own.

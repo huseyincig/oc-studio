@@ -315,8 +315,8 @@ describe("choice groups", () => {
     const value = report([
       item("gimp"),
       item("krita", { status: "ok", fixable: false }),
-      item("cmudict", { status: "ok" }),
-      item("seslen-tts", { status: "ok" }),
+      item("cmudict", { status: "missing" }),
+      item("seslen-tts", { status: "outdated" }),
       item("oc-studio-models", { status: "warning" }),
     ], true);
     expect(buildDoctorChoices(value).map((entry) => entry.id)).toEqual(["models"]);

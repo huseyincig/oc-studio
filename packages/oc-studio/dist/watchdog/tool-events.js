@@ -250,8 +250,10 @@ export function handleToolProgress(rt, state, data, now) {
     const pending = callId ? state.pendingTools.get(callId) : undefined;
     const progressHash = toolInputHash("", data.metadata);
     const changed = !pending || pending.progressHash !== progressHash;
-    if (pending)
+    if (pending) {
         pending.progressHash = progressHash;
+        pending.frozen = !changed;
+    }
     touch(state, now, changed);
     maybePublishDetail(rt, state, now);
 }

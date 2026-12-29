@@ -17,11 +17,12 @@ import { probeClipOnnx, probeDeepFilterNet, probeRhubarb } from "./doctor-audio-
 import { probePiperTts } from "./doctor-piper-tts.js";
 import { probeOcStudioModels } from "./doctor-models.js";
 import { probeAntvInfographic, probeTesseract } from "./doctor-optional-tools.js";
+import { probeRetiredTools } from "./doctor-retired-tools.js";
 import { makeMyClipSkillRootDir, probeOpenCodeConfig } from "./doctor-opencode-config.js";
 import { probeRepoUpdate } from "./doctor-repo-probe.js";
 import { probeSeslenTts } from "./doctor-seslen-tts.js";
 import { probeUv } from "./doctor-uv.js";
-import { DOCTOR_SCOPES } from "./doctor-types.js";
+import { DOCTOR_SCOPES, isPlatformUnsupported } from "./doctor-types.js";
 import { isMakeMyClipInstalled, probeMakeMyClip, probeMakeMyClipSkills, probeScenedetect, probeWhisperCpp, probeWhisperModel, } from "./doctor-video-tools.js";
 export { detectMakeMyClipConfig, inspectOpenCodeConfig, isProjectConfigPath, opencodeConfigCandidates, probeOpenCodeConfig, selectOpenCodeConfigPath, } from "./doctor-opencode-config.js";
 export { probeHyperframes } from "./doctor-probes-apps.js";
@@ -339,6 +340,7 @@ export async function runDoctor(deps, options = {}) {
     const isolation = probeStudioIsolation(deps, scope);
     const items = [
         ...(isolation ? [isolation] : []),
+        probeRetiredTools(deps),
         ...apps,
         await probeUv(deps),
         await probeKritaBridge(deps),
@@ -376,7 +378,7 @@ function buildReport(deps, scope, items) {
     for (const item of items) {
         if (item.target && item.status === "missing")
             missing.push(item.target);
-        if (item.target && (item.status === "outdated" || item.status === "unsupported")) {
+        if (item.target && (item.status === "outdated" || (item.status === "unsupported" && !isPlatformUnsupported(item)))) {
             outdated.push(item.target);
         }
         if (item.status === "warning" || item.status === "error") {
@@ -384,7 +386,8 @@ function buildReport(deps, scope, items) {
         }
     }
     return {
-        ok: items.every((item) => item.status === "ok" || item.status === "skipped"),
+        // A tool this platform cannot run stays listed as unsupported, but nothing could ever clear it.
+        ok: items.every((item) => item.status === "ok" || item.status === "skipped" || isPlatformUnsupported(item)),
         platform: deps.platform,
         scope,
         workspaceDir: deps.workspaceDir,

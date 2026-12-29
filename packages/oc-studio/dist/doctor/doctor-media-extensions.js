@@ -4,7 +4,7 @@ import { unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { classifyExecFailure, failedAction, failureDetail } from "./doctor-apply-results.js";
-import { basePathApi, findUserTool, inDataDir, linkVenvCli, optionalItem, planManagedVenvInstall, run, } from "./doctor-optional-tools.js";
+import { basePathApi, findUserTool, inDataDir, linkVenvCli, notInstalledSummary, planManagedVenvInstall, run, toolItem, } from "./doctor-optional-tools.js";
 import { managedNpmBinDir, managedNpmPrefixDir } from "./doctor-probe-helper.js";
 import { scrubInstallerEnv } from "./doctor-proc.js";
 import { downloadBufferWithPolicy } from "./doctor-video-download.js";
@@ -45,22 +45,16 @@ export function versioned(target, label, version, path) {
     const tested = upstream[target].version;
     const older = isOlderVersion(version, tested);
     const note = newerThanTestedNote(version, tested);
-    return optionalItem(target, {
-        fixable: older,
-        ...(older ? { optionalState: "update-available" } : {}),
-        version,
-        path,
-        summary: older
-            ? `${label} ${version} is older than the tested ${tested}; upgrade ${hint(target)}.`
-            : `${label} ${version} is installed${note ? ` (${note})` : ""}.`,
-    });
+    return toolItem(target, older ? "outdated" : "ok", older
+        ? `${label} ${version} is older than the tested ${tested}; upgrade ${hint(target)}.`
+        : `${label} ${version} is installed${note ? ` (${note})` : ""}.`, { version, path });
 }
-export function pending(target, optionalState, summary, path) {
-    return optionalItem(target, { fixable: true, optionalState, summary, ...(path ? { path } : {}) });
+export function pending(target, status, summary, path) {
+    return toolItem(target, status, summary, path ? { path } : {});
 }
 /** No `path`: agents must not run an unverified binary that merely shares the name. */
 export function unmanagedItem(target, found, summary) {
-    return { ...pending(target, "update-available", summary), detail: `Unmanaged binary on PATH: ${found}` };
+    return { ...pending(target, "outdated", summary), detail: `Unmanaged binary on PATH: ${found}` };
 }
 async function probeNpmCli(deps, target, label) {
     const binary = joinFor(deps, managedNpmBinDir(deps), deps.platform === "win32" ? `${target}.cmd` : target);
@@ -70,19 +64,16 @@ async function probeNpmCli(deps, target, label) {
         const result = await run(deps, binary, ["--version"], 15_000, tmpdir());
         if (result?.ok)
             return versioned(target, label, found.version, binary);
-        return optionalItem(target, {
-            fixable: true, optionalState: "needs-repair", version: found.version, path: binary,
-            summary: `The managed ${label} failed its --version check; repair it ${hint(target)}.`,
-        });
+        return toolItem(target, "error", `The managed ${label} failed its --version check; repair it ${hint(target)}.`, { version: found.version, path: binary });
     }
     if (found || hasBinary) {
-        return pending(target, "needs-repair", `The managed ${label} install is incomplete; repair it ${hint(target)}.`);
+        return pending(target, "error", `The managed ${label} install is incomplete; repair it ${hint(target)}.`);
     }
     const unmanaged = await findUserTool(deps, target);
     if (unmanaged) {
         return unmanagedItem(target, unmanaged, `An unmanaged ${label} is installed (version not verified); install the managed copy ${hint(target)}.`);
     }
-    return pending(target, "not-installed", `Optional ${label} is not installed; install on demand ${hint(target)}.`);
+    return pending(target, "missing", notInstalledSummary(label));
 }
 /** A pinned, script-free install into the managed npm prefix. */
 // Global: a local install into the shared prefix could prune the other managed packages.
@@ -135,11 +126,11 @@ async function probeLibrary(deps, target) {
     const { label, use, files, detail } = LIBRARIES[target];
     const found = managedModule(deps, upstream[target].source.name);
     if (!found) {
-        return pending(target, "not-installed", `Optional ${label} is not installed; install on demand ${hint(target)} for ${use}.`);
+        return pending(target, "missing", notInstalledSummary(`${label} (${use})`));
     }
     const missing = files.filter((file) => !exists(deps, joinFor(deps, found.dir, ...file.split("/"))));
     if (missing.length > 0) {
-        return pending(target, "needs-repair", `${label} lacks ${missing.join(", ")}; repair it ${hint(target)}.`, found.dir);
+        return pending(target, "error", `${label} lacks ${missing.join(", ")}; repair it ${hint(target)}.`, found.dir);
     }
     return { ...versioned(target, label, found.version, found.dir), detail };
 }
@@ -183,7 +174,7 @@ export async function probeEarshot(deps) {
     // Checked before the venv: a leftover one cannot be repaired without wheels either.
     const unsupported = earshotUnsupported(deps);
     if (unsupported) {
-        return optionalItem("earshot", { fixable: false, optionalState: "unavailable", summary: unsupported });
+        return toolItem("earshot", "unsupported", unsupported);
     }
     const python = earshotVenvPython(deps);
     if (!exists(deps, python)) {
@@ -191,12 +182,12 @@ export async function probeEarshot(deps) {
         if (unmanaged) {
             return unmanagedItem("earshot", unmanaged, `An unmanaged earshot command is installed (not verified); install the managed copy ${hint("earshot")}.`);
         }
-        return pending("earshot", "not-installed", `Optional Earshot procedural SFX is not installed; install on demand ${hint("earshot")}.`);
+        return pending("earshot", "missing", notInstalledSummary("Earshot procedural SFX"));
     }
     const cli = earshotCliPath(deps);
     const result = exists(deps, cli) ? await run(deps, python, ["-I", "-c", EARSHOT_PROBE], 60_000, tmpdir()) : undefined;
     if (!result?.ok) {
-        return pending("earshot", "needs-repair", `The Earshot environment is incomplete; repair it ${hint("earshot")}.`);
+        return pending("earshot", "error", `The Earshot environment is incomplete; repair it ${hint("earshot")}.`);
     }
     const version = result.stdout.trim().split(/\r?\n/).at(-1)?.trim() || "unknown";
     return versioned("earshot", "Earshot", version, cli);

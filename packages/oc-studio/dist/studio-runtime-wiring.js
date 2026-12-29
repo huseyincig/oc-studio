@@ -417,8 +417,12 @@ export function createStudioRuntime(options) {
             if (shell?.hook)
                 handles.push(await shell.hook("create.before", createShellEnvGuard()));
             try {
-                handles.push(await ctx.session.hook("experimental.idle", (event) => {
+                handles.push(await ctx.session.hook("experimental.idle", async (event) => {
                     gate.reconcileIdle(event.sessionID, event.background);
+                    if (event.background.length > 0)
+                        return;
+                    // Housekeeping only: it must never fail the host's execution.
+                    await options.onIdle?.(event.sessionID).catch(() => undefined);
                 }));
             }
             catch {

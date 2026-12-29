@@ -116,15 +116,17 @@ describe("uv manifest pin", () => {
 });
 
 describe("uv registration", () => {
-  it("is the first target, stays optional and belongs to all", async () => {
+  it("is the first target, is an add-on and belongs to all", async () => {
     expect(DOCTOR_TARGET_IDS[0]).toBe("uv");
     expect(DOCTOR_OPTIONAL_TARGETS).toContain("uv");
     expect(DOCTOR_ALL_TARGETS).toContain("uv");
     expect(doctorTargetTitle("uv")).toBe("uv (Python Manager)");
     const fx = sandbox();
-    const report = await runDoctor(fx.deps, { scope: "project" });
-    expect(report.items.find((item) => item.target === "uv")).toMatchObject({ status: "ok", fixable: true });
-    expect(report.missing).not.toContain("uv");
+    const report = await runDoctor({
+      ...fx.deps, existsSync: (candidate) => candidate.startsWith(fx.root) && fx.deps.existsSync(candidate),
+    }, { scope: "project" });
+    expect(report.items.find((item) => item.target === "uv")).toMatchObject({ status: "missing", fixable: true });
+    expect(report.missing).toContain("uv");
     expect((await planInstallTarget("uv", fx.deps))).toMatchObject({ kind: "internal", steps: [] });
   });
 
@@ -139,8 +141,8 @@ describe("uv registration", () => {
 describe("probeUv", () => {
   it.each(["linux", "darwin", "win32"] as const)("reports a missing uv as installable on %s", async (platform) => {
     const item = await probeUv(virtualDeps(platform, []));
-    expect(item).toMatchObject({ target: "uv", status: "ok", fixable: true });
-    expect(item.summary).toBe('Optional fast Python environment manager (uv) is not installed; install with oc_doctor_apply targets: ["uv"] (recommended for seslen-tts, piper-tts, earshot, rembg, pyscenedetect).');
+    expect(item).toMatchObject({ target: "uv", status: "missing", fixable: true });
+    expect(item.summary).toBe('uv (Python manager) is not installed; run /oc-doctor or oc_doctor_apply targets: ["all"] to install.');
   });
 
   it.each([
@@ -268,23 +270,23 @@ describe("shouldAutoInjectUv", () => {
   const report = (items: DoctorReport["items"]) => ({ platform: "linux", items }) as DoctorReport;
   const entry = (target: DoctorTargetId, status: "ok" | "missing", fixable: boolean, extra = {}) =>
     ({ id: target, target, title: target, status, fixable, summary: "", ...extra });
-  const uvMissing = entry("uv", "ok", true);
+  const uvMissing = entry("uv", "missing", true);
   const inject = (target: DoctorTargetId, item: ReturnType<typeof entry>, uv = uvMissing) =>
     shouldAutoInjectUv(new Set([target]), report([uv, item]), new Set([target]));
 
   it("injects uv only for a Python tool that really needs installing", () => {
     expect(inject("rembg", entry("rembg", "missing", true))).toBe(true);
-    expect(inject("seslen-tts", entry("seslen-tts", "ok", true))).toBe(true);
+    expect(inject("seslen-tts", entry("seslen-tts", "missing", true))).toBe(true);
     expect(inject("rembg", entry("rembg", "ok", false))).toBe(false);
     expect(inject("ffmpeg", entry("ffmpeg", "missing", true))).toBe(false);
     expect(inject("rembg", entry("rembg", "missing", true), entry("uv", "ok", false))).toBe(false);
   });
 
   it("skips uv when Seslen only needs its voice weights", () => {
-    const prewarm = entry("seslen-tts", "ok", true, {
+    const prewarm = { ...entry("seslen-tts", "missing", true), status: "error" as const,
       version: upstream["seslen-tts"].version, detail: "voice-weights: missing",
-    });
-    expect(inject("seslen-tts", prewarm)).toBe(false);
+    };
+    expect(inject("seslen-tts", prewarm as unknown as ReturnType<typeof entry>)).toBe(false);
   });
 });
 

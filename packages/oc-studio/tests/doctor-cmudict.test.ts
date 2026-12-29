@@ -60,9 +60,9 @@ describe("cmudict paths", () => {
 });
 
 describe("cmudict probe", () => {
-  it("offers a missing dictionary as an optional install", () => {
+  it("reports a missing dictionary as missing", () => {
     const item = probeCmudict(fixture().deps, ASSETS);
-    expect(item).toMatchObject({ id: "cmudict", target: "cmudict", status: "ok", fixable: true });
+    expect(item).toMatchObject({ id: "cmudict", target: "cmudict", status: "missing", fixable: true });
     expect(item.summary).toContain("not installed");
     expect(item.path).toBeUndefined();
   });
@@ -74,7 +74,7 @@ describe("cmudict probe", () => {
     const { deps } = fixture();
     put(cmudictPath(deps), body);
     const item = probeCmudict(deps, ASSETS);
-    expect(item).toMatchObject({ status: "ok", fixable: true });
+    expect(item).toMatchObject({ status: "error", fixable: true });
     expect(item.summary).toContain("corrupt");
   });
 
@@ -83,7 +83,7 @@ describe("cmudict probe", () => {
     put(cmudictPath(deps), DICT);
     if (body !== undefined) put(cmudictLicensePath(deps), body);
     const item = probeCmudict(deps, ASSETS);
-    expect(item).toMatchObject({ status: "ok", fixable: true });
+    expect(item).toMatchObject({ status: "error", fixable: true });
     expect(item.summary).toContain("license");
   });
 

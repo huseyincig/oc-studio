@@ -1,12 +1,9 @@
 import type { HardwareConfig } from "../hardware-config.js";
 import type { HardwareReport } from "./hardware-profile.js";
 /** Every concrete target accepted by `oc_doctor_apply` (plus `"all"` at the tool boundary). */
-export declare const DOCTOR_TARGET_IDS: readonly ["uv", "inkscape", "gimp", "krita", "krita-bridge", "ffmpeg", "hyperframes", "hyperframes-skills", "yt-dlp", "realesrgan", "rembg", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic", "openpencil", "three", "gltf-transform", "earshot", "echarts", "katex", "viz", "clip-onnx", "deepfilternet", "rhubarb", "zxing", "scenedetect", "makemyclip", "makemyclip-skills", "whisper-cpp", "whisper-model", "opencode-config", "oc-studio-models", "studio-isolation", "repo-update"];
+export declare const DOCTOR_TARGET_IDS: readonly ["uv", "retired-tools", "inkscape", "gimp", "krita", "krita-bridge", "ffmpeg", "hyperframes", "hyperframes-skills", "yt-dlp", "realesrgan", "rembg", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic", "openpencil", "three", "gltf-transform", "earshot", "echarts", "katex", "viz", "clip-onnx", "deepfilternet", "rhubarb", "zxing", "scenedetect", "makemyclip", "makemyclip-skills", "whisper-cpp", "whisper-model", "opencode-config", "oc-studio-models", "studio-isolation", "repo-update"];
 export type DoctorTargetId = (typeof DOCTOR_TARGET_IDS)[number];
-/**
- * Add-on tools: a read-only probe reports a missing one as `ok` + `fixable`, so it never fails the
- * report. A full setup (`"all"` or `/oc-doctor`) installs them like any other tool.
- */
+/** Add-on tool ids, kept as public API; their statuses follow the same rules as every other tool. */
 export declare const DOCTOR_OPTIONAL_TARGETS: readonly DoctorTargetId[];
 /** Targets expanded from `"all"`: every environment tool; the rest are explicit-only. */
 export declare const DOCTOR_ALL_TARGETS: readonly DoctorTargetId[];
@@ -15,11 +12,9 @@ export declare const DOCTOR_SCOPES: readonly ["all", "project", "global"];
 export type DoctorScope = (typeof DOCTOR_SCOPES)[number];
 export type DoctorStatus = "ok" | "missing" | "outdated" | "unsupported" | "warning" | "error" | "skipped";
 export type DoctorErrorCode = "confirmation-required" | "invalid-targets" | "invalid-scope" | "aborted" | "permission-denied" | "node-too-old" | "git-dirty" | "not-a-checkout" | "source-missing" | "config-invalid" | "config-io-error" | "timeout" | "not-found" | "unsupported" | "command-failed" | "unknown";
-/** Why an opt-in tool is not ready; its `status` stays `ok` so it never fails the report. */
-export declare const DOCTOR_OPTIONAL_STATES: readonly ["not-installed", "update-available", "needs-repair", "unavailable"];
-export type DoctorOptionalState = (typeof DOCTOR_OPTIONAL_STATES)[number];
+/** Nothing can install this here, unlike an `unsupported` version that an upgrade would fix. */
+export declare const isPlatformUnsupported: (item: DoctorItem) => boolean;
 export interface DoctorItem {
-    optionalState?: DoctorOptionalState;
     id: string;
     target?: DoctorTargetId;
     title: string;

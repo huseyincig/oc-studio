@@ -77,7 +77,8 @@ HyperFrames-ready HTML composition, rendered with HyperFrames or the Desktop Bro
 edit it in Inkscape.** For an editable version, rebuild it in `oc-inkscape` with pure SVG `<text>`.
 
 `@antv/infographic` is loaded strictly from the managed `oc-studio` npm prefix (installed via
-`oc_doctor_apply` with the optional target `antv-infographic`); untrusted client workspace
+`oc_doctor_apply` with the doctor target `antv-infographic`, also part of full setup; used only when
+the route needs it); untrusted client workspace
 `node_modules` copies are ignored.
 
 ### Offline workflow

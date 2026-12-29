@@ -11,6 +11,8 @@ import { lstatBig, realDirectory, resolveProjectTarget } from "./cleanup-paths.j
 import { campaignDelivered } from "./cleanup-readiness.js";
 import { CleanupRefusal, MAX_RESTORED_PATHS, QUARANTINE_DIR, WORK_DIR } from "./cleanup-types.js";
 import { walk } from "./cleanup-walk.js";
+/** The normal state of a campaign that is still being worked on. */
+export const NOT_DELIVERED = "project has no finished deliverables yet";
 const messageOf = (error) => (error instanceof Error ? error.message : String(error));
 /** A worker that finished cleanly, launched by the closing session, whose file nobody asked back. */
 const reclaimable = (root, sessionID, path) => root.state === "terminal" && root.childOutcome === "completed"
@@ -30,7 +32,7 @@ async function reclaim(deps, project, options, result) {
     // The age rule is off: the owner of every candidate is checked to have finished cleanly.
     const { record, candidates, blockers } = await deps.inspect(project, anomalies, 0);
     if (blockers.length === 0 && !campaignDelivered(project))
-        blockers.push("project has no finished deliverables yet");
+        blockers.push(NOT_DELIVERED);
     if (blockers.length > 0) {
         result.blockers.push(...blockers);
         result.busy = !!deps.activity(project) || !!record?.roots.some((root) => root.state === "active");

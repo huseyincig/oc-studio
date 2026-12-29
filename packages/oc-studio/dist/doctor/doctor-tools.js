@@ -6,13 +6,14 @@ import { applyDoctor } from "./doctor-installers.js";
 import { withCapabilityInventory } from "./doctor-inventory.js";
 import { readProductionLanguages, saveProductionLanguages } from "./doctor-languages.js";
 import { runDoctor } from "./doctor-probes-env.js";
-import { DOCTOR_ALL_TARGETS, DOCTOR_OPTIONAL_STATES, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, createDoctorDeps, } from "./doctor-types.js";
+import { DOCTOR_ALL_TARGETS, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, createDoctorDeps, isPlatformUnsupported, } from "./doctor-types.js";
 export const OC_DOCTOR_TOOL_NAME = "oc_doctor";
 export const OC_DOCTOR_APPLY_TOOL_NAME = "oc_doctor_apply";
 const MAX_PRODUCTION_LANGUAGES = 12;
 const RECOMMENDED = "recommended";
 const EXPLICIT_ONLY_TEXT = "oc-studio-models, studio-isolation, and repo-update";
-const ALL_TEXT = `"all" installs or updates every pending one of all ${DOCTOR_ALL_TARGETS.length} environment tools`;
+const ENVIRONMENT_TOOLS = DOCTOR_ALL_TARGETS.filter((target) => target !== "retired-tools").length;
+const ALL_TEXT = `"all" installs or updates every missing, outdated or broken one of all ${ENVIRONMENT_TOOLS} environment tools and removes retired oc-studio-managed ones`;
 const STRINGS = { type: "array", items: { type: "string" } };
 const OBJECTS = { type: "array", items: { type: "object" } };
 const LANGUAGE_PLAN_SCHEMA = {
@@ -45,7 +46,6 @@ const REPORT_ITEM_SCHEMA = {
         installCommand: { type: "string" },
         replaceable: { type: "boolean" },
         replaceScope: { type: "string", enum: ["global", "project"] },
-        optionalState: { type: "string", enum: [...DOCTOR_OPTIONAL_STATES] },
     },
     required: ["id", "title", "status", "summary", "fixable"],
 };
@@ -257,20 +257,21 @@ function saveOnlyResult(scope, report) {
     const diff = { fixed: [], remaining: [], regressed: [] };
     return { ok: true, scope, requested: [], actions: [], before: report, after: report, diff };
 }
-/** An optional tool stays `ok` in the data, so the text has to say what is wrong with it. */
-const itemLabel = (item) => item.optionalState ? `optional: ${item.optionalState.replace("-", " ")}` : item.status;
 /** Formats a doctor report for tool content and synthetic command turns. */
 export function formatDoctorReport(raw, { actions = true } = {}) {
     const report = sanitizeReport(raw);
+    const unsupported = report.items.filter(isPlatformUnsupported).map((item) => item.target).join(", ");
+    const verdict = !report.ok ? "issues found"
+        : `environment OK${unsupported ? ` (unsupported on this platform: ${unsupported})` : ""}`;
     const headline = report.section === "hardware"
         ? `oc_doctor (${report.platform}): hardware profile only; other environment checks were not run`
-        : `oc_doctor (${report.platform}, scope=${report.scope}): ${report.ok ? "environment OK" : "issues found"}`;
+        : `oc_doctor (${report.platform}, scope=${report.scope}): ${verdict}`;
     const lines = [headline, `workspace: ${report.workspaceDir}`];
     if (report.capabilityInventoryPath)
         lines.push(`capabilityInventoryPath: ${report.capabilityInventoryPath}`);
     for (const item of report.items) {
         const version = item.version ? ` ${item.version}` : "";
-        lines.push(`- [${itemLabel(item)}] ${item.title}${version}: ${item.summary}`);
+        lines.push(`- [${item.status}] ${item.title}${version}: ${item.summary}`);
         if (item.path)
             lines.push(`  path: ${item.path}`);
         if (item.hint)
@@ -294,15 +295,8 @@ export function formatDoctorReport(raw, { actions = true } = {}) {
     }
     if (actions)
         lines.push(...formatDoctorActionLines(report));
-    const optionalIds = (unavailable) => report.items
-        .filter((item) => item.optionalState && (item.optionalState === "unavailable") === unavailable)
-        .map((item) => item.target)
-        .join(", ");
-    const [pending, unavailable] = [optionalIds(false), optionalIds(true)];
-    if (pending)
-        lines.push(`optional (not installed/pending): ${pending}`);
-    if (unavailable)
-        lines.push(`optional (unavailable): ${unavailable}`);
+    if (unsupported)
+        lines.push(`unsupported on this platform: ${unsupported}`);
     if (report.missing.length > 0)
         lines.push(`missing targets: ${report.missing.join(", ")}`);
     if (report.outdated.length > 0)
@@ -380,7 +374,7 @@ export function registerDoctorTools(editor, options) {
     const registered = [];
     registerOne(editor, {
         name: OC_DOCTOR_TOOL_NAME,
-        description: "Read-only environment doctor for oc-studio. Checks Inkscape, GIMP 3, Krita 5+, the Krita bridge, FFmpeg/ffprobe, Node.js, HyperFrames CLI and skills, PySceneDetect (scenedetect-headless), MakeMyClip Editor CLI/MCP and upstream skill, the CMUdict pronunciation dictionary, Whisper.cpp (whisper-cli) and its multilingual model (ggml-small.bin), yt-dlp, Real-ESRGAN NCNN Vulkan, rembg, OpenCode MCP/config, optional role model presets, optional uv (Python manager), optional Tesseract OCR, Seslen Turkish TTS, Piper English/German/French TTS, AntV Infographic, and checkout freshness (local git checkouts only). Reports missing or outdated items with target ids; never installs or edits files. Before the first video encode or upscale, call once with section: \"hardware\" for verified FFmpeg encoder arguments and tile size/concurrency limits.",
+        description: "Read-only environment doctor for oc-studio. Checks Inkscape, GIMP 3, Krita 5+, the Krita bridge, FFmpeg/ffprobe, Node.js, HyperFrames CLI and skills, PySceneDetect (scenedetect-headless), MakeMyClip Editor CLI/MCP and upstream skill, the CMUdict pronunciation dictionary, Whisper.cpp (whisper-cli) and its multilingual model (ggml-small.bin), yt-dlp, Real-ESRGAN NCNN Vulkan, rembg, OpenCode MCP/config, role model presets, uv (Python manager), Tesseract OCR, Seslen Turkish TTS, Piper English/German/French TTS, AntV Infographic, the add-on design/chart/audio/vision libraries and CLIs, leftover retired tools, and checkout freshness (local git checkouts only). Reports missing or outdated items with target ids; never installs or edits files. Before the first video encode or upscale, call once with section: \"hardware\" for verified FFmpeg encoder arguments and tile size/concurrency limits.",
         input: OC_DOCTOR_INPUT_SCHEMA,
         output: OC_DOCTOR_OUTPUT_SCHEMA,
         options: { codemode: { pinned: true, idempotent: true } },

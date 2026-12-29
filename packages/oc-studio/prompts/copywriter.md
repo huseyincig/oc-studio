@@ -49,7 +49,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    on demand when working on carousels, ads, or infographics (that skill is not in your
    `defaultSkills`).
    Supply sourced copy; rendering belongs to production. Note whether the user needs an editable
-   Inkscape file, since AntV infographics (optional doctor target `antv-infographic`) are
+   Inkscape file, since AntV infographics (doctor target `antv-infographic`) are
    HyperFrames HTML and cannot be edited there.
 5. Make every line testable: prefer concrete outcomes and specific details over vague claims.
 6. Deliver clean, copy-ready text with clear labels for each format and variant, plus a short note

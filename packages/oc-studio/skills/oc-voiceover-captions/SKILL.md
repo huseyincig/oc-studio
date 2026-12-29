@@ -68,9 +68,9 @@ Applies to every engine and to every later edit, mix or render step:
 | English (`en`), German (`de`), French (`fr`) | `piper-tts`, exclusively | Doctor-pinned, commercial-clean ONNX voices |
 | Any other language | **Explicit blocker** | See below |
 
-- **Turkish:** use `seslen-tts` when `oc_doctor` reports it installed (optional doctor target "seslen-tts").
-- **English, German, French:** use `piper-tts` when `oc_doctor` reports it installed (optional doctor
-  target "piper-tts").
+- **Turkish:** use `seslen-tts` when `oc_doctor` reports it installed (doctor target "seslen-tts").
+- **English, German, French:** use `piper-tts` when `oc_doctor` reports it installed (doctor
+  target "piper-tts"). A full setup installs both; use one only when the route needs speech.
 - **Unsupported language:** say so and offer a recorded human stem, silent captions, adding a
   reviewed pinned voice, or a paid cloud TTS that the user explicitly approves (vendor, voice, cost).
 - **Never silently fall back** to any other engine or cloud API. Paid cloud TTS (Azure AI Speech,

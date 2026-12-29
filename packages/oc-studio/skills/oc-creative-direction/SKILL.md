@@ -74,7 +74,8 @@ migrate them. Pass exact paths inside the active project in handoffs and preview
 For substantive original or adapted content, read [editorial direction](references/editorial-direction.md) before settling the brief or routing work. Distinguish purpose, editorial form, subject, audience, placement and tone; decide what the audience must understand or feel and how the piece earns its resolution. Use the actual intent, not an advertising template. For simple scoped utilities preserve the incoming intent and proceed.
 
 Decide goal before tool: what the viewer should understand or feel, then the creative mechanism, then
-the visual approach, and only then the medium and tool.
+the visual approach, and only then the medium and tool (medium fit: the Art Direction Decision in
+`oc-art-direction-design`, applied by the production owner).
 
 Write a one-paragraph working statement before proposing ideas:
 
@@ -94,7 +95,7 @@ the brief.
 Classify each unknown before asking:
 
 1. **Discoverable:** inspect the supplied files and `brand/`, or run targeted research once before
-   asking.
+   asking (a coordinator delegates that research to the research specialist).
 2. **Reversible creative choice:** decide goal-first and state the assumption.
 3. **Outcome-changing fork:** ask at most 3 questions in one compact message, each with a concrete
    recommendation, plus an explicit opt-out ("handle it yourself"). Allow a second round only if an
@@ -140,7 +141,8 @@ State the chosen level and why; revisit it only if new information changes the r
 
 Use this method either in solo/direct execution (one contributor handles brief, production, and
 review) or in multi-agent coordination through `oc_delegate`; the brief, dependency map, and
-synthesis gates are identical in both modes.
+synthesis gates are identical in both modes. A coordinator does not run specialist shell or research
+loops itself: it delegates research and production, and loads no specialist production or tool skills.
 
 Map dependencies before starting:
 
@@ -155,13 +157,15 @@ Map dependencies before starting:
   as it finishes, in parallel with remaining production, rather than waiting for the slowest
   sibling; isolate each report at `projects/YYYY-MM-DD-slug/qa/<deliverable>/qa-report.json`,
   route revisions to the producing session right away, and finish with a brief
-  cross-deliverable coherence check (palette, type, message, CTA where applicable).
+  cross-deliverable coherence check (palette, type, message, CTA where applicable) in an already
+  warm reviewer session; open a fresh one only when none is reusable.
 
 For every handoff, pass a self-contained package: objective, audience, key message, tone, exact
 format and dimensions, supplied assets, references, and the deliverable expected back — preserving
 the creative mechanism, target platform context, sourced insight/evidence, and any intentional
-deviation from `oc-social-growth-research` format defaults noted in the brief. Avoid
-handing off vague instructions that require the recipient to reconstruct the brief.
+deviation from `oc-social-growth-research` format defaults noted in the brief, plus done/acceptance
+criteria; production recipients record their medium and asset-source choice. Avoid handing off vague
+instructions that require the recipient to reconstruct the brief.
 
 ## Adaptive production combinations
 

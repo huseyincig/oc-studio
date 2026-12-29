@@ -44,11 +44,21 @@ describe("campaign-close gating", () => {
     expect(existsSync(kept)).toBe(true);
   });
 
-  it("takes the outcome of a child from its terminal event, and clears it on resume", async () => {
+  // A failed run is sealed: resuming the child and completing must not turn its old files into disposable ones,
+  // because the later success says nothing about the work that was left unfinished.
+  it("keeps a failed root preserved after its child resumes and completes", async () => {
     const env = await setup();
     const temp = write(env.project, `${env.scratchRel}/tmp.txt`);
     await env.scratch.childEnded("child-call-1", "failed");
+    await env.scratch.childStarted("child-call-1");
+    await env.scratch.childEnded("child-call-1", "completed");
     expect(await env.close("root")).toMatchObject({ reclaimedCount: 0 });
+    expect(existsSync(temp)).toBe(true);
+  });
+
+  it("takes the outcome of a child from its terminal event, and clears a completed one on resume", async () => {
+    const env = await setup();
+    const temp = write(env.project, `${env.scratchRel}/tmp.txt`);
     await env.scratch.childStarted("child-call-1");
     expect(await env.close("root")).toMatchObject({ ran: false, busy: true });
     expect(existsSync(temp)).toBe(true);

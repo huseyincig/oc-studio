@@ -6,7 +6,7 @@ import { collectEvidence, normalizeEvidencePath } from "./cleanup-evidence.js";
 import type { Evidence } from "./cleanup-evidence.js";
 import { readIdentity } from "./cleanup-hash.js";
 import { isInside, isSafeName, lstatBig, realDirectory } from "./cleanup-paths.js";
-import { CLEANUP_LIMITS, LOCK_NAME, QUARANTINE_DIR, WORK_DIR } from "./cleanup-types.js";
+import { CLEANUP_LIMITS, endedUnsuccessfully, LOCK_NAME, QUARANTINE_DIR, WORK_DIR } from "./cleanup-types.js";
 import type { CleanupCandidate, ProjectRecord, ProjectTarget } from "./cleanup-types.js";
 import { walk } from "./cleanup-walk.js";
 import type { Walked } from "./cleanup-walk.js";
@@ -70,6 +70,7 @@ export async function scanProject(
     const root = parts.length > 2 ? record?.roots.find((item) => item.callId === parts[1]) : undefined;
     if (!root) return candidate("REVIEW", "no host provenance");
     if (root.state === "orphaned") return candidate("REVIEW", "no confirmed owner");
+    if (endedUnsuccessfully(root)) return candidate("REVIEW", "its worker failed or was interrupted");
     const directory = realDirectory(project.root, [WORK_DIR, root.callId]);
     const rootStat = directory ? lstatBig(directory) : undefined;
     if (!rootStat || String(rootStat.dev) !== root.rootDev || String(rootStat.ino) !== root.rootIno) {

@@ -33,6 +33,16 @@ function execResult(patch: Partial<DoctorExecResult> = {}): DoctorExecResult {
   };
 }
 
+/** Answers the `--version` probe as a V2 CLI; `update` shapes every other command's result. */
+function opencodeExec(update: Partial<DoctorExecResult> = {}) {
+  return vi.fn(async (_file: string, args: string[]) =>
+    execResult(args[0] === "--version" ? { stdout: "opencode v2.6.7\n" } : update));
+}
+
+function updateCalls(exec: { mock: { calls: unknown[][] } }): ExecCall[] {
+  return (exec.mock.calls as unknown as ExecCall[]).filter((call) => call[1][0] === "plugin");
+}
+
 function registry(version: unknown) {
   return vi.fn(async (_url: unknown, _init?: unknown) => new Response(JSON.stringify({ version })));
 }
@@ -45,7 +55,7 @@ function setup(overrides: Partial<PluginUpdateManagerOptions> & { files?: Record
   };
   const clock = { now: 1_000_000 };
   const fetchImpl = registry("0.3.0");
-  const exec = vi.fn(async () => execResult());
+  const exec = opencodeExec();
   const onUpdateAvailable = vi.fn();
   const manager = createPluginUpdateManager({
     packageRoot: PACKAGE_ROOT,
@@ -55,6 +65,8 @@ function setup(overrides: Partial<PluginUpdateManagerOptions> & { files?: Record
     env: { PATH: "/usr/bin", NODE_OPTIONS: "--require=/tmp/x.js" },
     fetchImpl: fetchImpl as unknown as typeof fetch,
     exec,
+    execPath: "/usr/bin/node",
+    readDir: () => [],
     existsSync: (path) => path === "/usr/bin/opencode" || path in files,
     readText: (path) => files[path],
     now: () => clock.now,
@@ -283,7 +295,7 @@ describe("confirmed plugin update", () => {
     expect(await manager.applyUpdate({ confirm: true })).toMatchObject({
       ok: true, status: "up_to_date", restartRequired: true,
     });
-    expect(exec).toHaveBeenCalledTimes(1);
+    expect(updateCalls(exec)).toHaveLength(1);
   });
 
   it("offers a release newer than the one just installed", async () => {
@@ -314,30 +326,35 @@ describe("confirmed plugin update", () => {
 
   it("allows only one update at a time", async () => {
     let finish: (() => void) | undefined;
-    const exec = vi.fn(() => new Promise<DoctorExecResult>((resolve) => { finish = () => resolve(execResult()); }));
+    const exec = vi.fn((_file: string, args: string[]) => args[0] === "--version"
+      ? Promise.resolve(execResult({ stdout: "2.6.7" }))
+      : new Promise<DoctorExecResult>((resolve) => { finish = () => resolve(execResult()); }));
     const { manager } = setup({ exec });
     const first = manager.applyUpdate({ confirm: true });
     expect(await manager.applyUpdate({ confirm: true })).toEqual({
       ok: false, status: "in_progress", current: "0.2.4", message: "An OC-Studio update is already running.",
     });
-    await vi.waitFor(() => expect(exec).toHaveBeenCalled());
+    await vi.waitFor(() => expect(updateCalls(exec)).toHaveLength(1));
     finish!();
     expect((await first).status).toBe("updated");
   });
 
   it("reports a failed command without echoing its output, then allows a retry", async () => {
-    const exec = vi.fn(async () => execResult({ ok: false, status: 1, stderr: "NPM_TOKEN=hunter2", error: "hunter2" }));
+    const exec = opencodeExec({ ok: false, status: 1, stderr: "NPM_TOKEN=hunter2", error: "hunter2" });
     const { manager } = setup({ exec });
     const result = await manager.applyUpdate({ confirm: true });
     expect(result).toMatchObject({ ok: false, status: "failed", command: "opencode plugin update oc-studio" });
     expect(JSON.stringify(result)).not.toContain("hunter2");
     expect((await manager.getStatus()).updateAvailable).toBe(true);
     expect((await manager.applyUpdate({ confirm: true })).status).toBe("failed");
-    expect(exec).toHaveBeenCalledTimes(2);
+    expect(updateCalls(exec)).toHaveLength(2);
   });
 
   it("releases the lock when the runner throws", async () => {
-    const exec = vi.fn(async (): Promise<DoctorExecResult> => { throw new Error("spawn hunter2"); });
+    const exec = vi.fn(async (_file: string, args: string[]): Promise<DoctorExecResult> => {
+      if (args[0] === "--version") return execResult({ stdout: "2.6.7" });
+      throw new Error("spawn hunter2");
+    });
     const { manager } = setup({ exec });
     const result = await manager.applyUpdate({ confirm: true });
     expect(result.status).toBe("failed");
@@ -352,7 +369,7 @@ describe("confirmed plugin update", () => {
       existsSync: (path) => path === planted || path === "/usr/bin/opencode",
     });
     expect((await manager.applyUpdate({ confirm: true })).status).toBe("updated");
-    expect(exec.mock.calls.map((call) => (call as unknown[])[0])).toEqual(["/usr/bin/opencode"]);
+    expect(exec.mock.calls.map((call) => call[0])).toEqual(["/usr/bin/opencode", "/usr/bin/opencode"]);
   });
 
   it.skipIf(process.platform === "win32")("rejects a PATH entry that links into the workspace", async () => {
@@ -375,8 +392,9 @@ describe("confirmed plugin update", () => {
 
   it("finds a registry PATH binary on Windows and disables current-directory lookup", async () => {
     const binary = "C:\\tools\\opencode.CMD";
-    const exec = vi.fn(async (file: string) => execResult(
-      file.endsWith("reg.exe") ? { stdout: "    Path    REG_SZ    C:\\tools" } : {},
+    const exec = vi.fn(async (file: string, args: string[]) => execResult(
+      file.endsWith("reg.exe") ? { stdout: "    Path    REG_SZ    C:\\tools" }
+        : args[0] === "--version" ? { stdout: "2.6.7" } : {},
     ));
     const { manager } = setup({
       platform: "win32",
@@ -407,7 +425,7 @@ describe("confirmed plugin update", () => {
 type ExecCall = [string, string[], { cwd?: string; env: NodeJS.ProcessEnv }];
 
 function execCall(exec: { mock: { calls: unknown[][] } }): ExecCall {
-  return exec.mock.calls[0] as unknown as ExecCall;
+  return updateCalls(exec)[0]!;
 }
 
 describe("update working directory", () => {
@@ -566,6 +584,258 @@ describe("child PATH hardening", () => {
   });
 });
 
+describe("OpenCode 2 CLI discovery", () => {
+  const STALE = "/usr/bin/opencode";
+  const HOST = "/opt/opencode/opencode-cli";
+  const ROAMING = "C:\\Users\\a\\AppData\\Roaming";
+  const LOCAL = "C:\\Users\\a\\AppData\\Local";
+  const win = {
+    platform: "win32" as const,
+    homeDir: "C:\\Users\\a",
+    env: { PATH: "C:\\npm", APPDATA: ROAMING, LOCALAPPDATA: LOCAL, SystemRoot: "C:\\Windows" },
+    readText: (path: string) => (path.endsWith("package.json") ? '{"version":"0.2.4"}' : undefined),
+  };
+  const WIN_STALE = "C:\\npm\\opencode.cmd";
+  const WIN_CLI = `${ROAMING}\\rune-opencode.stable\\cli`;
+  const WIN_BUNDLED = `${LOCAL}\\Programs\\ai.opencode.desktop\\opencode-cli.exe`;
+  const winCli = (version: string) => `${WIN_CLI}\\${version}\\opencode-cli.exe`;
+  const BUILD = "2.6.7-x64-28499b3e75ea";
+  const MAC_CLI = `${HOME}/Library/Application Support/rune-opencode.stable/cli`;
+  const LINUX_CLI = `${HOME}/.local/share/rune-opencode.stable/cli`;
+  const winExists = (...paths: string[]) => (path: string) =>
+    paths.some((known) => known.toLowerCase() === path.toLowerCase());
+
+  /** `versions` maps a binary to its `--version` stdout; anything else is a stale 1.x CLI. */
+  const versioned = (versions: Record<string, string>) =>
+    vi.fn(async (file: string, args: string[]) => execResult(
+      args[0] === "--version" ? { stdout: versions[file] ?? "1.15.7\n" } : {},
+    ));
+  const probed = (exec: { mock: { calls: unknown[][] } }) =>
+    (exec.mock.calls as unknown as ExecCall[]).filter((call) => call[1][0] === "--version").map((call) => call[0]);
+  const updatedWith = (exec: { mock: { calls: unknown[][] } }) => updateCalls(exec).map((call) => call[0]);
+
+  it.each([HOST, "/opt/opencode/opencode"])("prefers the running V2 host %s over a stale PATH CLI", async (host) => {
+    const exec = versioned({ [host]: "opencode v2.6.7" });
+    const { manager } = setup({ exec, execPath: host, existsSync: (path) => path === STALE || path === host });
+    expect((await manager.applyUpdate({ confirm: true })).status).toBe("updated");
+    expect(updatedWith(exec)).toEqual([host]);
+  });
+
+  it("never treats a non-OpenCode host executable as the CLI", async () => {
+    const exec = versioned({ [STALE]: "2.6.7" });
+    const { manager } = setup({ exec, existsSync: () => true });
+    await manager.applyUpdate({ confirm: true });
+    expect(probed(exec)).not.toContain("/usr/bin/node");
+  });
+
+  it("picks the newest Desktop-managed CLI when the host is node and PATH is 1.x", async () => {
+    const exec = versioned({ [winCli("2.10.0")]: "2.10.0", [winCli("2.9.1")]: "2.9.1" });
+    const { manager } = setup({
+      ...win,
+      exec,
+      execPath: "C:\\Program Files\\nodejs\\node.exe",
+      readDir: (path) => (path === WIN_CLI ? ["2.9.1", "junk", "2.10.0"] : []),
+      existsSync: winExists(WIN_STALE, winCli("2.9.1"), winCli("2.10.0")),
+    });
+    expect((await manager.applyUpdate({ confirm: true })).status).toBe("updated");
+    expect(updatedWith(exec)).toEqual([winCli("2.10.0")]);
+  });
+
+  it.each([
+    ["the Roaming versioned CLI", WIN_CLI, winCli(BUILD)],
+    ["a Local versioned CLI", `${LOCAL}\\rune-opencode.dev\\cli`, `${LOCAL}\\rune-opencode.dev\\cli\\${BUILD}\\opencode-cli.exe`],
+    ["the bundled Desktop CLI", undefined, WIN_BUNDLED],
+  ])("bypasses a stale Windows PATH CLI with %s", async (_label, root, binary) => {
+    const exec = versioned({ [binary]: "opencode v2.6.7\r\n" });
+    const { manager } = setup({
+      ...win,
+      exec,
+      readDir: (path) => (path === root ? [BUILD] : []),
+      existsSync: winExists(WIN_STALE, binary),
+    });
+    expect((await manager.applyUpdate({ confirm: true })).status).toBe("updated");
+    expect(updatedWith(exec)).toEqual([binary]);
+    expect(exec).toHaveBeenCalledWith(binary, ["--version"], expect.objectContaining({
+      cwd: tmpdir(), env: expect.objectContaining({ NoDefaultCurrentDirectoryInExePath: "1" }),
+    }));
+  });
+
+  it.each([
+    ["darwin", MAC_CLI, `${MAC_CLI}/${BUILD}/opencode-cli`, {}],
+    ["darwin", undefined, "/Applications/OpenCode.app/Contents/Resources/opencode-cli", {}],
+    ["darwin", undefined, `${HOME}/Applications/OpenCode.app/Contents/Resources/opencode-cli`, {}],
+    ["linux", "/xdg/rune-opencode.stable/cli", `/xdg/rune-opencode.stable/cli/${BUILD}/opencode-cli`, { XDG_DATA_HOME: "/xdg" }],
+    ["linux", LINUX_CLI, `${LINUX_CLI}/${BUILD}/opencode-cli`, {}],
+    ["linux", LINUX_CLI, `${LINUX_CLI}/${BUILD}/opencode-cli`, { XDG_DATA_HOME: "relative" }],
+  ] as const)("bypasses a stale %s PATH CLI (%s, %s)", async (platform, root, binary, env) => {
+    const exec = versioned({ [binary]: "2.6.7" });
+    const { manager } = setup({
+      platform,
+      exec,
+      env: { PATH: "/usr/bin", ...env },
+      readDir: (path) => (path === root ? [BUILD] : []),
+      existsSync: (path) => path === STALE || path === binary,
+    });
+    expect((await manager.applyUpdate({ confirm: true })).status).toBe("updated");
+    expect(updatedWith(exec)).toEqual([binary]);
+  });
+
+  it("probes only the newest five installed builds, ordered by leading semver", async () => {
+    const builds = ["2.6.7-x64-ffff", "2.6.10-x64-0000", "2.6.9-x64-aaaa", "2.6.8-x64-zzzz", "junk", "2.5.0", "2.4.0", "9.0.0-empty"];
+    const exec = versioned({});
+    const { manager } = setup({
+      platform: "linux",
+      exec,
+      env: { PATH: "" },
+      readDir: (path) => (path === LINUX_CLI ? builds : []),
+      existsSync: (path) => path.startsWith(LINUX_CLI) && !path.includes("empty"),
+    });
+    await manager.applyUpdate({ confirm: true });
+    expect(probed(exec).map((file) => file.split("/").at(-2))).toEqual(
+      ["2.6.10-x64-0000", "2.6.9-x64-aaaa", "2.6.8-x64-zzzz", "2.6.7-x64-ffff", "2.5.0"],
+    );
+  });
+
+  it.each(["opencode v2.6.7", "opencode-cli 2.6.7", "2.6.7", "2.6.7-beta.1\n", "warning: x\r\nopencode 2.6.7\r\n"])(
+    "accepts the version line %j",
+    async (version) => {
+      const { manager } = setup({ exec: versioned({ [STALE]: version }) });
+      expect((await manager.applyUpdate({ confirm: true })).status).toBe("updated");
+    },
+  );
+
+  it.each(["Node 22.1.0 warning\nopencode 1.15.7", "listening on 127.0.0.1", "127.0.0.1", "Node 22.1.0 warning"])(
+    "rejects the noisy version output %j",
+    async (version) => {
+      const exec = versioned({ [STALE]: version });
+      const { manager } = setup({ exec });
+      expect((await manager.applyUpdate({ confirm: true })).status).toBe("failed");
+      expect(updateCalls(exec)).toEqual([]);
+    },
+  );
+
+  it("reports an abort during the probe as cancelled and probes nothing further", async () => {
+    const controller = new AbortController();
+    const exec = vi.fn(async (_file: string, _args: string[]) => {
+      controller.abort();
+      return execResult({ ok: false, aborted: true, stderr: "NPM_TOKEN=hunter2" });
+    });
+    const { manager } = setup({
+      exec, signal: controller.signal, env: { PATH: "/usr/bin:/opt/v2" }, existsSync: () => true,
+    });
+    const result = await manager.applyUpdate({ confirm: true });
+    expect(result).toMatchObject({ ok: false, status: "failed" });
+    expect(result.message).toContain("cancelled");
+    expect(result.message).not.toContain("hunter2");
+    expect(exec).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports probes that all time out as a timeout", async () => {
+    const exec = vi.fn(async (_file: string, _args: string[]) =>
+      execResult({ ok: false, timedOut: true, stdout: "NPM_TOKEN=hunter2" }));
+    const { manager } = setup({ exec });
+    const result = await manager.applyUpdate({ confirm: true });
+    expect(result).toMatchObject({ ok: false, status: "failed", command: "opencode plugin update oc-studio" });
+    expect(result.message).toContain("Timed out");
+    expect(result.message).not.toContain("hunter2");
+    expect(updateCalls(exec)).toEqual([]);
+  });
+
+  it("stops probing once the total discovery budget is spent", async () => {
+    const timeouts: number[] = [];
+    let context!: ReturnType<typeof setup>;
+    const exec = vi.fn(async (_file: string, _args: string[], options?: { timeoutMs?: number }) => {
+      timeouts.push(options!.timeoutMs!);
+      context.clock.now += 4_000;
+      return execResult({ stdout: "1.15.7" });
+    });
+    context = setup({ exec, env: { PATH: "/a:/b:/c:/d:/e:/f" }, existsSync: (path) => path.endsWith("/opencode") });
+    const result = await context.manager.applyUpdate({ confirm: true });
+    expect(timeouts).toEqual([5_000, 5_000, 5_000, 3_000]);
+    expect(result.message).toContain("Timed out");
+  });
+
+  it("gives the probe no secrets", async () => {
+    const { manager, exec } = setup({
+      env: { PATH: "/usr/bin", OPENCODE_PASSWORD: "client", OPENCODE_SERVER_PASSWORD: "server", NPM_TOKEN: "t" },
+    });
+    await manager.applyUpdate({ confirm: true });
+    const options = exec.mock.calls[0]![2 as never] as unknown as { env: NodeJS.ProcessEnv; preserveEnvKeys?: string[] };
+    expect(scrubSecretEnv(options.env, options.preserveEnvKeys)).toEqual({ PATH: "/usr/bin" });
+  });
+
+  it.each(["opencode v2.6.7", "v2.6.7"])("skips a 1.x CLI for a later V2 one on PATH (%s)", async (version) => {
+    const later = "/opt/v2/opencode";
+    const exec = versioned({ [STALE]: "opencode 1.15.7", [later]: version });
+    const { manager } = setup({
+      exec,
+      env: { PATH: "/usr/bin:/opt/v2" },
+      existsSync: (path) => path === STALE || path === later,
+    });
+    expect((await manager.applyUpdate({ confirm: true })).status).toBe("updated");
+    expect(probed(exec)).toEqual([STALE, later]);
+    expect(updatedWith(exec)).toEqual([later]);
+  });
+
+  it("reads the version from stderr when stdout has none", async () => {
+    const exec = vi.fn(async (_file: string, args: string[]) =>
+      execResult(args[0] === "--version" ? { stderr: "opencode v2.6.7" } : {}));
+    const { manager } = setup({ exec });
+    expect((await manager.applyUpdate({ confirm: true })).status).toBe("updated");
+  });
+
+  it.each([
+    ["only 1.x exists", { stdout: "1.15.7" }],
+    ["the probe fails", { ok: false, status: 1, stdout: "2.6.7" }],
+    ["the version is unreadable", { stdout: "NPM_TOKEN=hunter2" }],
+  ])("refuses to update when %s", async (_label, answer) => {
+    const exec = vi.fn(async (_file: string, _args: string[]) => execResult(answer));
+    const { manager } = setup({ exec });
+    const result = await manager.applyUpdate({ confirm: true });
+    expect(result).toMatchObject({ ok: false, status: "failed", command: "opencode plugin update oc-studio" });
+    expect(result.message).toContain("OpenCode 2");
+    expect(JSON.stringify(result)).not.toContain("hunter2");
+    expect(updateCalls(exec)).toEqual([]);
+  });
+
+  it("probes with the hardened environment and a short timeout, preserving no secrets", async () => {
+    const controller = new AbortController();
+    const { manager, exec } = setup({
+      signal: controller.signal,
+      env: { PATH: `.:${WORKSPACE}/bin:/usr/bin`, NODE_OPTIONS: "--require=/tmp/x.js", OPENCODE_PASSWORD: "client" },
+    });
+    await manager.applyUpdate({ confirm: true });
+    expect(exec).toHaveBeenNthCalledWith(1, STALE, ["--version"], {
+      env: { PATH: "/usr/bin", OPENCODE_PASSWORD: "client" }, cwd: tmpdir(), timeoutMs: 5_000,
+      signal: controller.signal,
+    });
+  });
+
+  it("probes each binary once, ignoring case on Windows", async () => {
+    const exec = versioned({});
+    const host = "C:\\npm\\OpenCode.EXE";
+    const { manager } = setup({ ...win, exec, execPath: host, existsSync: winExists(host) });
+    await manager.applyUpdate({ confirm: true });
+    expect(probed(exec).map((file) => file.toLowerCase())).toEqual([host.toLowerCase()]);
+  });
+
+  it("never executes a workspace host, Desktop or PATH binary", async () => {
+    const host = `${WORKSPACE}/host/opencode`;
+    const desktopHome = `${WORKSPACE}/home`;
+    const exec = versioned({});
+    const { manager } = setup({
+      exec,
+      execPath: host,
+      homeDir: desktopHome,
+      env: { PATH: `${WORKSPACE}/node_modules/.bin` },
+      readDir: () => ["2.6.7"],
+      existsSync: () => true,
+    });
+    expect((await manager.applyUpdate({ confirm: true })).status).toBe("failed");
+    expect(exec).not.toHaveBeenCalled();
+  });
+});
+
 describe("v-prefixed pins", () => {
   it.each([
     ["the config", { files: { [GLOBAL_CONFIG]: '{ "plugins": ["oc-studio@v0.2.5"] }' } }],
@@ -588,7 +858,7 @@ describe("failed update hints", () => {
     ["stderr", "EPERM: operation not permitted", "file or cache lock, or a permission issue"],
     ["stderr", "EBUSY: resource busy", "file or cache lock, or a permission issue"],
   ])("classifies %s output %s without echoing it", async (stream, output, hint) => {
-    const exec = vi.fn(async () => execResult({ ok: false, status: 1, [stream]: `${output} NPM_TOKEN=hunter2` }));
+    const exec = opencodeExec({ ok: false, status: 1, [stream]: `${output} NPM_TOKEN=hunter2` });
     const { manager } = setup({ exec, listPlugins: listed("oc-studio@latest") });
     const result = await manager.applyUpdate({ confirm: true });
     expect(result).toMatchObject({ status: "failed", command: "opencode plugin update oc-studio@latest" });

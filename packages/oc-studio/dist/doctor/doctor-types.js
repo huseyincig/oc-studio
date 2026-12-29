@@ -7,6 +7,7 @@ import { runCapture } from "./doctor-proc.js";
 export const DOCTOR_TARGET_IDS = [
     // First, so a batch installs it before the Python tools that can use it.
     "uv",
+    "retired-tools",
     "inkscape",
     "gimp",
     "krita",
@@ -43,10 +44,7 @@ export const DOCTOR_TARGET_IDS = [
     "studio-isolation",
     "repo-update",
 ];
-/**
- * Add-on tools: a read-only probe reports a missing one as `ok` + `fixable`, so it never fails the
- * report. A full setup (`"all"` or `/oc-doctor`) installs them like any other tool.
- */
+/** Add-on tool ids, kept as public API; their statuses follow the same rules as every other tool. */
 export const DOCTOR_OPTIONAL_TARGETS = [
     "uv", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic",
     "openpencil", "three", "gltf-transform", "earshot",
@@ -56,8 +54,8 @@ export const DOCTOR_OPTIONAL_TARGETS = [
 export const DOCTOR_ALL_TARGETS = DOCTOR_TARGET_IDS.filter((id) => id !== "repo-update" && id !== "oc-studio-models" && id !== "studio-isolation");
 /** Which OpenCode config file(s) a doctor run inspects or patches. */
 export const DOCTOR_SCOPES = ["all", "project", "global"];
-/** Why an opt-in tool is not ready; its `status` stays `ok` so it never fails the report. */
-export const DOCTOR_OPTIONAL_STATES = ["not-installed", "update-available", "needs-repair", "unavailable"];
+/** Nothing can install this here, unlike an `unsupported` version that an upgrade would fix. */
+export const isPlatformUnsupported = (item) => item.status === "unsupported" && !item.fixable && item.errorCode === "unsupported";
 function defaultHome(platform, env) {
     if (platform === "win32") {
         return env.USERPROFILE?.trim() || env.HOME?.trim() || homedir();
@@ -143,9 +141,10 @@ export function doctorTargetTitle(target) {
         "yt-dlp": "yt-dlp",
         realesrgan: "Real-ESRGAN NCNN Vulkan",
         rembg: "rembg (Background Removal)",
-        tesseract: "Tesseract OCR + tessdata (optional)",
-        "seslen-tts": "Seslen TTS expressive Turkish voiceover (optional)",
-        "piper-tts": "Piper TTS offline English/German/French voiceover (optional)",
+        "retired-tools": "Retired oc-studio tools",
+        tesseract: "Tesseract OCR + tessdata",
+        "seslen-tts": "Seslen TTS expressive Turkish voiceover",
+        "piper-tts": "Piper TTS offline English/German/French voiceover",
         cmudict: "CMUdict pronunciation dictionary (English loanwords in Turkish voiceover)",
         "antv-infographic": "AntV Infographic (@antv/infographic)",
         openpencil: "OpenPencil CLI (@open-pencil/cli)",

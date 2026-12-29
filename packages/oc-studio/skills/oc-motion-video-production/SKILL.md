@@ -59,6 +59,11 @@ lively default. Record the treatment in the plan. For complex work check the pro
 for simple work use the existing preview. Choose cuts for meaning; beat sync when musically
 appropriate.
 
+**Medium and source per scene:** before choosing a renderer, apply the Art Direction Decision in
+`oc-art-direction-design` to every hero subject and scene, and record the choice in the plan. Real
+material comes from its
+[sourcing chain](../oc-art-direction-design/references/real-visual-sourcing.md).
+
 ## 2. Design for the viewing environment
 
 Most short-form video is watched on a phone, often without sound:
@@ -170,7 +175,7 @@ copying static block/effect lists into briefs.
    - `hyperframes capture <url> --skip-vision` (`--local-file` for local HTML; URL mode rejects
      `localhost` and private IPs). **Always pass `--skip-vision` in free flows**, otherwise Gemini
      or OpenRouter keys found in `.env` can be billed.
-   - `oc_icons` (Lucide SVGs), `oc_fonts`, and `oc-pixabay` (needs its Pixabay API key).
+   - `oc_icons` (Lucide SVGs), `oc_fonts`, and `oc-pixabay` (user key or built-in demo key).
 3. **Paid / sign-in (explicit user opt-in only):** HeyGen catalog (`bgm`/`image`/`icon`),
    `media-use generate`, `reverse-any-video` and `style-sampling` (HyperFrames Pro), and `capture`
    AI vision captioning.
@@ -235,8 +240,9 @@ credits), whatever an upstream skill header invites:
 
 For an explicit official third-party brand logo, check `media-use` with `--local-only` (plus
 `--candidates` reuse), then the free online `media-use resolve --type logo` only if uncached.
-Otherwise use workspace/shared libraries, `oc-pixabay`, `oc_icons`, synthesized or bundled local
-SFX, and local LUTs. Realtime `media-treatments` and grading are whole-media SDR only: never claim
+Otherwise use the
+[real visual sourcing chain](../oc-art-direction-design/references/real-visual-sourcing.md),
+`oc_icons`, synthesized or bundled local SFX, and local LUTs. Realtime `media-treatments` and grading are whole-media SDR only: never claim
 silent HDR or LOG grading, region grading, or face isolation, and prove any grade with
 before/after contact sheets. `remotion-to-hyperframes` is an optional upstream skill loaded
 **only** to port existing Remotion, Lottie, Three.js, or Motion Canvas code.
@@ -253,7 +259,7 @@ With `action: "render"`, pass a unique `compositionId` (defaults to `"main"`) wh
 infographic inside another HyperFrames video composition so timelines never collide. For portable
 `@font-face` embedding in standalone infographic HTML (beyond OS system fonts), copy the chosen
 `oc_fonts` files into `<workspace>/assets/fonts/`. `@antv/infographic` loads strictly from the
-managed `oc-studio` npm prefix (`oc_doctor_apply`, optional target `antv-infographic`); untrusted
+managed `oc-studio` npm prefix (`oc_doctor_apply`, doctor target `antv-infographic`); untrusted
 client workspace `node_modules` copies are ignored.
 
 **Browsing vs capture:** the Desktop Browser (`tools.browser.*`) is for interactive research,
@@ -288,7 +294,7 @@ Pick exactly one primary production path per job, then verify with the owning QA
 | --- | --- | --- |
 | Pre-edit scene detection, shot rhythm, reference keyframes for raw/competitor footage | **`oc-scene-analysis` (PySceneDetect, `scenedetect-headless`)** — CPU-only, isolated Python env via `/oc-doctor`; `detect-adaptive`, `detect-content`, `detect-threshold`, `list-scenes`, `save-images -n 1`/`-n 3`, optional `split-video`; `hyperframes keyframes` only inspects animation keyframes of authored compositions | `research/scenes/<video-slug>/` (competitor/reference) or `assets/scenes/<video-slug>/` (raw client footage) |
 | Talking-head and multi-source editing, transcript edits, silence/retake removal, J/L-cuts, word-highlighted captions, 9:16/1:1/4:5 reframe, -14 LUFS loudness, NLE XML | **MakeMyClip Editor** (upstream `editor` skill / `makemyclip-editor` MCP, `@makemyclip/editor`, Node >= 24) — interactive browser timeline via `clip ui` (previewable in the OpenCode Desktop right Browser pane) or the `clip timeline` CLI (see below); DaVinci Resolve / Premiere Pro / Final Cut Pro XML export | Timelines and NLE XML in `sources/`, drafts in `exports/`, approved finals in `deliverables/` |
-| From-scratch HTML/CSS/SVG motion graphics, product commercials, kinetic typography, local beat/audio analysis, registry blocks | **HyperFrames** (upstream CLI + upstream skills, never forked) — commands in §4; inspect live HTML previews in the side Browser | Projects in `sources/`, renders in `exports/`, approved finals in `deliverables/` |
+| HTML/CSS/SVG-composed motion graphics (real assets included), product commercials, kinetic typography, local beat/audio analysis, registry blocks | **HyperFrames** (upstream CLI + upstream skills, never forked) — commands in §4; inspect live HTML previews in the side Browser | Projects in `sources/`, renders in `exports/`, approved finals in `deliverables/` |
 | Ready-made data, process, or comparison infographics (still, or timed HyperFrames composition holding a static frame) | **`oc_infographic`** (AntV, offline), rendered by HyperFrames; any GSAP motion timeline is authored separately in HyperFrames Studio | Compositions in `sources/`, renders in `exports/`, approved finals in `deliverables/` |
 | Hand-drawn frame-by-frame animation (12 fps PNG sequences) | **Krita 5+ (`oc-krita`, `oc-krita-animation-color`)** — `configure_timeline`, `set_current_frame`, `add_blank_frame`, `duplicate_frame`, `export_frame_sequence`; encode numbered PNG frames with FFmpeg | `.kra` master in `sources/`, frame sequences/drafts in `exports/`, approved finals in `deliverables/` |
 | Standalone muxing, sidechain ducking, ASS subtitle burn-in, `blackdetect`/`freezedetect`, transcoding, `ffprobe` QC | **FFmpeg (`oc-ffmpeg-production`)** — system `ffmpeg`/`ffprobe` CLI, H.264/AAC delivery encoding, two-pass `loudnorm` only when FFmpeg owns loudness | Drafts in `exports/`, approved finals in `deliverables/` |
@@ -400,9 +406,17 @@ Check every rendered or live preview before delivery:
 - For HyperFrames outputs, `hyperframes check` (plus `compare` / `grade-compare` when there are
   variants or grades to choose between) backs up the visual and `ffprobe` review.
 - No frame ends mid-word, mid-motion, or on an unintended blank.
-- Temporary per-frame dumps, crop tests, and QC snapshots go to `.oc-work/` (or OS temp) and are
-  deleted individually once the contact sheet is rendered; only the compact contact sheet is kept
-  in `research/`.
+- Temporary per-frame dumps, crop tests, and QC snapshots go to `.oc-work/` (or OS temp), which
+  managed cleanup owns; only the compact contact sheet is kept in `research/`.
+
+### Stop discipline
+
+Once the required checks pass, another edit or re-render needs a named, concrete defect (frame or
+timecode, or a measured issue). Optional polish gets at most one focused pass. Overwrite trial files
+in `.oc-work/` instead of numbering new ones. If a defect or an unmet numeric target survives one
+changed approach, stop iterating and report the trade-off. This never cuts short a healthy
+single-pass heavy render, long encode or deep reasoning turn, and never skips the required final
+render and verification.
 
 ## 8. Present for review
 

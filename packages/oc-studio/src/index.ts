@@ -402,6 +402,8 @@ function packageRootOf(): string {
  */
 /** A Desktop seen this recently can still answer a host form; a long-lived server outlives it. */
 const GUI_ACTIVITY_TTL_MS = 15 * 60_000;
+/** Each of the two waits dispose gives an open scratch close. */
+const CLOSE_GRACE_MS = 1_500;
 
 export default Plugin.define({
   id: "oc-studio",
@@ -451,9 +453,7 @@ export default Plugin.define({
           return runtime.leaseTouches(projectRoot) ? "a file write is held or waiting in this project." : undefined;
         },
       });
-      autoCloser = createAutoCloser({
-        scratch, engine: cleanup, isBusy: () => hasTrackedWorkers(effortState), signal: controller.signal,
-      });
+      autoCloser = createAutoCloser({ scratch, engine: cleanup, isBusy: () => hasTrackedWorkers(effortState) });
       const previewGuard = createPreviewSurfaceGuard();
       let lastGuiActivityAt: number | undefined;
       const noteGuiActivity = (): void => void (lastGuiActivityAt = Date.now());
@@ -592,6 +592,7 @@ export default Plugin.define({
         },
         onChildBound: (parentID, callID, childID) => void scratch.bindCall(parentID, callID, childID),
         onLaunchRefused: (event) => void scratch.abandonRefused(event.input),
+        onIdle: async (sessionID) => autoCloser?.closeNow(sessionID),
       });
       const onWorkerChange = runtime.onWorkerChange;
       const delegationOptions = {
@@ -686,7 +687,7 @@ export default Plugin.define({
         },
         onSessionDeleted: (sessionID) => {
           directorModel.forget(sessionID);
-          void scratch.childEnded(sessionID);
+          void scratch.childDeleted(sessionID);
           scratch.forgetSession(sessionID);
           runtime?.lifecycleOptions.onSessionDeleted(sessionID);
         },
@@ -697,6 +698,7 @@ export default Plugin.define({
       void pluginUpdate.getStatus().catch(() => undefined);
     } catch (error) {
       controller.abort();
+      autoCloser?.abort();
       watchdog?.dispose();
       await runtime?.dispose();
       if (streamDone) await streamDone.catch(() => undefined);
@@ -708,11 +710,13 @@ export default Plugin.define({
     return async (): Promise<void> => {
       watchdog?.dispose({ preserveEntries: true });
       controller.abort();
-      // Before the lease trackers go away: the abort stops an open close after its current file.
-      await autoCloser?.drain();
+      // Before the lease trackers go away: finished scratch gets a short grace, then the abort
+      // stops a close that is still open after its current file.
+      await autoCloser?.drain(CLOSE_GRACE_MS);
+      autoCloser?.abort();
+      await autoCloser?.drain(CLOSE_GRACE_MS);
       await runtime?.dispose();
       if (streamDone) await streamDone.catch(() => undefined);
-      await autoCloser?.drain();
       if (toolSurfaces) await toolSurfaces.dispose().catch(() => undefined);
       await disposeReverse(handles);
     };

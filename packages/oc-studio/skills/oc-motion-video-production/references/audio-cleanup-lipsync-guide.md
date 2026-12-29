@@ -1,8 +1,9 @@
 # Speech Cleanup and 2D Lip Sync
 
 Two local CPU tools. Use the `deep-filter` and `rhubarb` paths reported by `oc_doctor`; versions are
-pinned in `upstream-manifest.json`. Never run an entry that `oc_doctor` marks unmanaged,
-not-installed or needs-repair. Confirm flags with `--help`.
+pinned in `upstream-manifest.json`. Never run a tool `oc_doctor` reports as `missing`,
+`error` or `unsupported`, or whose detail says it is unmanaged; a managed `outdated` copy only if
+healthy and compatible, else update it via `/oc-doctor`. Confirm flags with `--help`.
 
 ## DeepFilterNet (`deep-filter`, MIT/Apache-2.0)
 

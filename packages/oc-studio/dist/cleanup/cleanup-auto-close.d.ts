@@ -35,5 +35,7 @@ export interface AutoCloseDeps {
     }>;
     tidy: (project: ProjectTarget, emptied: readonly string[], owned: (root: ScratchRoot) => boolean) => Promise<void>;
 }
+/** The normal state of a campaign that is still being worked on. */
+export declare const NOT_DELIVERED = "project has no finished deliverables yet";
 export declare function autoCloseProject(deps: AutoCloseDeps, workspaceRoot: string, projectId: string, options?: AutoCloseOptions): Promise<AutoCloseResult>;
 //# sourceMappingURL=cleanup-auto-close.d.ts.map

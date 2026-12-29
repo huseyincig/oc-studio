@@ -76,11 +76,11 @@ const serve = (body: Buffer) => () => new Response(new Uint8Array(body));
 const redirect = (location: string) => new Response(null, { status: 302, headers: { location } });
 
 describe("audio and vision target registration", () => {
-  it("adds six non-blocking add-ons right after earshot", () => {
+  it("adds six add-ons right after earshot", () => {
     const at = DOCTOR_TARGET_IDS.indexOf("earshot");
     expect(DOCTOR_TARGET_IDS.slice(at + 1, at + 7)).toEqual([...TARGETS]);
-    expect(DOCTOR_TARGET_IDS).toHaveLength(36);
-    expect(DOCTOR_ALL_TARGETS).toHaveLength(33);
+    expect(DOCTOR_TARGET_IDS).toHaveLength(37);
+    expect(DOCTOR_ALL_TARGETS).toHaveLength(34);
     for (const target of TARGETS) {
       expect(DOCTOR_OPTIONAL_TARGETS).toContain(target);
       expect(DOCTOR_ALL_TARGETS).toContain(target);
@@ -95,11 +95,12 @@ describe("audio and vision target registration", () => {
     ]);
   });
 
-  it("reports all six in runDoctor without failing the report", async () => {
-    const report = await runDoctor(makeRepoFixture().deps, { scope: "project" });
+  it("reports all six as missing in runDoctor", async () => {
+    const report = await runDoctor({ ...makeRepoFixture().deps, arch: "x64", platform: "linux" }, { scope: "project" });
+    expect(report.ok).toBe(false);
     for (const target of TARGETS) {
-      expect(report.items.find((item) => item.target === target)).toMatchObject({ status: "ok", fixable: true });
-      expect(report.missing).not.toContain(target);
+      expect(report.items.find((item) => item.target === target)).toMatchObject({ status: "missing", fixable: true });
+      expect(report.missing).toContain(target);
       expect(report.outdated).not.toContain(target);
     }
   });
@@ -127,7 +128,7 @@ describe.each(BINARIES)("$target probe", ({ target, command, label, probe, path,
   const tested = () => upstream[target].version;
 
   it("covers missing, ok, outdated, newer and broken", async () => {
-    expect(await probe(world().deps)).toMatchObject({ target, fixable: true, optionalState: "not-installed" });
+    expect(await probe(world().deps)).toMatchObject({ target, fixable: true, status: "missing" });
 
     const ok = world({ exec: answering(label(tested())) });
     install(ok.deps);
@@ -136,7 +137,7 @@ describe.each(BINARIES)("$target probe", ({ target, command, label, probe, path,
     expect(ok.calls).toContainEqual([path(ok.deps), "--version"]);
 
     for (const [version, expected] of [
-      ["0.0.1", { fixable: true, optionalState: "update-available" }],
+      ["0.0.1", { fixable: true, status: "outdated" }],
       ["999.0.0", { fixable: false, version: "999.0.0" }],
     ] as const) {
       const other = world({ exec: answering(label(version)) });
@@ -146,7 +147,7 @@ describe.each(BINARIES)("$target probe", ({ target, command, label, probe, path,
 
     const broken = world();
     install(broken.deps);
-    expect(await probe(broken.deps)).toMatchObject({ status: "ok", fixable: true, optionalState: "needs-repair" });
+    expect(await probe(broken.deps)).toMatchObject({ status: "error", fixable: true });
   });
 
   it("never exposes an unmanaged PATH binary as runnable", async () => {
@@ -162,7 +163,7 @@ describe.each(BINARIES)("$target probe", ({ target, command, label, probe, path,
   it.each(unsupported)("is unavailable on %s-%s and refuses before downloading", async (platform, arch) => {
     const { deps, urls, calls } = world({ platform, arch });
     const item = await probe(deps);
-    expect(item).toMatchObject({ status: "ok", fixable: false, optionalState: "unavailable" });
+    expect(item).toMatchObject({ status: "unsupported", fixable: false });
     expect(item.summary).toContain(`${platform}-${arch}`);
     expect(await apply(deps)).toMatchObject({ target, status: "skipped", errorCode: "unsupported" });
     expect((await planInstallTarget(target, deps)).manualCommand).toContain(`${platform}-${arch}`);
@@ -259,7 +260,7 @@ describe("rhubarb install", () => {
   it("reports a missing res directory as needing repair", async () => {
     const { deps } = world({ exec: answering(`Rhubarb Lip Sync version ${upstream.rhubarb.version}`) });
     put(rhubarbBinPath(deps), "bin");
-    expect(await probeRhubarb(deps)).toMatchObject({ fixable: true, optionalState: "needs-repair" });
+    expect(await probeRhubarb(deps)).toMatchObject({ fixable: true, status: "error" });
   });
 
   it("maps Apple silicon to the Intel build and says it needs Rosetta", async () => {
@@ -331,7 +332,7 @@ describe("clip-onnx", () => {
     const { deps } = world();
     expect(clipModelCacheDir(deps).endsWith(join("models", "clip-vit-base-patch32"))).toBe(true);
     putModels(deps);
-    expect(await probeClipOnnx(deps, clipAssets())).toMatchObject({ fixable: true, optionalState: "not-installed" });
+    expect(await probeClipOnnx(deps, clipAssets())).toMatchObject({ fixable: true, status: "missing" });
 
     putModule(deps);
     const ready = await probeClipOnnx(deps, clipAssets());
@@ -339,13 +340,12 @@ describe("clip-onnx", () => {
       status: "ok", fixable: false, version: upstream["clip-onnx"].version, path: moduleDir(deps),
       detail: `Offline cacheDir: ${clipModelCacheDir(deps)}`,
     });
-    expect(ready.optionalState).toBeUndefined();
 
     writeFileSync(join(modelDir(deps), "tokenizer.json"), "short");
-    expect(await probeClipOnnx(deps, clipAssets())).toMatchObject({ fixable: true, optionalState: "needs-repair" });
+    expect(await probeClipOnnx(deps, clipAssets())).toMatchObject({ fixable: true, status: "error" });
 
     putModule(deps, "0.0.1");
-    expect(await probeClipOnnx(deps, clipAssets())).toMatchObject({ fixable: true, optionalState: "update-available" });
+    expect(await probeClipOnnx(deps, clipAssets())).toMatchObject({ fixable: true, status: "outdated" });
   });
 
   it("installs the pinned package and all verified model files once", async () => {
@@ -414,7 +414,7 @@ describe("clip-onnx platform support", () => {
   it("is unavailable on darwin-x64, even with the package and models on disk", async () => {
     const { deps, calls, urls } = intelMac();
     const unavailable = {
-      target: "clip-onnx", status: "ok", fixable: false, optionalState: "unavailable",
+      target: "clip-onnx", status: "unsupported", fixable: false,
       summary: "CLIP ViT-B/32 ONNX has no onnxruntime-node binary for darwin-x64.",
     };
     expect(await probeClipOnnx(deps, clipAssets())).toMatchObject(unavailable);
@@ -449,7 +449,7 @@ describe("clip-onnx platform support", () => {
     ["linux", "x64"], ["linux", "arm64"], ["darwin", "arm64"], ["win32", "x64"], ["win32", "arm64"],
   ] as const)("stays installable on %s-%s", async (platform, arch) => {
     expect(await probeClipOnnx(world({ platform, arch }).deps))
-      .toMatchObject({ fixable: true, optionalState: "not-installed" });
+      .toMatchObject({ fixable: true, status: "missing" });
   });
 });
 
@@ -472,7 +472,7 @@ describe("rhubarb on Apple silicon", () => {
     const { deps, urls, calls } = mac();
     onDisk(deps);
     const item = await probeRhubarb(deps);
-    expect(item).toMatchObject({ fixable: true, optionalState: "needs-repair" });
+    expect(item).toMatchObject({ fixable: true, status: "error" });
     expect(item.summary).toContain("softwareupdate --install-rosetta");
     expect(item.summary).not.toContain("broken");
 

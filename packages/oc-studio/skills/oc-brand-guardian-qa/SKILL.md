@@ -38,7 +38,14 @@ example a wrong product or count) from blocker to note.
 
 ## 2. Inspect each asset at its real viewing size
 
-For substantive creative deliverables, inspect the actual artifact as a first-time viewer: orientation/context, meaningful progression or spatial hierarchy, earned resolution, tone and actual evidence. Apply the existing four dimensions; no new check fields or approval layers. The format and purpose decide whether a title, voice, music, CTA or commercial promise is needed.
+**First-viewer judgment, before any technical check** (every output type: still, carousel, print,
+motion/video, 3D): look at the actual artifact as someone seeing it for the first time and decide
+whether the medium is credible for each subject, the message or story is clear, the requested brand
+identity is present and the craft is shippable. Apply the §3 Craft/Meaning Blockers here; passing
+technical checks never offsets a failure. Then check orientation/context, progression or spatial
+hierarchy, earned resolution, tone and actual evidence. Apply the existing four dimensions; no new
+check fields or approval layers. The format and purpose decide whether a title, voice, music, CTA or
+commercial promise is needed.
 
 **Scope first, one evidence pass.** Establish the exact files, brief, applicable checks and existing
 producer receipts before any probes. Review the actual deliverables; use the producer's current
@@ -81,7 +88,8 @@ video pass** below allows (use `hyperframes compare` for 2+ composition variants
 `grade-compare --for` with `--grades` or `--luts` for grade choices), and confirm no paid cloud
 generation API was invoked without explicit user approval. When the Desktop
 GUI preview is unavailable, fall back to `open_file`, the side Browser (`tools.browser.*`), or
-`Session media` and state that Split Compare was not available. Check in this order:
+`Session media` and state that Split Compare was not available. After the first-viewer judgment,
+check in this order:
 
 1. **Message accuracy:** headline, offer, claims, disclaimers, and CTA match the approved copy.
 2. **Copy-visual alignment:** imagery, color, and motion reinforce the same promise and tone; no
@@ -113,9 +121,9 @@ GUI preview is unavailable, fall back to `open_file`, the side Browser (`tools.b
 9. **Natural copy hygiene:** check lines in the target language/script for AI-slop phrasing,
    preserved UTF-8 characters and diacritics (for example German `äöüÄÖÜßẞ`, Turkish
    `çğıöşüÇĞİÖŞÜ`), and consistent register (for example `Sie`/`du` or `siz`/`sen`).
-10. **Live viewport verification:** use the OpenCode Desktop Browser (`tools.browser.*`) to inspect
-    live HTML/SVG or motion previews at the real viewport (`1080x1920`, `1080x1350`, `1280x720`)
-    alongside `ffprobe` and frame checks for rendered files.
+10. **Live viewport verification:** only when a live HTML/SVG or motion preview is itself under
+    review, inspect it in the OpenCode Desktop Browser (`tools.browser.*`) at the real viewport
+    (`1080x1920`, `1080x1350`, `1280x720`), within the same bounded pass.
 11. **Concept/storyboard fidelity:** when `concepts.md` / `storyboard.md` exist, verify the
     deliverable still follows the approved concept, mechanism, and beat/slide plan; flag drift
     (swapped hook, dropped proof beat, changed CTA) as a finding against the brief. Verify earned
@@ -169,7 +177,7 @@ inspected, unless one named defect needs a single batched source comparison.
   browser, `qlmanage`, or `rsvg` solely to diff an already-exported PNG. Keep re-checks focused on
   changed regions and anything the fix could have shifted.
 
-**Visual craft & meaning check (Blocker gate for §3 Craft/Meaning Blockers; advisory only for polish/monotony).** Apply every applicable §3 **Craft/Meaning Blocker** trigger, including missing essential content/context/action/required speech/step/resolution, against the user's real-world request. §3 and [blocker examples](references/craft-blockers.md) are the canonical list; do not maintain a second list here. Any match MUST be recorded as severity `"blocker"` and **`status: "fail"`** — NEVER downgrade it to `Note` or `Advisory`. Always write the canonical verdict (`status`, `notes`, `checks`, `findings`) directly into `qa-report.json` (not only chat). A first-time viewer must be able to understand the essential subject, premise/action, relationship and payoff the brief requires, without internal notes. Observe actual deliverable frames/pages/sequence and listen where necessary; essential unknowns block approval (unavailable audio-only playback follows **Audio-only delivery checks**). Do not conflate optional polish, deliberately sparse or silent art, or lack of CTA/mood with a missing requirement.
+**Visual craft & meaning check (Blocker gate for §3 Craft/Meaning Blockers; advisory only for polish/monotony).** Apply every applicable §3 **Craft/Meaning Blocker** trigger against the user's real-world request. §3 and [blocker examples](references/craft-blockers.md) are the canonical list. Any match MUST be recorded as severity `"blocker"` and **`status: "fail"`** — NEVER downgrade it to `Note` or `Advisory`. Always write the canonical verdict (`status`, `notes`, `checks`, `findings`) directly into `qa-report.json` (not only chat). A first-time viewer must be able to understand the essential subject, premise/action, relationship and payoff the brief requires, without internal notes. Observe actual deliverable frames/pages/sequence and listen where necessary; essential unknowns block approval (unavailable audio-only playback follows **Audio-only delivery checks**). Do not conflate optional polish, deliberately sparse or silent art, or lack of CTA/mood with a missing requirement.
 **Predicted performance is never a QA pass/fail criterion** — guessed CTR, thumbstop, hold rate,
 virality forecasts, or ad-tier rankings neither pass nor fail an asset; judge only brief promise,
 brand, technical, and provenance standards.
@@ -196,8 +204,10 @@ code or barcode, decode the **final rendered PNG or extracted video frame** offl
 `dist/full/zxing_full.wasm` passed as `wasmBinary`, never the CDN default. Loading snippet:
 `static-design-recipes.md` in `oc-art-direction-design`. This single decode run is not a forensic
 measurement script. The decoded payload must match the brief verbatim; an unreadable or
-wrong-payload code is a Blocker. If `zxing` is unmanaged, not-installed or needs-repair, do not run
-it: record the scan check as unverified, which blocks approval.
+wrong-payload code is a Blocker. If `oc_doctor` reports `zxing` as `missing`, `error` or
+`unsupported`, or its detail says it is unmanaged, do not run it (a managed `outdated` copy only if
+healthy and compatible, else update it via `/oc-doctor`): record the scan check as unverified, which
+blocks approval.
 
 ### Audio-only delivery checks
 
@@ -262,7 +272,7 @@ For rendered video, verify the technical container before visual sign-off (see
   keyframes/contact sheet named in the brief when they were extracted from the current deliverable
   file (not a pre-rerender cut) and cover hook, midpoints, captions, and final frame. A contact sheet
   alone never replaces real-size inspection: also read full-size stills of hook, captions, and final
-  frame, extracting only missing stills in one batched command. Read one image per `Read` turn and never
+  frame, extracting only missing stills in one batched command, and never
   extract frames one-by-one. If an image looks ambiguous or shifted, re-read that same file once on its
   own or cross-check it against the labeled sheet; if still unresolved, mark that check unverified;
   never loop into `frames2`/`frames3`/`frames4` re-extractions. Once `oc_qa_check` and visual frame inspection settle the verdict, do not
@@ -326,8 +336,8 @@ waiver authority.
 
 Save machine-readable results under `projects/YYYY-MM-DD-slug/qa/` so OC-Studio Preview can
 summarize them beside the project's work (keep each under 64 KB), recording only checks actually
-run. Where `oc_qa_check` is available, run it first, then add your own reviewer verdict
-(`status`) after visual and content review. Technical status alone is not approval.
+run. Where `oc_qa_check` is available, run it after the first-viewer judgment and before writing the
+final reviewer verdict (`status`) to the report. Technical status alone is not approval.
 Preserve the generated `fileHashes`, `technical`, and `baseline` fields; keep `checked` as a list of
 path strings:
 
@@ -351,13 +361,17 @@ consolidated audit.
 
 ## 3. Classify findings by severity
 
+Severity follows the defect, not the technical result: anything matching a Blocker is never filed
+as Improvement, and any open Blocker means `status: "fail"`.
+
 - **Blocker:** incorrect claim, clipped or unreadable essential text, wrong aspect ratio, broken
   video codec/`pix_fmt`/audio, missing mandatory disclosure, unsolicited on-screen AI/model notices
   ("made with AI", "AI voice", etc.) or leaked internal tool/TTS engine/model
   identifiers (`piper-tts`, `seslen-tts`, `fr_FR-siwis-medium`, etc.) on rendered frames,
   end-cards, captions, or client visuals, or clear brand violation. Do not deliver until resolved.
-- **Improvement:** weak hierarchy, inconsistent spacing, off-brand accent, or uneven treatment
-  across a set. Fix before delivery, or record an explicit justification for why it remains open.
+- **Improvement:** the asset is shippable but could be better: a minor hierarchy or spacing
+  refinement, an off-brand accent, or uneven treatment across a set. Fix before delivery, or record
+  an explicit justification for why it remains open.
 - **Note:** optional polish that does not affect understanding or delivery.
 
 **Craft/Meaning Blocker.** A craft finding is a Blocker when any of these holds:
@@ -368,12 +382,21 @@ consolidated audit.
 - unintended broken anatomy, floating or disconnected props, or physics errors are evident at
   delivery size;
 - a generic app icon or crude geometric shapes replacing the hero subject the brief demands, even if an internal `brief.md` suggested that shortcut;
+- crude vector primitives, generic silhouettes or placeholder clipart stand in for a subject that
+  needs photographic realism, a real product, a believable place or person, or finished artwork
+  (stills and motion as much as 3D, including a generic model passed off as the client's product);
+- the requested brand identity (name or mark) or a requested core message element is missing without
+  an explicit user opt-out;
+- broken visual hierarchy, distracting text collisions or awkward line breaks, incoherent
+  storytelling or sequence, or unfinished layout and craft that make a technically valid asset look
+  amateur and unshippable;
 - essential content, narrative context, causal action, requested speech, instructional step, or resolution is missing such that the requested meaning/function is not intelligible or is materially misleading (cite actual requirement and observed artifact; not an arbitrary structural preference).
 
 Every such finding must cite both the brief requirement and concrete visible evidence (path +
 frame/page + observation), or audible evidence with source path, timecode and observed defect. Never block deliberate minimalism, flat color, few elements, a purposeful
 still hold or fixed camera (a chess board, a clean product cutout, a technical repair), or personal
-aesthetic taste. Per output type, see
+aesthetic taste. Typography-led work, logos, diagrams and finished illustration are likewise exempt
+when they are deliberate and polished. Per output type, see
 [`references/craft-blockers.md`](references/craft-blockers.md).
 
 State the standard applied for each judgment so the team can distinguish objective defects from
@@ -398,7 +421,8 @@ Record `owner` and `master` on every structured finding so the routing survives 
 the fix, re-export and recheck only the derivatives that master feeds.
 
 When revisions return, re-check the reported findings first, then scan for regressions introduced by
-the fix (shifted safe zones, new type overflow, changed contrast). Record the final `status`
+the fix (shifted safe zones, new type overflow, changed contrast). A later cross-deliverable pass in
+the same session inspects only what consistency requires. Record the final `status`
 (`"pass" | "fail" | "incomplete"`, optional `notes`). Continue while each re-check closes a blocker
 or materially changes the defect; if the same blocker returns without progress, change the approach
 once; if it returns again, stop and escalate with open findings.
@@ -411,7 +435,7 @@ once; if it returns again, stop and escalate with open findings.
   copy in the target language/script, WCAG AA contrast (>= 4.5:1 body / >= 3:1 large display and
   UI), voiceover and music/SFX licensing,
   `oc_studio_preview` compare mode (or stated non-GUI fallback), and Desktop
-  Browser live viewport previews.
+  Browser viewport checks where a live preview is under review.
 - Video `ffprobe` metadata and extracted frames checked when a clip is delivered, with a passing
   `hyperframes check` result for HyperFrames outputs, audible voiceover and legible safe-zone captions on
   spoken deliverables, and MakeMyClip timeline/XML and PySceneDetect scene-keyframe evidence

@@ -115,6 +115,8 @@ export interface ScratchRoot {
     quarantineEntries: QuarantineEntry[];
     pendingIntent?: PendingIntent;
 }
+/** Cancelled or failed work is evidence for recovery; no later event or cleanup may discard it. */
+export declare const endedUnsuccessfully: (root: ScratchRoot) => boolean;
 export interface ProjectRecord {
     version: 1;
     canonicalProjectRoot: string;
@@ -153,5 +155,7 @@ export interface ScratchHooks {
     create(plan: ScratchPlan): CreatedScratch | undefined;
     commit(created: CreatedScratch, parentSessionId: string, hostCallId: string, childSessionId?: string): Promise<boolean>;
     settle(parentSessionId: string, hostCallId: string, settlement: ScratchSettlement): Promise<void>;
+    /** Call before a child is reused: its unfinished folders become report-only. */
+    sealChild(childSessionId: string): Promise<void>;
 }
 //# sourceMappingURL=cleanup-types.d.ts.map

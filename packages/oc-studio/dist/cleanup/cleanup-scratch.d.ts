@@ -17,6 +17,7 @@ export declare function createScratchTracker(options: {
     create(plan: import("./cleanup-types.js").ScratchPlan): CreatedScratch | undefined;
     commit(created: CreatedScratch, parentSessionId: string, hostCallId: string, childSessionId?: string): Promise<boolean>;
     settle(parentSessionId: string, hostCallId: string, settlement: import("./cleanup-types.js").ScratchSettlement): Promise<void>;
+    sealChild(childSessionId: string): Promise<void>;
     abandon: (callId: string) => Promise<void>;
     sessionProjects: (sessionID: string) => ReadonlyArray<{
         workspaceRoot: string;
@@ -31,6 +32,8 @@ export declare function createScratchTracker(options: {
     bindCall(parentSessionId: string, hostCallId: string, childSessionId: string): Promise<void>;
     /** Call only while no delegated worker is live in this process. */
     settleStale(projectRoot: string): Promise<void>;
+    /** A deleted session never reports how it ended, so its unfinished folders become report-only. */
+    childDeleted(childID: string): Promise<void>;
     childStarted(childID: string): Promise<void>;
     childEnded(childID: string, outcome?: ChildOutcome): Promise<void>;
 };

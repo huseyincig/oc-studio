@@ -5,8 +5,8 @@ to the brief and brand; they are recipes, not rules to satisfy.
 
 Attribution: concepts adapted from [`ArnavPuri/designskills`](https://github.com/ArnavPuri/designskills)
 (MIT). Local-first here: fonts come from `oc_fonts` as local files (no font CDN links), icons from
-`oc_icons` Lucide SVGs (no emoji as icons), imagery from client, stock, or hand-built sources (no
-paid image-generation APIs). Static output carries no hover states or infinite animations.
+`oc_icons` Lucide SVGs (no emoji as icons), imagery by the Art Direction Decision in the parent
+skill (no paid image-generation APIs). Static output carries no hover states or infinite animations.
 
 ## 1. Dimensions matrix
 
@@ -105,8 +105,9 @@ A multi-panel print-and-screen piece built from the same poster system, not a se
 ### QR and barcodes
 
 Generate (`writeBarcode`) and scan-verify (`readBarcodes`) offline with the managed `zxing`
-(`zxing-wasm`) module path reported by `oc_doctor`. Never run a `zxing` entry that `oc_doctor` marks
-unmanaged, not-installed or needs-repair.
+(`zxing-wasm`) module path reported by `oc_doctor`. Never run `zxing` when `oc_doctor`
+reports it as `missing`, `error` or `unsupported`, or its detail says it is unmanaged; a managed
+`outdated` copy only if healthy and compatible, else update it via `/oc-doctor`.
 
 Load the module and its WASM from that path on every OS; always pass `wasmBinary`, because the
 library's default fetches the WASM from a CDN:

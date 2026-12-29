@@ -22,6 +22,13 @@ Before collecting material, write down what the campaign needs to know:
 
 A focused question prevents an unfocused audit.
 
+**Stop discipline:** state the decision the research must inform before collecting. Shortlist from
+metadata and inspect in depth only items that could change the recommendation. Stop and lock once
+1-2 verified qualifying candidates (or findings) satisfy the brief, and list the rest as not
+inspected. An explicit top-N or exhaustive audit request overrides this. The confidence labels in §6
+describe the evidence held; they are not a quota to search until met. This never cuts short a
+healthy long download, transcription or reasoning turn.
+
 ## 2. Audit the client's own surfaces
 
 Start from approved permanent brand memory in `brand/profile.md` (company/channel profile,

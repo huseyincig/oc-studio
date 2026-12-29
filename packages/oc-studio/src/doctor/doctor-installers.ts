@@ -19,6 +19,7 @@ import { pathApiFor } from "./doctor-path.js";
 import { scrubInstallerEnv } from "./doctor-proc.js";
 import { applyModelsWithReload } from "./doctor-models-apply.js";
 import { completeWindowsTesseract, inspectTesseract } from "./doctor-optional-tools.js";
+import { applyRetiredToolsCleanup } from "./doctor-retired-tools.js";
 import { runDoctor } from "./doctor-probes-env.js";
 import { isSeslenPrewarmPending } from "./doctor-seslen-cache.js";
 import { linkSeslenTts, noteSeslenPrewarmFailure, planSeslenTtsPrewarm, seslenFailureManual, seslenTtsCliPath } from "./doctor-seslen-tts.js";
@@ -28,7 +29,7 @@ import { probeHyperframes } from "./doctor-probes-apps.js";
 import { isMakeMyClipInstalled, probeMakeMyClip } from "./doctor-video-tools.js";
 import { compareVersions, installSpec, shortVersion, upstream } from "./upstream-manifest.js";
 import {
-  DOCTOR_ALL_TARGETS, DOCTOR_OPTIONAL_TARGETS, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, doctorTargetTitle,
+  DOCTOR_ALL_TARGETS, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, doctorTargetTitle, isPlatformUnsupported,
 } from "./doctor-types.js";
 import type {
   DoctorApplyAction, DoctorApplyOptions, DoctorApplyResult, DoctorDeps, DoctorExecResult,
@@ -302,6 +303,7 @@ async function applyInstallTarget(
   overwriteModels: boolean,
 ): Promise<DoctorApplyAction> {
   if (target === "uv") return applyUvInstall(deps, signal);
+  if (target === "retired-tools") return applyRetiredToolsCleanup(deps);
   if (target === "repo-update") return applyRepoUpdate(deps, signal);
   if (target === "opencode-config") return applyOpencodeConfig(deps, scope);
   if (target === "studio-isolation") return applyStudioIsolation(deps);
@@ -424,11 +426,9 @@ export async function applyDoctor(
   if (fromAll) {
     const allTargets = new Set<DoctorTargetId>(DOCTOR_ALL_TARGETS);
     for (const item of before.items) {
-      if (!item.target || !allTargets.has(item.target) || item.optionalState === "unavailable") continue;
+      if (!item.target || !allTargets.has(item.target) || isPlatformUnsupported(item)) continue;
       if (item.status === "missing" || item.status === "outdated" || item.status === "unsupported" ||
-          ((item.status === "warning" || item.status === "error") && item.fixable) ||
-          // Pending add-on tools stay `ok`, so `fixable` alone marks them.
-          (DOCTOR_OPTIONAL_TARGETS.includes(item.target) && item.fixable)) {
+          ((item.status === "warning" || item.status === "error") && item.fixable)) {
         selected.add(item.target);
       }
     }
@@ -471,12 +471,13 @@ export async function applyDoctor(
     const current = before.items.find((item) => item.target === target);
     const selfChecksOk = target === "repo-update" || target === "oc-studio-models" || target === "studio-isolation" || (target === "uv" && !current?.path);
     const forceOpencodeAfterMakeMyClip = makeMyClipInBatch && target === "opencode-config";
-    const optionalPending = DOCTOR_OPTIONAL_TARGETS.includes(target) && current?.fixable === true;
     // These probes check file sizes or `--version`, not digests; an explicit request lets the installer verify them.
     const verifyDigests = (target === "piper-tts" || target === "clip-onnx" || target === "deepfilternet") &&
-      explicitTargets.has(target) && current?.optionalState !== "unavailable";
-    if (!selfChecksOk && !optionalPending && !verifyDigests && !forceOpencodeAfterMakeMyClip && (current?.status === "ok" || (current?.status === "warning" && !current.fixable))) {
-      actions.push({ target, status: "already_ok", message: current?.status === "ok" && current.optionalState !== "unavailable" ? `${doctorTargetTitle(target)} is already up to date.` : `${doctorTargetTitle(target)} needs no automatic change: ${current?.summary}` });
+      explicitTargets.has(target) && !(current && isPlatformUnsupported(current));
+    const nothingToDo = current !== undefined && (current.status === "ok" || isPlatformUnsupported(current) ||
+      (current.status === "warning" && !current.fixable));
+    if (!selfChecksOk && !verifyDigests && !forceOpencodeAfterMakeMyClip && nothingToDo) {
+      actions.push({ target, status: "already_ok", message: current?.status === "ok" ? `${doctorTargetTitle(target)} is already up to date.` : `${doctorTargetTitle(target)} needs no automatic change: ${current?.summary}` });
       continue;
     }
     try {
@@ -496,14 +497,11 @@ export async function applyDoctor(
     report.items.find((item) => item.target === target);
   const actionable = new Set<DoctorItem["status"]>(["missing", "outdated", "unsupported", "error"]);
   const isActionable = (item: DoctorItem | undefined): boolean =>
-    item !== undefined && (actionable.has(item.status) || (item.status === "warning" && item.fixable));
-  const pendingOptional = (item: DoctorItem | undefined): boolean =>
-    item?.target !== undefined && DOCTOR_OPTIONAL_TARGETS.includes(item.target) && item.fixable;
+    item !== undefined && !isPlatformUnsupported(item) &&
+    (actionable.has(item.status) || (item.status === "warning" && item.fixable));
   const fixed = requested.filter((target) => {
     const prior = itemFor(before, target);
-    const now = itemFor(after, target);
-    if (prior === undefined || now?.status !== "ok" || pendingOptional(now)) return false;
-    return prior.status !== "ok" || pendingOptional(prior);
+    return prior !== undefined && prior.status !== "ok" && itemFor(after, target)?.status === "ok";
   });
   const restartPending = new Set(actions
     .filter((action) => action.restartRequired === true && action.status !== "failed")
@@ -512,7 +510,7 @@ export async function applyDoctor(
     if (tolerated.has(target)) return false;
     const now = itemFor(after, target);
     if (!now) return false;
-    if (isActionable(now) || pendingOptional(now)) return true;
+    if (isActionable(now)) return true;
     return now.status === "warning" && restartPending.has(target);
   });
   const regressed = DOCTOR_TARGET_IDS.filter((target) => {

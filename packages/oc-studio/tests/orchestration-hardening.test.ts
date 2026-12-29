@@ -639,7 +639,9 @@ describe("Fix G: schema and prompt contract", () => {
   });
 
   it("converges QA revisions on progress instead of a fixed round count", () => {
-    for (const path of ["prompts/creative-director.md", "prompts/brand-guardian.md", "skills/oc-brand-guardian-qa/SKILL.md"]) {
+    expect(readFileSync(new URL("../prompts/brand-guardian.md", import.meta.url), "utf8"))
+      .toContain("progress rule in `oc-brand-guardian-qa` **Close the loop**");
+    for (const path of ["prompts/creative-director.md", "skills/oc-brand-guardian-qa/SKILL.md"]) {
       const text = readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\s+/g, " ");
       expect(text, path).toMatch(/while each re-check closes a blocker or materially changes the defect/i);
       expect(text, path).toMatch(/same blocker returns without progress, change the approach once/i);
@@ -653,7 +655,7 @@ describe("Creative Lab modes in the director and seat prompts", () => {
   const flat = (path: string) =>
     readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\s+/g, " ");
   const director = () => flat("prompts/creative-director.md");
-  const council = () => director().split("**Creative Lab Council")[1]!.split("**Upstream skills:**")[0]!;
+  const council = () => director().split("**Creative Lab Council")[1]!.split("**Spoken-video and ownership rules")[0]!;
   const seat = () => flat("prompts/creative-lab-seat.md");
 
   it("triggers Creative Lab on creative need or risk, including weak concrete drafts", () => {
@@ -664,8 +666,8 @@ describe("Creative Lab modes in the director and seat prompts", () => {
     expect(council()).toContain("Skip / Enhance / Review / Fast / Full");
     expect(council()).toContain("concrete brief may still hide a weak idea");
     expect(council()).toContain("then respect the user's choice");
-    expect(council()).toContain(">=2 usable ideation seats");
-    expect(council()).toContain("Full Council and Review use a fresh critique seat");
+    expect(council()).toContain("The skill owns modes, seat delegation, quorum");
+    expect(council()).not.toContain("Count distinct bare");
     expect(council()).toContain("`keep/change/proof` delta");
     expect(director()).toContain("simple, settled, or partial-revision requests");
     expect(director()).not.toMatch(/already-concrete|open-ended brief/i);

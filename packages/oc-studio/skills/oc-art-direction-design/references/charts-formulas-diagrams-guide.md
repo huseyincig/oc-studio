@@ -45,8 +45,9 @@ Graphviz compiled to WebAssembly (`@viz-js/viz`); no system Graphviz install is 
 
 ## Tool health and export ownership
 
-- Never run an entry that `oc_doctor` marks unmanaged, not-installed or needs-repair; report it
-  instead.
+- Never run a tool `oc_doctor` reports as `missing`, `error` or `unsupported`, or whose detail says
+  it is unmanaged; report it instead. A managed `outdated` copy is usable only if healthy and
+  compatible, else update it via `/oc-doctor`.
 - One export owner per asset: generate the SVG or markup here, then let a single tool (HyperFrames,
   Inkscape or the layout owner) produce the final file. Check that the owner renders the SVG
   faithfully before delivery.

@@ -67,7 +67,7 @@ describe("uv without a pinned archive", () => {
   it.each([["linux", "riscv64"], ["win32", "ia32"]] as const)("is manual-only on %s/%s", async (platform, arch) => {
     const deps = virtualDeps(platform, [], {}, arch);
     const item = await probeUv(deps);
-    expect(item).toMatchObject({ status: "ok", fixable: false });
+    expect(item).toMatchObject({ status: "unsupported", fixable: false });
     expect(item.summary).toContain("https://docs.astral.sh/uv/");
     expect(buildLanguageInstallPlan(["en"], undefined, [item]).recommendedTargets).not.toContain("uv");
     expect(await applyUvInstall(deps)).toMatchObject({ status: "failed", errorCode: "unsupported" });

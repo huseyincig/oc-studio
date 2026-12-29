@@ -282,7 +282,10 @@ export function handleToolProgress(
   const pending = callId ? state.pendingTools.get(callId) : undefined;
   const progressHash = toolInputHash("", data.metadata);
   const changed = !pending || pending.progressHash !== progressHash;
-  if (pending) pending.progressHash = progressHash;
+  if (pending) {
+    pending.progressHash = progressHash;
+    pending.frozen = !changed;
+  }
   touch(state, now, changed);
   maybePublishDetail(rt, state, now);
 }

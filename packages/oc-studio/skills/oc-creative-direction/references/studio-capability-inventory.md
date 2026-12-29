@@ -71,10 +71,10 @@ Registered in memory from the loaded package (`ctx.mcp.transform`); user
 Doctor-managed (not bundled): the `makemyclip-editor` MCP from `@makemyclip/editor`
 (talking-head/multi-cut editing, transcript edits, captions, NLE XML).
 
-## Doctor targets (36) and pinned components
+## Doctor targets (37) and pinned components
 
 `DOCTOR_TARGET_IDS` in `src/doctor/doctor-types.ts`. `"all"` (and a `/oc-doctor` setup)
-expands to all **33** environment targets; only **3** targets remain explicit-only. Nothing
+expands to all **34** environment targets; only **3** targets remain explicit-only. Nothing
 installs without a user-started doctor/setup.
 
 - **Core apps/CLIs (in `"all"`):** `inkscape`, `gimp`, `krita`, `krita-bridge`, `ffmpeg`,
@@ -92,7 +92,8 @@ installs without a user-started doctor/setup.
   denoising), `rhubarb` (2D lip sync; unavailable on `linux-arm64`/`win32-arm64`).
 - **QR/barcode tool (in `"all"`):** `zxing` (`zxing-wasm`; Apache-2.0 ZXing-C++ WASM core, MIT
   wrapper; offline QR/barcode generation and scan verification).
-- **OpenCode config (in `"all"`):** `opencode-config`.
+- **OpenCode config & cleanup (in `"all"`):** `opencode-config`, `retired-tools` (removes retired
+  OC-Studio-managed venvs/shims such as `edge-tts` and `ema-lightning`).
 - **Explicit-only (not in `"all"`):** `oc-studio-models`, `studio-isolation` (project-config
   only), `repo-update` (checkout update / status report).
 
@@ -167,7 +168,7 @@ Check this table before suggesting anything external — the built-in path is li
 | Another video editor/NLE | MakeMyClip (talking-head/transcript edits) **or** HyperFrames (motion graphics) **or** FFmpeg (custom filters/final encode) — one owner per job |
 | Playwright/browser automation for media QA | `oc_qa_check` + `brand-guardian`; HyperFrames `snapshot`/`check`/`measure`/`compare`/`diff`; Desktop Browser for live web/viewport checks only |
 | Extra Python/pip managers or ad-hoc venvs | `uv` doctor target and doctor-managed isolated tools (`scenedetect-headless`, `rembg`, `seslen-tts`, `piper-tts`) |
-| Stock photo/B-roll scraper | `oc-pixabay` (search/download/attribution, workspace export, no hotlinking) |
+| Stock photo/B-roll scraper | `oc-pixabay` (works with its built-in demo key; search/download/attribution, no hotlinking), then the named keyless licensed sources in `oc-art-direction-design` `references/real-visual-sourcing.md` |
 | Music/SFX scraper or audio library site | HyperFrames bundled SFX, workspace/shared libraries, `earshot` base procedural SFX, or FFmpeg-synthesized cues (Pixabay has no audio) |
 | `earshot[listen]`, PyTorch or CLAP audio models | `earshot` base procedural synthesis only; listening stays a human check |
 | Another 3D engine (Babylon, React Three Fiber, Manim) | `three` + `gltf-transform` inside HyperFrames |

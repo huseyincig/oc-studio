@@ -38,8 +38,9 @@ in `upstream-manifest.json`. HyperFrames remains the single renderer and timelin
 
 Before processing a third-party `.gltf`, inspect its buffer and texture URIs and reject absolute,
 parent-traversal (`..`) or remote references; prefer self-contained `.glb` files and never enable
-network fetches for untrusted models: never pass `gltf-transform`'s `--allow-net` on them. Do not run a tool that `oc_doctor` marks unmanaged,
-not-installed or needs-repair.
+network fetches for untrusted models: never pass `gltf-transform`'s `--allow-net` on them. Do not run a tool `oc_doctor` reports as `missing`,
+`error` or `unsupported`, or whose detail says it is unmanaged; a managed `outdated` copy only if
+healthy and compatible, else update it via `/oc-doctor`.
 
 ## Optimizing assets with glTF Transform
 

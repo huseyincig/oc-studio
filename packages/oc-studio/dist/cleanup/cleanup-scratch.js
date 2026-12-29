@@ -3,11 +3,18 @@ import { rmdirSync } from "node:fs";
 import { findProjectReferences } from "../delegation-receipt.js";
 import { resolveProjectTarget, resolveStrictCleanupWorkspaceRoot } from "./cleanup-paths.js";
 import { commitScratchRoot, createScratchFolder, planScratchRoot, rootPath } from "./cleanup-scratch-roots.js";
+import { endedUnsuccessfully } from "./cleanup-types.js";
 export { commitScratchRoot, createScratchFolder, planScratchRoot, registerScratchRoot, } from "./cleanup-scratch-roots.js";
 const MAX_TRACKED = 512;
 const SCRATCH_PATH = /\.oc-work\/(call-[a-f0-9]{16})\//g;
 /** The folder assigned by this launch: the line is appended last. */
 export const assignedScratchId = (prompt) => [...prompt.matchAll(SCRATCH_PATH)].at(-1)?.[1];
+/** Host statuses that say how a child ended; anything else proves nothing. */
+const REPORTED_OUTCOMES = new Map([
+    ["completed", "completed"], ["succeeded", "completed"],
+    ["failed", "failed"], ["error", "failed"],
+    ["interrupted", "interrupted"], ["cancelled", "interrupted"], ["aborted", "interrupted"],
+]);
 export function createScratchTracker(options) {
     const { store, ctx } = options;
     const calls = new Map();
@@ -30,10 +37,14 @@ export function createScratchTracker(options) {
         return chain;
     };
     const keyOf = (parent, callID) => JSON.stringify([parent, callID]);
-    /** A running worker has no outcome; an end nobody described keeps whatever was recorded. */
+    /**
+     * A running worker has no outcome; an end nobody described keeps whatever was recorded.
+     * Orphaned, failed and interrupted roots are sealed and never change again.
+     */
     const setState = async (projectRoot, matches, state, outcome) => {
         const next = (root) => (state === "active" ? undefined : (outcome ?? root.childOutcome));
-        const differs = (root) => matches(root) && (root.state !== state || root.childOutcome !== next(root));
+        const differs = (root) => matches(root) && root.state !== "orphaned" && !endedUnsuccessfully(root)
+            && (root.state !== state || root.childOutcome !== next(root));
         const current = await store.read(projectRoot);
         if (current.status !== "ok" || !current.record.roots.some(differs))
             return;
@@ -125,23 +136,40 @@ export function createScratchTracker(options) {
                     calls.delete(key);
             });
         },
+        sealChild: (childID) => sealChild(childID),
     };
     /** What a root nobody live owns becomes; undefined keeps it active. */
     const staleState = async (root) => {
+        const orphaned = { state: "orphaned" };
         if (!root.childSessionId || !options.probe)
-            return "orphaned";
+            return orphaned;
         try {
             const child = await options.probe(root.childSessionId);
             if (!child || child.deleted)
-                return "orphaned";
+                return orphaned;
             if (child.active)
                 return undefined;
-            return child.status || child.active === false ? "terminal" : "orphaned";
+            const outcome = REPORTED_OUTCOMES.get(child.status ?? "");
+            return outcome ? { state: "terminal", outcome } : orphaned;
         }
         catch {
             return undefined;
         }
     };
+    const sealChild = (childID) => serial(async () => {
+        const project = await store.childProject(childID);
+        if (!project)
+            return;
+        const unfinished = (root) => root.childSessionId === childID
+            && root.state !== "orphaned" && !(root.state === "terminal" && root.childOutcome === "completed");
+        const current = await store.read(project);
+        if (current.status !== "ok" || !current.record.roots.some(unfinished))
+            return;
+        await store.update(project, (record) => {
+            for (const root of record.roots.filter(unfinished))
+                root.state = "orphaned";
+        });
+    });
     /** Rolls back the folder of a launch that was refused, so no worker will ever use it. */
     const abandon = (callId) => {
         for (const [key, list] of calls) {
@@ -217,17 +245,31 @@ export function createScratchTracker(options) {
                 for (const root of current.record.roots) {
                     if (root.state !== "active")
                         continue;
-                    const state = await staleState(root);
-                    if (state)
-                        next.set(root.callId, state);
+                    const settled = await staleState(root);
+                    if (settled)
+                        next.set(root.callId, settled);
                 }
                 if (next.size === 0)
                     return;
                 await store.update(projectRoot, (record) => {
-                    for (const root of record.roots)
-                        root.state = next.get(root.callId) ?? root.state;
+                    for (const root of record.roots) {
+                        const settled = next.get(root.callId);
+                        if (!settled)
+                            continue;
+                        root.state = settled.state;
+                        if (settled.outcome)
+                            root.childOutcome = settled.outcome;
+                    }
                 });
             });
+        },
+        /** A deleted session never reports how it ended, so its unfinished folders become report-only. */
+        childDeleted(childID) {
+            // Also covers a root that is only bound to this child after the deletion.
+            ended.set(childID, "interrupted");
+            if (ended.size > MAX_TRACKED)
+                ended.delete(ended.keys().next().value);
+            return sealChild(childID);
         },
         childStarted(childID) {
             ended.delete(childID);

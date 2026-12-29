@@ -24,8 +24,9 @@ OpenPencil -> Inkscape/GIMP -> re-export. Fix defects in the `.pen`/`.fig` maste
 ## Untrusted imports and tool health
 
 Reject remote or external resource fetches in untrusted imported HTML/CSS. Invoke only a managed,
-healthy `openpencil` path reported by `oc_doctor`, never an unmanaged, not-installed or needs-repair
-entry.
+healthy `openpencil` path reported by `oc_doctor`: never one reported as `missing`, `error` or
+`unsupported`, or whose detail says it is unmanaged; a managed `outdated` copy only if healthy and
+compatible, else update it via `/oc-doctor`.
 
 ## Core commands
 

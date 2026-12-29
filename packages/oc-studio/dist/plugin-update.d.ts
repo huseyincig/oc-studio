@@ -17,9 +17,11 @@ export interface UpdatePluginOutput {
     command?: string;
     message: string;
 }
-export interface PluginUpdateManagerOptions extends Partial<Pick<DoctorDeps, "platform" | "homeDir" | "env" | "fetchImpl" | "exec" | "existsSync" | "readText" | "signal">> {
+export interface PluginUpdateManagerOptions extends Partial<Pick<DoctorDeps, "platform" | "homeDir" | "env" | "fetchImpl" | "exec" | "existsSync" | "readText" | "readDir" | "signal">> {
     packageRoot: string;
     workspaceDir: string;
+    /** The running host executable; defaults to `process.execPath`. */
+    execPath?: string;
     now?: () => number;
     onUpdateAvailable?: () => void;
     /** The host's plugin list, which carries the specifier OC-Studio was actually loaded from. */

@@ -471,7 +471,7 @@ describe("WorkerWatchdog liveness supervision", () => {
     expect(harness.updates.some((event) => event.health === "stalled_warning")).toBe(false);
   });
 
-  it("extends the quiet window for active shell/tool work and never Stage-2 interrupts active long renders", async () => {
+  it("never nudges or interrupts active long renders", async () => {
     const harness = createHarness();
     const child = await startChild(harness);
     harness.clock.now += 5_000;
@@ -479,26 +479,15 @@ describe("WorkerWatchdog liveness supervision", () => {
       sessionID: child,
       shell: { id: "sh-1", command: "ffmpeg -i input.mp4 output.mp4" },
     });
-    harness.clock.now += 300_000;
-    harness.watchdog.check();
-    expect(harness.prompts).toHaveLength(0);
-    expect(harness.interrupts).toHaveLength(0);
-    harness.clock.now += 59_999;
-    harness.watchdog.check();
-    expect(harness.prompts).toHaveLength(0);
-    harness.clock.now += 1;
-    harness.watchdog.check();
-    expect(harness.prompts).toHaveLength(1);
-    expect(harness.interrupts).toHaveLength(0);
-    const warned = harness.effortState.getWorkerDetails("root-1")[0];
-    expect(warned).toMatchObject({ status: "stalled", health: "stalled_warning", phase: "shell" });
-
     // Active shell work may legitimately run >15 minutes with zero progress events.
-    harness.clock.now += 540_000;
+    harness.clock.now += 900_000;
     harness.watchdog.check();
     await settle();
+    expect(harness.prompts).toHaveLength(0);
     expect(harness.interrupts).toHaveLength(0);
-    expect(harness.prompts).toHaveLength(1);
+    const running = harness.effortState.getWorkerDetails("root-1")[0];
+    expect(running).toMatchObject({ health: "healthy", phase: "shell" });
+
     harness.clock.now += 600_000;
     harness.watchdog.check();
     await settle();
@@ -521,6 +510,13 @@ describe("WorkerWatchdog liveness supervision", () => {
     harness.watchdog.check();
     await settle();
     expect(harness.interrupts.some((call) => call.sessionID === toolChild)).toBe(false);
+    expect(harness.prompts.some((call) => call.sessionID === toolChild)).toBe(false);
+
+    // Once the tool returns, a genuinely idle stream is nudged as before.
+    await emit(harness, "session.tool.success", { sessionID: toolChild, id: "call-ffmpeg" });
+    harness.clock.now += 90_000;
+    harness.watchdog.check();
+    expect(harness.prompts.filter((call) => call.sessionID === toolChild)).toHaveLength(1);
   });
 
   it("escalates a silent frozen stream from soft steer to one interrupt and parent recovery", async () => {
@@ -1164,13 +1160,10 @@ describe("watchdog interrupt races, healing and reconnect", () => {
   ])("clears a silent warning when %s finishes", async (type, data) => {
     const harness = createHarness();
     const child = await startChild(harness);
-    await emit(harness, "session.compaction.started", { sessionID: child });
-    harness.clock.now += 400_000;
+    await emit(harness, "session.reasoning.started", { sessionID: child });
+    harness.clock.now += 90_000;
     harness.watchdog.check();
     expect(harness.prompts).toHaveLength(1);
-    if (type !== "session.compaction.ended") {
-      await emit(harness, "session.compaction.ended", { sessionID: child });
-    }
     await emit(harness, type, { sessionID: child, ...data });
     harness.watchdog.check();
     await settle();

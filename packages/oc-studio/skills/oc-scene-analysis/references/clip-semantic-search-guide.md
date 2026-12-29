@@ -2,8 +2,9 @@
 
 Local text-to-image search for narrowing a large keyframe, B-roll or media archive to a shortlist
 (CLIP ViT-B/32 ONNX, Apache-2.0). Use the `clip-onnx` path and the `Offline cacheDir` reported by
-`oc_doctor`; versions are pinned in `upstream-manifest.json`. Never run an entry that `oc_doctor`
-marks unmanaged, not-installed or needs-repair.
+`oc_doctor`; versions are pinned in `upstream-manifest.json`. Never run a tool `oc_doctor`
+reports as `missing`, `error` or `unsupported`, or whose detail says it is unmanaged; a managed
+`outdated` copy only if healthy and compatible, else update it via `/oc-doctor`.
 
 Platforms: Linux x64/arm64, Apple Silicon macOS (`darwin-arm64`) and Windows x64/arm64; unavailable on
 Intel macOS (`darwin-x64`) because `onnxruntime-node` ships no binding for it, so review contact sheets

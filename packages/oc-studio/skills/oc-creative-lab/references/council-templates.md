@@ -166,7 +166,7 @@ Do not turn a simple still or mechanical job into a mandatory storyboard.
 
 ## Local Tool Handoff
 - Hero subject: <what must be recognized> | Composition / framing: <focal placement, crop, ratio>
-- Primary medium & tool: <medium + Inkscape / GIMP / Krita / HyperFrames / MakeMyClip / FFmpeg / oc-pixabay>
+- Primary medium & tool: <what the viewer must recognize or feel -> credible medium + asset source class (Art Direction Decision in `oc-art-direction-design`), then the tool>
 - Must-keep mechanism: <the trick> | Must-avoid craft failure: <concrete defect> | Production owner: <specialist function>
 - Sources: `projects/YYYY-MM-DD-slug/sources/` | Drafts: `exports/` | Finals: `deliverables/`
 - Downstream workflow: <existing production workflow; do not duplicate its technical steps> | Pre-delivery checks: brand memory `brand/`, mandatory disclosures, ratio & safe zones, quality review

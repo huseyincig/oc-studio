@@ -5,7 +5,7 @@ import { classifyExecFailure, failedAction, failureDetail } from "./doctor-apply
 import {
   exists, hint, joinFor, managedModule, pending, planNpmGlobalInstall, unmanagedItem, versioned,
 } from "./doctor-media-extensions.js";
-import { findUserTool, inDataDir, linkVenvCli, optionalItem, run } from "./doctor-optional-tools.js";
+import { findUserTool, inDataDir, linkVenvCli, notInstalledSummary, run, toolItem } from "./doctor-optional-tools.js";
 import { extraPathDirs, parseVersionParts } from "./doctor-probe-helper.js";
 import { findOnPath, scrubInstallerEnv } from "./doctor-proc.js";
 import { extractSafeZipArchive } from "./doctor-realesrgan-zip.js";
@@ -59,15 +59,12 @@ export async function probeClipOnnx(
 ): Promise<DoctorItem> {
   const target = "clip-onnx" as const;
   const unsupported = clipUnsupported(deps);
-  if (unsupported) return optionalItem(target, { fixable: false, optionalState: "unavailable", summary: unsupported });
+  if (unsupported) return toolItem(target, "unsupported", unsupported);
   const found = clipPackage(deps);
-  if (!found) {
-    return pending(target, "not-installed",
-      `Optional CLIP ViT-B/32 image-text matching is not installed; install on demand ${hint(target)}.`);
-  }
+  if (!found) return pending(target, "missing", notInstalledSummary("CLIP ViT-B/32 image-text matching"));
   const cache = { detail: `Offline cacheDir: ${clipModelCacheDir(deps)}` };
   const broken = (summary: string): DoctorItem =>
-    ({ ...pending(target, "needs-repair", `${summary}; repair it ${hint(target)}.`, found.dir), version: found.version, ...cache });
+    ({ ...pending(target, "error", `${summary}; repair it ${hint(target)}.`, found.dir), version: found.version, ...cache });
   if (!found.complete) return broken(`${CLIP_PACKAGE} lacks dist`);
   const item = { ...versioned(target, CLIP_PACKAGE, found.version, found.dir), ...cache };
   if (item.fixable) return item;
@@ -190,7 +187,7 @@ export function binaryManualCommand(target: BinaryTarget, deps: DoctorDeps): str
 async function inspectBinary(deps: DoctorDeps, target: BinaryTarget): Promise<DoctorItem> {
   const { label, command, path } = BINARIES[target];
   if (!releaseAsset(target, deps)) {
-    return optionalItem(target, { fixable: false, optionalState: "unavailable", summary: unsupportedText(target, deps) });
+    return toolItem(target, "unsupported", unsupportedText(target, deps));
   }
   const binary = path(deps);
   if (!exists(deps, binary)) {
@@ -199,12 +196,12 @@ async function inspectBinary(deps: DoctorDeps, target: BinaryTarget): Promise<Do
       return unmanagedItem(target, unmanaged,
         `An unmanaged ${command} is installed (not verified); install the managed copy ${hint(target)}.`);
     }
-    return pending(target, "not-installed", `Optional ${label} is not installed; install on demand ${hint(target)}.`);
+    return pending(target, "missing", notInstalledSummary(label));
   }
   const complete = target !== "rhubarb" || rhubarbOnDisk(deps);
   const version = complete ? await binaryVersion(deps, binary) : undefined;
   if (!version) {
-    return pending(target, "needs-repair", complete && needsRosetta(target, deps)
+    return pending(target, "error", complete && needsRosetta(target, deps)
       ? ROSETTA_REQUIRED
       : `The managed ${label} install is broken; repair it ${hint(target)}.`);
   }

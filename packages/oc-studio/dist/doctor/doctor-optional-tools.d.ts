@@ -1,6 +1,6 @@
 import { posix, win32 } from "node:path";
 import type { DoctorInstallStep } from "./doctor-install-catalog.js";
-import type { DoctorApplyAction, DoctorDeps, DoctorExecResult, DoctorItem } from "./doctor-types.js";
+import type { DoctorApplyAction, DoctorDeps, DoctorExecResult, DoctorItem, DoctorStatus, DoctorTargetId } from "./doctor-types.js";
 export declare const TESSERACT_LANGS: readonly ["tur", "deu", "eng"];
 export declare const TESSDATA_FAST_BASE_URL: string;
 export declare const TESSDATA_SHA256: Readonly<Record<(typeof TESSERACT_LANGS)[number], string>>;
@@ -24,8 +24,9 @@ export interface TesseractState {
     useUserDir: boolean;
 }
 export declare function inspectTesseract(deps: DoctorDeps): Promise<TesseractState>;
-/** Optional items stay `ok` so they never fail the report; `fixable` marks them installable. */
-export declare function optionalItem(target: "uv" | "tesseract" | "seslen-tts" | "piper-tts" | "cmudict" | "antv-infographic" | "openpencil" | "three" | "gltf-transform" | "earshot" | "echarts" | "katex" | "viz" | "clip-onnx" | "deepfilternet" | "rhubarb" | "zxing", fields: Pick<DoctorItem, "summary" | "fixable"> & Partial<DoctorItem>): DoctorItem;
+export declare const notInstalledSummary: (label: string) => string;
+/** Everything but `ok` and `unsupported` is fixable unless `extra` says otherwise. */
+export declare function toolItem(target: DoctorTargetId, status: DoctorStatus, summary: string, extra?: Partial<DoctorItem>): DoctorItem;
 export declare function probeTesseract(deps: DoctorDeps): Promise<DoctorItem>;
 export interface AntvInfographicInstall {
     dir: string;

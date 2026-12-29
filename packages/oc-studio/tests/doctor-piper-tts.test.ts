@@ -131,14 +131,14 @@ describe("piper-tts manifest and registration", () => {
     expect(Math.round(total / 1_000_000)).toBe(456);
   });
 
-  it("is an optional target that belongs to all", () => {
+  it("is an add-on target that belongs to all", () => {
     expect(DOCTOR_TARGET_IDS.indexOf("piper-tts")).toBe(DOCTOR_TARGET_IDS.indexOf("seslen-tts") + 1);
     expect(DOCTOR_OPTIONAL_TARGETS).toEqual(["uv", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic",
       "openpencil", "three", "gltf-transform", "earshot",
       "echarts", "katex", "viz", "clip-onnx", "deepfilternet", "rhubarb", "zxing",
     ]);
     expect(DOCTOR_ALL_TARGETS).toContain("piper-tts");
-    expect(doctorTargetTitle("piper-tts")).toBe("Piper TTS offline English/German/French voiceover (optional)");
+    expect(doctorTargetTitle("piper-tts")).toBe("Piper TTS offline English/German/French voiceover");
   });
 
   it("removes edge-tts from targets, the manifest and the public API", () => {
@@ -152,20 +152,20 @@ describe("piper-tts manifest and registration", () => {
 });
 
 describe("piper-tts probe", () => {
-  it("reports a missing install as optional and installable", async () => {
+  it("reports a missing install as missing and installable", async () => {
     const { deps } = world();
     const item = await probePiperTts(deps);
-    expect(item).toMatchObject({ id: "piper-tts", status: "ok", fixable: true, optionalState: "not-installed" });
+    expect(item).toMatchObject({ id: "piper-tts", status: "missing", fixable: true });
     const report = await runDoctor(deps, { scope: "project" });
     expect(report.items.find((entry) => entry.target === "piper-tts")).toMatchObject({ fixable: true });
     expect(report.items.map((entry) => entry.id)).not.toContain("edge-tts");
-    expect(report.missing).not.toContain("piper-tts");
+    expect(report.missing).toContain("piper-tts");
   });
 
   it("reports an incomplete venv as needing repair", async () => {
     const { deps } = world();
     create(join(piperTtsVenvDir(deps), "bin", "python"));
-    expect(await probePiperTts(deps)).toMatchObject({ fixable: true, optionalState: "needs-repair" });
+    expect(await probePiperTts(deps)).toMatchObject({ fixable: true, status: "error" });
   });
 
   it.each([
@@ -179,7 +179,7 @@ describe("piper-tts probe", () => {
     installVenv(deps);
     prepare(deps);
     const item = await probePiperTts(deps);
-    expect(item).toMatchObject({ fixable: true, optionalState: "needs-repair", version: PIN });
+    expect(item).toMatchObject({ fixable: true, status: "error", version: PIN });
     expect(isPiperVoicesOnlyPending(item)).toBe(true);
   });
 
@@ -188,7 +188,7 @@ describe("piper-tts probe", () => {
     installVenv(deps);
     placeVoices(deps);
     const item = await probePiperTts(deps);
-    expect(item).toMatchObject({ fixable: true, optionalState: "update-available", version: "1.0.0" });
+    expect(item).toMatchObject({ fixable: true, status: "outdated", version: "1.0.0" });
     expect(item.summary).toContain(PIN);
     expect(isPiperVoicesOnlyPending(item)).toBe(false);
   });
@@ -199,7 +199,6 @@ describe("piper-tts probe", () => {
     placeVoices(deps);
     const item = await probePiperTts(deps);
     expect(item).toMatchObject({ fixable: false, path: piperTtsBinPath(deps), version: PIN, detail: PIPER_VOICES_CACHED });
-    expect(item.optionalState).toBeUndefined();
     expect(item.summary).toContain(piperVoicesDir(deps));
     expect(item.summary).toContain("--model");
   });
@@ -211,7 +210,7 @@ describe("piper-tts probe", () => {
     const { deps, calls, fetched } = world({ platform: "win32", arch: "arm64" });
     prepare(deps);
     const item = await probePiperTts(deps);
-    expect(item).toMatchObject({ status: "ok", fixable: false, optionalState: "unavailable" });
+    expect(item).toMatchObject({ status: "unsupported", fixable: false });
     expect(item.summary).toMatch(/no prebuilt wheel/i);
     expect((await planPiperTtsInstall(deps)).steps).toEqual([]);
     expect(await installPiperTts(deps)).toMatchObject({ status: "failed", errorCode: "not-found" });

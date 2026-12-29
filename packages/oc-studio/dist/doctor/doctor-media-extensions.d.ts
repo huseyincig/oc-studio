@@ -17,7 +17,7 @@ export declare function managedModule(deps: DoctorDeps, name: string): {
 } | undefined;
 /** Classifies an installed version against the tested pin. */
 export declare function versioned(target: MediaTarget, label: string, version: string, path: string): DoctorItem;
-export declare function pending(target: MediaTarget, optionalState: "not-installed" | "needs-repair" | "update-available", summary: string, path?: string): DoctorItem;
+export declare function pending(target: MediaTarget, status: "missing" | "error" | "outdated", summary: string, path?: string): DoctorItem;
 /** No `path`: agents must not run an unverified binary that merely shares the name. */
 export declare function unmanagedItem(target: MediaTarget, found: string, summary: string): DoctorItem;
 /** A pinned, script-free install into the managed npm prefix. */

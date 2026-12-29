@@ -26,7 +26,9 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 
 ## How to conduct the work
 
-1. Establish the goal, audience, and constraints before gathering data. For unfamiliar factual subjects or requested research, apply editorial-and-reference-research.md in oc-brand-strategy-research. For channel/rival audits load oc-social-growth-research and read content-intelligence.md. Return traceable findings, not invented metrics.
+1. Establish the goal, audience, and constraints before gathering data, state the decision the
+   research must inform, and follow the strategy skill's **Stop discipline** (open only what could
+   change the recommendation). For unfamiliar factual subjects or requested research, apply editorial-and-reference-research.md in oc-brand-strategy-research. For channel/rival audits load oc-social-growth-research and read content-intelligence.md. Return traceable findings, not invented metrics.
 2. Inspect approved permanent brand memory (`brand/profile.md`, `brand/brand-kit.json`,
    `brand/brand-voice.md`) and the client's own surfaces first: website, product copy, visual
    identity, and supplied assets. Note what is explicit versus implied. Before recording or reusing
@@ -37,10 +39,8 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    websites and live pages, and use installed web or social MCPs for platform research where they
    are available. For signed-in social/ad research or user-lent tabs, the optional user-installed
    `browse` MCP (OpenCode Browse) may be used alongside it under `oc-social-growth-research` rules.
-   Apply the research skill's access stop rule before any web tool call. In a known non-interactive
-   session do not invoke a surface that requires an unavailable input/permission answer; after a
-   denial/cancellation, stop that surface. A synthesis-only assignment never starts web research.
-   Finish the report with the verified subset and explicit missing coverage, not just scratch notes.
+   Apply the research skill's access stop rule before any web tool call. A synthesis-only
+   assignment never starts web research.
    To pull a site's assets, fonts, or tokens use
    `hyperframes capture <url> --skip-vision`; use `media-use resolve --type logo` for official marks
    (icon sourcing belongs to visual and motion design). Reference pacing and look come from

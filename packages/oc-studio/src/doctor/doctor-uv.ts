@@ -1,4 +1,4 @@
-/** Optional uv (Python manager): probe, pinned archive install, and the same-batch prerequisite policy. */
+/** uv (Python manager): probe, pinned archive install, and the same-batch prerequisite policy. */
 import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync, constants, copyFileSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, realpathSync,
@@ -6,14 +6,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { failedAction } from "./doctor-apply-results.js";
-import { basePathApi, optionalItem, run } from "./doctor-optional-tools.js";
+import { basePathApi, notInstalledSummary, run, toolItem } from "./doctor-optional-tools.js";
 import { isPiperVoicesOnlyPending } from "./doctor-piper-tts.js";
 import { extraPathDirs, parseVersionParts, uvBinaryName, uvInstallDir, uvOverride } from "./doctor-probe-helper.js";
 import { findOnPath, getEnvValue } from "./doctor-proc.js";
 import { assertNoSymlinkAncestors, extractSafeZipArchive } from "./doctor-realesrgan-zip.js";
 import { isSeslenPrewarmPending } from "./doctor-seslen-cache.js";
 import { extractSafeTarGz } from "./doctor-tar.js";
-import { DOCTOR_OPTIONAL_TARGETS } from "./doctor-types.js";
+import { isPlatformUnsupported } from "./doctor-types.js";
 import type { DoctorApplyAction, DoctorDeps, DoctorItem, DoctorReport, DoctorTargetId } from "./doctor-types.js";
 import { downloadBufferWithPolicy, isAllowedGithubReleaseHost } from "./doctor-video-download.js";
 import { upstream } from "./upstream-manifest.js";
@@ -23,9 +23,6 @@ export { uvBinaryName, uvInstallDir };
 
 const MAX_UV_DOWNLOAD_BYTES = 64 * 1024 * 1024;
 const MANUAL = "Install uv manually: https://docs.astral.sh/uv/";
-const MISSING =
-  'Optional fast Python environment manager (uv) is not installed; install with oc_doctor_apply targets: ["uv"] (recommended for seslen-tts, piper-tts, earshot, rembg, pyscenedetect).';
-
 /** Targets whose installers can use uv; yt-dlp only on Linux, where winget and Homebrew are not the route. */
 export const PYTHON_UV_CONSUMERS: readonly DoctorTargetId[] = [
   "rembg", "scenedetect", "seslen-tts", "piper-tts", "earshot", "yt-dlp",
@@ -75,26 +72,18 @@ export async function probeUv(deps: DoctorDeps): Promise<DoctorItem> {
   const installable = uvAssetFor(deps) !== undefined;
   const unpinned = `No prebuilt uv archive is pinned for ${deps.platform}/${deps.arch ?? process.arch}. ${MANUAL}`;
   if (!path) {
-    return optionalItem("uv", {
-      fixable: installable,
-      optionalState: installable ? "not-installed" : "unavailable",
-      summary: installable ? MISSING : unpinned,
-    });
+    return installable
+      ? toolItem("uv", "missing", notInstalledSummary("uv (Python manager)"))
+      : toolItem("uv", "unsupported", unpinned);
   }
   const version = await uvVersion(deps, path);
   if (version === undefined && isManaged(deps, path)) {
     const repair = installable ? 'Repair it with oc_doctor_apply targets: ["uv"].' : unpinned;
-    return optionalItem("uv", {
-      fixable: installable, optionalState: "needs-repair", path, summary: `The managed uv does not run. ${repair}`,
-    });
+    return toolItem("uv", "error", `The managed uv does not run. ${repair}`, { fixable: installable, path });
   }
   const known = version && version !== "unknown" ? version : undefined;
-  return optionalItem("uv", {
-    fixable: false,
-    path,
-    ...(known ? { version: known } : {}),
-    summary: known ? `uv ${known} is installed.` : "uv is installed (version not verified).",
-  });
+  return toolItem("uv", "ok", known ? `uv ${known} is installed.` : "uv is installed (version not verified).",
+    { path, ...(known ? { version: known } : {}) });
 }
 
 const isRegularFile = (path: string): boolean => lstatSync(path, { throwIfNoEntry: false })?.isFile() === true;
@@ -242,7 +231,7 @@ function needsInstall(
   if (!item) return true;
   if (target === "seslen-tts" && isSeslenPrewarmPending(item)) return false;
   if (target === "piper-tts" && isPiperVoicesOnlyPending(item)) return false;
-  if (DOCTOR_OPTIONAL_TARGETS.includes(target)) return item.fixable;
+  if (isPlatformUnsupported(item)) return false;
   if (item.status === "unsupported" && !item.fixable) return explicitTargets.has(target);
   return item.status !== "ok" && !(item.status === "warning" && !item.fixable);
 }

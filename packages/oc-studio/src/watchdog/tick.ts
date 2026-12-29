@@ -31,6 +31,11 @@ function remindDeadStream(rt: WatchdogRuntime, state: WatchdogState, current: nu
   );
 }
 
+/** A call that keeps reporting the same progress is evidence of a stall, unlike a quiet one. */
+function hasFrozenHeartbeat(state: WatchdogState): boolean {
+  return [...state.pendingTools.values()].some((tool) => tool.frozen && state.activeToolIds.has(tool.activeId));
+}
+
 export function runLivenessCheck(rt: WatchdogRuntime, current: number): void {
   rt.recovery.retry();
   for (const state of [...rt.workers.values()]) {
@@ -53,6 +58,8 @@ export function runLivenessCheck(rt: WatchdogRuntime, current: number): void {
     if (!activeWork) remindDeadStream(rt, state, current);
     const multiplier = activeWork ? rt.config.activeToolMultiplier : 1;
     if (state.nudgeSentAt === undefined) {
+      // A tool, shell or render may run silently for as long as it needs; a steer would only disturb it.
+      if (activeWork && !hasFrozenHeartbeat(state)) continue;
       const effectiveSilentWarnMs = rt.config.silentWarnMs * multiplier;
       if (current - quietSince >= effectiveSilentWarnMs) {
         const elapsedMs = Math.max(0, current - quietSince);

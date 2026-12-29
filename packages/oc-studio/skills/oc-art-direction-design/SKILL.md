@@ -34,8 +34,23 @@ scope instructions).
 
 ## Art Direction Decision (before picking a tool)
 
-Ask: *"What must the viewer recognize or want, and which medium makes that credible?"* Choose the
-approach first, then load the matching tool skill.
+This section owns medium fit for every production type, still or moving. For each hero subject or
+scene, state what the viewer must recognize or feel, then ask: *"What must the viewer recognize or
+want, and which medium makes that credible?"* Choose the medium **and the asset source class**
+before any layout or authoring tool, record both, then load the matching tool skill.
+
+**Asset source classes**, most authentic first: supplied/client assets -> shared library
+(`sharedLibraryDir`) -> captured real footage/screens -> licensed real photography/B-roll ->
+original illustration/painting (Krita) -> constructed graphic, vector, data or 3D (Inkscape,
+OpenPencil, ECharts, KaTeX, Viz.js, Three.js). Take the first class that is credible for the subject
+and the idea; an intentionally drawn or constructed piece need not try the earlier ones. How to
+acquire real material, and what to do when none exists:
+[`references/real-visual-sourcing.md`](references/real-visual-sourcing.md).
+
+Never silently substitute crude hand-coded SVG primitives, generic silhouettes or flat clipart where
+the purpose calls for photographic realism, believable objects, places or people, or rich artwork.
+Deliberate, polished minimalism, typography-led work, logos, icons, diagrams and finished
+illustration stay fully valid when they are the intent.
 
 **Visual approach repertoire** (options in no order of preference; combine or depart from them):
 
@@ -70,6 +85,12 @@ approach first, then load the matching tool skill.
 
 Vector and deliberate minimalism are never banned. What is ruled out is a generic icon or crude
 geometric shapes standing in for the hero subject the brief demands.
+
+**Stop discipline:** once the required checks pass, another edit or re-export needs a named,
+concrete defect (location plus visible or measured issue). Optional polish gets at most one focused
+pass. Overwrite trial files in `.oc-work/` instead of numbering new ones. If a defect survives one
+changed approach, stop and report the trade-off. This never cuts short a healthy heavy export or
+deep reasoning turn, and never skips the required final export and verification.
 
 ## 1. Establish the visual territory
 

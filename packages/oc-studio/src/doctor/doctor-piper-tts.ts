@@ -1,11 +1,13 @@
-/** Opt-in doctor target: Piper TTS (offline English, German and French voiceover) with pinned voices. */
+/** Doctor target: Piper TTS (offline English, German and French voiceover) with pinned voices. */
 import { statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { classifyExecFailure, failedAction, failureDetail } from "./doctor-apply-results.js";
 import type { DoctorInstallStep } from "./doctor-install-catalog.js";
-import { basePathApi, inDataDir, optionalItem, planManagedVenvInstall, run } from "./doctor-optional-tools.js";
+import {
+  basePathApi, inDataDir, notInstalledSummary, planManagedVenvInstall, run, toolItem,
+} from "./doctor-optional-tools.js";
 import { scrubInstallerEnv } from "./doctor-proc.js";
-import type { DoctorApplyAction, DoctorDeps, DoctorExecResult, DoctorItem } from "./doctor-types.js";
+import type { DoctorApplyAction, DoctorDeps, DoctorExecResult, DoctorItem, DoctorStatus } from "./doctor-types.js";
 import {
   downloadPinnedFile, isAllowedHuggingFaceHost, isPinnedFile, VideoDownloadError,
 } from "./doctor-video-download.js";
@@ -79,34 +81,26 @@ export async function probePiperTts(
   const dir = piperVoicesDir(deps);
   const model = basePathApi(deps.platform, dir).join(dir, "<voice>.onnx");
   const usage = `Voices directory: ${dir}; use --model ${model}.`;
-  const item = (fixable: boolean, summary: string, extra: Partial<DoctorItem> = {}): DoctorItem =>
-    optionalItem("piper-tts", {
-      ...extra, detail: cached ? PIPER_VOICES_CACHED : VOICES_MISSING, fixable, summary: `${summary} ${usage}`,
-    });
+  const item = (status: DoctorStatus, summary: string, extra: Partial<DoctorItem> = {}): DoctorItem =>
+    toolItem("piper-tts", status, `${summary} ${usage}`,
+      { ...extra, detail: cached ? PIPER_VOICES_CACHED : VOICES_MISSING });
   // Checked before the venv: a leftover one cannot be repaired without wheels either.
-  if (!WHEEL_TARGETS.has(platformKey(deps))) {
-    return item(false, unsupportedWheel(deps), { optionalState: "unavailable" });
-  }
+  if (!WHEEL_TARGETS.has(platformKey(deps))) return item("unsupported", unsupportedWheel(deps));
   if (!exists(deps, venvPython(deps))) {
-    return item(true, `Optional offline English/German/French TTS (Piper) is not installed; install on demand ${HINT}.`,
-      { optionalState: "not-installed" });
+    return item("missing", notInstalledSummary("Piper TTS (offline English/German/French voiceover)"));
   }
   const version = await installedVersion(deps);
-  if (version === undefined) {
-    return item(true, `Optional Piper TTS environment is incomplete; repair it ${HINT}.`, { optionalState: "needs-repair" });
-  }
+  if (version === undefined) return item("error", `The Piper TTS environment is incomplete; repair it ${HINT}.`);
   const found = { version, path: piperTtsBinPath(deps) };
   const tested = upstream["piper-tts"].version;
   if (isOlderVersion(version, tested)) {
-    return item(true, `Piper TTS ${version} is older than the tested ${tested}; upgrade ${HINT}.`,
-      { ...found, optionalState: "update-available" });
+    return item("outdated", `Piper TTS ${version} is older than the tested ${tested}; upgrade ${HINT}.`, found);
   }
   if (!cached) {
-    return item(true, `Piper TTS ${version} is installed, but pinned voice files are missing or incomplete; download them ${HINT}.`,
-      { ...found, optionalState: "needs-repair" });
+    return item("error", `Piper TTS ${version} is installed, but pinned voice files are missing or incomplete; download them ${HINT}.`, found);
   }
   const note = newerThanTestedNote(version, tested);
-  return item(false, `Piper TTS ${version} is installed with the pinned voices${note ? ` (${note})` : ""}.`, found);
+  return item("ok", `Piper TTS ${version} is installed with the pinned voices${note ? ` (${note})` : ""}.`, found);
 }
 
 /** A current package that lacks only voice files; installing it needs no Python tooling. */

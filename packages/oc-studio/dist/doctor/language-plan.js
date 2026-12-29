@@ -2,6 +2,7 @@
 import { tesseractLangsFor } from "../language-config.js";
 import { isPiperVoicesOnlyPending, PIPER_VOICES_CACHED } from "./doctor-piper-tts.js";
 import { isSeslenPrewarmPending, SESLEN_VOICE_CACHED } from "./doctor-seslen-cache.js";
+import { isPlatformUnsupported } from "./doctor-types.js";
 import { upstream } from "./upstream-manifest.js";
 const OCR_LANGUAGES = ["tr", "en", "de"];
 const CACHED = "unless already cached";
@@ -56,7 +57,7 @@ export function buildLanguageInstallPlan(languages, _hardware, items) {
     const turkish = chosen.includes("tr");
     const needsPiper = chosen.length === 0 ||
         chosen.some((code) => code === UNKNOWN_CHOICE || PIPER_LANGUAGES.includes(code));
-    const installed = (target) => items.some((item) => item.target === target && item.status === "ok" && item.fixable !== true);
+    const installed = (target) => items.some((item) => item.target === target && item.status === "ok");
     const candidates = [
         ["piper-tts", needsPiper],
         ["seslen-tts", turkish],
@@ -70,7 +71,7 @@ export function buildLanguageInstallPlan(languages, _hardware, items) {
     const notes = [];
     // No wheel on this host: the probe marks it unfixable, so it is neither installed nor installable.
     const piper = items.find((item) => item.target === "piper-tts");
-    const unavailable = piper?.optionalState === "unavailable";
+    const unavailable = piper !== undefined && isPlatformUnsupported(piper);
     for (const [target, needed] of candidates) {
         if (target === "piper-tts" && unavailable) {
             if (needed)
@@ -83,7 +84,7 @@ export function buildLanguageInstallPlan(languages, _hardware, items) {
         else
             deferredTargets.push(target);
     }
-    // Only an installed Tesseract that lacks packs; a missing one stays opt-in.
+    // Language plans cover only missing OCR packs; a full setup installs a missing Tesseract.
     if (items.some((item) => item.target === "tesseract" && item.path !== undefined && item.fixable)) {
         recommendedTargets.push("tesseract");
     }
@@ -91,7 +92,7 @@ export function buildLanguageInstallPlan(languages, _hardware, items) {
     // uv only helps a fresh Python install; a weight or voice download reuses the existing venv.
     const usesUv = (recommendedTargets.includes("piper-tts") && !isPiperVoicesOnlyPending(piper)) ||
         (recommendedTargets.includes("seslen-tts") && !isSeslenPrewarmPending(seslen));
-    if (usesUv && items.some((item) => item.target === "uv" && item.status === "ok" && item.fixable)) {
+    if (usesUv && items.some((item) => item.target === "uv" && item.fixable)) {
         recommendedTargets.unshift("uv");
     }
     const ocrLanguages = tesseractLangsFor(languages);

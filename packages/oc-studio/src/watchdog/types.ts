@@ -231,6 +231,8 @@ export interface PendingTool {
   step?: string;
   /** Digest of the latest progress metadata; a repeat of it is not progress. */
   progressHash?: string;
+  /** The latest progress repeated the one before it. */
+  frozen?: boolean;
   /** Set by `tool.called`; an early `tool.progress` only leaves a placeholder. */
   called?: boolean;
   /** Output paths named by the call input; counted only if the call succeeds. */

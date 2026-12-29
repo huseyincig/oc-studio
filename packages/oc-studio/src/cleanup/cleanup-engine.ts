@@ -11,7 +11,9 @@ import { purgeEntry, quarantineFile, removeEmptyDir, restoreEntry } from "./clea
 import { lstatBig, resolveProjectTarget } from "./cleanup-paths.js";
 import type { ProvenanceStore } from "./cleanup-provenance.js";
 import { demote, scanProject } from "./cleanup-scan.js";
-import { CLEANUP_LIMITS, CleanupRefusal, EXTERNAL_WRITER_NOTE, QUARANTINE_DIR, WORK_DIR } from "./cleanup-types.js";
+import {
+  CLEANUP_LIMITS, CleanupRefusal, endedUnsuccessfully, EXTERNAL_WRITER_NOTE, QUARANTINE_DIR, WORK_DIR,
+} from "./cleanup-types.js";
 import type { CleanupCandidate, ProjectRecord, ProjectTarget, QuarantineEntry, ScratchRoot } from "./cleanup-types.js";
 
 export interface CleanupEngineOptions {
@@ -108,7 +110,7 @@ export function createCleanupEngine(options: CleanupEngineOptions) {
     }
     await store.update(project.root, (record) => {
       record.roots = record.roots.filter((root) => {
-        if (root.state !== "terminal" || root.pendingIntent || !owned(root)) return true;
+        if (root.state !== "terminal" || endedUnsuccessfully(root) || root.pendingIntent || !owned(root)) return true;
         const path = join(project.root, WORK_DIR, root.callId);
         removeEmptyDir(path);
         if (lstatBig(path)) return true;
@@ -240,8 +242,11 @@ export function createCleanupEngine(options: CleanupEngineOptions) {
           const busy = activity(project);
           const protectedByQa = evidence.files.has(`${entry.dev}:${entry.ino}`)
             || evidence.paths.has(normalizeEvidencePath(`${project.relative}/${entry.originRel}`));
-          if (busy || protectedByQa) {
-            skipped.push({ path: entry.originRel, reason: busy ?? "QA evidence" });
+          const unfinished = endedUnsuccessfully(root);
+          const unowned = root.state !== "terminal";
+          if (busy || protectedByQa || unfinished || unowned) {
+            const kept = unfinished ? "its worker failed or was interrupted" : unowned ? "no confirmed owner" : "QA evidence";
+            skipped.push({ path: entry.originRel, reason: busy ?? kept });
             continue;
           }
           try {

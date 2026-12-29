@@ -37,4 +37,6 @@ export class CleanupRefusal extends Error {
 }
 /** A root whose list is full is left to manual cleanup altogether. */
 export const MAX_RESTORED_PATHS = 200;
+/** Cancelled or failed work is evidence for recovery; no later event or cleanup may discard it. */
+export const endedUnsuccessfully = (root) => root.childOutcome === "failed" || root.childOutcome === "interrupted";
 //# sourceMappingURL=cleanup-types.js.map

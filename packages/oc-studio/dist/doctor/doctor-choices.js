@@ -2,10 +2,10 @@
  * What happens after a doctor run: environment findings are applied directly, and the role model
  * preset is the only question. Ids and labels are static; probe text never enters them.
  */
-import { DOCTOR_OPTIONAL_TARGETS, doctorTargetTitle } from "./doctor-types.js";
+import { doctorTargetTitle } from "./doctor-types.js";
 /** These change the user's role models or the checkout, so they are never applied unprompted. */
 const SEPARATE = ["oc-studio-models", "repo-update"];
-/** Every missing, outdated, broken or pending tool that `oc_doctor_apply` can act on. */
+/** Every missing, outdated or broken tool that `oc_doctor_apply` can act on. */
 export function autoFixableDoctorTargets(report) {
     const applies = (item, target) => {
         if (!item.fixable || SEPARATE.includes(target))
@@ -13,9 +13,6 @@ export function autoFixableDoctorTargets(report) {
         // Isolation is opt-in: only refresh a block the project already has.
         if (target === "studio-isolation")
             return item.status === "outdated";
-        // Optional tools stay `ok` while pending, so `fixable` alone marks them.
-        if (DOCTOR_OPTIONAL_TARGETS.includes(target))
-            return true;
         return item.status !== "ok" && item.status !== "skipped";
     };
     return [...new Set(report.items.flatMap((item) => item.target && applies(item, item.target) ? [item.target] : []))];
@@ -57,7 +54,7 @@ export function formatDoctorActionLines(report, { userCommand = false } = {}) {
         const goAhead = userCommand ? ", and running the doctor is the user's go-ahead" : "";
         return targets.length === 0 ? [] : [
             ...bounds,
-            `apply directly now: ${applyCall(targets, report.scope)}. These are missing, outdated, broken or pending tools${goAhead}: call it without asking, only once, then report what was installed or fixed, what failed and what was already OK.`,
+            `apply directly now: ${applyCall(targets, report.scope)}. These are missing, outdated or broken items${goAhead}: call it without asking, only once, then report what was installed or fixed, what failed and what was already OK.`,
         ];
     }
     const roles = modelsItem(report)?.replaceable

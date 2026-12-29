@@ -64,19 +64,19 @@ const linuxSnapshot = `${LINUX_HUB}/${REPO_DIR}/snapshots/${SHA}`;
 const cachedFiles = voiceFiles(linuxSnapshot);
 
 describe("seslen-tts registration", () => {
-  it("belongs to all and is never reported as missing", async () => {
+  it("belongs to all and is reported as missing when absent", async () => {
     expect(DOCTOR_TARGET_IDS.indexOf("seslen-tts")).toBe(DOCTOR_TARGET_IDS.indexOf("tesseract") + 1);
     expect(DOCTOR_TARGET_IDS).not.toContain("ema-lightning");
     expect(DOCTOR_OPTIONAL_TARGETS).toContain("seslen-tts");
     expect(DOCTOR_ALL_TARGETS).toContain("seslen-tts");
-    expect(doctorTargetTitle("seslen-tts")).toBe("Seslen TTS expressive Turkish voiceover (optional)");
+    expect(doctorTargetTitle("seslen-tts")).toBe("Seslen TTS expressive Turkish voiceover");
     const fx = makeRepoFixture();
     const report = await runDoctor({
       ...fx.deps,
       existsSync: (candidate) => candidate.startsWith(fx.root) && fx.deps.existsSync(candidate),
     }, { scope: "project" });
-    expect(report.items.find((item) => item.target === "seslen-tts")).toMatchObject({ status: "ok", fixable: true });
-    expect(report.missing).not.toContain("seslen-tts");
+    expect(report.items.find((item) => item.target === "seslen-tts")).toMatchObject({ status: "missing", fixable: true });
+    expect(report.missing).toContain("seslen-tts");
     expect(report.outdated).not.toContain("seslen-tts");
   });
 });
@@ -184,8 +184,8 @@ describe("seslen-tts probe", () => {
   it.each(["linux", "darwin", "win32"] as const)("spawns nothing when absent on %s", async (platform) => {
     const { deps, calls } = fakeDeps(platform);
     const item = await probeSeslenTts(deps);
-    expect(item).toMatchObject({ target: "seslen-tts", status: "ok", fixable: true });
-    expect(item.summary).toContain('targets: ["seslen-tts"]');
+    expect(item).toMatchObject({ target: "seslen-tts", status: "missing", fixable: true });
+    expect(item.summary).toContain('targets: ["all"]');
     expect(item.summary).toContain("CC BY-SA 4.0");
     expect(item.summary).toContain("first synthesis");
     expect(calls).toEqual([]);
@@ -196,7 +196,7 @@ describe("seslen-tts probe", () => {
     deps.env.PATH = ".;C:\\Tools";
     deps.existsSync = (candidate) => /^seslen-tts(\.\w+)?$/i.test(candidate);
     const item = await probeSeslenTts(deps);
-    expect(item).toMatchObject({ status: "ok", fixable: true });
+    expect(item).toMatchObject({ status: "missing", fixable: true });
     expect(item.path).toBeUndefined();
     expect(item.summary).toContain("is not installed");
     expect(calls).toEqual([]);
@@ -204,7 +204,7 @@ describe("seslen-tts probe", () => {
 
   it("reports an unmanaged CLI without running it", async () => {
     const { item, calls } = await probe(["/usr/bin/seslen-tts"]);
-    expect(item).toMatchObject({ status: "ok", fixable: true, path: "/usr/bin/seslen-tts" });
+    expect(item).toMatchObject({ status: "outdated", fixable: true, path: "/usr/bin/seslen-tts" });
     expect(item.summary).toContain("usable, version not verified");
     expect(calls).toEqual([]);
   });
@@ -213,7 +213,7 @@ describe("seslen-tts probe", () => {
     const noCli = await probe([managedFiles[0]!], PIN);
     const broken = await probe(managedFiles);
     for (const { item } of [noCli, broken]) {
-      expect(item).toMatchObject({ status: "ok", fixable: true });
+      expect(item).toMatchObject({ status: "error", fixable: true });
       expect(item.summary).toContain("environment is incomplete");
     }
     expect(noCli.calls).toEqual([]);
@@ -245,7 +245,7 @@ describe("seslen-tts probe", () => {
       return { item: await probeSeslenTts(deps) };
     };
     const older = await cachedProbe("0.0.1\n");
-    expect(older.item).toMatchObject({ status: "ok", fixable: true, version: "0.0.1", path: cli });
+    expect(older.item).toMatchObject({ status: "outdated", fixable: true, version: "0.0.1", path: cli });
     expect(older.item.summary).toContain(PIN);
     expect((await cachedProbe(`${PIN}\n`)).item)
       .toMatchObject({ status: "ok", fixable: false, version: PIN, path: cli });

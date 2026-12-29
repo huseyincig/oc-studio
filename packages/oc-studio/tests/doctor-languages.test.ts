@@ -163,7 +163,7 @@ const item = (target: DoctorTargetId, installed: boolean): DoctorItem => ({
   id: target,
   target,
   title: target,
-  status: "ok",
+  status: installed ? "ok" : "missing",
   summary: "",
   fixable: !installed,
 });
@@ -237,7 +237,9 @@ describe("buildLanguageInstallPlan", () => {
   });
 
   it("does not recommend Piper where no wheel exists", () => {
-    const unsupported: DoctorItem = { ...item("piper-tts", true), optionalState: "unavailable" };
+    const unsupported: DoctorItem = {
+      ...item("piper-tts", true), status: "unsupported", errorCode: "unsupported",
+    };
     const plan = buildLanguageInstallPlan(["en"], undefined, [item("uv", false), unsupported]);
     expect(plan.notes.join("\n")).toContain("Piper TTS is not available on this platform");
     expect(plan.recommendedTargets).not.toContain("piper-tts");

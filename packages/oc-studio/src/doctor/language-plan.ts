@@ -2,6 +2,7 @@
 import { tesseractLangsFor } from "../language-config.js";
 import { isPiperVoicesOnlyPending, PIPER_VOICES_CACHED } from "./doctor-piper-tts.js";
 import { isSeslenPrewarmPending, SESLEN_VOICE_CACHED } from "./doctor-seslen-cache.js";
+import { isPlatformUnsupported } from "./doctor-types.js";
 import type {
   DoctorItem, DoctorReport, DoctorTargetId, LanguageDownloadEstimate, LanguageInstallPlan,
 } from "./doctor-types.js";
@@ -76,7 +77,7 @@ export function buildLanguageInstallPlan(
   const needsPiper = chosen.length === 0 ||
     chosen.some((code) => code === UNKNOWN_CHOICE || PIPER_LANGUAGES.includes(code));
   const installed = (target: DoctorTargetId): boolean =>
-    items.some((item) => item.target === target && item.status === "ok" && item.fixable !== true);
+    items.some((item) => item.target === target && item.status === "ok");
   const candidates: ReadonlyArray<readonly [DoctorTargetId, boolean]> = [
     ["piper-tts", needsPiper],
     ["seslen-tts", turkish],
@@ -90,7 +91,7 @@ export function buildLanguageInstallPlan(
   const notes: string[] = [];
   // No wheel on this host: the probe marks it unfixable, so it is neither installed nor installable.
   const piper = items.find((item) => item.target === "piper-tts");
-  const unavailable = piper?.optionalState === "unavailable";
+  const unavailable = piper !== undefined && isPlatformUnsupported(piper);
   for (const [target, needed] of candidates) {
     if (target === "piper-tts" && unavailable) {
       if (needed) notes.push("Piper TTS is not available on this platform (no prebuilt wheel).");
@@ -99,7 +100,7 @@ export function buildLanguageInstallPlan(
     else deferredTargets.push(target);
   }
 
-  // Only an installed Tesseract that lacks packs; a missing one stays opt-in.
+  // Language plans cover only missing OCR packs; a full setup installs a missing Tesseract.
   if (items.some((item) => item.target === "tesseract" && item.path !== undefined && item.fixable)) {
     recommendedTargets.push("tesseract");
   }
@@ -108,7 +109,7 @@ export function buildLanguageInstallPlan(
   // uv only helps a fresh Python install; a weight or voice download reuses the existing venv.
   const usesUv = (recommendedTargets.includes("piper-tts") && !isPiperVoicesOnlyPending(piper)) ||
     (recommendedTargets.includes("seslen-tts") && !isSeslenPrewarmPending(seslen));
-  if (usesUv && items.some((item) => item.target === "uv" && item.status === "ok" && item.fixable)) {
+  if (usesUv && items.some((item) => item.target === "uv" && item.fixable)) {
     recommendedTargets.unshift("uv");
   }
 
