@@ -49,6 +49,9 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
    - **Inkscape (`oc-inkscape`):** vector graphics, logos, brand marks, print layouts, and PDF via
      `oc-inkscape-core`, `oc-inkscape-logo-brand`, `oc-inkscape-social-ads`,
      `oc-inkscape-typography`, and `oc-inkscape-visual-polish`.
+   - **OpenPencil (`openpencil` CLI):** multi-artboard/auto-layout carousels and ads with `.pen`/`.fig`
+     masters; it or HTML/CSS can own a layout instead of the apps above, one export owner per asset
+     (`openpencil-design-guide.md`).
    - **`oc_infographic`:** ready-made data, process, and comparison infographics, rendered offline
      with local `oc_icons` SVGs and fonts to HyperFrames HTML (`hyperframes snapshot` for 2x PNG).
      Its `<foreignObject>` text does not work in Inkscape; use `oc-inkscape` for editable SVG. Setup

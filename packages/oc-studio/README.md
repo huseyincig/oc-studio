@@ -257,7 +257,7 @@ capabilities:
 - `oc_doctor` / `oc_doctor_apply`: read-only environment check and batch installs/fixes.
   `oc_doctor_apply` is available in primary sessions (including `build` and `creative-director`)
   and blocked only for delegated non-director studio subagents (both context-hook hiding and
-  execution-time refusal). `"all"` covers all 22 environment targets; only `oc-studio-models`,
+  execution-time refusal). `"all"` covers all 26 environment targets; only `oc-studio-models`,
   `studio-isolation`, and `repo-update` are explicit-only.
 - `tools.browser.*`: the built-in side Browser for client and competitor websites, public social
   research, and live HTML, SVG, or HyperFrames previews.
@@ -292,6 +292,9 @@ capabilities:
 | Pre-edit scene boundaries, shot rhythm, reference keyframes | PySceneDetect (`scenedetect-headless`) via bundled `oc-scene-analysis`; outputs in `research/scenes/<video-slug>/` or `assets/scenes/<video-slug>/` |
 | Talking-head / multi-source video editing, transcript edits, silence/retake removal, J/L-cuts, word-highlighted captions, NLE XML | MakeMyClip Editor (`@makemyclip/editor`, upstream `editor` skill / `makemyclip-editor` MCP, Node >= 24) with `clip ui` browser timeline; system FFmpeg and central `whisper.cpp` reuse |
 | Programmatic motion graphics, kinetic typography, Reels scenes | Upstream HyperFrames CLI + upstream skills |
+| Multi-artboard carousels and multi-ratio ads, `.pen`/`.fig` masters | OpenPencil CLI (doctor target `"openpencil"`) |
+| Offline 3D product, science and spatial motion | Three.js + glTF Transform inside HyperFrames (doctor targets `"three"`, `"gltf-transform"`) |
+| Custom procedural sound effects (CPU, offline) | `earshot` base synthesis (doctor target `"earshot"`); it does not replace human listening |
 | Voiceover, narration, spoken Reels, synced captions, multilingual transcription (TR/EN/DE/FR) | Turkish `seslen-tts` (doctor target `"seslen-tts"`); English/German/French `piper-tts` (doctor target `"piper-tts"`, pinned voices); both offline; other languages are a reported blocker with no silent fallback; paid cloud TTS strictly opt-in; central `whisper.cpp` (`whisper-cli` + `ggml-small.bin`) via bundled `oc-voiceover-captions` |
 | Custom filters (`blackdetect`/`freezedetect`), bespoke audio mixing, transcoding, `ffprobe` QA | System FFmpeg/ffprobe CLI + bundled `oc-ffmpeg-production` |
 | Hybrid social/video research, brand memory, growth formats, long-form repurposing | Desktop Browser (`tools.browser.*`) + `yt-dlp` + bundled `oc-social-growth-research` |
@@ -328,7 +331,7 @@ zero GPU/API/LLM requirement). Auto-Editor is intentionally excluded: licensing 
 ### Environment check and batch fixes
 
 Running `/oc-doctor` checks local applications and MCPs, then installs or fixes every pending,
-missing, or outdated tool among all 22 environment targets directly, without asking. Nothing is
+missing, or outdated tool among all 26 environment targets directly, without asking. Nothing is
 installed without a doctor setup you start or an explicit request. A direct
 `oc_doctor` call is read-only by itself: the agent applies the pending tools when you asked to set
 up, fix, or update, and only reports findings for a read-only inquiry or an internal re-check.
@@ -376,10 +379,12 @@ Doctor-managed local CLI targets also include `yt-dlp` (public metadata and auth
 `whisper.cpp` (`whisper-cli` + single `ggml-small.bin`), and `@makemyclip/editor` (Node >= 24).
 The full setup (`/oc-doctor` or `targets: ["all"]`) also includes `uv` (fast isolated Python
 manager), `tesseract` (OCR), `seslen-tts` (Turkish TTS), `piper-tts` (English/German/French TTS),
-`cmudict` (CMUdict English pronunciation dictionary for Turkish TTS), and `antv-infographic`.
+`cmudict` (CMUdict English pronunciation dictionary for Turkish TTS), `antv-infographic`,
+`openpencil` (headless design layout and export), `three` and `gltf-transform` (offline 3D), and
+`earshot` (base procedural SFX only; never its listening models).
 Tools are reported with their actual state, never as installed while pending. When `uv` is missing, `oc_doctor_apply` automatically
 installs it first in the same batch as a prerequisite for Python-backed targets (`seslen-tts`,
-`piper-tts`, `rembg`, `scenedetect`, and Linux `yt-dlp`), falling back to `pipx` / system Python
+`piper-tts`, `earshot`, `rembg`, `scenedetect`, and Linux `yt-dlp`), falling back to `pipx` / system Python
 if the `uv` install is unavailable. The explicit-only `studio-isolation`
 target (project `skill.use` / `mcp.use` policies; see Studio isolation below) is likewise never
 included in `"all"` and is opt-in only, on explicit request. If a local image CLI is missing, fall back to GIMP 3 masks and

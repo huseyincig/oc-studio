@@ -69,10 +69,10 @@ Registered in memory from the loaded package (`ctx.mcp.transform`); user
 Doctor-managed (not bundled): the `makemyclip-editor` MCP from `@makemyclip/editor`
 (talking-head/multi-cut editing, transcript edits, captions, NLE XML).
 
-## Doctor targets (25) and pinned components
+## Doctor targets (29) and pinned components
 
 `DOCTOR_TARGET_IDS` in `src/doctor/doctor-types.ts`. `"all"` (and a `/oc-doctor` setup)
-expands to all **22** environment targets; only **3** targets remain explicit-only. Nothing
+expands to all **26** environment targets; only **3** targets remain explicit-only. Nothing
 installs without a user-started doctor/setup.
 
 - **Core apps/CLIs (in `"all"`):** `inkscape`, `gimp`, `krita`, `krita-bridge`, `ffmpeg`,
@@ -81,17 +81,21 @@ installs without a user-started doctor/setup.
   `scenedetect`, `makemyclip`, `makemyclip-skills`, `whisper-cpp`, `whisper-model`,
   `tesseract`, `seslen-tts` (pre-warms ~330 MB Turkish voice weights), `piper-tts`
   (English/German/French with pinned `piper-voices`), `cmudict`, `antv-infographic`.
+- **Design/3D/SFX tools (in `"all"`):** `openpencil` (headless `.pen`/`.fig` layout and export),
+  `three` (offline 3D module for HyperFrames), `gltf-transform` (3D asset optimization), `earshot`
+  (base procedural SFX only).
 - **OpenCode config (in `"all"`):** `opencode-config`.
 - **Explicit-only (not in `"all"`):** `oc-studio-models`, `studio-isolation` (project-config
   only), `repo-update` (checkout update / status report).
 
 The pinned stack lives solely in `packages/oc-studio/upstream-manifest.json`
-(24 component keys; exact versions, download URLs, and SHA-256 pins are authoritative
+(28 component keys; exact versions, download URLs, and SHA-256 pins are authoritative
 there — never duplicate a second copy or a floating `@latest` in prose):
 `hyperframes`, `makemyclip`, `seslen-tts`, `piper-tts`, `piper-voices`, `uv`, `antv-infographic`,
 `whisper-cpp`, `realesrgan`, `tessdata`, `whisper-model`, `cmudict`, `node`,
 `node-makemyclip`, `inkscape`, `gimp`, `krita`, `yt-dlp`,
-`scenedetect`, `rembg`, `ffmpeg`, `tesseract`, `opencode`, `gui-contract`.
+`scenedetect`, `rembg`, `ffmpeg`, `tesseract`, `opencode`, `gui-contract`, `openpencil`, `three`,
+`gltf-transform`, `earshot`.
 
 Version floors/policy (host contract `@opencode/plugin >=2.6.0 <3`, Rune GUI contract
 `1.23`) and per-target readiness are reported live by `oc_doctor`, not frozen here.
@@ -153,7 +157,11 @@ Check this table before suggesting anything external — the built-in path is li
 | Playwright/browser automation for media QA | `oc_qa_check` + `brand-guardian`; HyperFrames `snapshot`/`check`/`measure`/`compare`/`diff`; Desktop Browser for live web/viewport checks only |
 | Extra Python/pip managers or ad-hoc venvs | `uv` doctor target and doctor-managed isolated tools (`scenedetect-headless`, `rembg`, `seslen-tts`, `piper-tts`) |
 | Stock photo/B-roll scraper | `oc-pixabay` (search/download/attribution, workspace export, no hotlinking) |
-| Music/SFX scraper or audio library site | HyperFrames bundled SFX, workspace/shared libraries, or FFmpeg-synthesized cues (Pixabay has no audio) |
+| Music/SFX scraper or audio library site | HyperFrames bundled SFX, workspace/shared libraries, `earshot` base procedural SFX, or FFmpeg-synthesized cues (Pixabay has no audio) |
+| `earshot[listen]`, PyTorch or CLAP audio models | `earshot` base procedural synthesis only; listening stays a human check |
+| Another 3D engine (Babylon, React Three Fiber, Manim) | `three` + `gltf-transform` inside HyperFrames |
+| Extra CLIP or Sharp image stack | `oc-local-image-prep`, GIMP, and `gltf-transform` for model textures |
+| Cloud design tool for multi-artboard layouts | `openpencil` CLI, one export owner per asset |
 | Second Whisper install or model download | Central `whisper.cpp`: literal `whisper-model` path reported by `oc_doctor`; one transcription owner per source |
 | Duplicate scene detection | `oc-scene-analysis` assigned to exactly one specialist per video; reuse cached CSV/keyframes |
 | Generic TTS/caption cloud service | `seslen-tts` (Turkish) / `piper-tts` (English, German, French), both offline, via `oc-voiceover-captions`, including its caption leak gate |

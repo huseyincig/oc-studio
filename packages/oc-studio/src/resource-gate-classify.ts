@@ -34,7 +34,21 @@ const WRAPPERS: Record<string, readonly string[]> = {
   run: ["--with", "--python", "-p", "--project", "--directory", "--extra", "--group", "--env-file"],
 };
 
+/** Scoped packages whose basename (`cli`) does not name the program. */
+const SCOPED_CLIS: Record<string, string> = { "@open-pencil/cli": "openpencil", "@gltf-transform/cli": "gltf-transform" };
+const EARSHOT_HEAVY = new Set(["make", "make_set", "build", "pack", "kit", "render", "forge", "fit"]);
+const OPENPENCIL_HEAVY = new Set(["export", "eval", "render", "convert", "import"]);
+const GLTF_HEAVY = new Set([
+  "optimize", "resize", "webp", "avif", "png", "jpeg", "etc1s", "uastc", "draco", "meshopt", "simplify", "merge",
+]);
+/** Global options that consume the following word, ahead of the subcommand. */
+const GLTF_VALUE_FLAGS = ["--config", "--vertex-layout"];
+const OPENPENCIL_VALUE_FLAGS = ["-c", "--config", "--format", "-f"];
+const EARSHOT_VALUE_FLAGS = ["--threads"];
+
 function programName(word: string): string {
+  const scoped = word.toLowerCase().replace(/(?!^)@[^/]*$/, "");
+  if (Object.hasOwn(SCOPED_CLIS, scoped)) return SCOPED_CLIS[scoped]!;
   const base = word.split(/[\\/]/).pop()!.toLowerCase();
   return base.replace(/(?!^)@.*$/, "").replace(/\.(?:exe|cmd)$/, "");
 }
@@ -84,10 +98,14 @@ function isHeavyClip(args: string[]): boolean {
   return command === "timeline" ? CLIP_TIMELINE_HEAVY.has(action) : CLIP_HEAVY.has(command);
 }
 
+const subcommand = (args: string[], takesValue: readonly string[]): string =>
+  args[skipOptions(args, 0, takesValue)] ?? "";
+
 function isHeavy(name: string, args: string[]): boolean {
   if (args.some((arg) => HELP_FLAGS.includes(arg) || arg === "--list-voices")) return false;
+  if (name === "gltf-transform" && args.includes("-V")) return false;
   // `-v` is a log level or verbosity switch for these, not a version request.
-  const verbose = ["ffmpeg", "realesrgan-ncnn-vulkan", "scenedetect", "scenedetect-headless"];
+  const verbose = ["ffmpeg", "realesrgan-ncnn-vulkan", "scenedetect", "scenedetect-headless", "gltf-transform"];
   if (!verbose.includes(name) && args.includes("-v")) return false;
   const operand = args.find((arg) => !arg.startsWith("-"));
   switch (name) {
@@ -109,6 +127,14 @@ function isHeavy(name: string, args: string[]): boolean {
     case "piper-tts":
     case "piper_tts":
       return true;
+    // `python -m earshot.cli` reaches here as `earshot.cli`.
+    case "earshot":
+    case "earshot.cli":
+      return EARSHOT_HEAVY.has(subcommand(args, EARSHOT_VALUE_FLAGS));
+    case "openpencil":
+      return OPENPENCIL_HEAVY.has(subcommand(args, OPENPENCIL_VALUE_FLAGS));
+    case "gltf-transform":
+      return GLTF_HEAVY.has(subcommand(args, GLTF_VALUE_FLAGS));
     case "rembg":
       return operand === "i" || operand === "p" || operand === "b";
     case "scenedetect":

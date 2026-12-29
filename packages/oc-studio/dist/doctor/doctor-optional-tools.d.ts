@@ -25,7 +25,7 @@ export interface TesseractState {
 }
 export declare function inspectTesseract(deps: DoctorDeps): Promise<TesseractState>;
 /** Optional items stay `ok` so they never fail the report; `fixable` marks them installable. */
-export declare function optionalItem(target: "uv" | "tesseract" | "seslen-tts" | "piper-tts" | "cmudict" | "antv-infographic", fields: Pick<DoctorItem, "summary" | "fixable"> & Partial<DoctorItem>): DoctorItem;
+export declare function optionalItem(target: "uv" | "tesseract" | "seslen-tts" | "piper-tts" | "cmudict" | "antv-infographic" | "openpencil" | "three" | "gltf-transform" | "earshot", fields: Pick<DoctorItem, "summary" | "fixable"> & Partial<DoctorItem>): DoctorItem;
 export declare function probeTesseract(deps: DoctorDeps): Promise<DoctorItem>;
 export interface AntvInfographicInstall {
     dir: string;
@@ -49,6 +49,8 @@ export declare function downloadTessdata(deps: DoctorDeps, signal?: AbortSignal,
 export declare function completeWindowsTesseract(deps: DoctorDeps, signal?: AbortSignal): Promise<DoctorApplyAction>;
 /** PATH lookup that also covers the per-user bin directories of uv and cargo; spawns nothing. */
 export declare function findUserTool(deps: DoctorDeps, name: string): Promise<string | undefined>;
+/** Best-effort links a managed venv CLI into `~/.local/bin` on POSIX. */
+export declare function linkVenvCli(deps: DoctorDeps, source: string, venvDir: string, name: string): void;
 /** Plans a managed venv plus one pip install; uv brings its own Python 3.12, otherwise a system Python is used. */
 export declare function planManagedVenvInstall(deps: DoctorDeps, venv: {
     dir: string;

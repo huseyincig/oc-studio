@@ -61,6 +61,37 @@
       "version": "0.2.20",
       "spec": "@antv/infographic@{version}"
     },
+    "openpencil": {
+      "policy": "tested",
+      "source": { "type": "npm", "name": "@open-pencil/cli" },
+      "version": "0.19.0",
+      "spec": "@open-pencil/cli@{version}"
+    },
+    "three": {
+      "policy": "tested",
+      "source": { "type": "npm", "name": "three" },
+      "version": "0.188.0",
+      "spec": "three@{version}"
+    },
+    "gltf-transform": {
+      "policy": "tested",
+      "source": { "type": "npm", "name": "@gltf-transform/cli" },
+      "version": "4.5.1",
+      "spec": "@gltf-transform/cli@{version}"
+    },
+    "earshot": {
+      "policy": "artifact",
+      "source": { "type": "github", "repo": "Leonxlnx/earshot" },
+      "version": "1.0.0",
+      "releasePage": "https://github.com/Leonxlnx/earshot/releases/tag/v{version}",
+      "assets": {
+        "source": {
+          "url": "https://github.com/Leonxlnx/earshot/archive/refs/tags/v{version}.tar.gz",
+          "sha256": "ec948fb6bce3b15b110c244b1ec5ab9c151c86ef162ee2832a399f9e3f92eba1",
+          "bytes": 35524005
+        }
+      }
+    },
     "whisper-cpp": {
       "policy": "artifact",
       "source": {

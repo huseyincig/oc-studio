@@ -6,6 +6,7 @@ import { extraPathDirs } from "./doctor-probe-helper.js";
 import { findOnPath } from "./doctor-proc.js";
 import { findHyperframesBinary } from "./doctor-probes-apps.js";
 import { REALESRGAN_RELEASE_PAGE_URL, planRembgInstall, planUvPipxToolInstall, } from "./doctor-local-tools.js";
+import { earshotUnsupported, planGltfTransformInstall, planOpenPencilInstall, planThreeInstall, } from "./doctor-media-extensions.js";
 import { planAntvInfographicInstall } from "./doctor-optional-tools.js";
 import { planPiperTtsInstall } from "./doctor-piper-tts.js";
 import { planSeslenTtsInstall } from "./doctor-seslen-tts.js";
@@ -229,6 +230,15 @@ export async function planInstallTarget(target, deps) {
     if (target === "cmudict") {
         const { url, sha256 } = upstream.cmudict.assets.dict;
         return { target, kind: "internal", steps: [], manualCommand: `Download ${url} into the managed CMUdict cache (SHA-256 ${sha256}).` };
+    }
+    if (target === "earshot") {
+        const { url, sha256 } = upstream.earshot.assets.source;
+        return { target, kind: "internal", steps: [], manualCommand: earshotUnsupported(deps) ?? `Download ${url} (SHA-256 ${sha256}) and install that file into a dedicated venv; the PyPI package named earshot is unrelated.` };
+    }
+    if (target === "openpencil" || target === "three" || target === "gltf-transform") {
+        const planner = { openpencil: planOpenPencilInstall, three: planThreeInstall, "gltf-transform": planGltfTransformInstall };
+        const plan = planner[target](deps);
+        return { target, kind: "command", steps: await resolveWindowsExecutables(deps, plan.steps), manualCommand: plan.manualCommand };
     }
     if (target === "rembg") {
         const plan = await planRembgInstall(deps);

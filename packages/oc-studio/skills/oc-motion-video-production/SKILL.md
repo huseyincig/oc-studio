@@ -87,6 +87,13 @@ renderer framework required):
   (`media-use/audio/assets/sfx/*.mp3`, e.g. `whoosh-cinematic.mp3`, `impact-bass-1.mp3`, `pop.mp3`,
   `riser.mp3`, `click-soft.mp3`), workspace or `shared-assets/{music,sfx}/` libraries, or subtle
   FFmpeg-synthesized cues when no library file exists. `oc-pixabay` has images and videos only.
+  For custom CPU procedural effects, ambience or a cohesive pack, use `earshot`
+  ([earshot SFX production](references/earshot-sfx-production.md)).
+- **3D product, science or spatial motion:** Three.js with glTF Transform inside HyperFrames, offline
+  and seek-driven ([3D production](references/threejs-3d-production.md)).
+- **Spoken-footage cuts:** cut on clean word or breath boundaries. At each audio splice use a ~30 ms
+  fade-out then fade-in that do not overlap; overlapping crossfades shorten the timeline and desync
+  captions.
 - **Intentional pacing and camera choreography:** match tempo and easing to the brand character
   (measured for calm identities, brisk for energetic launches); vary scale, angle, and framing
   according to the content: orientation/detail/reaction, holds, demos, montage, or commercial arcs. Give every cut a story reason. Match pacing, transitions, and camera language to genre, brand, and story beat — never
@@ -132,8 +139,9 @@ Read `references/shotcraft-motion-recipes.md` for applicable effects and technic
 
 ## 4. HyperFrames built-in local commands (no cloud upload)
 
-HyperFrames is used directly upstream, never forked. The installed CLI is `0.10.72`
-(`upstream-manifest.json`); confirm every flag with `--help` before use. Its CLI already ships
+HyperFrames is used directly upstream, never forked. Its version is pinned in
+`upstream-manifest.json` and `oc_doctor` reports the installed one; confirm every flag with `--help`
+before use. Its CLI already ships
 the local analysis, audio, registry, and verification commands below — use them instead of
 hand-rolling equivalents or uploading media to a paid cloud service. Discover live catalogs
 (`hyperframes catalog --json`, `hyperframes media-treatment --capabilities --json`) instead of
@@ -289,7 +297,7 @@ already-mastered export (MakeMyClip MP4, or a file that already passed the deliv
 pass) just to re-wrap it. A fresh HyperFrames render is not already mastered: it still needs
 ONE two-pass `loudnorm` pass — never run `loudnorm` twice on the same file.
 
-### MakeMyClip `clip timeline` CLI (installed 0.7.7)
+### MakeMyClip `clip timeline` CLI
 
 Discover live before use — `clip timeline --help`, `clip timeline presets`, `clip timeline
 targets` — and never copy a frozen preset list into the brief:
@@ -328,7 +336,7 @@ clip chroma_key  # standalone
   (`clip timeline export`). Never re-run Whisper repeatedly on sub-chunks or plot PIL/matplotlib
   syllable waveforms to chase millisecond boundaries.
 
-### MakeMyClip real boundaries (0.7.7)
+### MakeMyClip real boundaries
 
 - The `timeline check` contact sheet shows **source frames only, not crop or reframe results**:
   always verify a reframe with `timeline frame` at the exact timestamp before sign-off.

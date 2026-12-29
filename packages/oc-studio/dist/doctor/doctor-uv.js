@@ -16,10 +16,10 @@ import { upstream } from "./upstream-manifest.js";
 export { uvBinaryName, uvInstallDir };
 const MAX_UV_DOWNLOAD_BYTES = 64 * 1024 * 1024;
 const MANUAL = "Install uv manually: https://docs.astral.sh/uv/";
-const MISSING = 'Optional fast Python environment manager (uv) is not installed; install with oc_doctor_apply targets: ["uv"] (recommended for seslen-tts, piper-tts, rembg, pyscenedetect).';
+const MISSING = 'Optional fast Python environment manager (uv) is not installed; install with oc_doctor_apply targets: ["uv"] (recommended for seslen-tts, piper-tts, earshot, rembg, pyscenedetect).';
 /** Targets whose installers can use uv; yt-dlp only on Linux, where winget and Homebrew are not the route. */
 export const PYTHON_UV_CONSUMERS = [
-    "rembg", "scenedetect", "seslen-tts", "piper-tts", "yt-dlp",
+    "rembg", "scenedetect", "seslen-tts", "piper-tts", "earshot", "yt-dlp",
 ];
 function userHome(deps) {
     return (deps.platform === "win32" && getEnvValue(deps.env, "USERPROFILE")?.trim()) || deps.homeDir;

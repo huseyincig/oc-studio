@@ -263,6 +263,8 @@ describe("manifest validation", () => {
     const pinned = [
       HF_PIN, CLIP_PIN, SESLEN_PIN, upstream["antv-infographic"].version,
       upstream["whisper-cpp"].version, upstream.realesrgan.version, upstream.tessdata.version,
+      upstream.openpencil.version, upstream.three.version, upstream["gltf-transform"].version,
+      upstream.earshot.assets.source.sha256,
     ];
     for (const name of readdirSync(dir).filter((entry) => entry.endsWith(".ts"))) {
       const code = readFileSync(join(dir, name), "utf8")
@@ -531,6 +533,10 @@ describe("upstream drift script", () => {
       "registry.npmjs.org/@makemyclip/editor/latest": json({ version: CLIP_PIN, engines: { node: ">=24" } }),
       "registry.npmjs.org/@antv/infographic/latest": json({ version: upstream["antv-infographic"].version }),
       "registry.npmjs.org/@opencode/plugin/latest": json({ version: "2.9.0" }),
+      "registry.npmjs.org/@open-pencil/cli/latest": json({ version: upstream.openpencil.version }),
+      "registry.npmjs.org/three/latest": json({ version: upstream.three.version }),
+      "registry.npmjs.org/@gltf-transform/cli/latest": json({ version: upstream["gltf-transform"].version }),
+      "api.github.com/repos/Leonxlnx/earshot/releases": json([release(`v${upstream.earshot.version}`, "x")]),
       "pypi.org/pypi/seslen-tts/json": json({ info: { version: SESLEN_PIN } }),
       "pypi.org/pypi/piper-tts/json": json({ info: { version: upstream["piper-tts"].version } }),
       "api.github.com/repos/ggml-org/whisper.cpp/releases": json([release(upstream["whisper-cpp"].version, whisper)]),
@@ -568,8 +574,8 @@ describe("upstream drift script", () => {
   it("reports every tracked component as current", async () => {
     const { results, byId, seen } = await check();
     expect(results.map((entry: { id: string }) => entry.id).sort()).toEqual([
-      "antv-infographic", "hyperframes", "makemyclip",
-      "opencode", "piper-tts", "realesrgan", "seslen-tts", "tessdata", "uv", "whisper-cpp",
+      "antv-infographic", "earshot", "gltf-transform", "hyperframes", "makemyclip",
+      "opencode", "openpencil", "piper-tts", "realesrgan", "seslen-tts", "tessdata", "three", "uv", "whisper-cpp",
     ]);
     expect(results.every((entry: { status: string }) => entry.status === "current")).toBe(true);
     expect(byId("hyperframes").engines).toBe(">=22.19");
@@ -748,7 +754,7 @@ describe("upstream drift script", () => {
       active -= 1;
       return new Response("", { status: 503 });
     }) as typeof fetch;
-    expect(await script.checkDrift(many(12), { fetchImpl, env: {} })).toHaveLength(22);
+    expect(await script.checkDrift(many(12), { fetchImpl, env: {} })).toHaveLength(26);
     expect(peak).toBe(4);
     await expect(script.checkDrift(many(41), { fetchImpl, env: {} }))
       .rejects.toThrow("upstream-manifest-invalid: components");

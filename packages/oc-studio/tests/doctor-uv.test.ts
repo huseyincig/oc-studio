@@ -140,7 +140,7 @@ describe("probeUv", () => {
   it.each(["linux", "darwin", "win32"] as const)("reports a missing uv as installable on %s", async (platform) => {
     const item = await probeUv(virtualDeps(platform, []));
     expect(item).toMatchObject({ target: "uv", status: "ok", fixable: true });
-    expect(item.summary).toBe('Optional fast Python environment manager (uv) is not installed; install with oc_doctor_apply targets: ["uv"] (recommended for seslen-tts, piper-tts, rembg, pyscenedetect).');
+    expect(item.summary).toBe('Optional fast Python environment manager (uv) is not installed; install with oc_doctor_apply targets: ["uv"] (recommended for seslen-tts, piper-tts, earshot, rembg, pyscenedetect).');
   });
 
   it.each([

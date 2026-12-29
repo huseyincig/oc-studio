@@ -22,6 +22,10 @@ const REQUIRED = {
         assets: ["win32-x64", "win32-arm64", "darwin-x64", "darwin-arm64", "linux-x64", "linux-arm64"],
     },
     "antv-infographic": { policy: "exact", fields: PINNED_FIELDS },
+    openpencil: { policy: "tested", fields: PINNED_FIELDS },
+    three: { policy: "tested", fields: PINNED_FIELDS },
+    "gltf-transform": { policy: "tested", fields: PINNED_FIELDS },
+    earshot: { policy: "artifact", fields: ["version", "source", "releasePage"], assets: ["source"], bytes: true },
     "whisper-cpp": {
         policy: "artifact", fields: ["version", "source", "releasePage"],
         assets: ["linux-x64", "linux-arm64", "win32-x64", "win32-arm64"],

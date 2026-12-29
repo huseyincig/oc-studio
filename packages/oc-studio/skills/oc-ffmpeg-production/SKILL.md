@@ -156,6 +156,18 @@ synthesized TTS speech to cram lines into a duration unless the user explicitly 
 change. Return over-long lines for rewrite or retime the picture (`oc-voiceover-captions` timing
 contract).
 
+### Speech splices
+
+Cut speech on word or breath boundaries, keeping the 80–120 ms breath pad. At each join apply a
+~30 ms fade-out then fade-in and `concat` the clips. Never use `acrossfade` or other overlapping
+crossfades on speech: they shorten the timeline and desync captions.
+
+```bash
+ffmpeg -i a.wav -i b.wav -filter_complex \
+  "[0:a]afade=t=out:st=<a_duration-0.03>:d=0.03[a0];[1:a]afade=t=in:st=0:d=0.03[a1];[a0][a1]concat=n=2:v=0:a=1[out]" \
+  -map "[out]" joined.wav
+```
+
 ### Voice cleanup and silence gaps
 
 For raw voice recordings, apply light FFT denoise before compression and mixing:

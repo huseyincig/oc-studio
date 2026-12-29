@@ -198,6 +198,8 @@ live with each tool's catalog/help instead of relying on static lists.
 | Low-res client photo upscale and product cutout | `oc-local-image-prep`: `realesrgan-ncnn-vulkan` 4x upscale before `rembg` -> `assets/clean/*.png` |
 | Stock photography, illustrations, vectors, and B-roll video | Pixabay via `oc-pixabay` (`oc-pixabay-stock`): export into the active project's `assets/stock/` with attribution (never hotlink); stills feed `oc-local-image-prep`/GIMP; route multi-cut B-roll assembly to MakeMyClip first, HyperFrames for motion scenes, FFmpeg for custom filters or final encoding |
 | Vector graphics, logos, print, PDF | Inkscape via `oc-inkscape` |
+| Multi-artboard carousels and multi-ratio ads, `.fig`/`.pen` handoff | `openpencil` CLI as the single export owner (`openpencil-design-guide.md`) |
+| 3D product/science motion; custom SFX | `three` + `gltf-transform` in HyperFrames; `earshot` (base procedural SFX only) |
 | Photo retouching, compositing, masks | GIMP 3 via `oc-gimp` |
 | Digital painting, illustration, concept art, 2D frame animation | Krita 5+ via `oc-krita` (live ops auto-launch a silent managed background bridge) |
 | Fonts for any language/script | `oc_fonts` (`list` / `search` / `install` with real-copy `checkText`, keyless, bounded) |

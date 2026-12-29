@@ -46,6 +46,9 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
        final delivery encoding -> **FFmpeg** (`oc-ffmpeg-production`). Never fall back to ad-hoc
        Python/PIL scripts, and never rebuild a full multi-cut edit from scratch in FFmpeg when
        MakeMyClip fits.
+     - 3D product/spatial motion -> `three` + `gltf-transform` inside HyperFrames, seek-driven
+       (`threejs-3d-production.md`); custom CPU procedural SFX -> `earshot`
+       (`earshot-sfx-production.md`).
    - Code Mode: under OpenCode V2 Code Mode (`execute`), discover MCP tool schemas via
      `search("<server>")` — e.g. `search("makemyclip-editor")`, `search("oc-krita")`,
      `search("oc-pixabay")` — and call them inside `execute` (or direct `<server>_<tool>` calls

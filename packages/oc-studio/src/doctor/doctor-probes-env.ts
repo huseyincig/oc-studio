@@ -13,6 +13,7 @@ import { getEnvValue } from "./doctor-proc.js";
 import { probeStudioIsolation } from "../studio-isolation.js";
 import { probeApps, probeFfmpeg } from "./doctor-probes-apps.js";
 import { probeKritaBridge } from "./doctor-krita-bridge.js";
+import { probeEarshot, probeGltfTransform, probeOpenPencil, probeThree } from "./doctor-media-extensions.js";
 import { probePiperTts } from "./doctor-piper-tts.js";
 import { probeOcStudioModels } from "./doctor-models.js";
 import { probeAntvInfographic, probeTesseract } from "./doctor-optional-tools.js";
@@ -369,6 +370,10 @@ export async function runDoctor(
     probeCmudict(deps),
     await probeTesseract(deps),
     await probeAntvInfographic(deps),
+    await probeOpenPencil(deps),
+    await probeThree(deps),
+    await probeGltfTransform(deps),
+    await probeEarshot(deps),
     ...(await probeEnvironment(deps, scope)),
     await probeWhisperCpp(deps),
     await probeWhisperModel(deps),

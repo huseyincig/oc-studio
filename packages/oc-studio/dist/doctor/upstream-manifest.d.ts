@@ -54,6 +54,15 @@ export interface UpstreamComponents {
         releasePage: string;
     };
     "antv-infographic": PinnedComponent;
+    openpencil: PinnedComponent;
+    three: PinnedComponent;
+    "gltf-transform": PinnedComponent;
+    earshot: ArtifactComponent<"source"> & {
+        releasePage: string;
+        assets: {
+            source: Required<UpstreamAsset>;
+        };
+    };
     "whisper-cpp": ArtifactComponent<"linux-x64" | "linux-arm64" | "win32-x64" | "win32-arm64"> & {
         releasePage: string;
     };

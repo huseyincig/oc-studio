@@ -25,6 +25,10 @@ export const DOCTOR_TARGET_IDS = [
   "piper-tts",
   "cmudict",
   "antv-infographic",
+  "openpencil",
+  "three",
+  "gltf-transform",
+  "earshot",
   "scenedetect",
   "makemyclip",
   "makemyclip-skills",
@@ -42,7 +46,10 @@ export type DoctorTargetId = (typeof DOCTOR_TARGET_IDS)[number];
  * Add-on tools: a read-only probe reports a missing one as `ok` + `fixable`, so it never fails the
  * report. A full setup (`"all"` or `/oc-doctor`) installs them like any other tool.
  */
-export const DOCTOR_OPTIONAL_TARGETS: readonly DoctorTargetId[] = ["uv", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic"];
+export const DOCTOR_OPTIONAL_TARGETS: readonly DoctorTargetId[] = [
+  "uv", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic",
+  "openpencil", "three", "gltf-transform", "earshot",
+];
 
 /** Targets expanded from `"all"`: every environment tool; the rest are explicit-only. */
 export const DOCTOR_ALL_TARGETS: readonly DoctorTargetId[] = DOCTOR_TARGET_IDS.filter(
@@ -344,6 +351,10 @@ export function doctorTargetTitle(target: DoctorTargetId): string {
     "piper-tts": "Piper TTS offline English/German/French voiceover (optional)",
     cmudict: "CMUdict pronunciation dictionary (English loanwords in Turkish voiceover)",
     "antv-infographic": "AntV Infographic (@antv/infographic)",
+    openpencil: "OpenPencil CLI (@open-pencil/cli)",
+    three: "Three.js offline library (three)",
+    "gltf-transform": "glTF Transform CLI (@gltf-transform/cli)",
+    earshot: "Earshot procedural SFX (base CPU)",
     scenedetect: "PySceneDetect (scenedetect-headless)",
     makemyclip: "MakeMyClip Editor CLI & MCP",
     "makemyclip-skills": "MakeMyClip upstream skill",

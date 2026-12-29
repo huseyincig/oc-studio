@@ -60,6 +60,10 @@ approach first, then load the matching tool skill.
   spreadsheet bar chart.
 - Hybrid, collage, or layered stills: prepare layers in GIMP or Krita, then give one tool final
   layout and export.
+- Multi-artboard, multi-ratio or component-based sets (auto-layout carousels, ad campaigns): the
+  OpenPencil CLI (`openpencil`, see
+  [`references/openpencil-design-guide.md`](references/openpencil-design-guide.md)) or HTML/CSS
+  auto-layout through HyperFrames; one export owner per asset.
 - Lit/layered motion or rich editorial frames: HyperFrames HTML/CSS + web fonts.
 
 Vector and deliberate minimalism are never banned. What is ruled out is a generic icon or crude
@@ -71,7 +75,10 @@ Before making individual assets, define a small visual system:
 
 - **Mood and character:** the feeling the work should carry, expressed in concrete visual qualities.
 - **Composition:** grid, focal point, negative space, and how the eye moves through the frame.
-- **Metaphor first:** prefer a visual metaphor that carries the message over a generic grid layout (pattern from OpenDesign, MIT).
+- **Metaphor first:** prefer a visual metaphor that carries the message over a generic grid layout.
+- **Design-system contract:** before multi-asset production, fix explicit palette, type and spacing
+  tokens and the visual rhythm, and check the set for anti-patterns (off-token values, identical card
+  grids, decoration without a message).
 - **Type system:** one or two complementary families, size hierarchy, and consistent alignment.
   Before introducing new fonts, check local/shared fonts with `oc_fonts { action: "list" }` or
   search the free keyless catalog with `oc_fonts { action: "search", checkText: "<real copy>" }`.
@@ -128,7 +135,8 @@ Inkscape; use `oc-inkscape` for custom or editable SVG and print work.
 
 **Tool ownership (one owner per asset):** Inkscape for vector/logo/brochure/print work;
 GIMP for photo retouch, packshots, masking, and color grading; Krita for original
-illustration, painting, and concept art; `oc_infographic` for data infographics (discover
+illustration, painting, and concept art; OpenPencil for multi-artboard component layouts
+and `.fig`/`.pen` handoff; `oc_infographic` for data infographics (discover
 templates live with `{ action: "templates" }`); `oc_fonts` / `oc_icons` for type and icon
 assets; `realesrgan` / `rembg` via `oc-local-image-prep` for upscale/cutout prep; Pixabay for
 stock. Never fall back to ad-hoc Python/PIL drawing for design work.

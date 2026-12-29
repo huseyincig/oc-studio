@@ -120,6 +120,22 @@ describe("shell command classifier", () => {
     "cd projects && /usr/local/bin/clip render timeline.json",
     "clip timeline --project proj.json export",
     "clip timeline -p foo.json short",
+    ...["make", "make_set", "build", "pack", "kit", "render", "forge", "fit"].map((sub) => `earshot ${sub} out`),
+    "/home/u/.local/bin/earshot make click",
+    "python3 -m earshot.cli make click",
+    ...["export", "eval", "render"].map((sub) => `openpencil ${sub} design.fig`),
+    "npx --yes @open-pencil/cli@0.19.0 export design.fig",
+    ...["optimize", "resize", "webp", "avif", "png", "jpeg", "etc1s", "uastc", "draco", "meshopt", "simplify", "merge"]
+      .map((sub) => `gltf-transform ${sub} in.glb out.glb`),
+    ...["--config cfg.mjs", "--config=cfg.mjs", "--vertex-layout separate", "-v", "--verbose"]
+      .map((flags) => `gltf-transform ${flags} optimize in.glb out.glb`),
+    ...["-c cfg.json", "--config cfg.json", "--format png", "-f png"].map((flags) => `openpencil ${flags} export a.fig`),
+    "earshot --threads 4 make \"whoosh\" -o w.wav",
+    "earshot --threads=4 make click",
+    "openpencil import design.svg",
+    "openpencil convert design.fig design.pen",
+    "gltf-transform optimize in.glb out.glb -v",
+    "npx @gltf-transform/cli optimize in.glb out.glb",
   ])("treats %j as heavy", (command) => {
     expect(classifyShellCommand(command)).toBe(true);
   });
@@ -165,6 +181,17 @@ describe("shell command classifier", () => {
     "env",
     "",
     "\"unterminated",
+    ...["--help", "--version", "sounds", "doctor", "bank", "make --help"].map((sub) => `earshot ${sub}`),
+    ...["--help", "--version", "tree a.fig", "find a.fig", "lint a.fig", "analyze a.fig", "export --help"]
+      .map((sub) => `openpencil ${sub}`),
+    ...["--help", "--version", "inspect a.glb", "validate a.glb", "optimize --help"]
+      .map((sub) => `gltf-transform ${sub}`),
+    "earshot",
+    "gltf-transform --config optimize inspect a.glb",
+    "openpencil --format export tree a.fig",
+    "earshot --threads make sounds",
+    "gltf-transform -V",
+    "gltf-transform -V optimize in.glb out.glb",
   ])("treats %j as light", (command) => {
     expect(classifyShellCommand(command)).toBe(false);
   });

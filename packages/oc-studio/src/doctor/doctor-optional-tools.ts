@@ -1,8 +1,8 @@
 /** Opt-in doctor targets (Tesseract OCR, AntV Infographic) and their shared helpers. */
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, realpathSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { posix, win32 } from "node:path";
+import { isAbsolute, posix, relative, resolve, sep, win32 } from "node:path";
 import { tesseractLangsFor } from "../language-config.js";
 import type { DoctorInstallStep } from "./doctor-install-catalog.js";
 import { readProductionLanguages } from "./doctor-languages.js";
@@ -116,7 +116,8 @@ export async function inspectTesseract(deps: DoctorDeps): Promise<TesseractState
 
 /** Optional items stay `ok` so they never fail the report; `fixable` marks them installable. */
 export function optionalItem(
-  target: "uv" | "tesseract" | "seslen-tts" | "piper-tts" | "cmudict" | "antv-infographic",
+  target: "uv" | "tesseract" | "seslen-tts" | "piper-tts" | "cmudict" | "antv-infographic"
+    | "openpencil" | "three" | "gltf-transform" | "earshot",
   fields: Pick<DoctorItem, "summary" | "fixable"> & Partial<DoctorItem>,
 ): DoctorItem {
   return { id: target, target, title: doctorTargetTitle(target), status: "ok", ...fields };
@@ -303,6 +304,35 @@ export async function findUserTool(deps: DoctorDeps, name: string): Promise<stri
   } catch {
     return undefined;
   }
+}
+
+/** Best-effort links a managed venv CLI into `~/.local/bin` on POSIX. */
+export function linkVenvCli(deps: DoctorDeps, source: string, venvDir: string, name: string): void {
+  if (deps.platform === "win32") return;
+  try { if (!deps.existsSync(source)) return; } catch { return; }
+  const homeApi = basePathApi(deps.platform, deps.homeDir);
+  const linkDir = homeApi.join(deps.homeDir, ".local", "bin");
+  const linkPath = homeApi.join(linkDir, name);
+  let realVenv = resolve(venvDir);
+  try { realVenv = realpathSync(venvDir); } catch { /* synthetic calls may not create the venv */ }
+  try {
+    mkdirSync(linkDir, { recursive: true });
+    try {
+      // Regular files, foreign links and dangling links belong to the user.
+      if (!lstatSync(linkPath).isSymbolicLink()) return;
+      const rel = relative(realVenv, realpathSync(linkPath));
+      if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT" || lstatSync(linkPath, { throwIfNoEntry: false })) return;
+    }
+    const tempLink = homeApi.join(linkDir, `.${name}-${randomBytes(6).toString("hex")}.tmp`);
+    try {
+      symlinkSync(resolve(source), tempLink);
+      renameSync(tempLink, linkPath);
+    } catch {
+      try { unlinkSync(tempLink); } catch { /* ignore */ }
+    }
+  } catch { /* Linking is best effort; the managed CLI remains usable directly. */ }
 }
 
 /** Plans a managed venv plus one pip install; uv brings its own Python 3.12, otherwise a system Python is used. */

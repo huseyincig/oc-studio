@@ -130,6 +130,9 @@ node "<skill-dir>/scripts/prepare-tts-text.mjs" script.txt --lang <tr|en|de|fr> 
   when assembling line-based TTS clips, never apply aggressive `silenceremove` or tight `atrim`
   that swallows opening or closing syllables. Keep a short natural breath/tail pad (~80–120 ms) or
   soft fade at each clip boundary.
+- **Audio joins:** cut on word boundaries. Join clips with a ~30 ms fade-out then fade-in that do not
+  overlap, inside the breath pad; never use overlapping crossfades, which shorten spoken duration and
+  desync captions.
 
 Then synthesize the spoken copy with the exact CLI path reported by `oc_doctor`, so an unmanaged
 copy on `PATH` cannot shadow the verified install:

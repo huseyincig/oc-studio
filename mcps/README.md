@@ -41,7 +41,7 @@ platform-ready video is required.
 
 For environment setup, missing local applications or MCPs, and updates, `/oc-doctor` checks the
 environment and applies all pending environment tool installs/updates directly via
-`oc_doctor_apply` (`confirm: true`, covering all 22 environment tools under `targets: ["all"]`), then automatically re-verifies; the only interactive prompt
+`oc_doctor_apply` (`confirm: true`, covering all 26 environment tools under `targets: ["all"]`), then automatically re-verifies; the only interactive prompt
 is when `oc-studio-models` differs from or lacks the recommended role preset (keeping current
 models or dismissing the prompt still applies all pending tool installs/updates). Direct
 `oc_doctor` checks are read-only on their own and follow the report's directive (apply directly

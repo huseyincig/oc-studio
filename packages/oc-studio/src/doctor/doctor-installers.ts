@@ -11,6 +11,7 @@ import { FLATHUB_REPO_URL, planInstallTarget, planNativeLinuxFallback } from "./
 import type { DoctorInstallPlan, DoctorInstallStep } from "./doctor-install-catalog.js";
 import { applyRealesrganInstall, planUvPipxToolInstall } from "./doctor-local-tools.js";
 import { installPiperTts } from "./doctor-piper-tts.js";
+import { applyEarshotInstall } from "./doctor-media-extensions.js";
 import { pathApiFor } from "./doctor-path.js";
 import { scrubInstallerEnv } from "./doctor-proc.js";
 import { applyModelsWithReload } from "./doctor-models-apply.js";
@@ -109,7 +110,8 @@ function nodeGateFailure(before: DoctorReport, target: DoctorTargetId): DoctorAp
   const node = before.items.find((item) => item.id === "node");
   if (node?.status === "ok") return undefined;
   const version = node?.version ? `Node.js ${node.version}` : "Node.js";
-  return failedAction(target, `${version} does not meet the HyperFrames requirement (Node.js >= ${shortVersion(upstream.node.min)}).`, "node-too-old");
+  const product = target.startsWith("hyperframes") ? "HyperFrames" : doctorTargetTitle(target);
+  return failedAction(target, `${version} does not meet the ${product} requirement (Node.js >= ${shortVersion(upstream.node.min)}).`, "node-too-old");
 }
 
 function makeMyClipNodeGate(before: DoctorReport): DoctorApplyAction | undefined {
@@ -300,6 +302,7 @@ async function applyInstallTarget(
   if (target === "krita-bridge") return applyKritaBridge(deps, before);
   if (target === "realesrgan") return applyRealesrganInstall(deps, signal);
   if (target === "piper-tts") return installPiperTts(deps, signal);
+  if (target === "earshot") return applyEarshotInstall(deps, signal);
   if (target === "tesseract" && deps.platform === "win32") return applyWindowsTesseract(deps, signal, executedOnce);
   if (target === "whisper-cpp") return applyWhisperCppInstall(deps, signal);
   if (target === "whisper-model") return applyWhisperModelInstall(deps, signal);
@@ -308,7 +311,7 @@ async function applyInstallTarget(
     const gate = makeMyClipNodeGate(before);
     if (gate) return gate;
   }
-  if (target === "hyperframes" || target === "hyperframes-skills") {
+  if (["hyperframes", "hyperframes-skills", "openpencil", "three", "gltf-transform"].includes(target)) {
     const gate = nodeGateFailure(before, target);
     if (gate) return gate;
   }
@@ -372,7 +375,9 @@ async function applyInstallTarget(
     status: "installed",
     message: prewarm ? "Pre-warmed the Seslen TTS voice weights." : target === "antv-infographic"
       ? `Installed ${doctorTargetTitle(target)}; oc_infographic can render now.`
-      : `Installed ${doctorTargetTitle(target)}. Open a new session or restart OpenCode if the CLI is not yet on PATH.`,
+      : target === "openpencil" || target === "three" || target === "gltf-transform"
+        ? `Installed ${doctorTargetTitle(target)} into the managed npm prefix; oc_doctor reports its path.`
+        : `Installed ${doctorTargetTitle(target)}. Open a new session or restart OpenCode if the CLI is not yet on PATH.`,
   };
 }
 

@@ -476,7 +476,7 @@ export function registerDoctorTools(
     {
       name: OC_DOCTOR_APPLY_TOOL_NAME,
       description:
-        `Install or fix oc-studio environment targets silently, and/or save the production languages. Call it without asking for a doctor report's "apply directly now" targets, within the bounds that report states; oc-studio-models needs the user's answer and repo-update an explicit request. Requires confirm: true plus targets (target ids or "all"; ${ALL_TEXT}; ${EXPLICIT_ONLY_TEXT} are explicit-only) and/or productionLanguages (saved before any install). uv is also added automatically when it is missing and a Python-backed target (seslen-tts, piper-tts, rembg, scenedetect, Linux yt-dlp) is being installed. Runs targets sequentially, then re-probes and returns before/after diff.`,
+        `Install or fix oc-studio environment targets silently, and/or save the production languages. Call it without asking for a doctor report's "apply directly now" targets, within the bounds that report states; oc-studio-models needs the user's answer and repo-update an explicit request. Requires confirm: true plus targets (target ids or "all"; ${ALL_TEXT}; ${EXPLICIT_ONLY_TEXT} are explicit-only) and/or productionLanguages (saved before any install). uv is also added automatically when it is missing and a Python-backed target (seslen-tts, piper-tts, earshot, rembg, scenedetect, Linux yt-dlp) is being installed. Runs targets sequentially, then re-probes and returns before/after diff.`,
       input: OC_DOCTOR_APPLY_INPUT_SCHEMA,
       output: OC_DOCTOR_APPLY_OUTPUT_SCHEMA,
       options: { codemode: false },

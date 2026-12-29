@@ -51,6 +51,10 @@ export interface UpstreamComponents {
   uv: ArtifactComponent<"win32-x64" | "win32-arm64" | "darwin-x64" | "darwin-arm64" | "linux-x64" | "linux-arm64">
     & { releasePage: string };
   "antv-infographic": PinnedComponent;
+  openpencil: PinnedComponent;
+  three: PinnedComponent;
+  "gltf-transform": PinnedComponent;
+  earshot: ArtifactComponent<"source"> & { releasePage: string; assets: { source: Required<UpstreamAsset> } };
   "whisper-cpp": ArtifactComponent<"linux-x64" | "linux-arm64" | "win32-x64" | "win32-arm64"> & { releasePage: string };
   realesrgan: ArtifactComponent<"win32" | "darwin" | "linux"> & { releasePage: string };
   tessdata: ArtifactComponent<"tur" | "deu" | "eng"> & { baseUrl: string };
@@ -101,6 +105,10 @@ const REQUIRED: Record<keyof UpstreamComponents, Requirement> = {
     assets: ["win32-x64", "win32-arm64", "darwin-x64", "darwin-arm64", "linux-x64", "linux-arm64"],
   },
   "antv-infographic": { policy: "exact", fields: PINNED_FIELDS },
+  openpencil: { policy: "tested", fields: PINNED_FIELDS },
+  three: { policy: "tested", fields: PINNED_FIELDS },
+  "gltf-transform": { policy: "tested", fields: PINNED_FIELDS },
+  earshot: { policy: "artifact", fields: ["version", "source", "releasePage"], assets: ["source"], bytes: true },
   "whisper-cpp": {
     policy: "artifact", fields: ["version", "source", "releasePage"],
     assets: ["linux-x64", "linux-arm64", "win32-x64", "win32-arm64"],

@@ -1,0 +1,68 @@
+# Three.js and glTF Transform in HyperFrames
+
+Offline 3D for product, science and spatial motion, rendered inside a HyperFrames composition. Use
+the `three` module path and the `gltf-transform` path reported by `oc_doctor`; versions are pinned
+in `upstream-manifest.json`. HyperFrames remains the single renderer and timeline owner.
+
+## Offline-first setup
+
+- Never load Three.js, loaders, decoders or textures from a CDN.
+- Copy `build/three.module.js` and the `build/three.core.js` it imports into the HyperFrames project.
+- Copy only the needed `examples/jsm/` modules (for example `examples/jsm/loaders/GLTFLoader.js`)
+  plus the files they import, keeping their relative paths. These modules import `three` by name, so add a local import map.
+- Keep copied code, models and textures under the project so it renders with no network.
+
+## Deterministic frame-stepping (critical)
+
+- Register each composition timeline on `window.__timelines[compositionId]` (for example a paused
+  GSAP timeline or a seekable timeline object implementing `duration()`, `time(t)`, `seek(t)`,
+  `pause(t)`, and `progress(p)`) and call `renderer.render(scene, camera)` inside that seek/update
+  path. Unregistered compositions trigger a 45 s readiness timeout and stall on frame 0; confirm
+  any additional hooks in the installed `hyperframes` core skill.
+- Never drive animation with `requestAnimationFrame`, `performance.now()`, `Date.now()` or
+  `THREE.Clock`.
+- Derive every pose, camera, material and particle state from the seek time alone; use seeded values
+  instead of `Math.random()`.
+- Load all assets before the first captured frame.
+
+## Headless Chromium and <= 4 GB VRAM
+
+- Verify the WebGL context exists and the frame is actually drawn at capture time; set
+  `preserveDrawingBuffer: true` when captures come out blank.
+- Cap texture resolution (1024 px by default, 2048 px only where the shot needs it), draw calls and
+  shadow-map size.
+- Seek the same frame repeatedly and out of order; the captures must match.
+- Keep SwiftShader/CPU render time bounded: render a short range first, then the full piece.
+
+## Untrusted models and tool health
+
+Before processing a third-party `.gltf`, inspect its buffer and texture URIs and reject absolute,
+parent-traversal (`..`) or remote references; prefer self-contained `.glb` files and never enable
+network fetches for untrusted models: never pass `gltf-transform`'s `--allow-net` on them. Do not run a tool that `oc_doctor` marks unmanaged,
+not-installed or needs-repair.
+
+## Optimizing assets with glTF Transform
+
+Optimize oversized `.glb`/`.gltf` files before rendering, writing to a new file and keeping the
+original. Confirm flags with `--help`.
+
+- `gltf-transform inspect <in>`: see what is actually heavy.
+- `gltf-transform optimize <in> <out>`: general cleanup and compression.
+- `gltf-transform resize <in> <out> --width 1024 --height 1024`: cap textures.
+- Draco and Meshopt shrink geometry file size, not GPU memory. Reducing texture dimensions cuts VRAM;
+  KTX2 textures also stay compressed on the GPU, while WebP only shrinks the file.
+- Compressed output needs the matching local decoder (Draco, Meshopt or KTX2 transcoder files) wired
+  into the loader. KTX2 encoding may need an external encoder; if it is unavailable, resize instead.
+- Compare renders before and after for broken materials, normals or silhouettes.
+
+## Truthful products and assets
+
+For a real client product, use the client's verified 3D model or a licensed model of that exact
+product. Never substitute a generic 3D car, sofa or device for it; without a correct model, use real
+product photography or a 2.5D treatment. Record the model's source and license with the project
+attribution.
+
+## Acceptance
+
+Run `hyperframes check`, snapshot key frames, and verify product shape, color, logo and proportions
+against the client's references.

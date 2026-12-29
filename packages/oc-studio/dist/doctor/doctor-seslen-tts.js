@@ -1,9 +1,6 @@
 /** Opt-in doctor target: Seslen TTS (expressive offline Turkish voiceover) in a dedicated managed venv. */
-import { randomBytes } from "node:crypto";
-import { lstatSync, mkdirSync, realpathSync, renameSync, symlinkSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { isAbsolute, relative, resolve, sep } from "node:path";
-import { basePathApi, findUserTool, inDataDir, optionalItem, planManagedVenvInstall, run, } from "./doctor-optional-tools.js";
+import { basePathApi, findUserTool, inDataDir, linkVenvCli, optionalItem, planManagedVenvInstall, run, } from "./doctor-optional-tools.js";
 import { findSeslenVoiceCache, SESLEN_VOICE_CACHED, SESLEN_VOICE_MISSING } from "./doctor-seslen-cache.js";
 import { installSpec, isOlderVersion, newerThanTestedNote, upstream } from "./upstream-manifest.js";
 const PACKAGE = installSpec("seslen-tts");
@@ -117,46 +114,6 @@ export async function planSeslenTtsInstall(deps, options = {}) {
 }
 /** Best-effort links the managed `seslen-tts` CLI into `~/.local/bin` on POSIX. */
 export function linkSeslenTts(deps) {
-    if (deps.platform === "win32")
-        return;
-    const source = seslenTtsCliPath(deps);
-    if (!exists(deps, source))
-        return;
-    const venvDir = seslenTtsVenvDir(deps);
-    const homeApi = basePathApi(deps.platform, deps.homeDir);
-    const linkDir = homeApi.join(deps.homeDir, ".local", "bin");
-    const linkPath = homeApi.join(linkDir, "seslen-tts");
-    let realVenv = resolve(venvDir);
-    try {
-        realVenv = realpathSync(venvDir);
-    }
-    catch { /* synthetic calls may not create the venv */ }
-    try {
-        mkdirSync(linkDir, { recursive: true });
-        try {
-            // Regular files, foreign links and dangling links belong to the user.
-            if (!lstatSync(linkPath).isSymbolicLink())
-                return;
-            const rel = relative(realVenv, realpathSync(linkPath));
-            if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel))
-                return;
-        }
-        catch (error) {
-            if (error.code !== "ENOENT" || lstatSync(linkPath, { throwIfNoEntry: false }))
-                return;
-        }
-        const tempLink = homeApi.join(linkDir, `.seslen-tts-${randomBytes(6).toString("hex")}.tmp`);
-        try {
-            symlinkSync(resolve(source), tempLink);
-            renameSync(tempLink, linkPath);
-        }
-        catch {
-            try {
-                unlinkSync(tempLink);
-            }
-            catch { /* ignore */ }
-        }
-    }
-    catch { /* Linking is best effort; the managed CLI remains usable directly. */ }
+    linkVenvCli(deps, seslenTtsCliPath(deps), seslenTtsVenvDir(deps), "seslen-tts");
 }
 //# sourceMappingURL=doctor-seslen-tts.js.map

@@ -74,6 +74,9 @@ project's `sources/`:
 - **Illustrated slides:** Krita (`oc-krita`), with `.kra` masters.
 - **Mixed / hybrid slides:** prepare photo or illustration layers in GIMP or Krita, then give one
   tool the final layout so each slide has a single export owner.
+- **Auto-layout / multi-artboard text-led slides:** OpenPencil (`openpencil`, `.pen`/`.fig` masters;
+  see `openpencil-design-guide.md`) or HyperFrames HTML/CSS with Chromium. Pick one as the export
+  owner of each slide.
 - **Data or screenshot slides:** HyperFrames HTML, with `oc_infographic` for data graphics where the
   tool is available (see `infographic-design-guide.md`), exported with `hyperframes snapshot` at 2x
   PNG (confirm flags with `--help`).
