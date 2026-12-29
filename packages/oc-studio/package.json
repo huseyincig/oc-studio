@@ -1,6 +1,6 @@
 {
   "name": "oc-studio",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "Pure OpenCode V2 AI creative agency orchestration plugin, Rune Desktop Studio, and bundled local media MCP servers",
   "type": "module",
   "license": "MIT",

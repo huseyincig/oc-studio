@@ -3,13 +3,13 @@
 Pure OpenCode V2 AI creative agency orchestration plugin, Rune Desktop Studio, and bundled local
 media MCP servers.
 
-Current npm release: **`0.2.6`** (`oc-studio@0.2.6`, npm-only — no GitHub Release). Release history is
+Current npm release: **`0.2.7`** (`oc-studio@0.2.7`, npm-only — no GitHub Release). Release history is
 kept in the root [CHANGELOG.md](https://github.com/huseyincig/oc-studio/blob/main/CHANGELOG.md).
 
 ## Quick start (single npm package)
 
 Install from npm with `opencode plugin add oc-studio`, or add bare `"oc-studio"` (latest) or pinned
-`"oc-studio@0.2.6"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
+`"oc-studio@0.2.7"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
 **Node.js `>=20` on `PATH` is a runtime prerequisite** for npm installs (not only for building).
 
 Add the plugin to a project's `.opencode/opencode.json` or global
@@ -571,7 +571,10 @@ The JSON below shows the built-in `global` defaults plus the optional `sharedLib
 The full six-role default configuration is in
 [`examples/oc-studio.example.json`](examples/oc-studio.example.json); a directly copyable recommended
 provider preset is available in
-[`examples/oc-studio.opencode-go.json`](examples/oc-studio.opencode-go.json):
+[`examples/oc-studio.opencode-go.json`](examples/oc-studio.opencode-go.json). For other subscription
+mixes (OpenCode Go, Claude Pro, ChatGPT Plus and their combinations), see the role and model
+profile reference in [English](examples/role-model-profiles.md) or
+[Turkish](examples/role-model-profiles.tr.md).
 
 ```json
 {

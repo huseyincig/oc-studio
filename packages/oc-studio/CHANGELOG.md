@@ -4,6 +4,39 @@ All notable changes to **OC-Studio** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.7] - 2026-12-29
+
+Tenth npm release of OC-Studio as a single package (`oc-studio@0.2.7`, npm-only; no GitHub Release) for OpenCode `>=2.6.0 <3` (verified on `v2.6.7`) with Rune Desktop GUI contract `1.23`, with **5,475 passed / 3 skipped / 0 failed automated tests across 219 files in 5 workspaces** (`oc-studio` 173 files / 4,912 passed; `oc-gimp` 11 files / 151 passed, 1 skipped; `oc-inkscape` 15 files / 211 passed, 1 skipped; `oc-krita` 16 files / 158 passed, 1 skipped; `oc-pixabay` 4 files / 43 passed) and **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`), EN/TR locale parity at **697 keys**, 0 `check:secrets` findings, 0 `check:repo` errors, and **20 / 21 tracked upstream components `current`** (`hyperframes` is intentionally pinned at `0.10.80` while `0.10.81` is available).
+
+Inventory: 9 built-in plugin tools, 4 bundled local MCP servers (50 tools), 30 bundled skills (14 agency + 16 MCP), and 36 manifest components / 36 doctor targets (33 full-setup environment targets plus 3 explicit-only).
+
+Live CLI verification for `0.2.7` ran on Ubuntu, macOS, and Windows with OpenCode `v2.6.7`:
+
+- 12-case natural-prompt before/after suite (`B01`–`B12`), `384e11b` to the pre-fix `b3bfbe8`: 11/12 PASS (`B07` web research failed), tool errors 41 to 26, Shorts 31.3% faster, audio 26.9% faster, simple cutout 84.7% faster, architecture diagram 49.5% faster, and 303 scratch files isolated in `.oc-work/`.
+- Targeted post-fix checks on `6b2f1e5`: Ubuntu `VERIFY-B07` (`EXIT=0`, 0 `websearch`, 19 `webfetch`, production route read, full competitor strategy report with QA `pass`); macOS `VERIFY-B12` (`EXIT=0`, production route read, 0 files left in `.oc-work/` after clean project close); macOS `VERIFY-B09` (`EXIT=0`, 45.3 s, no route read under the simple-task exemption, 0 preview searches through the shared preview-miss guard).
+
+Honest `NOT_RUN` for `0.2.7`: live VM Desktop GUI and human audio listening (`Listening check: NOT_RUN`). The latest live Desktop GUI baselines remain `0.2.5` (Ubuntu `--tour deep` 30/30 and `--tour editors` 2/2) and `0.2.3` (3-OS host/Desktop).
+
+### Added
+
+- 11 offline doctor-managed creative and QA tools pinned in `upstream-manifest.json`: `openpencil` `0.19.0`, `three` `0.188.0`, `gltf-transform` `4.5.1`, `earshot` `1.0.0` (base procedural SFX only), `echarts` `6.1.0`, `katex` `0.19.4`, `viz` `3.32.0`, `clip-onnx` `4.4.0`, `deepfilternet` `0.5.6`, `rhubarb` `1.14.0`, and `zxing` `3.1.9` (WASM). `/oc-doctor` and `targets: ["all"]` now cover 33 environment targets.
+- A central role-agnostic `adaptive-production-routes.md` reference with 96 task-conditioned production routes and a Step-3 route-read gate for substantive jobs; trivial one-step utilities and narrow revisions are exempt.
+- The Director-only `oc_cleanup` tool (9th built-in tool) with host `ctx.storage` provenance and a quarantine/restore/purge workflow, plus automatic `.oc-work/` reclamation on clean campaign close, gated on finished deliverables and QA and on the closing session's completed children, preserving QA evidence and exempting restored files.
+- A pre-call guard for unconfigured `websearch` in non-GUI sessions (read-only `ctx.websearch.transform` observer with a 15-minute GUI activity window) alongside reactive narrowing after a denial, so headless `opencode run` no longer fails on an interactive form.
+- A shared cross-session `oc_studio_preview` catalog-miss guard (10-minute TTL, positive miss evidence only, invalidated by GUI RPC, `mcp.status.changed`, or tool presence).
+- Full 3-layer `<channel>/{assets,brand,projects/<id>}` workspace scanning, project scoping, brand-kit lookup, Preview folder/file pickers, area filter tabs, and native in-app media viewers.
+- A role and model profile reference shipped in the package in English (`examples/role-model-profiles.md`) and Turkish (`examples/role-model-profiles.tr.md`), covering 7 subscription combinations: `go`, `claude`, `openai`, `go-claude`, `go-openai`, `claude-openai`, and `go-claude-openai`.
+
+### Changed
+
+- `oc-voiceover-captions` requires a Turkish pronunciation map (`pronunciation.json`) and breathing padding at start and end, and bans technical TTS engine or model IDs from client-facing frames, captions, and end cards.
+- Creative Lab `oc-council` synthesis carries a resume stamp, QA reuse is hash-bound, QA reports are directed to `qa/<deliverable>/qa-report.json`, and `assets/work` is classified by scope.
+
+### Fixed
+
+- QA reports no longer leak into `sources/qa/`.
+- The active-workers list no longer retains ended `interrupted` workers.
+
 ## [0.2.6] - 2026-12-29
 
 Ninth npm release of OC-Studio as a single package (`oc-studio@0.2.6`, npm-only; no GitHub Release), with Rune Desktop GUI contract `1.23`, **4,726 passed / 3 skipped / 0 failed automated tests across 206 files in all 5 workspaces**, **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`), EN/TR locale parity at **686 keys**, and **10 / 10 tracked upstream components `current`**.
@@ -284,6 +317,7 @@ First npm release of OC-Studio as a single package (`oc-studio@0.1.0`, npm-only;
 - Fail-closed classification: authentication, quota, payment and permission errors never trigger model fallback, silent downgrade or unapproved installs; doctor installs require explicit `confirm: true`.
 
 [Unreleased]: https://github.com/huseyincig/oc-studio/commits/main
+[0.2.7]: https://www.npmjs.com/package/oc-studio/v/0.2.7
 [0.2.6]: https://www.npmjs.com/package/oc-studio/v/0.2.6
 [0.2.5]: https://www.npmjs.com/package/oc-studio/v/0.2.5
 [0.2.4]: https://www.npmjs.com/package/oc-studio/v/0.2.4

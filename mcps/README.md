@@ -108,7 +108,7 @@ See `mcps/_template/README.md` for the template's checklist.
 ## `opencode.json` registration examples
 
 **Primary setup (npm users):** install the single `oc-studio` package (`opencode plugin add
-oc-studio` or `"oc-studio"` / `"oc-studio@0.2.6"` in `plugins`) and run `/oc-doctor`. No
+oc-studio` or `"oc-studio"` / `"oc-studio@0.2.7"` in `plugins`) and run `/oc-doctor`. No
 `opencode.json` wiring is needed or written: the bundled servers (from
 `node_modules/oc-studio/mcps/oc-<name>/dist/index.js`) and their `skills/` directories register in
 memory via `ctx.mcp.transform` + `ctx.skill.transform`, so `opencode plugin update` is
