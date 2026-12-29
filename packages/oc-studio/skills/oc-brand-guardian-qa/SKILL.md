@@ -385,6 +385,10 @@ aesthetic taste. Typography-led work, logos, diagrams and finished illustration 
 when they are deliberate and polished. Per output type, see
 [`references/craft-blockers.md`](references/craft-blockers.md).
 
+A producer label or a failed or skipped stock search never exempts crude clipart standing in for a
+tangible subject the brief needs shown credibly. Work the user explicitly asked for as typography,
+logo, icon, diagram or flat/cartoon illustration is judged on its craft.
+
 State the standard applied for each judgment so the team can distinguish objective defects from
 preferences.
 

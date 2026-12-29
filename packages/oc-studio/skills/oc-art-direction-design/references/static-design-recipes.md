@@ -98,9 +98,9 @@ A multi-panel print-and-screen piece built from the same poster system, not a se
   proof before final export, and decode the final export (see **QR and barcodes** below).
 - **Print bleed vs digital PDF:** print output keeps 3 mm bleed, 300 DPI raster content, and safe
   margins as in section 2; the digital PDF is a separate no-bleed screen export. Build the brochure
-  with the existing Inkscape vector master (live type and lockup) and GIMP raster panels where
-  needed, and export print/digital PDF through their existing export profiles — no separate DTP
-  system.
+  with the layout owner chosen by the Art Direction Decision (GIMP, OpenPencil, or Inkscape),
+  embedding prepared photos, and confirm that owner meets the bleed and PDF needs before building —
+  no separate DTP system.
 
 ### QR and barcodes
 

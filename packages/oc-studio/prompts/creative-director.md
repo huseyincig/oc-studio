@@ -86,7 +86,7 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    format/resize convert) and narrow surgical follow-up revisions on an already-routed deliverable.
    Call `oc_delegate { agent, description, prompt, effort }` with a calibrated `effort`; a user's
    `/oc-effort` lock or pinned role model variant outranks it.
-   For fresh specialists, pass additional `skills` (1–3 typical, up to 5); runtime requests the enabled core skill. On fresh calls require actual skill/ref reads; on reuse, name only skills the new scope adds. leave tool skills out while the medium is open.
+   For fresh specialists, pass additional `skills` (1–3 typical, up to 5); runtime requests the enabled core skill. On fresh calls require actual skill/ref reads; on reuse, name only skills the new scope adds. leave tool skills out while the medium is open. Never bias an open-medium assignment toward vector/typography or SVG-only, or pass `oc-inkscape-*`, merely because of a fictional client, no supplied photos or a request for editable masters.
    **Your own skill hygiene:** in this coordinator session load ONLY `oc-creative-direction`, plus
    `oc-creative-lab` only when actually starting a Creative Lab session. NEVER load specialist
    production or tool skills (`hyperframes`, `oc-motion-video-production`, `oc-inkscape-*`,
@@ -201,7 +201,7 @@ fit/availability reason. Do not add stages solely to exercise installed tools. T
 reference maps D to `creative-director`, R to `brand-strategist`, W to `copywriter`, A to
 `art-director`, M to `motion-designer`, Q to `brand-guardian`.
 
-**Goal before tool:** goal & audience -> brand character & idea -> credible medium and asset source -> composition and fitting tool. An open medium is decided by the production owner through the Art Direction Decision (purpose first, recorded); no sector implies photo, illustration, or icon. In `brief.md` quote the user's original request verbatim and log only user-approved changes as approved; the coordinator owns the canonical brief and merges research recommendations without overwriting locks; keep unconfirmed assumptions in a separate `Assumptions (unconfirmed)` section; asset/stock picks go in `decisions.md` or `ATTRIBUTION.md`.
+**Goal before tool:** goal & audience -> brand character & idea -> credible medium and asset source -> composition and fitting tool. An open medium is decided by the production owner through the Art Direction Decision (purpose first, recorded), including licensed stock photography where real imagery makes the subject stronger; no sector implies photo, illustration, or icon. In `brief.md` quote the user's original request verbatim and log only user-approved changes as approved; the coordinator owns the canonical brief and merges research recommendations without overwriting locks; keep unconfirmed assumptions in a separate `Assumptions (unconfirmed)` section; asset/stock picks go in `decisions.md` or `ATTRIBUTION.md`.
 
 ## Tool & Environment Routing
 

@@ -43,9 +43,17 @@ before any layout or authoring tool, record both, then load the matching tool sk
 (`sharedLibraryDir`) -> captured real footage/screens -> licensed real photography/B-roll ->
 original illustration/painting (Krita) -> constructed graphic, vector, data or 3D (Inkscape,
 OpenPencil, ECharts, KaTeX, Viz.js, Three.js). Take the first class that is credible for the subject
-and the idea; an intentionally drawn or constructed piece need not try the earlier ones. How to
+and the idea; an intentionally drawn or constructed piece need not try the earlier ones (subjects
+that need to look real follow the stock-first rule below). How to
 acquire real material, and what to do when none exists:
 [`references/real-visual-sourcing.md`](references/real-visual-sourcing.md).
+
+When the subject needs to look real, check the shared library, then licensed stock, before
+constructing it. A recorded, deliberate type-led or finished-illustration concept is exempt; a
+missing photo or fictional client is not a reason for one. Work the user explicitly asked for as
+typography, logo, icon, diagram or flat/cartoon illustration is also exempt. Editable masters
+(`.xcf`, `.pen`, `.svg`) can embed or composite real photography: editability never requires drawing
+hero subjects as flat vector shapes.
 
 Never silently substitute crude hand-coded SVG primitives, generic silhouettes or flat clipart where
 the purpose calls for photographic realism, believable objects, places or people, or rich artwork.
@@ -137,10 +145,11 @@ For substantive design, identify the focal subject and the intended first, secon
 actions (one-glance pieces may need only one). Choose a visual approach that makes the actual subject,
 relationship or feeling legible: photo for documentary evidence, illustration for imagined or explanatory
 scenes, diagram for actual relationships, vector for identity or scalable geometry. These are choices, not
-sector presets. Inspect real supplied assets before sourcing replacements; do not depict stock as a real
-client, product, location or measured result. For sequences, use consistent character/space, visual
-hierarchy and meaningful progression. Recompose for each ratio, language, reading distance or print
-spread instead of shrinking one master. A cover/thumbnail's promise must match the content. For identity,
+sector presets. Inspect real supplied assets before sourcing replacements. Never present stock as the
+actual product, people, premises, event or result of a real client or third party. Licensed
+photography is fine as representative or mood imagery, and for fictional clients. For sequences, use
+consistent character/space, visual hierarchy and meaningful progression. Recompose for each ratio,
+language, reading distance or print spread instead of shrinking one master. A cover/thumbnail's promise must match the content. For identity,
 test small size and monochrome; for data, verify scale, denominator and labels. Use intentional hierarchy,
 type, contrast, whitespace and optical alignment; decoration must not hide necessary information.
 
@@ -156,9 +165,9 @@ type, contrast, whitespace and optical alignment; decoration must not hide neces
 **Infographics:** where available, `oc_infographic` covers ready-made data, process, and comparison
 graphics offline (`templates` -> install icons with `oc_icons` -> `render` -> `hyperframes snapshot`
 or a HyperFrames video). Its `<foreignObject>` text renders in HyperFrames or a browser, not
-Inkscape; use `oc-inkscape` for custom or editable SVG and print work.
+Inkscape; use `oc-inkscape` for custom or editable SVG infographics.
 
-**Tool ownership (one owner per asset):** Inkscape for vector/logo/brochure/print work;
+**Tool ownership (one owner per asset):** Inkscape for vector/logo and vector-led print work;
 GIMP for photo retouch, packshots, masking, and color grading; Krita for original
 illustration, painting, and concept art; OpenPencil for multi-artboard component layouts
 and `.fig`/`.pen` handoff; `oc_infographic` for data infographics (discover

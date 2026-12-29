@@ -46,7 +46,7 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
      without alpha halos; fall back to GIMP masks and GIMP 3 **LoHalo** / **NoHalo** interpolation
      in the Scale Image dialog when a CLI is unavailable (Lanczos is not a GIMP 3 interpolation
      option here).
-   - **Inkscape (`oc-inkscape`):** vector graphics, logos, brand marks, print layouts, and PDF via
+   - **Inkscape (`oc-inkscape`):** vector graphics, logos, brand marks, vector-led print layouts, and PDF via
      `oc-inkscape-core`, `oc-inkscape-logo-brand`, `oc-inkscape-social-ads`,
      `oc-inkscape-typography`, and `oc-inkscape-visual-polish`.
    - **OpenPencil (`openpencil` CLI):** multi-artboard/auto-layout carousels and ads with `.pen`/`.fig`

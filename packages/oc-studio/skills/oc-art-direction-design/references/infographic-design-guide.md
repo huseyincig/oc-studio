@@ -69,7 +69,7 @@ when it is the clearest form; do not force AntV decoration onto it.
 | --- | --- |
 | Ready-made data, process, comparison, or hierarchy graphic (about 200 templates) | `oc_infographic` |
 | Infographic as a scene inside a HyperFrames video (timed composition holding a static frame; any GSAP motion is authored separately) | `oc_infographic` |
-| Custom brand poster, logo, or print PDF | `oc-inkscape` |
+| Vector-led brand poster, logo, or vector-led print PDF | `oc-inkscape` |
 | Any SVG the user wants to open and edit in Inkscape | `oc-inkscape` |
 
 AntV Infographic renders its text as HTML in `<foreignObject>` inside SVG. Its output is a

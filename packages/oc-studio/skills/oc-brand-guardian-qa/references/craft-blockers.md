@@ -9,6 +9,8 @@ standing in for a subject that needs real or finished imagery; a missing request
 core message without user opt-out; broken hierarchy, text collisions, awkward line breaks, incoherent
 sequence, or unfinished amateur craft.
 
+Producer labels and missing-photo excuses grant no exemption (see the skill).
+
 | Output type | Blocker examples | Not a blocker |
 | --- | --- | --- |
 | Photo / ads | Wrong product or variant; wrong count (triple-patty photo for a double-burger brief); hero replaced by a generic icon; floating product with no intended support | Plain backdrop, clean cutout, tight crop, flat color |

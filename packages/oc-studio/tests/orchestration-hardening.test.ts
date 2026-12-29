@@ -628,6 +628,85 @@ describe("multi-need natural routing", () => {
   });
 });
 
+describe("licensed photography is not bypassed for flat vector clipart", () => {
+  const flat = (path: string) =>
+    readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\s+/g, " ");
+  const between = (path: string, from: string, to: string) => flat(path).split(from)[1]?.split(to)[0] ?? "";
+  const ROUTES = "skills/oc-creative-direction/references/adaptive-production-routes.md";
+  const ART = "skills/oc-art-direction-design/SKILL.md";
+
+  it("routes print layouts to supplied or stock photos without presetting Inkscape", () => {
+    const row = readFileSync(new URL(`../${ROUTES}`, import.meta.url), "utf8")
+      .split("\n").find((line) => line.startsWith("| Poster, flyer, menu")) ?? "";
+    for (const option of ["supplied or STOCK", "`oc-pixabay`", "keyless", "GIMP", "OpenPencil", "Inkscape", ".xcf", ".pen", ".svg"]) {
+      expect(row, option).toContain(option);
+    }
+    expect(row).not.toContain("only for supplied photo parts");
+    const delegation = between(ROUTES, "5. For each delegation", "6. Only use managed tools");
+    expect(delegation).toMatch(/editable masters.*any fitting editable format.*not Inkscape-only/i);
+    expect(delegation).toMatch(/`oc-inkscape-\*`.*out of `skills\[\]` while/);
+  });
+
+  it("keeps the director from pre-biasing an open medium toward vector work", () => {
+    const step = between("prompts/creative-director.md", "3. Pick a delegation plan", "4. Pass each specialist");
+    expect(step).toMatch(/never bias.*vector\/typography or SVG-only.*`oc-inkscape-\*`/i);
+    for (const excuse of ["fictional client", "no supplied photos", "editable masters"]) {
+      expect(step, excuse).toContain(excuse);
+    }
+    const routing = between("prompts/creative-director.md", "## Natural Intent Routing", "## Tool & Environment Routing");
+    expect(routing).toContain("licensed stock photography");
+  });
+
+  const EXPLICIT = "typography, logo, icon, diagram or flat/cartoon illustration";
+
+  it("keeps real-client stock honesty broad while allowing representative imagery", () => {
+    const skill = flat(ART);
+    expect(skill).toContain(
+      "Never present stock as the actual product, people, premises, event or result of a real client or third party.",
+    );
+    expect(skill).toContain(
+      "Licensed photography is fine as representative or mood imagery, and for fictional clients.",
+    );
+    expect(skill).not.toMatch(/real named brand|proprietary item/);
+  });
+
+  it("checks the shared library before stock and honors deliberate or requested treatments", () => {
+    const decision = between(ART, "## Art Direction Decision", "## 1.");
+    expect(decision).toMatch(/check the shared library, then licensed stock, before constructing it/i);
+    expect(decision).toMatch(/recorded, deliberate type-led or finished-illustration concept is exempt/i);
+    expect(decision).toMatch(/missing photo or fictional client is not a reason for one/i);
+    expect(decision).toMatch(new RegExp(`explicitly asked for as ${EXPLICIT}`));
+    expect(decision).toMatch(/editability never requires.*flat vector/i);
+    expect(decision).not.toContain("corner leaves");
+  });
+
+  it("judges clipart substitutes on the visible result and keeps explicit requests", () => {
+    const qa = between("skills/oc-brand-guardian-qa/SKILL.md", "**Craft/Meaning Blocker.**", "## 4.");
+    expect(qa).toMatch(/producer label or a failed or skipped stock search never exempts crude clipart/i);
+    expect(qa).toContain(`explicitly asked for as ${EXPLICIT} is judged on its craft`);
+    const table = flat("skills/oc-brand-guardian-qa/references/craft-blockers.md");
+    expect(table).toContain("Producer labels and missing-photo excuses grant no exemption (see the skill).");
+    for (const text of [qa, table]) expect(text).not.toContain("never attempted");
+  });
+
+  it("does not hand photo-led print work to Inkscape unconditionally", () => {
+    const skill = flat(ART);
+    expect(skill).toContain("use `oc-inkscape` for custom or editable SVG infographics.");
+    expect(skill).toContain("Inkscape for vector/logo and vector-led print work");
+    const brochure = between(
+      "skills/oc-art-direction-design/references/static-design-recipes.md",
+      "### Company brochure / flyer archetype", "### QR and barcodes",
+    );
+    expect(brochure).toContain("layout owner chosen by the Art Direction Decision (GIMP, OpenPencil, or Inkscape)");
+    expect(brochure).toMatch(/embedding prepared photos.*bleed and PDF needs/);
+    expect(brochure).not.toContain("existing Inkscape vector master");
+    const guide = flat("skills/oc-art-direction-design/references/infographic-design-guide.md");
+    expect(guide).toContain("| Vector-led brand poster, logo, or vector-led print PDF | `oc-inkscape` |");
+    expect(guide).not.toContain("Custom brand poster");
+    expect(flat("prompts/art-director.md")).toContain("brand marks, vector-led print layouts, and PDF");
+  });
+});
+
 describe("Fix G: schema and prompt contract", () => {
   it("describes every oc_delegate property", () => {
     const properties: Record<string, { description?: string }> = OC_DELEGATE_INPUT_SCHEMA.properties;
