@@ -23,7 +23,7 @@
     "release:check": "npm run verify && npm pack --dry-run --workspace=packages/oc-studio"
   },
   "devDependencies": {
-    "@opencode/plugin": "^2.6.7",
+    "@opencode/plugin": "^2.7.0",
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"

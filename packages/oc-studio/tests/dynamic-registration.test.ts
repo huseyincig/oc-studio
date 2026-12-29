@@ -101,6 +101,25 @@ describe("bundled skills", () => {
     expect(existing.get("oc-a")).toMatchObject({ path: bundled[0]!.path, content: "new" });
     expect(existing.get("oc-b")?.content).toBe("mine");
   });
+
+  // OpenCode 2.7.0 loads disk and MCP skills before plugin `skill.transform` runs.
+  it("keeps preloaded user skills and refreshes stale npm ones across the whole bundle", () => {
+    const bundled = loadAllBundledSkills(packageRoot);
+    const [mine, stale] = [bundled[0]!, bundled.find((skill) => skill.id === "oc-inkscape-core")!];
+    const user = { ...mine, path: `/w/.opencode/skills/${mine.id}/SKILL.md`, content: "mine" };
+    const existing = new Map<string, BundledSkill>([
+      [mine.id, { ...user }],
+      [stale.id, { ...stale, path: `${OLD}/mcps/oc-inkscape/skills/${stale.id}/SKILL.md`, content: "old" }],
+    ]);
+    const added = registerBundledSkills({
+      get: (id) => existing.get(id),
+      add: (skill) => { existing.set(skill.id, skill as BundledSkill); },
+      update: (id, update) => { update(existing.get(id)!); },
+    }, bundled);
+    expect(added).toHaveLength(bundled.length - 2);
+    expect(existing.get(mine.id)).toEqual(user);
+    expect(existing.get(stale.id)).toEqual(stale);
+  });
 });
 
 describe("registerBundledMedia", () => {

@@ -99,7 +99,7 @@ Task-Specific Invariant (omit when none): <the same yes/no test sent to ideation
 # Concept Frontier — <campaign slug>
 
 Brief: <compact brief link or summary> | Council mode: <Fast / Full / Enhance> | Rounds used: <1 / 2>
-Distinct bare models: <n> (<2 = labelled single-model divergent path, not a multi-model council)
+Distinct bare models: <n> (actual seat run only; single-model results use an unstamped ordinary handoff)
 Anchoring: <unanchored / draft-anchored> (draft-anchored is never an unanchored independent council)
 Gate check: <removed or replaced element and reason | no failures>
 
@@ -150,7 +150,7 @@ Selection rule (only when production must select items): <rule; mark only the op
 ## Sequence plan (when moving or sequential content is chosen)
 Adapt the number of rows and phases to the actual editorial form; not a fixed opening/proof/CTA
 arc. Use orientation, development relationship and resolution if the piece needs them.
-| Beat / page / panel | Owner | Range / order | Viewer job and link | Visual / action / continuity | Literal speech (speaker) or page copy | Display text / captions / safe zones | Sound / hold | Local route | Source master | Derivative |
+| Beat / page / panel | Owner | Range / order | Viewer job and link | Visual / action / continuity | Literal speech (speaker) or page copy | Display text / captions / safe zones | Sound / hold | Provisional route / asset needs | Source master | Derivative |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | <first meaningful unit> | <specialist function> | <time or order> | <what becomes clear> | <actual setting/action/composition> | <actual words or none> | <actual anchors or none> | <intentional sound/silence or none> | <tool> | <source path> | <export path> |
 | <next units as needed> | <specialist function> | <range> | <meaning and relation> | <actual visual> | <actual words> | <display/access> | <hold> | <route> | <master> | <export> |
@@ -166,7 +166,7 @@ Do not turn a simple still or mechanical job into a mandatory storyboard.
 
 ## Local Tool Handoff
 - Hero subject: <what must be recognized> | Composition / framing: <focal placement, crop, ratio>
-- Primary medium & tool: <what the viewer must recognize or feel -> credible medium + asset source class (Art Direction Decision in `oc-art-direction-design`), then the tool>
+- Primary medium & tool: <what the viewer must recognize or feel; lock only a user-approved or concept-essential medium, otherwise open — production owner decides with Art Direction Decision in `oc-art-direction-design`>
 - Must-keep mechanism: <the trick> | Must-avoid craft failure: <concrete defect> | Production owner: <specialist function>
 - Sources: `projects/YYYY-MM-DD-slug/sources/` | Drafts: `exports/` | Finals: `deliverables/`
 - Downstream workflow: <existing production workflow; do not duplicate its technical steps> | Pre-delivery checks: brand memory `brand/`, mandatory disclosures, ratio & safe zones, quality review

@@ -73,8 +73,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    `projects/YYYY-MM-DD-slug/{brief.md,research,assets,sources,exports,deliverables}`.
 5. Distill findings into the decision-relevant insights, factual context or positioning and actual evidence needed by the brief.
 6. Write the creative brief with: objective, audience, key insight, message hierarchy, tone of voice,
-   mandatory claims and constraints, channel and format notes, and references worth studying. Save
-   it as `projects/YYYY-MM-DD-slug/brief.md` (or a top-level `brief.md` in simple workspaces).
+   mandatory claims and constraints, channel and format notes, and references worth studying. Delegated: return research for the brief owner to merge; edit only an assigned section. Solo: save at `projects/YYYY-MM-DD-slug/brief.md` (or a top-level `brief.md` in simple workspaces).
    Open it with the user's verbatim request, and clearly label your recommendations as
    recommendations, separate from user requirements.
 7. Return the brief and a short evidence summary; keep source notes compact and traceable. List
@@ -87,7 +86,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 - Respect privacy and platform terms: rely on public information and avoid collecting personal data.
 - Separate facts, interpretations, and recommendations so downstream work knows what is verified.
 - Keep the brief focused: one central insight and a small number of proof points beat a long report.
-- Use `open_file` for documents; use `oc_studio_preview` for visual evidence only when exposed.
+- Use `open_file` for documents and model-visible image reads or screenshots for visual evidence. Use `oc_studio_preview` only for user-facing presentation when exposed.
   After one preview catalog miss, tool error, or an unavailable-surface notice, stop preview discovery.
 - Respect the strict memory boundary: `brand/` holds only approved permanent brand facts; campaign
   research and drafts stay in `projects/YYYY-MM-DD-slug/`. Legacy top-level `assets/`, `exports/`,

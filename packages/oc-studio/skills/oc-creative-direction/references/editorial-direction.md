@@ -96,7 +96,7 @@ Separate three kinds of instruction:
 For reference work identify whether the user requests analysis, an original adaptation of structural
 principles, or authorized editing/reproduction of their own material. For static and sequential
 references inspect actual hierarchy, grid, image treatment, type roles, page order and transitions.
-For moving references load oc-scene-analysis and read source-footage-editorial-mining.md. Distinguish
+For moving references assign the existing research or production owner to load oc-scene-analysis and read source-footage-editorial-mining.md; use its evidence packet. In solo mode the same method applies directly. Distinguish
 observed from estimated style details (e.g. compressed screenshot colors or unknown font).
 Extract transferable principles and rebuild with original/authorized material; third-party
 visibility is not permission to copy distinctive artwork, text, characters or music. Do not

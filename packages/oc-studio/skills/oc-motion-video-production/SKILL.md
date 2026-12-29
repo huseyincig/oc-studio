@@ -124,9 +124,8 @@ renderer framework required):
 1. Lay voice or source audio first when speech leads; otherwise choose the appropriate timing source.
 2. For music-led or energetic promotional work, use a suitable licensed music bed and duck under speech by default. For speech/action-led or quiet work, use ambience, silence or a bed chosen in the plan.
 3. Time purposeful SFX to action, phrases or music-driven hits; use restrained accents by default for energetic promotional work.
-4. Run an audio-only QA pass with `hyperframes audio --export-mix review.m4a` before the full video
-   render: check intelligibility, ducking, SFX level, and the tail.
-5. Finish with one two-pass `loudnorm` on the final mix (single owner, §6).
+4. When audio timing/mixing is material, inspect the selected owner’s audio preview before full rendering (HyperFrames: `hyperframes audio --export-mix review.m4a`). Inspect intelligibility where listening is available, otherwise report measured evidence.
+5. Apply final loudness once, by the selected owner (§6); no second normalization of a mastered timeline.
 
 ### Craft depth pointers (dense detail in the reference)
 
@@ -271,20 +270,18 @@ system-wide desktop screen recorder.
 Whenever a brief requests spoken narration, voiceover Reels/Shorts, or talking captions, execute
 the full chain instead of treating audio as optional:
 
-1. **TTS:** Turkish: `seslen-tts`; English, German and French: `piper-tts`; both offline, when
+1. **Source speech or TTS:** preserve existing recorded speech. Synthesize only missing authored speech. Turkish: `seslen-tts`; English, German and French: `piper-tts`; both offline, when
    `oc_doctor` reports them installed. Any other language or a missing engine/voice is a reported
    blocker, never a silent fallback. Paid cloud TTS (Azure/ElevenLabs) is strictly opt-in.
    See `oc-voiceover-captions` for routing, script normalization, and licensing.
-2. **Caption alignment:** a single central `whisper-cli -l <lang>` (`ggml-small.bin`) pass (not the
-   English-only `hyperframes transcribe` default for other languages); deliver UTF-8 `.srt`/`.ass`
-   inside 9:16 safe zones.
-3. **Editorial timing:** build scene and video timing from the measured TTS duration, plus holds and actions; if music-driven, use the local beat/audio analysis commands in §4 to sync chosen hits.
+2. **Caption alignment:** a single central `whisper-cli -l <lang>` (`ggml-small.bin`) pass if alignment is needed and no current verified word timing exists (not the
+   English-only `hyperframes transcribe` default for other languages); deliver required UTF-8 `.srt`/`.ass` in the target format safe zones.
+3. **Editorial timing:** build scene and video timing from recorded speech duration or measured TTS duration, plus holds and actions; if music-driven, use the local beat/audio analysis commands in §4 to sync chosen hits.
    Send over-budget editable copy back for rewrite instead of accelerating the voice.
    Keep the engine's default speaking rate and add no unsolicited post-synthesis speed-up or slow-down in HyperFrames, MakeMyClip or FFmpeg (`oc-voiceover-captions` timing contract).
    HyperFrames upstream's `0.85x–1.15x` speech-rate tolerance is not permission to automatically speed up or slow down synthesized speech.
 4. **Appropriate mix:** speech and any chosen licensed music/ambience/SFX as described in §3, duck music under speech when present; one final-mix loudness owner (§6).
-5. **`ffprobe` QC:** confirm an audible voice stream, correct codec/duration/sample rate, caption
-   timing, loudness, and clean tail (see `oc-ffmpeg-production` and `oc-brand-guardian-qa`).
+5. **`ffprobe` QC:** confirm required audio stream and measured signal, target codec/duration/sample rate, required caption timing and loudness, and clean tail. Listening is separate evidence (see `oc-ffmpeg-production` and `oc-brand-guardian-qa`).
 
 ## 6. Tool selection matrix (no overlap)
 
@@ -296,7 +293,7 @@ Pick exactly one primary production path per job, then verify with the owning QA
 | Talking-head and multi-source editing, transcript edits, silence/retake removal, J/L-cuts, word-highlighted captions, 9:16/1:1/4:5 reframe, -14 LUFS loudness, NLE XML | **MakeMyClip Editor** (upstream `editor` skill / `makemyclip-editor` MCP, `@makemyclip/editor`, Node >= 24) — interactive browser timeline via `clip ui` (previewable in the OpenCode Desktop right Browser pane) or the `clip timeline` CLI (see below); DaVinci Resolve / Premiere Pro / Final Cut Pro XML export | Timelines and NLE XML in `sources/`, drafts in `exports/`, approved finals in `deliverables/` |
 | HTML/CSS/SVG-composed motion graphics (real assets included), product commercials, kinetic typography, local beat/audio analysis, registry blocks | **HyperFrames** (upstream CLI + upstream skills, never forked) — commands in §4; inspect live HTML previews in the side Browser | Projects in `sources/`, renders in `exports/`, approved finals in `deliverables/` |
 | Ready-made data, process, or comparison infographics (still, or timed HyperFrames composition holding a static frame) | **`oc_infographic`** (AntV, offline), rendered by HyperFrames; any GSAP motion timeline is authored separately in HyperFrames Studio | Compositions in `sources/`, renders in `exports/`, approved finals in `deliverables/` |
-| Hand-drawn frame-by-frame animation (12 fps PNG sequences) | **Krita 5+ (`oc-krita`, `oc-krita-animation-color`)** — `configure_timeline`, `set_current_frame`, `add_blank_frame`, `duplicate_frame`, `export_frame_sequence`; encode numbered PNG frames with FFmpeg | `.kra` master in `sources/`, frame sequences/drafts in `exports/`, approved finals in `deliverables/` |
+| Hand-drawn frame-by-frame animation (12 fps PNG sequences) | **Krita 5+ (`oc-krita`, `oc-krita-animation-color`)** — `configure_timeline`, `set_current_frame`, `export_frame_sequence` for existing user-provided keyframes; the bridge does not create keyframes. Otherwise animate designed poses in HyperFrames; encode actual numbered PNG frames with FFmpeg | `.kra` master in `sources/`, frame sequences/drafts in `exports/`, approved finals in `deliverables/` |
 | Standalone muxing, sidechain ducking, ASS subtitle burn-in, `blackdetect`/`freezedetect`, transcoding, `ffprobe` QC | **FFmpeg (`oc-ffmpeg-production`)** — system `ffmpeg`/`ffprobe` CLI, H.264/AAC delivery encoding, two-pass `loudnorm` only when FFmpeg owns loudness | Drafts in `exports/`, approved finals in `deliverables/` |
 
 **Shared environment reuse:** MakeMyClip must always reuse the system FFmpeg via
@@ -320,7 +317,7 @@ ONE two-pass `loudnorm` pass — never run `loudnorm` twice on the same file.
 
 ### MakeMyClip `clip timeline` CLI
 
-Discover live before use — `clip timeline --help`, `clip timeline presets`, `clip timeline
+Use the editor MCP when exposed; otherwise resolve the Doctor-verified MakeMyClip executable (not Windows clip.exe), explicitly set its per-command MAKEMYCLIP_FFMPEG_PATH, MAKEMYCLIP_WHISPER_PATH and MAKEMYCLIP_WHISPER_MODEL from verified paths. Shell calls do not inherit MCP environment. Discover live before use — `clip timeline --help`, `clip timeline presets`, `clip timeline
 targets` — and never copy a frozen preset list into the brief:
 
 ```bash
@@ -350,7 +347,7 @@ clip chroma_key  # standalone
   blur/mask, bespoke grade/denoise), sidechain ducking, subtitle burn-in, or the final H.264/AAC
   encode — see `oc-ffmpeg-production`. Hand the mastered export over with stream copy; do not
   re-encode or re-normalize it a second time.
-- **Spoken raw footage -> short/Reels (clean order):** trim dead air FIRST (`clip timeline
+- **Simple spoken footage cleanup (no existing transcript or full-source mining need):** trim unintended dead air first (`clip timeline
   silence`), then run ONE transcription pass (`clip timeline transcribe`), fix minor ASR spelling
   typos directly in the saved transcript JSON or SRT text (without re-running Whisper), apply
   reframe + captions (`clip timeline short` / `clip timeline captions --style ...`), and export
@@ -368,7 +365,7 @@ clip chroma_key  # standalone
 - Never invoke the editor with unpinned `npx -y @makemyclip/editor`, which re-downloads an unpinned
   `ffmpeg-static`; always use the doctor-managed pinned runtime with its `MAKEMYCLIP_*` environment
   (system FFmpeg and central Whisper paths above).
-- Re-run captions after every timeline cut. Moving-zoom and loudness are `mp4`-only: the loudness
+- Regenerate/remap captions to final cut-relative timing after material timeline edits; reuse existing word timestamps, never re-transcribe unchanged speech. For long-source mining, select using the full-source transcript first. Moving-zoom and loudness are `mp4`-only: the loudness
   pass is two-pass EBU R128 to <= -1.5 dBTP with dynamic or skipped modes, and it does not level
   unequal source clips against each other, so balance sources before handoff.
 
@@ -401,13 +398,12 @@ Check every rendered or live preview before delivery:
 - Every element the brief or beat sheet calls for (hook at planned timing, captions, proof, CTA)
   appears and is legible.
 - Safe zones are clear of platform UI and edge cropping.
-- Spoken deliverables contain audible intelligible voiceover (duck any chosen bed), with captions carrying the
-  message when muted; audio does not conflict with the visual beats.
+- Spoken deliverables contain audible intelligible voiceover (duck any chosen bed), with required captions carrying the message when muted; audio does not conflict with the visual beats.
 - For HyperFrames outputs, `hyperframes check` (plus `compare` / `grade-compare` when there are
   variants or grades to choose between) backs up the visual and `ffprobe` review.
 - No frame ends mid-word, mid-motion, or on an unintended blank.
 - Temporary per-frame dumps, crop tests, and QC snapshots go to `.oc-work/` (or OS temp), which
-  managed cleanup owns; only the compact contact sheet is kept in `research/`.
+  managed cleanup owns; retain the compact contact sheet and referenced analysis metadata/frames.
 
 ### Stop discipline
 

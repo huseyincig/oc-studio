@@ -31,8 +31,7 @@ static cache entries while preserving custom user keys/env/overrides — includi
   needed only if you build the local MCP server or run tests.
 - A **free Pixabay API key** for reliable quota and production use: request one at
   `https://pixabay.com/api/docs/` and review the API terms at
-  `https://pixabay.com/service/about/api/`. A built-in demo key allows limited checks but is shared
-  and rate-limited; never present demo-key results as cleared production assets.
+  `https://pixabay.com/service/about/api/`. A built-in demo key supports limited searches/downloads but is shared and rate-limited. Neither key mode certifies clearance; verify actual license, attribution and other applicable rights before production use.
 - No external creative application is installed by this module; `skills/` contains guidance only.
 
 ## Configuration

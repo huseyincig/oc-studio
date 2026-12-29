@@ -118,8 +118,7 @@ the display copy.
 
 1. **Freeze the approved display script** as `<base>.caption.txt`.
 2. **Strip unsupported inline studio tags** (the helper does this).
-3. **Apply project overrides** from `projects/<slug>/pronunciation.json`, then **brand overrides**
-   from `brand/pronunciation.json`.
+3. **Apply brand terms**, then **project overrides**: when both maps exist pass `--map brand/pronunciation.json --map projects/<slug>/pronunciation.json` in that order; later keys win.
 4. **Let the native `turkce-normalize` / `turkce-vurgu[tam]` pipeline work once.** It handles
    numbers, dates, times, money, percentages, phones and acronyms. Never pre-spell those values or
    run a second normalizer over its output.

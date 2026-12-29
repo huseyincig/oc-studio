@@ -15,6 +15,8 @@ export declare function registerStudioAgents(editor: AgentEditorLike, config: Oc
 export declare function forgetSeatSession(sessionID: string): void;
 /** Leaves the seat only its read-only tools; returns false for every other agent. */
 export declare function filterSeatTools(event: ContextHookEventLike): boolean;
+/** Without an agent on the event, the session decides, so the guard cannot be skipped. */
+export declare function isSeatCaller(event: Pick<BeforeExecuteEventLike, "agent" | "sessionID">, effortState: object): boolean;
 /** Execution-time half of the allowlist, for tools that reach the seat anyway. */
 export declare function assertSeatTool(event: BeforeExecuteEventLike, effortState: object): void;
 export declare function assertNotDirectSeatCall(agent: unknown): void;

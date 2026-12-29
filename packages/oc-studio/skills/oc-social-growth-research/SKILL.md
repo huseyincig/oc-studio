@@ -315,11 +315,11 @@ final slide at thumbnail size in the Desktop Browser before export.
 
 ### Client long-form -> 9:16 Reels/Shorts repurposing chain
 
-1. **Authorized pull:** download the client's own or explicitly licensed long-form video with
+1. **Authorized pull if needed:** reuse supplied local footage; otherwise download the client's own or explicitly licensed long-form video with
    `yt-dlp` into the active campaign's `assets/raw/` (for example
    `projects/YYYY-MM-DD-slug/assets/raw/`, or top-level `assets/raw/` in simple workspaces; see
    Section 1).
-2. **Word timestamps (transcribe once):** prepare 16 kHz mono WAV and transcribe with the central
+2. **Word timestamps (transcribe once if speech needs analysis and no verified timing exists):** prepare 16 kHz mono WAV and transcribe with the central
    `whisper.cpp` runtime (`whisper-cli` + `ggml-small.bin`, shared with MakeMyClip; ~466 MiB
    multilingual Whisper model (including TR/DE/EN), CPU-friendly, no GPU or API cost, managed via
    `/oc-doctor`), following
@@ -371,12 +371,11 @@ final slide at thumbnail size in the Desktop Browser before export.
    a 1080px-wide vertical crop from landscape footage, pull the source at up to `2160p`
    (`height<=2160`, Section 1) so the crop keeps 1080px of real width rather than upscaling a
    1080p landscape frame.
-5. **Captions and audio:** add safe-zone UTF-8 captions aligned to word timestamps; master to
+5. **Captions and audio when required:** add safe-zone UTF-8 captions aligned to word timestamps; for social mix master to
    -14 LUFS with final true peak <= -1.0 dBTP, following `oc-ffmpeg-production`.
 6. **Optional overlays:** use upstream HyperFrames title/hook overlays or kinetic emphasis, then
-   pass renders back through FFmpeg for final mux and encoding. Never fork HyperFrames.
-7. **QA:** verify with `ffprobe` (H.264, `yuv420p`, exact dimensions, square pixels, AAC 48 kHz
-   stereo, duration, loudness), extract hook/mid/end frames, and check the live viewport in the
+   use FFmpeg for final mux/filter/encoding only if necessary; avoid redundant re-encoding. Never fork HyperFrames.
+7. **QA:** verify with `ffprobe` (target codec, dimensions, fps, duration and applicable audio/loudness; H.264/yuv420p/AAC 48 kHz stereo for ordinary social MP4 with audio), extract hook/mid/end frames, and check the live viewport in the
    Desktop Browser where applicable.
 
 ## 6. Multilingual Natural Copy & AI-Slop Cleanup

@@ -166,7 +166,7 @@ or a clear Pareto frontier has emerged. Do not run a third round to chase consen
 Seat samples are illustrative unless the user supplied or approved them. When production must select
 items, state the selection rule and mark only the open items. An approved storyboard is the spec.
 
-Write `projects/YYYY-MM-DD-slug/concepts.md` with a Pareto frontier: aim for 3-5 surviving mechanisms; list fewer rather than
+For open Council choices, write `projects/YYYY-MM-DD-slug/concepts.md` with a Pareto frontier: aim for 3-5 surviving mechanisms; list fewer rather than
 padding with a dominated concept. Include a Hybrid row only when critique proposed
 that specific blend. Record recommendation/hybrid and why it is non-dominated, comparison matrix (hard gates + soft bands),
 strongest rejected concept and why, preserved minority dissent, open questions, participating
@@ -190,13 +190,13 @@ For production, delegate the revised content or exact change instructions to the
 do not make a second council or claim rendered improvement without verification. Pass on the compact delta
 `Keep / Change / Why / Local route & cost / Proof`. Archive and restamp `concepts.md` only when the
 core concept itself changes. A Review never restamps `concepts.md`. Execution-only deltas update
-the affected `storyboard.md` beats; a one-off task with no project carries the delta directly in
+the affected `storyboard.md` beats only when changes are authorized; a one-off task with no project carries the delta directly in
 the specialist assignment.
 
 **Council ID:** each seat result from `oc_delegate` ends with `Council ID: council-...`. When
-writing a Council or Enhance synthesis, stamp
+writing a synthesis from an actual Council or Enhance seat run, stamp
 `<!-- oc-council: <councilId> -->` on line 1 of `concepts.md`, so Creative Lab ties the document to
-this council and never to another session's. Copy the returned ID exactly; never invent one.
+this council and never to another session's. Copy the returned ID exactly; never invent one. The single-model route has no council ID or stamp; deliver the labelled result or authorized delta through the ordinary brief/assignment.
 
 **Durability:** before a new council in the same campaign overwrites
 `projects/YYYY-MM-DD-slug/concepts.md`, archive the existing `concepts.md` to
@@ -204,8 +204,8 @@ this council and never to another session's. Copy the returned ID exactly; never
 meetings finish in the same second) so same-minute council archives never collide and earlier
 council syntheses remain visible in Creative Lab history.
 
-**Pause for user selection (or blend)** unless the user asked to proceed straight through or delegated the choice ("you decide"); then choose the recommendation and proceed within locks. Then
-expand the chosen concept into `projects/YYYY-MM-DD-slug/storyboard.md` — beat-by-beat for video,
+**For an unresolved Council choice only, pause for user selection (or blend)** unless the user asked to proceed straight through or delegated the choice ("you decide"); then choose the recommendation and proceed within locks. Then
+where sequential production requires a storyboard, expand the chosen concept into `projects/YYYY-MM-DD-slug/storyboard.md` — beat-by-beat for video,
 slide-by-slide for a carousel, or part-by-part for a series, always with a format-appropriate
 opening — and hand off to production without duplicating production steps. Carry the chosen
 concept's core mechanism, its opening promise -> proof/payoff function (or equivalent question/progress/resolution for noncommercial work), and its concrete

@@ -1,8 +1,8 @@
 import { isEffortTier } from "./config.js";
 import { coolRolePrimary, selectRoleModel } from "./model-fallback.js";
-import { assertIdeationModelFree, assertNotDirectSeatCall, assertSeatTool, attachCouncilIdNotice, councilIdOfCall, filterSeatTools, readSeatRequest, resolveSeatTarget, seatPrompt, seatTracking, } from "./creative-lab-seat.js";
+import { assertIdeationModelFree, assertNotDirectSeatCall, assertSeatTool, attachCouncilIdNotice, councilIdOfCall, filterSeatTools, isSeatCaller, readSeatRequest, resolveSeatTarget, seatPrompt, seatTracking, } from "./creative-lab-seat.js";
 import { formatModelRef } from "./variants.js";
-import { activeWorkerCount, attachDelegatedChild, callerRoleOf, releaseDelegatedWorker, trackDelegatedWorker, } from "./delegation-workers.js";
+import { activeWorkerCount, attachDelegatedChild, callerRoleOf, isChildTracked, releaseDelegatedWorker, trackDelegatedWorker, } from "./delegation-workers.js";
 import { classifyFailure } from "./failure-classifier.js";
 import { applyReuseDecision, consumeSteeredAfterCall, executePendingSteer, prepareReuseGate, queueSteer, sessionAgentOf } from "./session-reuse-gate.js";
 import { OC_DOCTOR_APPLY_TOOL_NAME } from "./doctor/doctor-tools.js";
@@ -170,6 +170,34 @@ export function createContextHook(config) {
         catch {
             // Hiding is best-effort visibility shaping only.
         }
+    };
+}
+/**
+ * Creates the `permission` `evaluate` hook that denies `opencode_api` (Code Mode
+ * `fetch("opencode:///api/...")`) and the `opencode_session_*` actions to studio
+ * subagents and Creative Lab seats. Creating and prompting sessions would get
+ * around the director-only tool guards. Role permissions are not used for this
+ * because they would replace the host defaults.
+ */
+export function createPermissionHook(options) {
+    const { ctx, effortState } = options;
+    return async (event) => {
+        const action = event.action.trim().toLowerCase();
+        if (action !== "opencode_api" && !action.startsWith("opencode_session_"))
+            return;
+        const config = unwrapConfig(options.getConfig?.() ?? options.config);
+        const { sessionID } = event;
+        const agent = callerRoleOf(event, effortState) ??
+            studioSubagentSessions.get(sessionID) ??
+            (await sessionAgentOf(ctx, sessionID));
+        const restricted = isSeatCaller({ sessionID, agent }, effortState) ||
+            (agent ? isStudioSubagent(config, agent) : isChildTracked(effortState, sessionID));
+        if (!restricted)
+            return;
+        event.effect = "deny";
+        event.message =
+            `${action} is restricted for delegated studio subagents and Creative Lab seats; ` +
+                "report what you need to the coordinator.";
     };
 }
 /**

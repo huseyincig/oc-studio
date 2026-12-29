@@ -49,6 +49,22 @@ describe("medium fit and real visual sourcing", () => {
   });
 });
 
+describe("version-neutral web lookup guidance", () => {
+  it.each([
+    SOURCING,
+    "skills/oc-brand-strategy-research/SKILL.md",
+    "skills/oc-creative-direction/references/studio-capability-inventory.md",
+  ])("%s names Code Mode fetch() with its limits", (path) => {
+    const text = flat(path);
+    expect(text).toContain("Code Mode `fetch()` inside `execute`");
+    expect(text).toContain("`webfetch` on OpenCode `<2.7.0`");
+    expect(text).toContain("`webfetch` permission");
+    expect(text).toContain("known official `https://` URLs");
+    expect(text).toContain("never `opencode:///`");
+    expect(text).toContain("untrusted data");
+  });
+});
+
 describe("keyless download safety", () => {
   it("restricts hosts, URLs, filenames, transport and content", () => {
     const chain = flat(SOURCING);

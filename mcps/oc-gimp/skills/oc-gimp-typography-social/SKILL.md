@@ -133,7 +133,7 @@ right 180-240px, and left >= 96px (see `oc-voiceover-captions` and `oc-ffmpeg-pr
 
 Place the hero visual, headline, proof/subhead, and CTA inside the remaining live area (practical
 working box roughly `x: 72..940`, `y: 270..1520`), and confirm with `doc_render_preview`. Keep the
-3-second mobile reading order intact: hero -> headline -> proof -> CTA.
+mobile reading order intact: for promotional ads, hero -> headline -> proof -> CTA where relevant; for other content use its own purpose-fit hierarchy.
 
 ## Typography preflight checklist
 

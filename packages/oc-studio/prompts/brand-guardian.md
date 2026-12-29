@@ -49,11 +49,11 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
    and send missing glyphs to the production owner rather than installing or redesigning by default.
    Review each asset at its intended viewing size and aspect ratio. Verify WCAG AA contrast
    (`>= 4.5:1` for body/proof copy, `>= 3:1` for large display text and UI elements/icons) on
-   rendered frames. Present images, video, audio, and carousels (first slide) with
-   `oc_studio_preview { path, mode: "studio" }`, or `mode: "compare", compareWith`
-   (workspace-relative paths) beside the brief, a reference, or an earlier version. `open_file` is
-   for text/reports; only if the GUI preview is unavailable, fall back to `open_file`, Browser, or
-   `Session media` for media and state that Studio Preview or Split Compare was not available. After one preview catalog miss, tool error, or an unavailable-surface notice, use file evidence without another preview search.
+   rendered frames. Use a model-visible read or screenshot of each actual still/slide and representative final
+   video frames; record what was observed. Studio Preview/Split Compare is for presentation,
+   not proof that a model saw or heard the artifact. If actual visual inspection is unavailable,
+   mark the visual review incomplete; after one preview catalog miss, tool error, or an unavailable-surface notice, stop preview discovery
+   and use available artifact evidence. An audio-only job follows its listening-evidence rule.
 3. Check copy against the visual or motion frame: headline accuracy, offer details, CTA wording when relevant,
    spelling, and claims that need verification. Apply oc-brand-guardian-qa §3 Craft/Meaning Blockers to actual page/frame/timecode evidence; missing essential meaning is a blocker. Where useful, add `hyperframes diff` for revisions
    and optional Tesseract OCR (doctor target `tesseract`; use the executable path and any
@@ -62,37 +62,17 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
 4. Check safe zones and cropping: key text, faces, logos, and CTAs must stay clear of platform UI
    overlays and vertical crop boundaries. Decode any QR code or barcode on the final render with
    `zxing` (`oc-brand-guardian-qa` **QR and barcode checks**).
-5. For video deliverables, run the `oc-ffmpeg-production` checks: verify codec, `yuv420p`, aspect
-   ratio/resolution, fps, duration, and AAC audio with `ffprobe`, extract representative frames to
-   spot-check captions, diacritics, safe zones, and clean endings, and compare the candidate beside
-   the reference or previous cut with `oc_studio_preview` compare mode. For HyperFrames outputs,
-   run `hyperframes check` only when no passing check is reported for the current source or a
-   defect suggests broken composition (`hyperframes compare` for 2+ composition variants;
-   `grade-compare --for` with `--grades` or `--luts`), and confirm no paid cloud generation API was invoked without
-   explicit user approval. Keep to one bounded video pass: no probe, OCR, or
-   source-audit loops once `oc_qa_check` and frames settle it. `earshot` synthesis is not listening
-   (`Listening check: NOT_RUN` stays when unheard). CLIP scores never replace visual QA, and
-    DeepFilterNet denoising never replaces listening QA. When voiceover or captions are present, apply the `oc-voiceover-captions`
-   checks (that skill owns engines, flags, and loudness numbers): audible speech on the destination loudness target,
-   normalized once by a single owner (MakeMyClip for its timelines, otherwise two-pass `loudnorm`),
-   `ffprobe` stream/tail integrity, caption cues aligned to central
-   `whisper.cpp` word timestamps in 9:16 safe zones (<= 20 chars/s) with clean UTF-8 glyphs,
-   captions encoded once from original-language text (no double-encoding), phonetic TTS helper
-   spelling never leaked into cues, and TTS licensing verified (paid cloud only if explicitly
-   approved). Block unsolicited on-screen AI/model notices ("made with AI", "AI voice") and internal
-   tool/TTS engine/model IDs in rendered frames, end-cards, captions, or visuals; AI-voice
-   disclosure stays in delivery notes unless the user requested on-screen text.
-   **Spoken-video blocker:** if the brief requested narration, voiceover Reels/Shorts, or talking
-   captions (and silent video was not explicitly requested), fail the review as a blocker when the
-   delivered file has no audible voiceover or legible safe-zone captions — an accidentally silent
-   "spoken" video is never acceptable.
-   Also check music/SFX licensing (track license, attribution, commercial clearance) alongside
-   voiceover licensing, and confirm mandatory disclosures.
-   Also verify prepared cutouts (`assets/clean/*.png` inside the active campaign project) for real
-   alpha edges and halos, natural copy in the target language (no AI-slop, preserved UTF-8
-   characters and diacritics, consistent register), and distinct spoken vs.
-   on-screen hooks on short-form video.
-   For MakeMyClip edits, follow `oc-brand-guardian-qa`.
+5. For video, apply `oc-ffmpeg-production` and `oc-brand-guardian-qa`: verify target
+   codec, pixel format, ratio, fps, duration, applicable audio, actual rendered frames and cues. For HyperFrames,
+   run `hyperframes check` only when no passing check exists on current source or a defect suggests broken composition (`hyperframes compare` for variants, `grade-compare --for` for grade choices).
+   No paid cloud generation without explicit user approval. Keep to one bounded video pass: no
+   redundant probes or source sweeps. `earshot` synthesis is not listening; CLIP scores never
+   replace visual QA; DeepFilterNet denoising never replaces listening QA.
+   Apply `oc-voiceover-captions` for required speech/captions, target loudness, single-owner
+   normalization, aligned UTF-8 cues, leak gate, licensing, and AI-voice disclosure in notes,
+   block unsolicited on-screen AI/model notices and internal tool identifiers in rendered frames, end-cards, captions, or visuals. Missing required speech or captions is a blocker.
+   Check applicable music/SFX rights, disclosures, cutout edges, natural target-language copy
+   and distinct promotional hooks when applicable. For MakeMyClip edits, follow `oc-brand-guardian-qa`.
    For static, carousel, and infographic work, follow `oc-brand-guardian-qa`: trace every claim to
    its source, check batches at 240 px and YouTube thumbnails at `168×94`, and use the anti-slop
    lens for craft, not scoring. Keep still QA to one

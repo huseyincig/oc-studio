@@ -68,7 +68,7 @@ illustration stay fully valid when they are the intent.
   (`oc-gimp-color-retouch`, `oc-gimp-masks-compositing`, `oc-gimp-export-critique`).
 - Illustration, characters, expressive anatomy: Krita (`oc-krita-concept-art`,
   `oc-krita-illustration-painting`) or verified licensed artwork; never crude hand-coded SVG
-  primitives.
+  primitives. Where expressive illustration is essential, check a representative sketch at intended size before investing in the full artwork; the available programmatic Krita strokes are not proof of illustration quality.
 - Type-led, vector, geometric, logo, technical diagram: `oc-inkscape-core`, plus
   `oc-inkscape-visual-polish` when studio polish fits.
 - Data: AntV `oc_infographic`, or custom editorial topology in Inkscape; never a bare unstyled
@@ -181,7 +181,7 @@ for local HTML) to pull production assets, sections, fonts, tokens, and Lottie (
 - Avoid reproducing proprietary artwork, distinctive lockups, or recognizable compositions from
   another brand.
 - For low-resolution client photos or product cutouts, follow `oc-local-image-prep` first:
-  upscale with `realesrgan-ncnn-vulkan` only when the source is undersized, soft, or compressed, then
+  upscale with `realesrgan-ncnn-vulkan` only when the source is undersized, soft, or compressed, and, only when a cutout is needed,
   remove the background with `rembg` inside the active project (`assets/raw/` ->
   `assets/clean/*.png`) so clean sRGB PNGs enter compositing without alpha halos.
 
@@ -230,7 +230,7 @@ folders within the `[Hardware]` static limit; Krita's single managed bridge: ser
 Before declaring work finished, check:
 
 - Does the dominant visual support the central message rather than decorate around it?
-- Is the offer, headline, and call to action readable in the first glance?
+- Is the intended first-glance hierarchy clear, including the offer, headline or CTA when the purpose requires them?
 - Are logo usage, palette, typography, and image treatment faithful to the identity?
 - Do all variants use the correct ratio and keep essential elements inside safe zones?
 - Is every asset original and cleared for the client's use?

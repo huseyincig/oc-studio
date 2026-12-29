@@ -52,7 +52,7 @@ unseen from tool arguments alone.
 
 | Check | Pass condition |
 | --- | --- |
-| Focal hierarchy | One dominant focal point; hero -> headline -> proof -> CTA reads at phone scale |
+| Focal hierarchy | Purpose-fit focal hierarchy at phone scale; hero -> headline -> proof -> CTA for persuasive ads where needed |
 | Contrast | >= 4.5:1 body/proof text, >= 3:1 large display text, verified on rendered pixels |
 | Safe margins | Preset `safeMarginPx` respected; 9:16 top 250px / bottom 380px / right 140px clear |
 | Mask edges | No white matte, color fringe, hard halo, or selection stair-stepping at 100% zoom |
@@ -68,7 +68,7 @@ these named delivery profiles:
 
 | Profile | Typical format | Intended use |
 | --- | --- | --- |
-| `social_png_2x` | PNG | 2x social canvases; preserves alpha and crisp edges for platform upload |
+| `social_png_2x` | PNG | 2x social canvases only if the working dimensions require doubling to match delivery; otherwise use exact target size. Preserves alpha. |
 | `social_jpg_web` | JPG | Compact web/social delivery where transparency is not required |
 | `social_webp` | WebP | Modern web delivery with small file size and alpha support |
 | `print_tiff_300dpi` | TIFF | Print handoff at 300 DPI with full tonal detail |

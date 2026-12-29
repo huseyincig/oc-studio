@@ -78,7 +78,7 @@ Treat each stage as a gate. Do not skip visual review or rely on a command's exi
 
 ### Stage 2 — Grid & Value Block-In
 
-Rough massing before details. Work with simple parametric shapes on the page grid:
+Rough massing before details in a chosen vector layout. Simple parametric shapes are composition guides or intentional finished vector elements, never placeholder hero substitutes when real imagery is required:
 
 - Place the focal point first, then supporting masses and negative space.
 - Build a three-value study (dark / mid / light) before adding gradient, texture, or type polish.
@@ -131,7 +131,7 @@ A render is evidence, not decoration. Run this loop on every meaningful revision
 2. Call `doc_history` to compare before/after snapshots; confirm the polish pass improved clarity
    rather than adding noise. Restore a snapshot if a change regressed the design.
 3. Call `doc_export` for each required deliverable, using one of the five named profiles:
-   `social_png_2x`, `web_svg`, `print_pdf_text_to_paths`, `icon_pack`, `layers_png`.
+   `social_png_2x`, `web_svg`, `print_pdf_text_to_paths`, `icon_pack`, `layers_png`. For an artboard already at the requested pixel size, use exact-size PNG export instead of the 2x profile.
    Use `profile: "print_pdf_text_to_paths"` or `textToPath: true` only on an export copy for
    print/client handoff; keep the master with live text. For a clean web SVG use
    `profile: "web_svg"` or `format: "plain-svg"` with `pruneDefs: true`. With `profile: "layers_png"`,

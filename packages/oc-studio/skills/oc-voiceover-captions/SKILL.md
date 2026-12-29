@@ -11,8 +11,8 @@ captions synced to speech. It is role-agnostic and local-first: keep the stack l
 Editor, or `oc-ffmpeg-production`.
 
 **Spoken-video rule:** when a brief requests spoken narration, voiceover Reels/Shorts, or talking
-captions (unless silent video is explicitly requested), execute the full chain in §4 — TTS ->
-caption alignment -> editorial timing (local beat sync where music-driven) -> appropriate mix (duck
+captions (unless silent video is explicitly requested), execute the applicable chain in §4 — existing speech or TTS for missing authored lines ->
+required caption alignment -> editorial timing (local beat sync where music-driven) -> appropriate mix (duck
 any bed under speech) -> `ffprobe` QC. Never deliver an accidentally silent "spoken" video.
 
 **Audio-only work:** for a requested standalone voice track, podcast excerpt or audio spot, author
@@ -92,8 +92,7 @@ Follow the `/oc-doctor` / `oc_doctor` report directive for installs; never insta
 without approval. Python engines live in isolated managed venvs only — never global system Python and
 never the Python bundled with GIMP or Krita, which can break the host applications and their MCP
 bridges. **Production language preferences** are a setup optimization, never a restriction: for a
-different supported language, verify the existing engine and prepare only missing dependencies via
-`oc_doctor_apply` — never re-ask preferences or reinstall existing tools.
+different supported language, verify the existing engine and report missing dependencies to the coordinator for the authorized `oc_doctor_apply` flow (direct mode follows that flow). Never re-ask preferences or reinstall existing tools.
 
 ## 2. Pre-synthesis text preparation (both engines)
 
@@ -118,7 +117,7 @@ node "<skill-dir>/scripts/prepare-tts-text.mjs" script.txt --lang <tr|en|de|fr> 
   brand/product names (for example `resort`, `WhatsApp`, `CTA`, foreign brand/project names). When
   any such term needs an explicit Turkish reading (e.g. `"resort": "rizort"`), write those entries
   into `brand/pronunciation.json` (persistent brand terms) or `projects/<slug>/pronunciation.json`
-  (campaign-specific terms) **before** running `seslen-tts` and pass `--map`; omit `--map` only
+  (campaign-specific terms) **before** running `seslen-tts` and pass `--map`; when both exist, pass brand first and project second (later keys win); omit `--map` only
   when no map file is needed or present. Still never hand-build huge dictionaries or send
   confidential codenames to third parties without user approval.
 - Research only the terms reported in `unresolvedTerms`. Even a single confidential client or brand
@@ -199,9 +198,8 @@ or publish cue text taken directly from ASR output or the spoken copy.
 
 **Mandatory chain for spoken deliverables** (unless silent video is explicitly requested):
 
-1. **Prepare and synthesize** per §1-§2 and the engine reference.
-2. **Align captions** with one central `whisper-cli` pass; restore cue text from
-   `<base>.caption.txt`, pass the §3 leak gate, and write UTF-8 `.srt`/`.ass` in 9:16 zones.
+1. **Prepare speech:** preserve supplied audio; synthesize missing authored speech per §1-§2.
+2. **Align required captions** from verified existing word timing or one central `whisper-cli` pass. For edited derivatives use the approved cut-specific caption text; restore cues, pass the §3 leak gate (text only, not timing), and verify actual timing and UTF-8 in applicable safe zones.
 3. **Timing:** use actual voice phrases, action, silence and reaction holds; when a music-driven
    section calls for beat sync, run `hyperframes beats <audio> --json` locally and time the
    intended hits.
@@ -209,8 +207,7 @@ or publish cue text taken directly from ASR output or the spoken copy.
    music-driven hits to beats, other cues to action or speech, as audio elements in the HyperFrames
    composition or with FFmpeg `adelay` + `amix`. Source SFX from HyperFrames' bundled royalty-free
    assets, workspace/shared audio libraries, or subtle FFmpeg-synthesized cues when no file exists.
-5. **QC:** check the final muxed deliverable, not only the raw WAV: `ffprobe` confirms an audible
-   voice stream and tail integrity; check loudness and caption timing (see §5).
+5. **QC:** check the final muxed deliverable, not only the raw WAV: `ffprobe` confirms stream and tail metadata; check measured non-silent signal, loudness, required cue timing and separate listening evidence (see §5).
 6. **Multi-aspect consistency (e.g. 16:9 + 9:16):** when companion aspect ratios share a script,
    reuse the same `pronunciation.json`, voice casting, direction, and natural speaking speed (or
    the same approved stem); when a shorter cut uses trimmed copy, still apply the same
@@ -255,10 +252,10 @@ ffmpeg -ss 00:00:02 -i delivery.mp4 -frames:v 1 glyph_check.png
 | Audible voiceover | Real, non-silent voice stream aligned with the captions |
 | Duration and tail | `ffprobe` start times aligned; voice ends cleanly, no clipped tail |
 | Sync | Cue boundaries verified against word timestamps and spot-checked at cue frames |
-| Codec | 48 kHz stereo AAC 192 kbps in the final container |
+| Codec | Requested container/codec; 48 kHz stereo AAC 192 kbps for social MP4 speech |
 | Loudness | On the §4 destination target, <= -1 dBTP final; normalized once by the owner only |
 | Glyphs | Every script character renders in burned-in frames with no boxes or garbling |
-| Caption layout | 2-4 words/beat, max 2 lines, <= 20 chars/s, inside 9:16 safe zones, clear of the rail |
+| Caption layout | 2-4 words/beat, max 2 lines, <= 20 chars/s, inside target safe zones (for 9:16, clear of the rail) |
 | Leak gate | `--check-srt` passes against `<base>.caption.txt` before burn-in |
 
 > **Honesty rule:** *A written WAV, `ffprobe` pass, loudness reading, clean decode or matching

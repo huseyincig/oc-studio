@@ -96,7 +96,7 @@ from `weavefox.cn` or any other service.
    composition so timelines never collide.
    For portable `@font-face` embedding in standalone HTML (beyond OS system fonts), first copy the
    chosen font files installed by `oc_fonts` into `<workspace>/assets/fonts/`.
-4. `hyperframes snapshot` for a 2x PNG, or mount the composition in a HyperFrames video. Confirm
+4. `hyperframes snapshot` at the requested final pixel size (2x only if the composition dimensions call for it), or mount the composition in a HyperFrames video. Confirm
    flags with `--help`.
 5. Look at the rendered result for clipped text, missing icons, and contrast.
 
@@ -137,7 +137,7 @@ The example is illustrative; confirm the template name with `action: "templates"
 | `compare-swot` | `compares` with four entries, one per SWOT quadrant (strengths, weaknesses, opportunities, threats), each quadrant holding its own items |
 | `quadrant-*` | `compares` with four quadrant entries, one item set per quadrant |
 
-Confirm the exact template name and its required item counts with `action: "templates"` before
+Confirm the exact template name with `action: "templates"`; verify the item shape/count against the DSL family and actual render before
 authoring; a wrong root-branch or quadrant count fails or, worse, renders a misleading shape.
 
 - `icon` takes a local Lucide name (for example `lucide/pencil`) or a local keyword.

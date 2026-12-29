@@ -13,6 +13,7 @@ import {
   attachCouncilIdNotice,
   councilIdOfCall,
   filterSeatTools,
+  isSeatCaller,
   readSeatRequest,
   resolveSeatTarget,
   seatPrompt,
@@ -23,6 +24,7 @@ import {
   activeWorkerCount,
   attachDelegatedChild,
   callerRoleOf,
+  isChildTracked,
   releaseDelegatedWorker,
   trackDelegatedWorker,
 } from "./delegation-workers.js";
@@ -220,6 +222,46 @@ export function createContextHook(
     } catch {
       // Hiding is best-effort visibility shaping only.
     }
+  };
+}
+
+/** The fields of the host's permission evaluation that the guard reads and writes. */
+export interface PermissionEvaluationLike {
+  readonly sessionID: string;
+  readonly agent?: string;
+  readonly action: string;
+  effect: "allow" | "ask" | "deny";
+  message?: string;
+}
+
+/**
+ * Creates the `permission` `evaluate` hook that denies `opencode_api` (Code Mode
+ * `fetch("opencode:///api/...")`) and the `opencode_session_*` actions to studio
+ * subagents and Creative Lab seats. Creating and prompting sessions would get
+ * around the director-only tool guards. Role permissions are not used for this
+ * because they would replace the host defaults.
+ */
+export function createPermissionHook(
+  options: Pick<BeforeExecuteHookOptions, "ctx" | "config" | "getConfig" | "effortState">,
+): (event: PermissionEvaluationLike) => Promise<void> {
+  const { ctx, effortState } = options;
+  return async (event) => {
+    const action = event.action.trim().toLowerCase();
+    if (action !== "opencode_api" && !action.startsWith("opencode_session_")) return;
+    const config = unwrapConfig(options.getConfig?.() ?? options.config);
+    const { sessionID } = event;
+    const agent =
+      callerRoleOf(event, effortState) ??
+      studioSubagentSessions.get(sessionID) ??
+      (await sessionAgentOf(ctx, sessionID));
+    const restricted =
+      isSeatCaller({ sessionID, agent }, effortState) ||
+      (agent ? isStudioSubagent(config, agent) : isChildTracked(effortState, sessionID));
+    if (!restricted) return;
+    event.effect = "deny";
+    event.message =
+      `${action} is restricted for delegated studio subagents and Creative Lab seats; ` +
+      "report what you need to the coordinator.";
   };
 }
 

@@ -262,8 +262,8 @@ capabilities:
   automatically; failed or interrupted runs and explicitly restored files are left untouched. The
   tool remains available for explicit inspection, restore, and purge.
 - CLI research: `websearch` in non-GUI / CLI sessions (including unattended `opencode run`) needs
-  `"websearch"` configured in `opencode.json`; without it, OC-Studio steers research to `webfetch` and local sources instead of failing on an
-  unanswerable interactive form.
+  `"websearch"` configured in `opencode.json`; without it, OC-Studio steers research to Code Mode `fetch()` inside `execute` (or `webfetch` on OpenCode `<2.7.0`; both under the `webfetch` permission)
+  on known official `https://` URLs, and to local sources, instead of failing on an unanswerable interactive form.
 - `oc_doctor` / `oc_doctor_apply`: read-only environment check and batch installs/fixes.
   `oc_doctor_apply` is available in primary sessions (including `build` and `creative-director`)
   and blocked only for delegated non-director studio subagents (both context-hook hiding and

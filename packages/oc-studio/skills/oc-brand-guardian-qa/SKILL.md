@@ -47,7 +47,11 @@ hierarchy, earned resolution, tone and actual evidence. Apply the existing four 
 check fields or approval layers. The format and purpose decide whether a title, voice, music, CTA or
 commercial promise is needed.
 
-**Scope first, one evidence pass.** Establish the exact files, brief, applicable checks and existing
+**Scope first, one evidence pass.** For visual deliverables, read the actual exported images,
+pages or representative rendered frames with an image-capable surface. A successful
+`oc_studio_preview` only opens a user-facing view. Record `checks.visual: "run"` only for genuine
+inspection and `checks.visual: "not_run"` when it cannot be performed; required visual review without
+such evidence is incomplete. Do not use OCR, CLIP scores or metadata as a substitute. Establish the exact files, brief, applicable checks and existing
 producer receipts before any probes. Review the actual deliverables; use the producer's current
 evidence to avoid repeating environment discovery or preparation. Use one technical QA call for a
 homogeneous assigned deliverable batch of up to 16 unchanged media files with the same expected properties; split
@@ -79,17 +83,8 @@ After one preview catalog miss, tool error, or an unavailable-surface notice, in
 directly; no repeated preview discovery, and no placeholder or no-op delegation to simulate preview.
 Record modality limits truthfully.
 
-Open the deliverable in a preview that matches its intended placement, and compare it side by side
-with the brief or reference when possible: call
-`oc_studio_preview { path, mode: "compare", compareWith }` with a workspace-relative `path` and
-workspace-relative `compareWith` (brief, approved reference, or earlier version). For HyperFrames
-outputs, pair `oc_studio_preview` with `ffprobe`, run `hyperframes check` only as the **Bounded
-video pass** below allows (use `hyperframes compare` for 2+ composition variants, and
-`grade-compare --for` with `--grades` or `--luts` for grade choices), and confirm no paid cloud
-generation API was invoked without explicit user approval. When the Desktop
-GUI preview is unavailable, fall back to `open_file`, the side Browser (`tools.browser.*`), or
-`Session media` and state that Split Compare was not available. After the first-viewer judgment,
-check in this order:
+Inspect the actual deliverable at its intended placement. When a comparison is material, use
+model-visible current/reference frames; Studio Split Compare (`oc_studio_preview { path, mode: "compare", compareWith }`) is user-facing only. For HyperFrames outputs use the **Bounded video pass** and current `hyperframes check` evidence; `hyperframes compare` is for actual variants and `grade-compare --for` for grade choices. Confirm paid cloud generation was not invoked without explicit user approval. After the first-viewer judgment, check in this order:
 
 1. **Message accuracy:** headline, offer, claims, disclaimers, and CTA match the approved copy.
 2. **Copy-visual alignment:** imagery, color, and motion reinforce the same promise and tone; no
@@ -228,8 +223,7 @@ brief requires speech.
 For rendered video, verify the technical container before visual sign-off (see
 `oc-ffmpeg-production` for exact commands):
 
-- `ffprobe`: H.264 video, `yuv420p`, exact dimensions and display aspect ratio, square pixels,
-  target fps, expected duration, and AAC 48 kHz stereo audio.
+- `ffprobe`: requested codec, pixel format, dimensions, display aspect ratio, fps, duration and applicable audio properties. For ordinary social MP4, H.264, `yuv420p`, square pixels and AAC 48 kHz stereo when audio is required. Preserve explicit silent, transparent, alternate-container or source-preserving requests. Set `expect.audio` only when presence/absence is required; omit it when optional.
 - Audio loudness around -14 LUFS with final-container true peak at or below -1.0 dBTP (and
   -1.5 dBTP stem headroom before final AAC encode), normalized once by a single owner (MakeMyClip
   for its timelines, otherwise `oc-ffmpeg-production` two-pass `loudnorm`; `hyperframes
@@ -238,13 +232,12 @@ For rendered video, verify the technical container before visual sign-off (see
   pronunciation respellings or engine markers leaked into burned-in cues.
 - **Spoken-video deliverables must not be accidentally silent:** when the brief asked for narration,
   voiceover Reels/Shorts, or talking captions (and silent video was not explicitly requested),
-  confirm an audible voice stream via `ffprobe` + loudness/ear check, plus the complete
+  confirm the required speech with stream/signal, transcript/alignment and listening evidence (when available), plus the complete
   voice/source speech -> caption alignment -> editorial timing (local beat sync when music-driven) -> appropriate mix (duck any bed) -> `ffprobe` QC chain.
 - When voiceover or captions are present, apply `oc-voiceover-captions`: verify 48 kHz AAC 192 kbps
   speech, `ffprobe` stream `start_time`/tail integrity plus caption alignment against central
   `whisper.cpp` word timestamps and rendered cue frames, UTF-8 glyphs for the
-  target script, 9:16 safe zones (including right action-rail clearance and <= 20 chars/s
-  readability), TTS routing and licensing (Turkish `seslen-tts`; English/German/French
+  target script, applicable safe zones (for 9:16, including right action-rail clearance and <= 20 chars/s readability), TTS routing and licensing (Turkish `seslen-tts`; English/German/French
   `piper-tts` with voice attribution; no silent fallback; AI-voice disclosure in delivery notes
   only — never burned onto video frames, end-cards, captions, or visuals unless explicitly
   requested; paid cloud
@@ -290,9 +283,7 @@ For rendered video, verify the technical container before visual sign-off (see
   Whisper downloads), and an editable timeline or DaVinci Resolve / Premiere Pro / Final Cut Pro XML
   landed in `projects/YYYY-MM-DD-slug/sources/`. Use the Desktop Browser (`tools.browser.*`) for the
   `clip ui` browser timeline and live viewport previews alongside `ffprobe` checks.
-- Cross-check hook pacing, shot rhythm, and transitions against PySceneDetect `list-scenes` CSV
-  timestamps and representative keyframes from `oc-scene-analysis` (`scenedetect-headless`) before
-  signing off on edited footage.
+- Cross-check the selected footage evidence packet (PySceneDetect CSV/keyframes or documented fallback) where scene selection matters; inspect the final cut, not redundant source analysis on a simple trim or conversion.
 
 Treat a broken codec, `pix_fmt`, aspect ratio, audio track, or clipped caption as a blocker.
 
@@ -310,9 +301,7 @@ Read every `oc_qa_check` timecode span (written as start-end with duration) agai
 When a finding `location` ends with `+N more`, inspect the omitted spans separately before waiving
 or approving any of them.
 A span the brief intentionally calls for — a held frame, a fade, or a deliberate silence — is logged
-as a waived timecode with the brief reason recorded. A blank, freeze, or silence the brief does not
-call for is a blocker under §3. Never waive a span by assumption or taste; the brief is the only
-waiver authority.
+as a waived timecode with the brief reason recorded. A documented creative treatment consistent with delegated brief choices can justify an intentional span; observe it and record the reason. An unexplained blank, freeze or silence is a blocker under §3. No producer note may override a user lock.
 
 ### Revision diff and OCR assist
 
@@ -322,10 +311,7 @@ waiver authority.
   extracted frames or stills for prices, phone numbers, URLs, and `İ/ı/ğ/ş/ß` glyphs:
   `tesseract <image> stdout -l <packs> --oem 1 --psm 3`, where `<packs>` joins with `+` only the
   copy's language pack(s) that `oc_doctor` reports installed — never assume all three packs
-  (`tur`/`deu`/`eng`) are present when the user selected a subset. If `oc_doctor` shows the copy's
-  language pack is missing, request one approval to extend `productionLanguages` (saved languages
-  plus the new one) alongside `targets: ["tesseract"]` on `oc_doctor_apply`, so `tesseract`
-  installs the newly needed pack.
+  (`tur`/`deu`/`eng`) are present when the user selected a subset. If the required language pack is missing, report it to the coordinator (or in direct/solo mode follow the Doctor permission flow); request one approval if needed to extend saved `productionLanguages` alongside `targets: ["tesseract"]` via coordinator-only `oc_doctor_apply`.
   Check the `oc_doctor` report first (or request it) and call the reported `tesseract` executable
   path; on Windows it may be `%ProgramFiles%\Tesseract-OCR\tesseract.exe`, outside `PATH`. When the
   report names a managed tessdata directory, add `--tessdata-dir <dir>`.
@@ -431,15 +417,13 @@ once; if it returns again, stop and escalate with open findings.
 
 - Baseline `projects/YYYY-MM-DD-slug/brief.md` and `brand/{profile.md,brand-kit.json,brand-voice.md}`
   gathered before review, with campaign findings kept out of `brand/`.
-- All check areas covered for every deliverable, including cutout alpha, hook separation, natural
+- All check areas covered for every deliverable, including applicable cutout alpha, hook separation, natural
   copy in the target language/script, WCAG AA contrast (>= 4.5:1 body / >= 3:1 large display and
   UI), voiceover and music/SFX licensing,
-  `oc_studio_preview` compare mode (or stated non-GUI fallback), and Desktop
+  model-visible artifact inspection, comparison when material, and Desktop
   Browser viewport checks where a live preview is under review.
 - Video `ffprobe` metadata and extracted frames checked when a clip is delivered, with a passing
-  `hyperframes check` result for HyperFrames outputs, audible voiceover and legible safe-zone captions on
-  spoken deliverables, and MakeMyClip timeline/XML and PySceneDetect scene-keyframe evidence
-  verified when edited footage is reviewed.
+  `hyperframes check` result for HyperFrames outputs, required speech/captions on spoken deliverables, and applicable timeline and scene evidence verified for the selected edited-footage path.
 - Findings ranked by severity with exact locations and concrete fixes.
 - Objective failures separated from creative preferences.
 - Revisions verified against both the original findings and regressions.

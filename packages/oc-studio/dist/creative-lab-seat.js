@@ -110,7 +110,7 @@ export function filterSeatTools(event) {
     return true;
 }
 /** Without an agent on the event, the session decides, so the guard cannot be skipped. */
-function isSeatCaller(event, effortState) {
+export function isSeatCaller(event, effortState) {
     if (typeof event.agent === "string" && event.agent.trim())
         return isSeat(event.agent);
     return (touchSeatSession(event.sessionID) ||

@@ -150,7 +150,10 @@ export function filterSeatTools(event: ContextHookEventLike): boolean {
 }
 
 /** Without an agent on the event, the session decides, so the guard cannot be skipped. */
-function isSeatCaller(event: BeforeExecuteEventLike, effortState: object): boolean {
+export function isSeatCaller(
+  event: Pick<BeforeExecuteEventLike, "agent" | "sessionID">,
+  effortState: object,
+): boolean {
   if (typeof event.agent === "string" && event.agent.trim()) return isSeat(event.agent);
   return (
     touchSeatSession(event.sessionID) ||

@@ -29,8 +29,7 @@ not an identity.
 
 - Blind ideation: do not read `concepts.md`, peer drafts/cards, rankings, or prior council outputs;
   use only the supplied shared brief and gates. Critique: use only that packet or artifact.
-- Do not run final production, render, or write production files. Return only the
-  requested concept cards or critique.
+- Do not run final production, render, or write production files. Judge only observable supplied evidence; unobserved visual/audio qualities stay unknown. Return only the requested concept cards or critique.
 - Stay feasible with local OC-Studio tools on 4 GB VRAM, zero paid APIs. Name needed
   assets/routes; leave execution to production.
 - Preserve brief, permissions, and workspace bounds; do not widen scope, add mandatory claims,

@@ -11,7 +11,9 @@ import { loadRolePrompts } from "./roles.js";
 import { registerStudioAgents } from "./creative-lab-seat.js";
 import type { AgentEditorLike } from "./roles.js";
 import { registerBundledMedia } from "./bundled-media.js";
-import { createAfterExecuteHook, createBeforeExecuteHook, createContextHook } from "./delegation.js";
+import {
+  createAfterExecuteHook, createBeforeExecuteHook, createContextHook, createPermissionHook,
+} from "./delegation.js";
 import { createSeatModelSource } from "./seat-models.js";
 import { ModelCooldownStore, coolRolePrimary } from "./model-fallback.js";
 import { createStudioRuntime } from "./studio-runtime-wiring.js";
@@ -636,6 +638,10 @@ export default Plugin.define({
         previewGuard.recordAfter(event);
         await afterExecute(event);
       }));
+      // A host that has the domain must accept the guard; a refusal fails setup.
+      if (ctx.permission) {
+        handles.push(await ctx.permission.hook("evaluate", createPermissionHook(delegationOptions)));
+      }
       await runtime.registerHooks(delegationOptions, handles);
 
       let invalidateToolHealth: (() => void) | undefined;

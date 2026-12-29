@@ -14,8 +14,7 @@ Tool names below are the bare MCP names; in a session they are prefixed with `oc
 `search("oc-pixabay")` and call `tools.<ns>.<tool>(input)`; when Code Mode is disabled, call
 `oc-pixabay_<tool>` directly.
 
-**Language rule:** Skill instructions stay in English. Search terms and campaign notes follow
-the client's target language (`de`, `tr`, `en`, or as briefed); never translate approved copy.
+**Language rule:** Skill instructions stay in English. Campaign notes follow the target language; search using the keywords/language most likely to find the actual subject, including synonyms or another language when useful. Never translate approved copy.
 
 ## The 8 tools at a glance
 
@@ -55,7 +54,7 @@ Search by the actual editorial visual job (subject/action/place/model/count, fra
 Start narrow, shortlist from slim hits, and spend detail calls only on candidates.
 
 1. Pick the right endpoint: `pixabay_search_images` for stills, `pixabay_search_videos` for B-roll.
-2. Pass exact constraints up front instead of browsing broad results (keep `query` concise and
+2. Pass only necessary constraints up front instead of over-filtering (keep `query` concise and
    <= 100 characters per the Pixabay API limit):
 
    | Parameter | Use it for |
@@ -66,33 +65,23 @@ Start narrow, shortlist from slim hits, and spend detail calls only on candidate
    | `colors` | Palette alignment with the campaign color system (images) |
    | `editors_choice` | Boolean: restrict to Editor's Choice images or videos |
    | `order` | `"popular"` or `"latest"` result ordering (both searches) |
-   | `min_width`, `min_height` | Reject assets too small for the target canvas before downloading |
+   | `min_width`, `min_height` | Reject assets too small for their actual placed crop before downloading |
    | `safesearch` | Boolean: enable safe-search filtering (both searches) |
    | `lang` | `"de"`, `"tr"`, `"en"` (or the briefed target language) for keyword matching |
    | `full_tags` | Boolean: return all tags instead of the first 8 (searches and `pixabay_paginate`; defaults `false`) |
 
    ```text
    pixabay_search_images {
-     query: "<target-language keywords>",
-     orientation: "vertical",
+     query: "<subject and action>",
      image_type: "photo",
-     category: "<optional pixabay category>",
-     colors: "<campaign color>",
-     editors_choice: true,
-     order: "popular",
-     min_width: 1080,
-     min_height: 1920,
-     safesearch: true,
-     lang: "de"
+     safesearch: true
    }
    ```
 
-3. Slim hits are designed for triage: compare composition, subject, aspect, and preview signals
-   first. Do not expand every hit.
+3. Slim hits are designed for triage: triage by metadata and aspect. Hits are text/URLs, not visual inspection. Open the shortlisted preview or downloaded file with a model-visible image reader before selecting; do not expand every hit.
 4. Need more options? Call `pixabay_paginate { result_id, full_tags? }` on the same cached search:
    it serves 12 hits at a time **free from the cached 50-hit window** and fetches the next API
-   page **only when that window is exhausted**. Re-run a search only after the 24-hour cache
-   expires or when the brief genuinely changes.
+   page **only when that window is exhausted**. If no suitable hit remains, make one materially changed query (synonym/language, relax optional filters or croppable dimensions) before using the sourcing fallback; do not repeat the cached query.
 5. Call `pixabay_get_detail` only for the shortlisted few. Confirm dimensions, license/attribution
    fields, and suitability before any download.
 

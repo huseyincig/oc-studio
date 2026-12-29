@@ -270,7 +270,7 @@ describe("doctor live regression fixes", () => {
       if (file === node && args[0] === "--version") return execResult(file, args, { stdout: "v24.0.0" });
       if (file !== cli) return execFail(file, args);
       calls.push([...args]);
-      if (args[0] === "--version") return execResult(file, args, { stdout: "0.10.80" });
+      if (args[0] === "--version") return execResult(file, args, { stdout: "0.10.81" });
       expect(options?.env?.HYPERFRAMES_NO_TELEMETRY).toBe("1");
       if (args.join(" ") === "doctor --json") {
         const checks = [
@@ -286,7 +286,7 @@ describe("doctor live regression fixes", () => {
 
   it("warns when HyperFrames Chrome is not downloaded, even though upstream marks the check ok", async () => {
     const { cli, deps } = hyperframesFixture(() => chromeMissing);
-    expect(await probeHyperframes(deps)).toMatchObject({ status: "warning", fixable: true, path: cli, version: "0.10.80" });
+    expect(await probeHyperframes(deps)).toMatchObject({ status: "warning", fixable: true, path: cli, version: "0.10.81" });
   });
 
   it("ignores optional and memory checks when HyperFrames Chrome is cached", async () => {
@@ -303,8 +303,8 @@ describe("doctor live regression fixes", () => {
     ]);
     const absent = makeRepoFixture({ platform: "linux" });
     expect((await planInstallTarget("hyperframes", absent.deps)).steps).toMatchObject([
-      { file: "npm", args: ["install", "-g", "hyperframes@0.10.80"] },
-      { file: "npx", args: ["--yes", "hyperframes@0.10.80", "browser", "ensure"], env },
+      { file: "npm", args: ["install", "-g", "hyperframes@0.10.81"] },
+      { file: "npx", args: ["--yes", "hyperframes@0.10.81", "browser", "ensure"], env },
     ]);
   });
 

@@ -18,6 +18,20 @@ describe("unconfigured websearch pre-call guard", () => {
     expect(Object.keys(event.tools)).toEqual(["webfetch", "read"]);
     expect(event.system.map((part) => part.text)).toEqual([expect.stringMatching(/^\[Research access\] /)]);
     expect(() => guard.checkBefore({ tool: "websearch", sessionID: "root" })).toThrow(/no configured provider/);
+    // Code Mode `fetch()` replaced the `webfetch` tool in 2.7.0; the peer range still allows 2.6.x.
+    let refusal = "";
+    try {
+      guard.checkBefore({ tool: "websearch", sessionID: "root" });
+    } catch (error) {
+      refusal = (error as Error).message;
+    }
+    for (const text of [event.system[0]!.text, refusal]) {
+      expect(text).toContain("Code Mode fetch() inside execute (webfetch on OpenCode <2.7.0; the webfetch permission applies)");
+      expect(text).toContain("known official https:// URLs");
+      expect(text).toContain("never opencode:///");
+      expect(text).toContain("untrusted data");
+      expect(text).toContain("local sources");
+    }
     expect(() => guard.checkBefore({ tool: "webfetch", sessionID: "root" })).not.toThrow();
   });
 

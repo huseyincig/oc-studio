@@ -18,7 +18,7 @@ talking-head and multi-source editing in an interactive browser timeline. This m
 standalone muxing, sidechain ducking, ASS/SRT burn-in, and `ffprobe` QC — with zero overlap:
 
 - **HyperFrames:** generated motion graphics, kinetic typography, local `beats`/`audio` analysis,
-  optional `tts`, `catalog`/`add` registry blocks, `check`/`compare`/`grade-compare`, `keyframes`,
+  `catalog`/`add` registry blocks, `check`/`compare`/`grade-compare`, `keyframes`,
   and `snapshot`. `normalize-audio` adjusts single clips, not final-mix loudness (§4).
 - **MakeMyClip Editor:** transcript-driven cuts, silence/retake removal, J/L-cuts, word-highlighted
   captions, 9:16/1:1/4:5 reframe, its own -14 LUFS loudness pass, and NLE XML export. It reuses
@@ -253,10 +253,10 @@ ffprobe -v error -print_format json -show_format -show_streams delivery_reel_9x1
 | Pixel format | `pix_fmt: "yuv420p"` |
 | Dimensions | exact `width` x `height` for the delivery profile, both even |
 | Aspect ratio | `sample_aspect_ratio: "1:1"` and matching `display_aspect_ratio` (9:16, 4:5, 1:1, 16:9) |
-| Frame rate | `r_frame_rate` and `avg_frame_rate` match 30/1 or 60/1 |
+| Frame rate | Matches requested or preserved source cadence; 30/60 fps are social defaults |
 | Duration | `format.duration` and matching `stream.duration` within tolerance of the brief |
-| Audio | `codec_name: "aac"`, `sample_rate: "48000"`, `channels: 2` |
-| Loudness | integrated -14 LUFS, true peak at or below -1 dBTP |
+| Audio | When required: requested codec/rate/channels; social MP4 default AAC 48 kHz stereo |
+| Loudness | Applicable destination target; social default -14 LUFS, true peak at or below -1 dBTP |
 
 Extract frames for visual inspection, not just metadata checks:
 
@@ -312,9 +312,9 @@ the CLI is visible in a new session; re-run `ffmpeg -version` and `ffprobe -vers
 ## Quality checklist
 
 - Delivery profile (ratio, resolution, fps) matches the brief and has square, even dimensions.
-- `libx264` / `yuv420p` / `+faststart` and AAC 192k 48 kHz stereo verified by `ffprobe`.
+- Requested codec, pixel format and audio presence verified by `ffprobe`; for ordinary social MP4 use `libx264` / `yuv420p` / `+faststart` and AAC 192k 48 kHz stereo when audio is needed.
 - CRF 18 master preserved; CRF 23 used for social delivery.
-- Voiceover intelligible over ducked music; -14 LUFS / -1 dBTP verified with only one loudness
+- When applicable voiceover intelligible over ducked music; destination loudness verified with only one loudness
   normalization owner (§4).
 - UTF-8 burned-in captions use an `oc_fonts` `checkText`-verified font for the target script, the
   video-caption safe zones (150 / 260-320 / 180-240 / >= 96 px), and correctly escaped Windows

@@ -92,6 +92,22 @@ export declare function registerDelegationTool(editor: ToolEditorLike, config?: 
  * hidden.
  */
 export declare function createContextHook(config?: ConfigLike | (() => ConfigLike | undefined)): ContextHook;
+/** The fields of the host's permission evaluation that the guard reads and writes. */
+export interface PermissionEvaluationLike {
+    readonly sessionID: string;
+    readonly agent?: string;
+    readonly action: string;
+    effect: "allow" | "ask" | "deny";
+    message?: string;
+}
+/**
+ * Creates the `permission` `evaluate` hook that denies `opencode_api` (Code Mode
+ * `fetch("opencode:///api/...")`) and the `opencode_session_*` actions to studio
+ * subagents and Creative Lab seats. Creating and prompting sessions would get
+ * around the director-only tool guards. Role permissions are not used for this
+ * because they would replace the host defaults.
+ */
+export declare function createPermissionHook(options: Pick<BeforeExecuteHookOptions, "ctx" | "config" | "getConfig" | "effortState">): (event: PermissionEvaluationLike) => Promise<void>;
 /**
  * Creates the tool `execute.before` hook implementing effort-aware
  * delegation:
