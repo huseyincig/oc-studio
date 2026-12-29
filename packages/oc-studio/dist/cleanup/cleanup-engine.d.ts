@@ -1,3 +1,4 @@
+import type { AutoCloseOptions } from "./cleanup-auto-close.js";
 import type { ProvenanceStore } from "./cleanup-provenance.js";
 export interface CleanupEngineOptions {
     store: ProvenanceStore;
@@ -9,11 +10,13 @@ export interface CleanupEngineOptions {
     retentionDays?: number;
     now?: () => number;
 }
-interface Failure {
+export interface Failure {
     path: string;
     reason: string;
 }
 export declare function createCleanupEngine(options: CleanupEngineOptions): {
+    /** Deletes a closed project's verified scratch; reports instead of throwing. */
+    autoClose(workspaceRoot: string, projectId: string, how?: AutoCloseOptions): Promise<import("./cleanup-auto-close.js").AutoCloseResult>;
     plan(workspaceRoot: string, projectId: string): Promise<{
         action: "plan";
         planId: `${string}-${string}-${string}-${string}-${string}`;
@@ -83,5 +86,4 @@ export declare function createCleanupEngine(options: CleanupEngineOptions): {
     }>;
 };
 export type CleanupEngine = ReturnType<typeof createCleanupEngine>;
-export {};
 //# sourceMappingURL=cleanup-engine.d.ts.map

@@ -28,7 +28,7 @@ export interface StudioRuntimeOptions {
     emitWorker: (event: WorkerUpdatedEvent) => Promise<void>;
     onGateChange: () => void;
     /** A child whose terminal event was lost, confirmed finished by reconciliation. */
-    onChildSettled?: (childSessionID: string) => void;
+    onChildSettled?: (childSessionID: string, outcome: "completed" | "interrupted") => void;
     onChildBound?: (parentID: string, callID: string, childID: string) => void;
     /** A launch refused after the delegation hook ran, which gets no `execute.after`. */
     onLaunchRefused?: (event: BeforeExecuteEventLike) => void;

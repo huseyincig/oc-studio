@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Plugin } from "@opencode/plugin";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import plugin from "../src/index.js";
 import { createResearchAccessGuard } from "../src/research-access-guard.js";
 import type { ResearchAccessGuardOptions } from "../src/research-access-guard.js";
@@ -49,7 +49,7 @@ describe("tool and error classification", () => {
 describe("plugin wiring", () => {
   type Hook = (event: Record<string, unknown>) => Promise<void> | void;
 
-  async function host() {
+  async function host(websearchDefault: string | false = "exa") {
     const workspace = mkdtempSync(join(tmpdir(), "oc-research-"));
     workspaces.push(workspace);
     const hooks = new Map<string, Hook>();
@@ -88,6 +88,7 @@ describe("plugin wiring", () => {
       skill: { transform: transform({ get: () => undefined, add: () => undefined }), reload: async () => undefined },
       tool: { transform: transform({ get: () => undefined, add: () => undefined }), reload: async () => undefined, hook: hook("tool") },
       command: { transform: transform({ add: () => undefined }), reload: async () => undefined },
+      websearch: { transform: transform({ default: { get: () => websearchDefault } }) },
       session: {
         hook: hook("session"),
         get: async ({ sessionID }: { sessionID: string }) =>
@@ -112,6 +113,23 @@ describe("plugin wiring", () => {
       run("tool:execute.before", { tool: "websearch", sessionID, agent: "build", input: {} });
     return { workspace, agents, run, visible, search, dispose: async () => void (await (cleanup as () => Promise<void>)()) };
   }
+
+  it("restores the unconfigured-provider guard once GUI activity expires", async () => {
+    const env = await host(false);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_000);
+    try {
+      await env.run("session:context", { sessionID: "root", agent: "creative-director", tools: { oc_studio_preview: {} } });
+      clock.mockReturnValue(1_000 + 15 * 60_000 - 1);
+      expect(await env.visible("root")).toBe(true);
+      await expect(env.search("root")).resolves.toBeUndefined();
+      clock.mockReturnValue(1_000 + 15 * 60_000);
+      expect(await env.visible("root")).toBe(false);
+      await expect(env.search("root")).rejects.toThrow(/no configured provider/);
+    } finally {
+      clock.mockRestore();
+      await env.dispose();
+    }
+  });
 
   it("hides websearch from the whole tree after a cancel, until a root prompt", async () => {
     const env = await host();

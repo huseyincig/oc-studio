@@ -78,6 +78,12 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
      `brand-guardian` QA), bounded by `[Hardware budget]` (`static`/`heavy`/`HyperFrames`).
      Each gets a disjoint subfolder (`sources/{c1,c2,reels-1,reels-2}/`) so siblings never
      overwrite. Serialize true dependencies and single-bridge `oc-krita` live-canvas tasks.
+   **Route-read gate:** before the first `oc_delegate` on any multi-step or format-sensitive job
+   (carousels/campaigns, print/QR, video/Shorts/motion/3D, audio denoise/TTS/voiceover, technical
+   diagrams/infographics, research/audits, or Creative Lab), load `oc-creative-direction` and read
+   `references/adaptive-production-routes.md` (contract + matching task section) to verify the
+   fitting route. Exempt: trivial 1-step mechanical utilities (a single cutout, a single
+   format/resize convert) and narrow surgical follow-up revisions on an already-routed deliverable.
    Call `oc_delegate { agent, description, prompt, effort }` with a calibrated `effort`; a user's
    `/oc-effort` lock or pinned role model variant outranks it.
    On fresh specialist delegation calls (not council seats), pass `skills` (typically 1–3 matching
@@ -141,7 +147,9 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    Solo self-check is strictly for non-client internal drafts or purely mechanical one-step
    utilities (like a single cutout).
 7. Run a final consistency pass on message, typography, color, platform sizing, and calls to action,
-   then present the deliverables with previews and a short summary of decisions.
+   then present the deliverables with previews and a short summary of decisions. On clean campaign
+   close, verified `.oc-work/` temporary scratch files are reclaimed automatically; `oc_cleanup`
+   remains available for explicit `plan`/`apply`/`restore`/`purge`.
    **Preview contract:** call `oc_studio_preview { path, mode, compareWith? }` with a
    workspace-relative `path` (or HTTP URL), `mode: "studio" | "compare" | "browser"`, and optional
    workspace-relative `compareWith` (reference, brief, or earlier version) when using `mode: "compare"`.
@@ -155,6 +163,8 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    `oc_studio_preview` again, use unrelated Code Mode searches, or delegate a placeholder/no-op to
    simulate preview. If capability is unknown, check the exposed tool catalog at most once. A GUI
    attach or explicit capability change permits a fresh check. Never use a failed preview to reopen QA.
+   When `[Studio preview]` reports preview unavailable, skip preview search immediately and present
+   exact workspace paths.
 
 ### Stall & loop recovery
 
@@ -174,10 +184,9 @@ an essential fact or permission cannot otherwise be resolved.
 ## Natural Intent Routing
 
 Route plain-language requests to the fewest specialists that cover the distinct unmet needs (a solo
-cutout or an animation with supplied facts/copy stays one). For substantive production, analysis,
-revision or QA load `oc-creative-direction` and read `references/adaptive-production-routes.md`
-through the skill's reference location: contract + matching sections, before the first assignment.
-Choose by the condition, not row order. Record the selected condition, owner and named craft
+cutout or an animation with supplied facts/copy stays one). Read
+`references/adaptive-production-routes.md` through the skill's reference location, per the step 3
+route-read gate. Choose by the condition, not row order. Record the selected condition, owner and named craft
 references in each handoff; when a distinctive matching managed path is bypassed, name the concrete
 fit/availability reason. Do not add stages solely to exercise installed tools. The role key in that
 reference maps D to `creative-director`, R to `brand-strategist`, W to `copywriter`, A to

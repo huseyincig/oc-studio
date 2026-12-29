@@ -2,6 +2,7 @@
 import type { AfterExecuteEventLike, BeforeExecuteEventLike, ContextHookEventLike } from "./delegation-types.js";
 import { delegatingSessionOf } from "./delegation-workers.js";
 import { createResearchAccessGuard } from "./research-access-guard.js";
+import type { ResearchAccessGuardOptions } from "./research-access-guard.js";
 import type { SessionWorkspaceContextLike } from "./session-workspace.js";
 
 const MAX_PARENT_HOPS = 8;
@@ -11,8 +12,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function createResearchAccessWiring(options: { ctx: SessionWorkspaceContextLike; effortState: object }) {
-  const { ctx, effortState } = options;
+export function createResearchAccessWiring(
+  options: { ctx: SessionWorkspaceContextLike; effortState: object }
+    & Pick<ResearchAccessGuardOptions, "isWebSearchUnconfigured" | "isGuiAttached">,
+) {
+  const { ctx, effortState, ...state } = options;
   /** Session to parent; "" records a confirmed root. A session's parent never changes. */
   const parents = new Map<string, string>();
 
@@ -52,14 +56,13 @@ export function createResearchAccessWiring(options: { ctx: SessionWorkspaceConte
     }
   };
 
-  const guard = createResearchAccessGuard({ resolveRootSessionId: rootOf });
+  const guard = createResearchAccessGuard({ resolveRootSessionId: rootOf, ...state });
   /** Until something is blocked there is nothing to look up. */
   let armed = false;
 
   return {
     async shapeContext(event: ContextHookEventLike): Promise<void> {
-      if (!armed) return;
-      await learn(event.sessionID);
+      if (armed) await learn(event.sessionID);
       guard.shapeContext(event);
     },
     /** Only a prompt on a confirmed root session lifts the block. */
@@ -69,8 +72,8 @@ export function createResearchAccessWiring(options: { ctx: SessionWorkspaceConte
       if (parents.get(sessionID) === "" && !delegatingSessionOf(effortState, sessionID)) guard.clearSession(sessionID);
     },
     async checkBefore(event: BeforeExecuteEventLike): Promise<void> {
-      if (!armed || !guard.isWebSearchTool(event.tool)) return;
-      await learn(event.sessionID);
+      if (!guard.isWebSearchTool(event.tool)) return;
+      if (armed) await learn(event.sessionID);
       guard.checkBefore(event);
     },
     async recordAfter(event: AfterExecuteEventLike): Promise<void> {

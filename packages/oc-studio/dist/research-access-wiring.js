@@ -6,7 +6,7 @@ function isRecord(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 export function createResearchAccessWiring(options) {
-    const { ctx, effortState } = options;
+    const { ctx, effortState, ...state } = options;
     /** Session to parent; "" records a confirmed root. A session's parent never changes. */
     const parents = new Map();
     const parentOf = (sessionID) => parents.get(sessionID) || delegatingSessionOf(effortState, sessionID) || parents.get(sessionID);
@@ -45,14 +45,13 @@ export function createResearchAccessWiring(options) {
             current = parent;
         }
     };
-    const guard = createResearchAccessGuard({ resolveRootSessionId: rootOf });
+    const guard = createResearchAccessGuard({ resolveRootSessionId: rootOf, ...state });
     /** Until something is blocked there is nothing to look up. */
     let armed = false;
     return {
         async shapeContext(event) {
-            if (!armed)
-                return;
-            await learn(event.sessionID);
+            if (armed)
+                await learn(event.sessionID);
             guard.shapeContext(event);
         },
         /** Only a prompt on a confirmed root session lifts the block. */
@@ -64,9 +63,10 @@ export function createResearchAccessWiring(options) {
                 guard.clearSession(sessionID);
         },
         async checkBefore(event) {
-            if (!armed || !guard.isWebSearchTool(event.tool))
+            if (!guard.isWebSearchTool(event.tool))
                 return;
-            await learn(event.sessionID);
+            if (armed)
+                await learn(event.sessionID);
             guard.checkBefore(event);
         },
         async recordAfter(event) {

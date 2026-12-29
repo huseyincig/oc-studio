@@ -1,7 +1,7 @@
 /**
- * In-memory memory of a cancelled or denied `websearch`, per root session, so a
- * headless campaign stops retrying it. It only ever narrows what is callable:
- * permissions and config are never read or written.
+ * Keeps a headless campaign away from a `websearch` it cannot use: one that was cancelled or denied
+ * (remembered per root session), or one with no configured provider and no GUI to answer the setup
+ * form. It only ever narrows what is callable: permissions and config are never written.
  */
 const MAX_BLOCKED_ROOTS = 512;
 const MAX_ERROR_DEPTH = 4;
@@ -12,6 +12,9 @@ const TRANSIENT = /etimedout|timed out|timeout|econnreset|econnrefused|\b50[234]
 const GENERIC_CANCELLATION = /cancell?ed|rejected/i;
 const ERROR_FIELDS = ["message", "error", "reason", "code", "type", "_tag", "name", "cause"];
 const UNAVAILABLE_MESSAGE = "oc-studio-research-surface-unavailable: websearch was cancelled or denied in this session; stop websearch calls and finish the report from already-verified evidence with explicit missing coverage.";
+const HINT_PREFIX = "[Research access]";
+const UNCONFIGURED_HINT = `${HINT_PREFIX} Host websearch has no configured provider in this non-GUI session; do not call websearch — use webfetch on known official URLs or local sources and explicitly label any unverified coverage. Configure "websearch" in opencode.json to enable websearch.`;
+const UNCONFIGURED_MESSAGE = 'oc-studio-research-surface-unavailable: websearch has no configured provider in this non-GUI session; use webfetch or local sources, label unverified coverage, or configure "websearch" in opencode.json.';
 function errorText(value, depth) {
     if (typeof value === "string")
         return value;
@@ -42,6 +45,7 @@ export function createResearchAccessGuard(options = {}) {
         const root = rootOf(sessionID);
         return root !== undefined && blocked.has(root);
     };
+    const isUnusableUpFront = () => options.isWebSearchUnconfigured?.() === true && options.isGuiAttached?.() !== true;
     return {
         isWebSearchTool,
         isCancellationOrDenialError,
@@ -61,12 +65,20 @@ export function createResearchAccessGuard(options = {}) {
             return true;
         },
         checkBefore(event) {
-            if (isWebSearchTool(event.tool ?? "") && isBlocked(event.sessionID))
+            if (!isWebSearchTool(event.tool ?? ""))
+                return;
+            if (isBlocked(event.sessionID))
                 throw new Error(UNAVAILABLE_MESSAGE);
+            if (isUnusableUpFront())
+                throw new Error(UNCONFIGURED_MESSAGE);
         },
         shapeContext(event) {
-            const { tools } = event;
-            if (typeof tools !== "object" || tools === null || !isBlocked(event.sessionID))
+            const { tools, system } = event;
+            const upFront = isUnusableUpFront();
+            if (upFront && Array.isArray(system) && !system.some((part) => part.text.startsWith(HINT_PREFIX))) {
+                system.push({ type: "text", text: UNCONFIGURED_HINT });
+            }
+            if (typeof tools !== "object" || tools === null || !(upFront || isBlocked(event.sessionID)))
                 return;
             for (const name of Object.keys(tools)) {
                 if (isWebSearchTool(name))

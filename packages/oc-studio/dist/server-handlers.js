@@ -486,16 +486,20 @@ export function createServerHandlers(options) {
             return { ok: false, error: errorText(error) };
         }
     };
+    const fromGui = (handler) => (input) => {
+        options.onGuiActivity?.();
+        return handler(input);
+    };
     return {
-        getState,
-        setEffort,
-        listAssets,
-        requestPreview,
-        listToolSurfaces,
-        launchToolSurface,
-        stopToolSurface,
-        readToolContext,
-        updatePlugin,
+        getState: fromGui(getState),
+        setEffort: fromGui(setEffort),
+        listAssets: fromGui(listAssets),
+        requestPreview: fromGui(requestPreview),
+        listToolSurfaces: fromGui(listToolSurfaces),
+        launchToolSurface: fromGui(launchToolSurface),
+        stopToolSurface: fromGui(stopToolSurface),
+        readToolContext: fromGui(readToolContext),
+        updatePlugin: fromGui(updatePlugin),
     };
 }
 //# sourceMappingURL=server-handlers.js.map

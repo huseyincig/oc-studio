@@ -101,7 +101,7 @@ export function createStudioRuntime(options) {
                 void watchdog?.handleEvent({ type, data: { sessionID: childID } });
                 gate.releaseStaticChild(childID);
                 releaseBackgroundChild(effortState, childID, outcome, onWorkerChange);
-                options.onChildSettled?.(childID);
+                options.onChildSettled?.(childID, outcome);
                 retireFallback(root, childID);
                 children.delete(childID);
                 refresh(root);

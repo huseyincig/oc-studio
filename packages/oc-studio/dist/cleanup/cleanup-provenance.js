@@ -37,7 +37,11 @@ function isRoot(value, canonicalRoot) {
     return value.canonicalProjectRoot === canonicalRoot && strings(value, ["projectId", "rootDev", "rootIno"])
         && numbers(value, ["createdAt"]) && ["active", "terminal", "orphaned"].includes(String(value.state))
         && Array.isArray(value.quarantineEntries) && value.quarantineEntries.every((entry) => isEntry(entry, callId))
-        && (value.pendingIntent === undefined || isIntent(value.pendingIntent, callId));
+        && (value.pendingIntent === undefined || isIntent(value.pendingIntent, callId))
+        && (value.parentSessionId === undefined || typeof value.parentSessionId === "string")
+        && (value.childOutcome === undefined || ["completed", "failed", "interrupted"].includes(String(value.childOutcome)))
+        && (value.restoredPaths === undefined
+            || (Array.isArray(value.restoredPaths) && value.restoredPaths.every((path) => typeof path === "string")));
 }
 function isProjectRecord(value, canonicalRoot) {
     if (!isRecord(value) || value.version !== 1 || value.canonicalProjectRoot !== canonicalRoot)

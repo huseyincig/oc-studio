@@ -137,6 +137,8 @@ HyperFrames Pro, and like all paid/cloud/telemetry workflows need explicit opt-i
 
 - **Native OpenCode Desktop Browser** (`tools.browser.*`) for research, live pages, and
   viewport checks, including user-imported local browser sign-ins.
+- **Research/web in unattended CLI runs:** host `websearch` needs `"websearch"` configured in
+  `opencode.json`; without it, use `webfetch`, available research tools or local sources.
 - **Deliverable review:** `oc_studio_preview` (`mode: "studio"`) is the primary surface for audio,
   video, image, and carousel deliverables; OpenCode Desktop also has native audio/video FileViewer
   support when a media file is opened directly. `open_file` (text/code or fallback) and Session

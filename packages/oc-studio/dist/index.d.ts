@@ -67,14 +67,6 @@ export { MAX_WHISPER_CPP_DOWNLOAD_BYTES, MAX_WHISPER_MODEL_DOWNLOAD_BYTES, MAKEM
 export { applyWhisperCppInstall, applyWhisperModelInstall, planMakeMyClipInstall, planMakeMyClipSkillsInstall, planScenedetectInstall, } from "./doctor/doctor-video-install.js";
 export { HYPERFRAMES_ALLOWED_SKILLS, HYPERFRAMES_CORE_SKILLS, hyperframesSkillRoots, probeApps, probeFfmpeg, probeGimp, probeHyperframes, probeHyperframesSkills, probeInkscape, probeKrita, probeNode, probeRealesrgan, probeRembg, probeYtDlp, } from "./doctor/doctor-probes-apps.js";
 export { installKritaBridge, probeKritaBridge, resolveBundledPykritaDir, resolveKritaBridgePaths, } from "./doctor/doctor-krita-bridge.js";
-/**
- * The oc-studio server plugin: registers the six agency roles, bundled
- * methodology skills, the `oc_delegate` delegation tool, effort slash
- * commands, the RPC contract, and effort-aware delegation hooks. Partial
- * registrations are rolled back in reverse order on setup failure, and the
- * returned cleanup disposes every handle in reverse order while aborting
- * the execution-event stream.
- */
 declare const _default: Plugin.Plugin;
 export default _default;
 //# sourceMappingURL=index.d.ts.map

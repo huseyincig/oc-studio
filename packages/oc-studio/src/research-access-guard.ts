@@ -1,7 +1,7 @@
 /**
- * In-memory memory of a cancelled or denied `websearch`, per root session, so a
- * headless campaign stops retrying it. It only ever narrows what is callable:
- * permissions and config are never read or written.
+ * Keeps a headless campaign away from a `websearch` it cannot use: one that was cancelled or denied
+ * (remembered per root session), or one with no configured provider and no GUI to answer the setup
+ * form. It only ever narrows what is callable: permissions and config are never written.
  */
 
 const MAX_BLOCKED_ROOTS = 512;
@@ -14,9 +14,17 @@ const GENERIC_CANCELLATION = /cancell?ed|rejected/i;
 const ERROR_FIELDS = ["message", "error", "reason", "code", "type", "_tag", "name", "cause"] as const;
 const UNAVAILABLE_MESSAGE =
   "oc-studio-research-surface-unavailable: websearch was cancelled or denied in this session; stop websearch calls and finish the report from already-verified evidence with explicit missing coverage.";
+const HINT_PREFIX = "[Research access]";
+const UNCONFIGURED_HINT = `${HINT_PREFIX} Host websearch has no configured provider in this non-GUI session; do not call websearch — use webfetch on known official URLs or local sources and explicitly label any unverified coverage. Configure "websearch" in opencode.json to enable websearch.`;
+const UNCONFIGURED_MESSAGE =
+  'oc-studio-research-surface-unavailable: websearch has no configured provider in this non-GUI session; use webfetch or local sources, label unverified coverage, or configure "websearch" in opencode.json.';
 
 export interface ResearchAccessGuardOptions {
   resolveRootSessionId?: (sessionID?: string) => string | undefined;
+  /** True once the host was observed to have no usable websearch provider. */
+  isWebSearchUnconfigured?: () => boolean;
+  /** A GUI user can answer the host's provider setup form. */
+  isGuiAttached?: () => boolean;
 }
 
 export interface ResearchAfterEvent {
@@ -33,7 +41,11 @@ export interface ResearchAccessGuard {
   /** True when the root session is newly marked. */
   recordAfter(event: ResearchAfterEvent): boolean;
   checkBefore(event: { tool?: string; sessionID?: string }): void;
-  shapeContext(event: { sessionID?: string; tools?: Record<string, unknown> }): void;
+  shapeContext(event: {
+    sessionID?: string;
+    tools?: Record<string, unknown>;
+    system?: Array<{ type: "text"; text: string }>;
+  }): void;
   /** Call on a fresh user prompt: permissions or the attached client may have changed. */
   clearSession(sessionID?: string): void;
   isBlocked(sessionID?: string): boolean;
@@ -70,6 +82,9 @@ export function createResearchAccessGuard(options: ResearchAccessGuardOptions = 
     return root !== undefined && blocked.has(root);
   };
 
+  const isUnusableUpFront = (): boolean =>
+    options.isWebSearchUnconfigured?.() === true && options.isGuiAttached?.() !== true;
+
   return {
     isWebSearchTool,
     isCancellationOrDenialError,
@@ -85,11 +100,17 @@ export function createResearchAccessGuard(options: ResearchAccessGuardOptions = 
       return true;
     },
     checkBefore(event) {
-      if (isWebSearchTool(event.tool ?? "") && isBlocked(event.sessionID)) throw new Error(UNAVAILABLE_MESSAGE);
+      if (!isWebSearchTool(event.tool ?? "")) return;
+      if (isBlocked(event.sessionID)) throw new Error(UNAVAILABLE_MESSAGE);
+      if (isUnusableUpFront()) throw new Error(UNCONFIGURED_MESSAGE);
     },
     shapeContext(event) {
-      const { tools } = event;
-      if (typeof tools !== "object" || tools === null || !isBlocked(event.sessionID)) return;
+      const { tools, system } = event;
+      const upFront = isUnusableUpFront();
+      if (upFront && Array.isArray(system) && !system.some((part) => part.text.startsWith(HINT_PREFIX))) {
+        system.push({ type: "text", text: UNCONFIGURED_HINT });
+      }
+      if (typeof tools !== "object" || tools === null || !(upFront || isBlocked(event.sessionID))) return;
       for (const name of Object.keys(tools)) {
         if (isWebSearchTool(name)) delete tools[name];
       }

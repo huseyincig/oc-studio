@@ -29,6 +29,8 @@ export interface ServerHandlerOptions {
     pluginUpdate?: PluginUpdateManager;
     /** Plugin lifecycle; aborts in-flight asset scans on disposal. */
     signal?: AbortSignal;
+    /** Every RPC call comes from an attached Desktop GUI. */
+    onGuiActivity?: () => void;
 }
 /**
  * Builds the RPC handler surface for the oc-studio contract. Handlers are

@@ -39,6 +39,8 @@ import { createCleanupEngine } from "./cleanup/cleanup-engine.js";
 import { createProvenanceStore } from "./cleanup/cleanup-provenance.js";
 import { createScratchTracker } from "./cleanup/cleanup-scratch.js";
 import { createResearchAccessWiring } from "./research-access-wiring.js";
+import { createAutoCloser } from "./cleanup/cleanup-auto-closer.js";
+import { createPreviewSurfaceGuard } from "./preview-surface-guard.js";
 import { sessionProbe } from "./watchdog/session-probe.js";
 import { RESOURCE_GATE_UPDATED_EVENT } from "./rpc-resource-gate.js";
 
@@ -398,6 +400,9 @@ function packageRootOf(): string {
  * returned cleanup disposes every handle in reverse order while aborting
  * the execution-event stream.
  */
+/** A Desktop seen this recently can still answer a host form; a long-lived server outlives it. */
+const GUI_ACTIVITY_TTL_MS = 15 * 60_000;
+
 export default Plugin.define({
   id: "oc-studio",
   async setup(ctx: HostContext) {
@@ -409,6 +414,7 @@ export default Plugin.define({
     let toolSurfaces: ToolSurfaceManager | undefined;
     let watchdog: WorkerWatchdog | undefined;
     let runtime: StudioRuntime | undefined;
+    let autoCloser: ReturnType<typeof createAutoCloser> | undefined;
 
     try {
       const workspaceDir = String(ctx.location.directory ?? process.cwd());
@@ -445,7 +451,19 @@ export default Plugin.define({
           return runtime.leaseTouches(projectRoot) ? "a file write is held or waiting in this project." : undefined;
         },
       });
-      const research = createResearchAccessWiring({ ctx, effortState });
+      autoCloser = createAutoCloser({
+        scratch, engine: cleanup, isBusy: () => hasTrackedWorkers(effortState), signal: controller.signal,
+      });
+      const previewGuard = createPreviewSurfaceGuard();
+      let lastGuiActivityAt: number | undefined;
+      const noteGuiActivity = (): void => void (lastGuiActivityAt = Date.now());
+      let websearchObserved = false;
+      let websearchDefault: string | false | undefined;
+      const research = createResearchAccessWiring({
+        ctx, effortState,
+        isWebSearchUnconfigured: () => websearchObserved && (websearchDefault === undefined || websearchDefault === false),
+        isGuiAttached: () => lastGuiActivityAt !== undefined && Date.now() - lastGuiActivityAt < GUI_ACTIVITY_TTL_MS,
+      });
       const getModelCatalog = async (): Promise<ModelInfoLike[]> => loadModelCatalog(ctx);
       const commandCtx: CommandContextLike = ctx;
       const doctorModelHost = ctx as unknown as {
@@ -562,10 +580,16 @@ export default Plugin.define({
       const hardware = createHardwareBudget({ deps: createDoctorDeps({ workspaceDir, packageRoot }), getConfig, signal: controller.signal });
       runtime = createStudioRuntime({
         ctx, getConfig, effortState, storage: storageAdapter, workspaceDir, cooldowns, hardware, getModelCatalog,
-        signal: controller.signal, emitState, emitWorker: (event: WorkerUpdatedEvent) => emitAuxEvent("worker.updated", { ...event }),
+        signal: controller.signal, emitState, emitWorker: (event: WorkerUpdatedEvent) => {
+          if (event.status !== "running") autoCloser?.onWorkersIdle();
+          return emitAuxEvent("worker.updated", { ...event });
+        },
         getStaticActive: () => activeWorkerCount(effortState, "art-director"),
         onGateChange: () => void emitAuxEvent(RESOURCE_GATE_UPDATED_EVENT, { sessionID: "" }),
-        onChildSettled: (sessionID) => void scratch.childEnded(sessionID),
+        onChildSettled: (sessionID, outcome) => {
+          void scratch.childEnded(sessionID, outcome);
+          autoCloser?.onWorkersIdle();
+        },
         onChildBound: (parentID, callID, childID) => void scratch.bindCall(parentID, callID, childID),
         onLaunchRefused: (event) => void scratch.abandonRefused(event.input),
       });
@@ -577,8 +601,17 @@ export default Plugin.define({
         scratch,
       };
       const contextHook = hardware.withDirectorHint(createContextHook(getConfig));
+      if (typeof ctx.websearch?.transform === "function") {
+        // Read-only: the user's provider choice is observed, never set.
+        handles.push(await ctx.websearch.transform((editor) => {
+          websearchDefault = editor.default.get();
+          websearchObserved = true;
+        }));
+      }
       handles.push(await ctx.session.hook("context", async (event) => {
         await contextHook(event);
+        if (event.tools && "oc_studio_preview" in event.tools) noteGuiActivity();
+        previewGuard.shapeContext(event);
         await research.shapeContext(event);
       }));
       try {
@@ -592,11 +625,14 @@ export default Plugin.define({
       const beforeExecute = runtime.wrapBefore(createBeforeExecuteHook(delegationOptions));
       handles.push(await ctx.tool.hook("execute.before", async (event) => {
         await research.checkBefore(event);
+        previewGuard.recordBefore(event);
         await beforeExecute(event);
       }));
       const afterExecute = runtime.wrapAfter(createAfterExecuteHook(delegationOptions));
       handles.push(await ctx.tool.hook("execute.after", async (event) => {
         await research.recordAfter(event);
+        if (event.tool === "oc_studio_preview" && event.status === "completed") noteGuiActivity();
+        previewGuard.recordAfter(event);
         await afterExecute(event);
       }));
       await runtime.registerHooks(delegationOptions, handles);
@@ -611,6 +647,10 @@ export default Plugin.define({
         effortState, getModelCatalog, workspaceDir, emitState, emitPreview, toolSurfaces, signal: controller.signal,
         onRegisterToolHealthInvalidator: (fn) => { invalidateToolHealth = fn; },
         ...runtime.handlerOptions,
+        onGuiActivity: () => {
+          noteGuiActivity();
+          previewGuard.markAvailable();
+        },
       });
       const rpcRegistration = await ctx.rpc.register(OcStudioRpc, handlers);
       handles.push(rpcRegistration);
@@ -636,17 +676,21 @@ export default Plugin.define({
         onExecutionStarted: (sessionID) => {
           runtime?.lifecycleOptions.onExecutionStarted(sessionID);
           void scratch.childStarted(sessionID);
+          autoCloser?.onStarted(sessionID);
         },
         onTerminalSession: (sessionID, status, event) => {
           runtime?.lifecycleOptions.onTerminalSession(sessionID, status, event);
-          void scratch.childEnded(sessionID);
+          void scratch.childEnded(sessionID, status);
+          autoCloser?.onTerminal(sessionID, status);
+          autoCloser?.onWorkersIdle();
         },
         onSessionDeleted: (sessionID) => {
           directorModel.forget(sessionID);
           void scratch.childEnded(sessionID);
+          scratch.forgetSession(sessionID);
           runtime?.lifecycleOptions.onSessionDeleted(sessionID);
         },
-        onMcpStatusChanged: () => { invalidateToolHealth?.(); void runtime?.refreshMcps(); return emitState(""); },
+        onMcpStatusChanged: () => { previewGuard.markAvailable(); invalidateToolHealth?.(); void runtime?.refreshMcps(); return emitState(""); },
         reconnect: true,
       });
       // Starts the release check without delaying setup; source checkouts stay offline.
@@ -664,8 +708,11 @@ export default Plugin.define({
     return async (): Promise<void> => {
       watchdog?.dispose({ preserveEntries: true });
       controller.abort();
+      // Before the lease trackers go away: the abort stops an open close after its current file.
+      await autoCloser?.drain();
       await runtime?.dispose();
       if (streamDone) await streamDone.catch(() => undefined);
+      await autoCloser?.drain();
       if (toolSurfaces) await toolSurfaces.dispose().catch(() => undefined);
       await disposeReverse(handles);
     };

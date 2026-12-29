@@ -49,6 +49,8 @@ export interface ServerHandlerOptions {
   pluginUpdate?: PluginUpdateManager;
   /** Plugin lifecycle; aborts in-flight asset scans on disposal. */
   signal?: AbortSignal;
+  /** Every RPC call comes from an attached Desktop GUI. */
+  onGuiActivity?: () => void;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -504,15 +506,19 @@ export function createServerHandlers(options: ServerHandlerOptions) {
     }
   };
 
+  const fromGui = <T>(handler: (input: unknown) => T) => (input: unknown): T => {
+    options.onGuiActivity?.();
+    return handler(input);
+  };
   return {
-    getState,
-    setEffort,
-    listAssets,
-    requestPreview,
-    listToolSurfaces,
-    launchToolSurface,
-    stopToolSurface,
-    readToolContext,
-    updatePlugin,
+    getState: fromGui(getState),
+    setEffort: fromGui(setEffort),
+    listAssets: fromGui(listAssets),
+    requestPreview: fromGui(requestPreview),
+    listToolSurfaces: fromGui(listToolSurfaces),
+    launchToolSurface: fromGui(launchToolSurface),
+    stopToolSurface: fromGui(stopToolSurface),
+    readToolContext: fromGui(readToolContext),
+    updatePlugin: fromGui(updatePlugin),
   };
 }

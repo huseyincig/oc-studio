@@ -35,4 +35,6 @@ export class CleanupRefusal extends Error {
         this.name = "CleanupRefusal";
     }
 }
+/** A root whose list is full is left to manual cleanup altogether. */
+export const MAX_RESTORED_PATHS = 200;
 //# sourceMappingURL=cleanup-types.js.map

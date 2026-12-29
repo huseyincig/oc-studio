@@ -1,6 +1,7 @@
 /** Deterministic plan, apply, restore and purge. No caller supplies a path. */
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { autoCloseProject } from "./cleanup-auto-close.js";
 import { normalizeEvidencePath } from "./cleanup-evidence.js";
 import { sameContent } from "./cleanup-hash.js";
 import { reconcileJournal } from "./cleanup-journal.js";
@@ -24,13 +25,13 @@ export function createCleanupEngine(options) {
             return "the activity state is unknown.";
         }
     };
-    const inspect = async (project, anomalies = []) => {
+    const inspect = async (project, anomalies = [], youngest = minAgeMs) => {
         // A failure leaves the roots active, which keeps the project read-only.
         if (!activity(project))
             await options.settleStale?.(project.root).catch(() => undefined);
         const read = await store.read(project.root);
         const record = read.status === "ok" ? read.record : undefined;
-        const scan = await scanProject(project, record, { minAgeMs, now: now() });
+        const scan = await scanProject(project, record, { minAgeMs: youngest, now: now() });
         const busy = activity(project);
         const blockers = [
             ...(read.status === "ok" ? [] : [`the host provenance record is ${read.status}.`]),
@@ -60,7 +61,7 @@ export function createCleanupEngine(options) {
             throw new CleanupRefusal(`the project is read-only: ${blockers.join(" ")}`);
     };
     /** Removes emptied plugin folders and forgets finished roots that hold nothing. */
-    const tidy = async (project, emptied = []) => {
+    const tidy = async (project, emptied = [], owned = () => true) => {
         for (const path of emptied) {
             const parts = path.split("/");
             for (let length = parts.length - 1; length > 2; length -= 1) {
@@ -69,7 +70,7 @@ export function createCleanupEngine(options) {
         }
         await store.update(project.root, (record) => {
             record.roots = record.roots.filter((root) => {
-                if (root.state !== "terminal" || root.pendingIntent)
+                if (root.state !== "terminal" || root.pendingIntent || !owned(root))
                     return true;
                 const path = join(project.root, WORK_DIR, root.callId);
                 removeEmptyDir(path);
@@ -83,6 +84,10 @@ export function createCleanupEngine(options) {
         });
     };
     return {
+        /** Deletes a closed project's verified scratch; reports instead of throwing. */
+        autoClose(workspaceRoot, projectId, how) {
+            return autoCloseProject({ store, now, retentionMs, activity, inspect, tidy }, workspaceRoot, projectId, how);
+        },
         async plan(workspaceRoot, projectId) {
             const project = resolveProjectTarget(workspaceRoot, projectId);
             const before = await store.read(project.root);

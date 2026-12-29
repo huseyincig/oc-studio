@@ -171,6 +171,11 @@ and check applicable tool fit before custom implementation; use the simplest qua
 a primary/alternate ladder. Pass the condition, owner, skills, master and intended evidence in the
 assignment. For a simple utility or settled source/edit, cover only the remaining need.
 
+Substantive multi-step or format-sensitive jobs (carousels/campaigns, print/QR,
+video/Shorts/motion/3D, audio/TTS, diagrams/infographics, research/audits) read that reference
+(contract + matching section) before the first production handoff. Trivial 1-step mechanical
+utilities (for example, a single cutout) and narrow surgical follow-up revisions stay exempt.
+
 Mid-run revision: when feedback applies to work already in flight, pass the active child's
 `sessionID` on `oc_delegate` — the runtime steers it automatically (there is no `delivery`
 argument) — instead of spawning a duplicate that re-derives context from scratch. Resume from

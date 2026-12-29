@@ -1,112 +1,57 @@
-/** Creates the plugin-owned `.oc-work/<callId>/` folders and follows the worker using each. */
-import { randomBytes } from "node:crypto";
-import { mkdirSync, rmdirSync } from "node:fs";
-import { join } from "node:path";
+/** Follows the worker using each plugin-owned `.oc-work/<callId>/` folder. */
+import { rmdirSync } from "node:fs";
 import { findProjectReferences } from "../delegation-receipt.js";
-import { ensureDirChain, lstatBig, resolveProjectTarget, resolveStrictCleanupWorkspaceRoot, } from "./cleanup-paths.js";
-import { CLEANUP_LIMITS, WORK_DIR } from "./cleanup-types.js";
+import { resolveProjectTarget, resolveStrictCleanupWorkspaceRoot } from "./cleanup-paths.js";
+import { commitScratchRoot, createScratchFolder, planScratchRoot, rootPath } from "./cleanup-scratch-roots.js";
+export { commitScratchRoot, createScratchFolder, planScratchRoot, registerScratchRoot, } from "./cleanup-scratch-roots.js";
 const MAX_TRACKED = 512;
 const SCRATCH_PATH = /\.oc-work\/(call-[a-f0-9]{16})\//g;
 /** The folder assigned by this launch: the line is appended last. */
 export const assignedScratchId = (prompt) => [...prompt.matchAll(SCRATCH_PATH)].at(-1)?.[1];
-export function planScratchRoot(project) {
-    const callId = `call-${randomBytes(8).toString("hex")}`;
-    return {
-        project,
-        callId,
-        line: `[oc-studio] Temporary and intermediate files (never deliverables) go only in ${project.relative}/${WORK_DIR}/${callId}/.`,
-    };
-}
-const rootPath = (scratch) => join(scratch.project.root, WORK_DIR, scratch.callId);
-export function createScratchFolder(plan) {
-    try {
-        ensureDirChain(plan.project.root, [WORK_DIR]);
-        mkdirSync(rootPath(plan));
-        const stat = lstatBig(rootPath(plan));
-        return { ...plan, rootDev: String(stat.dev), rootIno: String(stat.ino) };
-    }
-    catch {
-        return undefined;
-    }
-}
-/** Drops finished roots that hold nothing, so the record stays bounded. */
-function prune(roots, projectRoot) {
-    return roots.filter((root) => {
-        if (root.state === "active" || root.quarantineEntries.length > 0 || root.pendingIntent)
-            return true;
-        const path = join(projectRoot, WORK_DIR, root.callId);
-        try {
-            if (lstatBig(path))
-                rmdirSync(path);
-            return false;
-        }
-        catch {
-            return true;
-        }
-    });
-}
-export async function commitScratchRoot(store, created, childSessionId) {
-    const { project, callId, rootDev, rootIno } = created;
-    let recorded = false;
-    try {
-        await store.update(project.root, (record) => {
-            if (record.roots.length >= CLEANUP_LIMITS.maxRootsPerProject)
-                record.roots = prune(record.roots, project.root);
-            if (record.roots.length >= CLEANUP_LIMITS.maxRootsPerProject)
-                return;
-            record.roots.push({
-                callId, projectId: project.projectId, canonicalProjectRoot: project.root, rootDev, rootIno,
-                ...(childSessionId ? { childSessionId } : {}),
-                createdAt: Date.now(), state: "active", quarantineEntries: [],
-            });
-            recorded = true;
-        });
-        if (recorded && childSessionId)
-            await store.bindChild(childSessionId, project.root);
-    }
-    catch {
-        // Without a record the folder has no provenance, so cleanup only ever reports it.
-    }
-    if (!recorded) {
-        try {
-            rmdirSync(rootPath(created));
-        }
-        catch {
-            // Already in use; it stays, unrecorded.
-        }
-    }
-    return recorded;
-}
-/** Creates and records one scratch root in an existing project. */
-export async function registerScratchRoot(store, input) {
-    const created = createScratchFolder(planScratchRoot(resolveProjectTarget(input.workspaceRoot, input.projectId)));
-    return created && (await commitScratchRoot(store, created, input.childSessionId)) ? created : undefined;
-}
 export function createScratchTracker(options) {
     const { store, ctx } = options;
     const calls = new Map();
-    /** Children that already ended, for one that finishes before its call returns. */
-    const ended = new Set();
+    /** Children that already ended, and how, for one that finishes before its call returns. */
+    const ended = new Map();
+    /** Projects each launching session put scratch in, for project-close cleanup. */
+    const projectsBySession = new Map();
+    const remember = (sessionID, { root, workspaceRoot, projectId }) => {
+        const projects = projectsBySession.get(sessionID) ?? new Map();
+        projectsBySession.delete(sessionID);
+        projectsBySession.set(sessionID, projects.set(root, { workspaceRoot, projectId }));
+        if (projects.size > MAX_TRACKED)
+            projects.delete(projects.keys().next().value);
+        if (projectsBySession.size > MAX_TRACKED)
+            projectsBySession.delete(projectsBySession.keys().next().value);
+    };
     let chain = Promise.resolve();
     const serial = (task) => {
         chain = chain.then(task).catch(() => undefined);
         return chain;
     };
     const keyOf = (parent, callID) => JSON.stringify([parent, callID]);
-    const setState = async (projectRoot, matches, state) => {
+    /** A running worker has no outcome; an end nobody described keeps whatever was recorded. */
+    const setState = async (projectRoot, matches, state, outcome) => {
+        const next = (root) => (state === "active" ? undefined : (outcome ?? root.childOutcome));
+        const differs = (root) => matches(root) && (root.state !== state || root.childOutcome !== next(root));
         const current = await store.read(projectRoot);
-        if (current.status !== "ok" || !current.record.roots.some((root) => matches(root) && root.state !== state))
+        if (current.status !== "ok" || !current.record.roots.some(differs))
             return;
         await store.update(projectRoot, (record) => {
-            for (const root of record.roots)
-                if (matches(root))
-                    root.state = state;
+            for (const root of record.roots.filter(differs)) {
+                const recorded = next(root);
+                root.state = state;
+                if (recorded)
+                    root.childOutcome = recorded;
+                else
+                    delete root.childOutcome;
+            }
         });
     };
-    const childChanged = (childID, state) => serial(async () => {
+    const childChanged = (childID, state, outcome) => serial(async () => {
         const project = await store.childProject(childID);
         if (project)
-            await setState(project, (root) => root.childSessionId === childID, state);
+            await setState(project, (root) => root.childSessionId === childID, state, outcome);
     });
     const hooks = {
         async prepare(parentSessionId, prompt) {
@@ -138,8 +83,9 @@ export function createScratchTracker(options) {
         async commit(created, parentSessionId, hostCallId, childSessionId) {
             if (childSessionId)
                 ended.delete(childSessionId);
-            const recorded = await commitScratchRoot(store, created, childSessionId);
+            const recorded = await commitScratchRoot(store, created, childSessionId, parentSessionId);
             if (recorded) {
+                remember(parentSessionId, created.project);
                 const key = keyOf(parentSessionId, hostCallId);
                 calls.set(key, [...(calls.get(key) ?? []), created]);
                 if (calls.size > MAX_TRACKED)
@@ -147,7 +93,7 @@ export function createScratchTracker(options) {
             }
             return recorded;
         },
-        settle(parentSessionId, hostCallId, { prompt, childSessionId, running }) {
+        settle(parentSessionId, hostCallId, { prompt, childSessionId, running, outcome }) {
             return serial(async () => {
                 const key = keyOf(parentSessionId, hostCallId);
                 const list = calls.get(key) ?? [];
@@ -164,8 +110,13 @@ export function createScratchTracker(options) {
                     });
                     await store.bindChild(childSessionId, scratch.project.root);
                 }
-                if (!running || (childSessionId && ended.has(childSessionId))) {
-                    await setState(scratch.project.root, own, "terminal");
+                const seen = childSessionId ? ended.get(childSessionId) : undefined;
+                if (!running) {
+                    const failed = seen && seen !== "completed" ? seen : (outcome ?? "completed");
+                    await setState(scratch.project.root, own, "terminal", failed);
+                }
+                else if (childSessionId && ended.has(childSessionId)) {
+                    await setState(scratch.project.root, own, "terminal", seen);
                 }
                 const rest = list.filter((item) => item !== scratch);
                 if (rest.length > 0)
@@ -225,6 +176,12 @@ export function createScratchTracker(options) {
     return {
         ...hooks,
         abandon,
+        sessionProjects: (sessionID) => [...(projectsBySession.get(sessionID)?.values() ?? [])],
+        forgetSession(sessionID) {
+            projectsBySession.delete(sessionID);
+        },
+        /** Resolves once every state change queued so far is stored. */
+        flush: () => chain,
         /** `abandon` for a refused call, found through the input the delegation hook rewrote. */
         abandonRefused(input) {
             const prompt = input?.prompt;
@@ -245,8 +202,9 @@ export function createScratchTracker(options) {
                             root.childSessionId = childSessionId;
                 });
                 await store.bindChild(childSessionId, project.root);
-                if (ended.has(childSessionId))
-                    await setState(project.root, (root) => root.callId === callId, "terminal");
+                if (ended.has(childSessionId)) {
+                    await setState(project.root, (root) => root.callId === callId, "terminal", ended.get(childSessionId));
+                }
             });
         },
         /** Call only while no delegated worker is live in this process. */
@@ -275,11 +233,11 @@ export function createScratchTracker(options) {
             ended.delete(childID);
             return childChanged(childID, "active");
         },
-        childEnded(childID) {
-            ended.add(childID);
+        childEnded(childID, outcome) {
+            ended.set(childID, outcome ?? ended.get(childID));
             if (ended.size > MAX_TRACKED)
-                ended.delete(ended.values().next().value);
-            return childChanged(childID, "terminal");
+                ended.delete(ended.keys().next().value);
+            return childChanged(childID, "terminal", outcome);
         },
     };
 }

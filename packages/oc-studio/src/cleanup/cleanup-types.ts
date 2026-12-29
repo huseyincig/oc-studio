@@ -88,6 +88,11 @@ export interface PendingIntent {
   at: number;
 }
 
+export type ChildOutcome = "completed" | "failed" | "interrupted";
+
+/** A root whose list is full is left to manual cleanup altogether. */
+export const MAX_RESTORED_PATHS = 200;
+
 /** One plugin-created `.oc-work/<callId>/` folder. */
 export interface ScratchRoot {
   callId: string;
@@ -96,6 +101,12 @@ export interface ScratchRoot {
   rootDev: string;
   rootIno: string;
   childSessionId?: string;
+  /** The session whose delegation created this folder. */
+  parentSessionId?: string;
+  /** How the worker's last execution ended; unset while it runs or when that was never seen. */
+  childOutcome?: ChildOutcome;
+  /** Files somebody restored on purpose; automatic cleanup never deletes them. */
+  restoredPaths?: string[];
   createdAt: number;
   /** "orphaned": no owner can be confirmed, so its files are only reported. */
   state: "active" | "terminal" | "orphaned";
@@ -137,6 +148,8 @@ export interface ScratchSettlement {
   prompt: string;
   childSessionId?: string;
   running: boolean;
+  /** For a call that returned finished; defaults to "completed". */
+  outcome?: ChildOutcome;
 }
 
 /** What the delegation hooks need from the scratch tracker. */

@@ -480,6 +480,9 @@ export function createAfterExecuteHook(
       prompt: stringValue(input.prompt) ?? "",
       running: backgroundChild !== undefined,
       ...(child ? { childSessionId: child } : {}),
+      ...(event.status === "error" || (isRecord(event.result) && isUnfinished(event.result))
+        ? { outcome: "failed" as const }
+        : {}),
     });
     const councilId = councilIdOfCall(effortState, event);
     if (backgroundChild) {

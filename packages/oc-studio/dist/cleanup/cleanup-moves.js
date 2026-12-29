@@ -7,7 +7,7 @@ import { mkdirSync, renameSync, rmdirSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { hashFileAsync, readIdentity, sameContent, unchanged } from "./cleanup-hash.js";
 import { chainIntact, ensureDirChain, exclusiveRestore, lstatBig, realDirectory } from "./cleanup-paths.js";
-import { CLEANUP_LIMITS, QUARANTINE_DIR, WORK_DIR } from "./cleanup-types.js";
+import { CLEANUP_LIMITS, MAX_RESTORED_PATHS, QUARANTINE_DIR, WORK_DIR } from "./cleanup-types.js";
 const skip = (reason, anomaly = false) => ({ done: false, reason, ...(anomaly ? { anomaly } : {}) });
 const LATE_CHANGE = "changed while the move was being journalled";
 export function removeEmptyDir(path) {
@@ -120,7 +120,9 @@ async function verifiedSource(project, entry) {
     const identity = await readIdentity(source);
     return identity && sameContent(identity, entry) ? { source, identity } : undefined;
 }
-export async function restoreEntry(store, project, root, entry) {
+export async function restoreEntry(store, project, root, entry, 
+/** False when cleanup takes back its own move; only a requested restore protects the file later. */
+explicit = true) {
     const verified = await verifiedSource(project, entry);
     if (!verified)
         return skip("the quarantined file no longer matches its record", true);
@@ -137,6 +139,11 @@ export async function restoreEntry(store, project, root, entry) {
             current.rootIno = String(made.ino);
         }
         current.pendingIntent = intentOf("restore", entry);
+        // Recorded with the intent, so a restore finished by crash recovery is covered too.
+        const restored = current.restoredPaths ?? [];
+        if (explicit && restored.length < MAX_RESTORED_PATHS && !restored.includes(entry.originRel)) {
+            current.restoredPaths = [...restored, entry.originRel];
+        }
     });
     const intact = () => chainIntact(project, parts.slice(0, -1)) && chainIntact(project, [WORK_DIR, QUARANTINE_DIR, entry.id]);
     if (!intact() || !unchanged(source, identity)) {
