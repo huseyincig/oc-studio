@@ -127,11 +127,17 @@ function activeRow(host, worker, index, label) {
     ui.badge({ key: "worker-status-" + index, text: teamCards.capText(status, 18), help: status, variant: statusVariant(status) })
   ])];
   if (seat) summary.push.apply(summary, teamSeat.seatNodes(ui, clippedText, host.t, worker, "worker-" + index, { role: true, model: true }));
-  else if (worker.roleId) summary.push(ui.row({ key: "worker-meta-" + index, gap: 4, wrap: true, w: "full", minW: 0 }, [
+  else if (worker.roleId && !worker.isRootSession) summary.push(ui.row({ key: "worker-meta-" + index, gap: 4, wrap: true, w: "full", minW: 0 }, [
     ui.badge({ key: "worker-role-" + index, text: teamCards.capText(roleLabel(host, worker), 28), help: worker.roleId, variant: "accent" })
   ]));
   if (worker.task) summary.push(clippedText("worker-task-" + index, worker.task, { size: 12, help: worker.task }, STACKED));
   summary.push(runLine(host, worker, index, seat));
+  // The primary agent has no delegated record to inspect and no subagent session to open.
+  if (worker.isRootSession) {
+    return teamCards.miniCard("worker-" + index, [
+      ui.col({ key: "team-active-run-" + index, gap: 4, w: "full", minW: 0, clip: true, label: label }, summary)
+    ], { gap: 4, border: "border-weak" });
+  }
   var child = String(worker.childSessionId || worker.childSessionID || "");
   /** @type {any[]} */
   var actions = [ui.button({
@@ -156,12 +162,12 @@ function activeRow(host, worker, index, label) {
 /** @param {any} host @param {string} sessionId @param {any[]} workers @returns {any} */
 function activeCard(host, sessionId, workers) {
   var state = host.state;
-  var active = workers.filter(function (worker) {
-    var bucket = teamData.bucketOf(worker);
-    // Attention runs that are still running need eyes; ended or failed runs are not active work.
-    return bucket === "running" || bucket === "waiting" ||
-      (bucket === "attention" && worker.phase === "running");
-  }).sort(function (a, b) { return BUCKET_ORDER[teamData.bucketOf(a)] - BUCKET_ORDER[teamData.bucketOf(b)]; });
+  var root = teamData.rootStateOf(host, sessionId);
+  var active = teamData.workRows(workers, root).filter(teamData.isActive)
+    .sort(function (a, b) { return BUCKET_ORDER[teamData.bucketOf(a)] - BUCKET_ORDER[teamData.bucketOf(b)]; });
+  var rootRow = teamData.activeRootWorker(host, root, workers);
+  // After attention rows, so the root never pushes one past the visible limit.
+  if (rootRow) active.splice(active.filter(function (worker) { return teamData.bucketOf(worker) === "attention"; }).length, 0, rootRow);
   /** @type {any[]} */
   var children = [ui.row({ key: "team-workers-head", gap: 6, align: "center", w: "full", minW: 0 }, [
     clippedText("team-workers-label", tr(host, "team.activeWorkers", "Active workers"), { size: 13, weight: "semibold", color: "text-strong" }),
@@ -175,7 +181,9 @@ function activeCard(host, sessionId, workers) {
     children.push(ui.text(tr(host, "team.noWorkers", "No workers are running right now."), { key: "workers-empty", size: 12, color: "text-weak", w: "full", minW: 0 }));
   }
   var labelOf = workerLabel.createLabeler(host, workers);
-  active.slice(0, MAX_ACTIVE).forEach(function (worker, index) { children.push(activeRow(host, worker, index, labelOf(worker))); });
+  active.slice(0, MAX_ACTIVE).forEach(function (worker, index) {
+    children.push(activeRow(host, worker, index, worker.isRootSession ? worker.label : labelOf(worker)));
+  });
   if (active.length > MAX_ACTIVE) {
     children.push(ui.button({
       key: "team-active-more", text: tr(host, "preview.analysis.more", "+{{count}} more", { count: active.length - MAX_ACTIVE }), icon: "task", size: "small", variant: "ghost",

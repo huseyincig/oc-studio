@@ -142,6 +142,11 @@ export const DEFAULT_ASSET_DIRS: readonly string[] = [
   "projects",
 ];
 
+/** Prototype-chain names that would collide with object lookups on `roles`. */
+const RESERVED_ROLE_IDS: ReadonlySet<string> = new Set(
+  ["__proto__", "constructor", "prototype", "toString", "valueOf", "hasOwnProperty"],
+);
+
 const EFFORT_TIERS: readonly string[] = ["low", "balanced", "deep"];
 const ROLE_MODES: readonly string[] = ["subagent", "primary", "all"];
 
@@ -346,8 +351,8 @@ function applyLayer(
   if (isRecord(raw.roles)) {
     for (const [roleId, rawRole] of Object.entries(raw.roles)) {
       if (roleId.trim().length === 0) continue;
-      if (roleId.trim() === CREATIVE_LAB_SEAT_ID) {
-        warnings.push(`Ignoring role "${CREATIVE_LAB_SEAT_ID}" in ${source} because the id is reserved.`);
+      if (roleId.trim() === CREATIVE_LAB_SEAT_ID || RESERVED_ROLE_IDS.has(roleId.trim())) {
+        warnings.push(`Ignoring role "${roleId.trim()}" in ${source} because the id is reserved.`);
         continue;
       }
       const current: RoleConfig = config.roles[roleId] ?? {

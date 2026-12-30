@@ -115,6 +115,7 @@ module.exports = plugin.defineWindow(function (ctx) {
     if (!rootId) return "";
     var sctx = teamSessions.sessionContext(host, rootId, state);
     var rootBusy = sctx.rootBusy === true ? "1" : (sctx.rootBusy === false ? "0" : "?");
+    var rootAgent = String((sctx.rootSession && sctx.rootSession.agent) || "");
     var open = teamSessions.openSessions(sctx.sessions);
     var childPart = open
       .filter(function (/** @type {any} */ s) {
@@ -125,7 +126,7 @@ module.exports = plugin.defineWindow(function (ctx) {
       })
       .sort()
       .join(",");
-    return rootId + "|" + rootBusy + "|" + childPart;
+    return rootId + "|" + rootBusy + "|" + rootAgent + "|" + childPart;
   }
 
   /**

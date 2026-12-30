@@ -1,13 +1,14 @@
 "use strict";
 
-// Team setup section: effort, MCP server grid, Brand Kit, roles,
-// Director/Configuration and recent previews.
+// Team setup section: effort, MCP server grid, Brand Kit, roles and recent previews.
 
 var ui = require("@opencode/ui");
 var helpers = require("../rpc-helpers.js");
 var projectScope = require("../shell/project-scope.js");
 var brandColors = require("./brand-colors.js");
 var teamCards = require("./team-cards.js");
+var roleEditor = require("./team-role-editor.js");
+var studioUi = require("../shell/studio-ui.js");
 
 var tr = teamCards.tr;
 var clippedText = teamCards.clippedText;
@@ -152,50 +153,6 @@ function brandCard(host, state, sessionId) {
   ]);
 }
 
-/** Label above value, so long OS paths never compete with their label for width. @param {string} key @param {string} label @param {string} value @returns {any} */
-function stackedField(key, label, value) {
-  return ui.col({ key: key + "-field", gap: 2, w: "full", minW: 0 }, [
-    ui.text(label, { key: key + "-label", size: 11, color: "text-weak", wrap: true, w: "full", minW: 0 }),
-    clippedText(key + "-value", value, { size: 11, mono: true, selectable: true, help: value }, STACKED)
-  ]);
-}
-
-/** @param {any} host @param {any} state @returns {any} */
-function environmentSection(host, state) {
-  var config = state.configPaths || {};
-  var none = tr(host, "team.configNone", "Not set");
-  /** @type {string[]} */
-  var loaded = Array.isArray(config.loaded) ? config.loaded.map(String).filter(Boolean) : typeof config.loaded === "string" && config.loaded ? [config.loaded] : [];
-  return teamCards.disclosureCard(host, state, {
-    key: "team-env-col", sectionId: "environment", icon: "sliders",
-    title: tr(host, "team.environment", "Director & Configuration"),
-    badgeText: loaded.length ? String(loaded.length) : "",
-    renderBody: function () {
-      var shared = String(state.sharedLibraryDir || "").trim();
-      return [
-        ui.col({ key: "team-director-col", gap: 6, w: "full", minW: 0 }, [
-          ui.text(tr(host, "team.director", "Creative Director"), { key: "team-director-label", size: 12, weight: "semibold", color: "text-strong", wrap: true, w: "full", minW: 0 }),
-          stackedField("team-director-variant", tr(host, "team.directorVariant", "Resolved director variant"), String(state.resolvedDirectorVariant || none)),
-          stackedField("team-director-id", tr(host, "team.directorId", "Director id"), String(state.directorId || none))
-        ]),
-        ui.divider({ key: "team-env-divider" }),
-        ui.col({ key: "team-config-col", gap: 6, w: "full", minW: 0 }, [
-          ui.text(tr(host, "team.configTitle", "Configuration"), { key: "team-config-heading", size: 12, weight: "semibold", color: "text-strong", wrap: true, w: "full", minW: 0 }),
-          stackedField("team-config-global", tr(host, "team.configGlobal", "Global config"), String(config.global || none)),
-          stackedField("team-config-project", tr(host, "team.configProject", "Project config"), String(config.project || none)),
-          ui.col({ key: "team-config-loaded-row", gap: 2, w: "full", minW: 0 }, [
-            ui.text(tr(host, "team.configLoaded", "Loaded config"), { key: "team-config-loaded-label", size: 11, color: "text-weak", wrap: true, w: "full", minW: 0 })
-          ].concat((loaded.length ? loaded : [none]).map(function (/** @type {string} */ path, /** @type {number} */ index) {
-            return clippedText(loaded.length ? "team-config-loaded-path-" + index : "team-config-loaded-none", path,
-              { size: 11, mono: true, selectable: true, help: path }, STACKED);
-          }))),
-          shared ? stackedField("team-config-shared-library", tr(host, "team.sharedLibraryDir", "Shared library"), shared) : null
-        ])
-      ];
-    }
-  });
-}
-
 /** @param {any} state @returns {{ path: string, mode: string, compareWith: string }[]} */
 function recentEntries(state) {
   var activeProject = projectScope.normalizeScope(state.activeProject);
@@ -248,29 +205,8 @@ function recentSection(host, sessionId, state) {
   });
 }
 
-/** @param {any} host @param {any} role @param {number} index @returns {any} */
-function roleRow(host, role, index) {
-  var custom = Boolean(role.custom), label = String(role.label || role.id || ""), id = String(role.id || "");
-  /** @type {any[]} */
-  var trailing = [];
-  if (custom) trailing.push(ui.badge({ key: "role-custom-badge-" + index, text: tr(host, "team.customRoles", "Custom roles"), variant: "accent" }));
-  if (role.disabled) trailing.push(ui.badge({ key: "role-disabled-badge-" + index, text: tr(host, "team.disabled", "Disabled"), variant: "subtle" }));
-  var model = String(role.model || ""), effort = String(role.defaultEffort || "");
-  if (effort) trailing.push(ui.badge({ key: "role-effort-" + index, text: teamCards.capText(effort, 16), help: effort, variant: "subtle" }));
-  return ui.row({
-    key: "role-row-" + index, gap: 8, align: "center", wrap: true, w: "full", minW: 0, clip: true,
-    fill: "surface-2", border: "border-weak", radius: 8, pad: 8
-  }, [
-    ui.icon(custom ? "flask" : "brain", { key: "role-icon-" + index, size: 16 }),
-    clippedText("role-label-" + index, label, { size: 13, weight: "medium", color: "text-strong", help: label }),
-    id && id !== label ? clippedText("role-id-" + index, id, { size: 11, mono: true, color: "text-weak", help: id }) : null,
-    model ? clippedText("role-model-" + index, teamCards.shortModel(model), { size: 11, mono: true, color: "text-weak", help: model }, { grow: 0, maxW: 180 }) : null,
-    trailing.length ? ui.row({ key: "role-badges-" + index, gap: 4, wrap: true, minW: 0 }, trailing) : null
-  ]);
-}
-
-/** @param {any} host @param {any} [layout] @returns {any} */
-function rolesSection(host, layout) {
+/** @param {any} host @param {string} sessionId @param {any} [layout] @returns {any} */
+function rolesSection(host, sessionId, layout) {
   var state = host.state || {};
   var serverRoles = Array.isArray(state.roles) ? state.roles : [];
   /** @type {any[]} */
@@ -291,10 +227,12 @@ function rolesSection(host, layout) {
       ]));
     });
   }
-  serverRoles.forEach(function (/** @type {any} */ role, /** @type {number} */ index) {
-    if (role && role.custom) customRows.push(roleRow(host, role, index)); else roleRows.push(roleRow(host, role || {}, index));
-  });
   var cols = layout && (layout.isCompact || layout.width < 480) ? 1 : 2;
+  var compact = Boolean(layout && layout.isCompact) || studioUi.usableWidth(layout) / cols < 380;
+  serverRoles.forEach(function (/** @type {any} */ role, /** @type {number} */ index) {
+    var card = roleEditor.roleCard(host, sessionId, role || {}, index, compact);
+    if (role && role.custom) customRows.push(card); else roleRows.push(card);
+  });
   return teamCards.disclosureCard(host, state, {
     key: "team-roles-col", sectionId: "roles", icon: "brain", title: tr(host, "team.roles", "Agency roles"),
     badgeText: unavailable ? "" : String(roleRows.length + customRows.length),
@@ -366,8 +304,7 @@ function setupSection(host, sessionId, layout) {
         effortSelector(host, sessionId, layout),
         mcpCard(host, state, layout),
         brandCard(host, state, sessionId),
-        rolesSection(host, layout),
-        environmentSection(host, state),
+        rolesSection(host, sessionId, layout),
         recentSection(host, sessionId, state)
       ];
     }

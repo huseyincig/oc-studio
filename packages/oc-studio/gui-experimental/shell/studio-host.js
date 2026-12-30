@@ -17,6 +17,7 @@ var sessionResolve = require("./session-resolve.js");
 var workspacePath = require("./workspace-path.js");
 var teamUi = require("./team-ui-state.js");
 var teamData = require("../modules/team-data.js");
+var roleModelModule = require("./role-model-actions.js");
 var EFFORT_MODES = helpers.EFFORT_MODES;
 var classifyPath = helpers.classifyPath;
 var errorText = helpers.errorText;
@@ -170,6 +171,7 @@ function createHost(ctx) {
   function resetSessionState() {
     cleanupMedia();
     sessionReset.resetSessionFields(state, editors);
+    roleModels.reset();
   }
 
   /**
@@ -470,6 +472,18 @@ function createHost(ctx) {
     releaseClipboardImage: releaseClipboardImage
   });
 
+  var roleModels = roleModelModule.createRoleModelActions({
+    state: state,
+    rpc: rpc,
+    t: t,
+    fire: fire,
+    ensureSession: ensureSession,
+    refresh: refresh,
+    toastInfo: toastInfo,
+    toastError: toastError,
+    now: function () { try { return svc("System").Now(); } catch (ignored) { return Date.now(); } }
+  });
+
   /**
    * Show the inspector for an asset/worker target and remember its tab.
    * @param {any} target
@@ -542,6 +556,12 @@ function createHost(ctx) {
     refreshAssets: refreshAssets,
     setEffortMode: setEffortMode,
     updatePlugin: updatePlugin,
+    loadAvailableModels: roleModels.loadAvailableModels,
+    openRoleModelEditor: roleModels.openRoleModelEditor,
+    setRoleModelDraft: roleModels.setRoleModelDraft,
+    cancelRoleModelEditor: roleModels.cancelRoleModelEditor,
+    saveRoleModel: roleModels.saveRoleModel,
+    revertRoleModel: roleModels.revertRoleModel,
     openInBrowser: media.openInBrowser,
     requestOpen: media.requestOpen,
     readTextPreview: media.readTextPreview,

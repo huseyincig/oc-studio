@@ -1,6 +1,7 @@
 import { Rpc } from "@opencode/plugin/rpc";
 import { creativeLabDecisionSchema, creativeLabMeetingsSchema } from "./rpc-creative-lab.js";
 import { RESOURCE_GATE_RPC_EVENTS, resourceGateSnapshotSchema } from "./rpc-resource-gate.js";
+import { ROLE_MODEL_RPC_METHODS } from "./rpc-role-models.js";
 import { CampaignContinuitySchema, FallbackStatusSchema, SessionUsageSchema, workerDetailSchema } from "./rpc-telemetry.js";
 import { TOOL_SURFACE_RPC_EVENTS, TOOL_SURFACE_RPC_METHODS, toolSurfaceInfoSchema, } from "./rpc-tool-surfaces.js";
 /** Effort modes accepted over RPC. */
@@ -319,6 +320,7 @@ export const OcStudioRpc = Rpc.define({
             },
         },
         ...TOOL_SURFACE_RPC_METHODS,
+        ...ROLE_MODEL_RPC_METHODS,
     },
     events: {
         "state.updated": {

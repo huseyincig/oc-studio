@@ -8,6 +8,7 @@ import type { ToolSurfaceInfo } from "./rpc-tool-surfaces.js";
 export type { AssetsChangedEvent, LaunchToolSurfaceInput, LaunchToolSurfaceOutput, ListToolSurfacesInput, ListToolSurfacesOutput, ReadToolContextInput, ReadToolContextOutput, StopToolSurfaceInput, StopToolSurfaceOutput, ToolSurfaceId, ToolSurfaceInfo, ToolSurfaceStatus, ToolSurfaceUpdatedEvent, WorkerUpdatedEvent, } from "./rpc-tool-surfaces.js";
 export type { CreativeLabDecision, CreativeLabMeeting } from "./rpc-creative-lab.js";
 export type { ResourceGateSnapshot } from "./rpc-resource-gate.js";
+export type { ListModelsInput, ListModelsOutput, ModelOption, SetRoleModelInput, SetRoleModelOutput, } from "./rpc-role-models.js";
 export type { CampaignContinuityStatus, FallbackStatus, SessionUsageSnapshot } from "./rpc-telemetry.js";
 export type { PluginUpdateStatus, UpdatePluginOutput } from "./plugin-update.js";
 /** Effort modes accepted over RPC. */
@@ -346,6 +347,135 @@ export declare const OcStudioRpc: {
                     };
                 };
                 readonly required: readonly ["ok"];
+                readonly additionalProperties: false;
+            };
+        };
+        readonly listModels: {
+            readonly input: {
+                readonly type: "object";
+                readonly properties: {
+                    readonly sessionID: {
+                        readonly type: "string";
+                    };
+                    readonly refresh: {
+                        readonly type: "boolean";
+                    };
+                };
+                readonly additionalProperties: false;
+            };
+            readonly output: {
+                readonly type: "object";
+                readonly properties: {
+                    readonly models: {
+                        readonly type: "array";
+                        readonly items: {
+                            readonly type: "object";
+                            readonly properties: {
+                                readonly id: {
+                                    readonly type: "string";
+                                };
+                                readonly providerID: {
+                                    readonly type: "string";
+                                };
+                                readonly modelID: {
+                                    readonly type: "string";
+                                };
+                                readonly name: {
+                                    readonly type: "string";
+                                };
+                            };
+                            readonly required: readonly ["id", "providerID", "modelID"];
+                            readonly additionalProperties: false;
+                        };
+                    };
+                    readonly totalCount: {
+                        readonly type: "number";
+                    };
+                    readonly truncated: {
+                        readonly type: "boolean";
+                    };
+                    readonly error: {
+                        readonly type: "string";
+                    };
+                };
+                readonly required: readonly ["models"];
+                readonly additionalProperties: false;
+            };
+        };
+        readonly setRoleModel: {
+            readonly input: {
+                readonly type: "object";
+                readonly properties: {
+                    readonly sessionID: {
+                        readonly type: "string";
+                        readonly minLength: 1;
+                    };
+                    readonly roleId: {
+                        readonly type: "string";
+                        readonly minLength: 1;
+                        readonly maxLength: 128;
+                    };
+                    readonly model: {
+                        readonly type: "string";
+                        readonly minLength: 1;
+                        readonly maxLength: 256;
+                    };
+                    readonly revert: {
+                        readonly type: "boolean";
+                    };
+                };
+                readonly required: readonly ["sessionID", "roleId"];
+                readonly anyOf: readonly [{
+                    readonly required: readonly ["revert"];
+                    readonly properties: {
+                        readonly revert: {
+                            readonly const: true;
+                        };
+                    };
+                }, {
+                    readonly required: readonly ["model"];
+                }];
+                readonly additionalProperties: false;
+            };
+            readonly output: {
+                readonly type: "object";
+                readonly properties: {
+                    readonly ok: {
+                        readonly type: "boolean";
+                    };
+                    readonly roleId: {
+                        readonly type: "string";
+                    };
+                    readonly model: {
+                        readonly type: "string";
+                    };
+                    readonly previousModel: {
+                        readonly type: "string";
+                    };
+                    readonly canRevert: {
+                        readonly type: "boolean";
+                    };
+                    readonly reverted: {
+                        readonly type: "boolean";
+                    };
+                    readonly writtenPath: {
+                        readonly type: "string";
+                    };
+                    readonly scope: {
+                        readonly type: "string";
+                        readonly enum: readonly ["global", "project"];
+                    };
+                    readonly restartRequired: {
+                        readonly type: "boolean";
+                    };
+                    readonly warning: {
+                        readonly type: "string";
+                    };
+                    readonly error: {
+                        readonly type: "string";
+                    };
+                };
+                readonly required: readonly ["ok", "roleId"];
                 readonly additionalProperties: false;
             };
         };

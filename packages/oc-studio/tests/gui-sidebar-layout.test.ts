@@ -137,13 +137,13 @@ describe("OC-Studio narrow sidebar layout", () => {
 
   for (const width of [320, 360]) {
     it(`keeps long Team values inside the sidebar at ${width}px`, async () => {
-      const env = makeEnv({ ...teamState(), teamSections: { setup: true, environment: true, recent: true } });
+      const env = makeEnv({ ...teamState(), teamSections: { setup: true, recent: true } });
       const tree = env.load("modules/team-module.js").renderTeam({}, env.host, "s1", { width, isCompact: true });
-      for (const key of ["team-root", "team-status-card", "team-donut", "team-workers-col", "team-setup", "team-mcp-card", "team-health-card", "team-env-col", "team-recent-col"]) {
+      for (const key of ["team-root", "team-status-card", "team-donut", "team-workers-col", "team-setup", "team-mcp-card", "team-health-card", "team-recent-col"]) {
         expect(byKey(tree, key).props, key).toMatchObject({ w: "full", minW: 0 });
       }
+      expect(byKey(tree, "team-env-col")).toBeUndefined();
       expectClipped(tree, "team-brand-profile-path", LONG_OS_PATH);
-      for (const key of ["team-config-global-value", "team-config-project-value", "team-config-loaded-path-0"]) expectClipped(tree, key, LONG_OS_PATH);
       expect(findAll(byKey(tree, "team-health-card"), (n) => n.kind === "badge" && String(n.props.text).length > 16)).toEqual([]);
 
       expectClipped(tree, "recent-0-name", "final-reel-v3.mp4");
@@ -157,7 +157,7 @@ describe("OC-Studio narrow sidebar layout", () => {
     const env = makeEnv(teamState());
     const team = env.load("modules/team-module.js");
     const render = () => team.renderTeam({}, env.host, "s1", { width: 360 });
-    const sections = [["team-roles-col", "team-roles-grid"], ["team-env-col", "team-config-col"], ["team-recent-col", "team-recent-list"]];
+    const sections = [["team-roles-col", "team-roles-grid"], ["team-recent-col", "team-recent-list"]];
     for (const [card, body] of sections) {
       let tree = render();
       expect(byKey(tree, body), body).toBeUndefined();

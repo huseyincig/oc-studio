@@ -163,6 +163,23 @@ describe("OC-Studio modular Studio bootstrap", () => {
     expect(rpcCalls.length).toBeGreaterThan(beforeFlipRefresh);
     env.disposing.emit();
   });
+  it("treats a primary agent switch as a live session change", async () => {
+    const sessionsChanged = makeSignal();
+    const routed = { id: "root-1", parentId: "", busy: false, agent: "creative-director" };
+    let refreshes = 0;
+    const env = makeInitEnv({
+      rpc: async (_rpcId: string, method: string) => { if (method === "getState") refreshes += 1; return { ok: true, json: {} }; },
+      services: { Sessions: { Routed: () => routed, RoutedChanged: makeSignal(), Get: () => routed, Open: () => [routed], Changed: sessionsChanged } }
+    });
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 120));
+    sessionsChanged.emit({ id: "root-1" }); await settle();
+    sessionsChanged.emit({ id: "root-1" }); await settle();
+    const before = refreshes;
+    routed.agent = "build";
+    sessionsChanged.emit({ id: "root-1" }); await settle();
+    expect(refreshes).toBeGreaterThan(before);
+    env.disposing.emit();
+  });
   it("extends Studio through oc-studio.studio.v1 with isolation and teardown", () => {
     let api: any = null, withdrawn = 0;
     const env = makeHost({ Contracts: { Provide: (id: string, def: any) => { expect(id).toBe("oc-studio.studio.v1"); api = def; return { Withdraw: () => { withdrawn += 1; } }; } } });
@@ -591,16 +608,15 @@ describe("OC-Studio active project scope and 3-layer workspace UX", () => {
     expect(findNode(all, (n: any) => n.props.key === "compare-project-badge").props.text).toBe("All projects");
     expect(findAll(all, (n: any) => n.kind === "button" && String(n.props.key || "").startsWith("compare-pair-")).length).toBeGreaterThan(pairs.length);
   });
-  it("shows brand/profile.md status and sharedLibraryDir in Team", () => {
+  it("shows brand/profile.md status in Team without a configuration card", () => {
     const env = makeHost(), { host } = env, team = env.load("modules/team-module.js"), view = {};
     Object.assign(host.state, { sessionId: "s1", brandSummary: { brandName: "Acme", hasProfile: true, profilePath: "brand/profile.md" }, sharedLibraryDir: "/shared/lib", teamSections: { setup: true, environment: true } });
     const tree = team.renderTeam(view, host, "s1");
     expect(findNode(tree, (n: any) => n.props.key === "team-brand-profile-status").props).toMatchObject({ text: "Ready", variant: "success" });
     expect(findNode(tree, (n: any) => n.props.key === "team-brand-profile-path").props).toMatchObject({ text: "brand/profile.md", truncate: true });
-    expect(findNode(tree, (n: any) => n.props.key === "team-config-shared-library-value").props.text).toBe("/shared/lib");
-    host.state.brandSummary = { hasProfile: false, profilePath: "brand/profile.md" }; host.state.sharedLibraryDir = "";
+    expect(findNode(tree, (n: any) => n.props.key === "team-env-col")).toBeUndefined();
+    host.state.brandSummary = { hasProfile: false, profilePath: "brand/profile.md" };
     const missing = team.renderTeam(view, host, "s1");
     expect(findNode(missing, (n: any) => n.props.key === "team-brand-profile-status").props.text).toBe("Missing");
-    expect(findNode(missing, (n: any) => n.props.key === "team-config-shared-library-value")).toBeUndefined();
   });
 });

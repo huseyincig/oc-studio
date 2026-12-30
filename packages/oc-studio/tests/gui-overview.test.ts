@@ -156,16 +156,17 @@ describe("Overview status summary", () => {
     expect(byKey(tree, "team-donut-center").props).toMatchObject({ pin: { left: 0, top: 0 }, w: 120, h: 120 });
   });
 
-  it("counts a used root session as running while busy and completed once idle", () => {
+  it("counts the root session only while it is busy", () => {
     const usage = { stepCount: 2, inputTokens: 10, outputTokens: 5 };
     const count = (tree: any, id: string) => byKey(tree, "team-donut-count-" + id)?.props.text;
     const workerDetails = [worker("a", "completed"), worker("b", "completed")];
 
     const idle = makeEnv({ workerDetails, usage }).render();
-    expect(byKey(idle, "team-donut-total").props.text).toBe("3");
-    expect([count(idle, "running"), count(idle, "completed")]).toEqual(["0", "3"]);
+    expect(byKey(idle, "team-donut-total").props.text).toBe("2");
+    expect([count(idle, "running"), count(idle, "completed")]).toEqual(["0", "2"]);
 
     const busy = makeEnv({ workerDetails, usage, rootBusy: true }).render();
+    expect(byKey(busy, "team-donut-total").props.text).toBe("3");
     expect([count(busy, "running"), count(busy, "completed")]).toEqual(["1", "2"]);
 
     const env = makeEnv({ workerDetails });
@@ -343,11 +344,12 @@ describe("Overview cards", () => {
     const head = byKey(tree, "team-setup-head");
     expect(head.props).toMatchObject({ role: "button", label: "Team setup" });
     expect(byKey(tree, "team-setup-chevron").props.name).toBe("chevron-right");
-    for (const key of ["team-effort-col", "team-health-card", "team-roles-col", "team-env-col"]) expect(byKey(tree, key), key).toBeUndefined();
+    for (const key of ["team-effort-col", "team-health-card", "team-roles-col"]) expect(byKey(tree, key), key).toBeUndefined();
     head.props.onPress();
     tree = env.render();
     expect(byKey(tree, "team-setup-chevron").props.name).toBe("chevron-down");
-    for (const key of ["team-effort-col", "team-health-card", "team-roles-col", "team-env-col"]) expect(byKey(tree, key), key).toBeTruthy();
+    for (const key of ["team-effort-col", "team-health-card", "team-roles-col"]) expect(byKey(tree, key), key).toBeTruthy();
+    expect(byKey(tree, "team-env-col")).toBeUndefined();
   });
 
   it("renders without side effects", () => {

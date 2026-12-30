@@ -112,10 +112,7 @@ function effortTable(lines) {
     }
     return table;
 }
-/** One profile of the reference in preset form; undefined when anything about it is unexpected. */
-export function loadOcStudioModelProfile(deps, profileId) {
-    if (!MODEL_PROFILE_IDS.includes(profileId))
-        return undefined;
+function readProfileLines(deps) {
     const api = pathApiFor(deps.platform, deps.packageRoot);
     let text;
     try {
@@ -126,7 +123,21 @@ export function loadOcStudioModelProfile(deps, profileId) {
     }
     if (text === undefined || text.length > MAX_PROFILES_CHARS)
         return undefined;
-    const lines = text.split("\n").map((line) => line.trim());
+    return text.split("\n").map((line) => line.trim());
+}
+/** The reference's effort mapping for a role on a model, limited to what the catalog entry offers. */
+export function documentedVariants(deps, roleId, model, modelInfo) {
+    const variants = ROLE_EFFORT_EXCEPTIONS.get(`${roleId} ${model}`)
+        ?? effortTable(readProfileLines(deps) ?? []).get(model);
+    return filterVariants(variants, modelInfo);
+}
+/** One profile of the reference in preset form; undefined when anything about it is unexpected. */
+export function loadOcStudioModelProfile(deps, profileId) {
+    if (!MODEL_PROFILE_IDS.includes(profileId))
+        return undefined;
+    const lines = readProfileLines(deps);
+    if (!lines)
+        return undefined;
     const profiles = section(lines, "## 3.", "## 4.");
     const start = profiles.findIndex((line) => line.startsWith("### 3.") && line.endsWith(` \`${profileId}\``));
     if (start < 0)

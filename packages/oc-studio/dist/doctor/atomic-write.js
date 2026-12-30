@@ -48,7 +48,13 @@ export function writeFileAtomicSync(targetPath, content) {
             }
         }
         const data = typeof content === "string" ? Buffer.from(content, "utf8") : content;
-        writeSync(fd, data);
+        let offset = 0;
+        while (offset < data.length) {
+            const written = writeSync(fd, data, offset, data.length - offset);
+            if (written <= 0)
+                throw new Error(`Short write: ${offset} of ${data.length} bytes reached ${writeTarget}.`);
+            offset += written;
+        }
         fsyncSync(fd);
         closeSync(fd);
         fd = undefined;

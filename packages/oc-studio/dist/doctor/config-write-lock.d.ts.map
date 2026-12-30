@@ -1,0 +1,1 @@
+{"version":3,"file":"config-write-lock.d.ts","sources":["../../src/doctor/config-write-lock.ts"],"names":[],"mappings":"AAAA,oGAAoG;AAEpG,eAAO,MAAM,mBAAmB,QAAS,CAAC;AAE1C,qBAAa,sBAAuB,SAAQ,KAAK;CAAG;AAIpD,mGAAmG;AACnG,wBAAgB,mBAAmB,CAAC,CAAC,EACnC,IAAI,EAAE,MAAM,EACZ,IAAI,EAAE,MAAM,CAAC,GAAG,OAAO,CAAC,CAAC,CAAC,EAC1B,MAAM,SAAsB,GAC3B,OAAO,CAAC,CAAC,CAAC,CAmBZ"}

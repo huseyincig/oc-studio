@@ -98,6 +98,18 @@ function createRpc(server, getOptions, translate) {
     },
     /** @param {string} sessionID @param {string} mode @returns {Promise<any>} */
     setEffort: function (sessionID, mode) { return call("setEffort", { sessionID: sessionID, mode: mode }, sessionID); },
+    /** @param {string} sessionID @param {boolean} [refresh] @returns {Promise<any>} */
+    listModels: function (sessionID, refresh) {
+      return call("listModels", refresh ? { sessionID: sessionID, refresh: true } : { sessionID: sessionID }, sessionID);
+    },
+    /** @param {string} sessionID @param {string} roleId @param {string} model @returns {Promise<any>} */
+    setRoleModel: function (sessionID, roleId, model) {
+      return call("setRoleModel", { sessionID: sessionID, roleId: roleId, model: model }, sessionID);
+    },
+    /** @param {string} sessionID @param {string} roleId @returns {Promise<any>} */
+    revertRoleModel: function (sessionID, roleId) {
+      return call("setRoleModel", { sessionID: sessionID, roleId: roleId, revert: true }, sessionID);
+    },
     /** @param {any} input @returns {Promise<any>} */
     listAssets: function (input) { var payload = input || {}; return call("listAssets", payload, payload.sessionID); },
     /** @param {any} input @returns {Promise<any>} */

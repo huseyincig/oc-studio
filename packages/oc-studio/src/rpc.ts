@@ -3,6 +3,7 @@ import type { WorkspaceProjectSummary } from "./client-workspace.js";
 import { creativeLabDecisionSchema, creativeLabMeetingsSchema } from "./rpc-creative-lab.js";
 import type { CreativeLabDecision, CreativeLabMeeting } from "./rpc-creative-lab.js";
 import { RESOURCE_GATE_RPC_EVENTS, resourceGateSnapshotSchema } from "./rpc-resource-gate.js";
+import { ROLE_MODEL_RPC_METHODS } from "./rpc-role-models.js";
 import type { ResourceGateSnapshot } from "./rpc-resource-gate.js";
 import type { PluginUpdateStatus } from "./plugin-update.js";
 import { CampaignContinuitySchema, FallbackStatusSchema, SessionUsageSchema, workerDetailSchema } from "./rpc-telemetry.js";
@@ -33,6 +34,9 @@ export type {
 } from "./rpc-tool-surfaces.js";
 export type { CreativeLabDecision, CreativeLabMeeting } from "./rpc-creative-lab.js";
 export type { ResourceGateSnapshot } from "./rpc-resource-gate.js";
+export type {
+  ListModelsInput, ListModelsOutput, ModelOption, SetRoleModelInput, SetRoleModelOutput,
+} from "./rpc-role-models.js";
 export type { CampaignContinuityStatus, FallbackStatus, SessionUsageSnapshot } from "./rpc-telemetry.js";
 export type { PluginUpdateStatus, UpdatePluginOutput } from "./plugin-update.js";
 
@@ -487,6 +491,7 @@ export const OcStudioRpc = Rpc.define({
       },
     },
     ...TOOL_SURFACE_RPC_METHODS,
+    ...ROLE_MODEL_RPC_METHODS,
   },
   events: {
     "state.updated": {

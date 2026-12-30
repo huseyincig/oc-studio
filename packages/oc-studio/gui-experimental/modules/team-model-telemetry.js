@@ -74,7 +74,7 @@ function compareRows(a, b) {
 /**
  * One entry per model + variant over the merged worker rows, including the Creative Lab seats the
  * caller passes in, plus the root session; empty until something is measured.
- * The Worker status donut counts only production workers plus the root session, excluding `creative-lab-seat`.
+ * The Worker status donut counts only production workers plus a busy root session, excluding `creative-lab-seat`.
  * @param {any} state
  * @param {{ id: string, busy: boolean, used: boolean }} [rootState]
  * @param {any[]} [workers] merged rows, the same input the donut filters

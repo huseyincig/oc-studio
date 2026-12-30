@@ -2,6 +2,8 @@ import type { Plugin } from "@opencode/plugin";
 import type { LoadedConfig, OcStudioConfig } from "./config.js";
 import type { EffortStateManager } from "./effort-state.js";
 import type { PluginUpdateManager, UpdatePluginOutput } from "./plugin-update.js";
+import type { RoleModelTimeouts } from "./role-model-writer.js";
+import type { ListModelsOutput } from "./rpc-role-models.js";
 import type { ResourceGateSnapshot, ToolHealthSummary, ToolSurfaceUpdatedEvent } from "./rpc.js";
 import type { CampaignContinuityStatus, FallbackStatus, SessionUsageSnapshot } from "./rpc-telemetry.js";
 import type { ToolSurfaceManager } from "./tool-surfaces.js";
@@ -15,8 +17,14 @@ export interface ServerHandlerOptions {
     getConfig?: () => OcStudioConfig;
     getLoaded?: () => LoadedConfig;
     effortState: EffortStateManager;
-    getModelCatalog: () => Promise<ModelInfoLike[]>;
+    getModelCatalog: (refresh?: boolean) => Promise<ModelInfoLike[]>;
     workspaceDir: string;
+    packageRoot?: string;
+    pluginOptions?: unknown;
+    /** Re-reads the config files so `getConfig` reflects a write. */
+    reloadConfig?: () => void;
+    syncDirectorSession?: (sessionID: string) => Promise<unknown>;
+    roleModelTimeouts?: RoleModelTimeouts;
     emitState: (sessionID: string) => Promise<void>;
     emitPreview: (data: Record<string, unknown>) => Promise<void>;
     toolSurfaces?: ToolSurfaceManager;
@@ -108,6 +116,8 @@ export declare function createServerHandlers(options: ServerHandlerOptions): {
     stopToolSurface: (input: unknown) => Promise<import("./rpc-tool-surfaces.js").StopToolSurfaceOutput>;
     readToolContext: (input: unknown) => Promise<import("./rpc-tool-surfaces.js").ReadToolContextOutput>;
     updatePlugin: (input: unknown) => Promise<UpdatePluginOutput>;
+    listModels: (input: unknown) => Promise<ListModelsOutput>;
+    setRoleModel: (input: unknown) => Promise<import("./rpc-role-models.js").SetRoleModelOutput>;
 };
 export {};
 //# sourceMappingURL=server-handlers.d.ts.map

@@ -253,10 +253,11 @@ describe("view transitions", () => {
 });
 
 describe("runs, donut total and All models stay consistent", () => {
-  const check = (env: ReturnType<typeof makeEnv>) => {
+  // An idle root keeps its token row but is not counted as work by the donut.
+  const check = (env: ReturnType<typeof makeEnv>, idleRootRuns = 0) => {
     const tree = env.render(800);
     const table = modelRows(tree);
-    expect(textOf(tree, "team-donut-total")).toBe(String(table.reduce((sum: number, row: any) => sum + Number(row.runs), 0)));
+    expect(textOf(tree, "team-donut-total")).toBe(String(table.reduce((sum: number, row: any) => sum + Number(row.runs), 0) - idleRootRuns));
     return { tree, table };
   };
   const measuredWorker = worker("a", "m/a", { inputTokens: 100, outputTokens: 10 });
@@ -282,7 +283,7 @@ describe("runs, donut total and All models stay consistent", () => {
   it("includes root tokens reported without a model", () => {
     const env = makeEnv({ teamSections: { models: true } });
     env.apply({ usage: { stepCount: 1, inputTokens: 900, outputTokens: 90 }, workerDetails: [measuredWorker] });
-    const { tree } = check(env);
+    const { tree } = check(env, 1);
     expect(textOf(tree, "team-usage-input-value")).toBe("1k");
     expect(textOf(tree, "team-usage-output-value")).toBe("100");
   });

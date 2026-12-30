@@ -188,12 +188,12 @@ function resolveCatalogLoader(ctx) {
  * are cached per model/context instance for 5 seconds with in-flight
  * deduplication so concurrent callers share one host round-trip.
  */
-export async function loadModelCatalog(ctx) {
+export async function loadModelCatalog(ctx, options = {}) {
     const loader = resolveCatalogLoader(ctx);
     if (!loader)
         return [];
     const now = Date.now();
-    const cached = catalogCache.get(loader.owner);
+    const cached = options.refresh ? undefined : catalogCache.get(loader.owner);
     if (cached && cached.method === loader.method && cached.expiresAt > now) {
         return cached.promise;
     }

@@ -258,10 +258,12 @@ describe("compiled dist artifacts", () => {
       "getState",
       "launchToolSurface",
       "listAssets",
+      "listModels",
       "listToolSurfaces",
       "readToolContext",
       "requestPreview",
       "setEffort",
+      "setRoleModel",
       "stopToolSurface",
       "updatePlugin",
     ]);

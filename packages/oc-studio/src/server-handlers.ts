@@ -15,6 +15,9 @@ import { normalizeMcpEntries } from "./doctor/doctor-probes-env.js";
 import type { EffortStateManager } from "./effort-state.js";
 import { ASSET_FILTER_VALUES, PREVIEW_MODE_VALUES } from "./rpc.js";
 import type { PluginUpdateManager, UpdatePluginOutput } from "./plugin-update.js";
+import { MAX_LISTED_MODELS, createRoleModelState, setSingleRoleModel, toModelOptions } from "./role-model-writer.js";
+import type { RoleModelTimeouts } from "./role-model-writer.js";
+import type { ListModelsOutput } from "./rpc-role-models.js";
 import type { ResourceGateSnapshot, ToolHealthSummary, ToolSurfaceUpdatedEvent } from "./rpc.js";
 import type { CampaignContinuityStatus, FallbackStatus, SessionUsageSnapshot } from "./rpc-telemetry.js";
 import { isHttpUrl, resolveRootSessionId, resolveSessionWorkspaceRoot } from "./session-workspace.js";
@@ -35,8 +38,14 @@ export interface ServerHandlerOptions {
   getConfig?: () => OcStudioConfig;
   getLoaded?: () => LoadedConfig;
   effortState: EffortStateManager;
-  getModelCatalog: () => Promise<ModelInfoLike[]>;
+  getModelCatalog: (refresh?: boolean) => Promise<ModelInfoLike[]>;
   workspaceDir: string;
+  packageRoot?: string;
+  pluginOptions?: unknown;
+  /** Re-reads the config files so `getConfig` reflects a write. */
+  reloadConfig?: () => void;
+  syncDirectorSession?: (sessionID: string) => Promise<unknown>;
+  roleModelTimeouts?: RoleModelTimeouts;
   emitState: (sessionID: string) => Promise<void>;
   emitPreview: (data: Record<string, unknown>) => Promise<void>;
   toolSurfaces?: ToolSurfaceManager;
@@ -121,6 +130,7 @@ export function createServerHandlers(options: ServerHandlerOptions) {
   const getConfig = options.getConfig ?? (() => options.config);
   const getLoaded = options.getLoaded ?? (() => options.loaded);
   const commandCtx: CommandContextLike = ctx;
+  const roleModelState = createRoleModelState();
   const toolSurfaces = options.toolSurfaces ?? createToolSurfaceManager({ workspaceDir });
   let toolHealthCache: { value: ToolHealthSummary; expiresAt: number } | undefined;
   let toolHealthInFlight: Promise<ToolHealthSummary> | undefined;
@@ -337,6 +347,42 @@ export function createServerHandlers(options: ServerHandlerOptions) {
     };
   };
 
+  const listModels = async (input: unknown): Promise<ListModelsOutput> => {
+    try {
+      const refresh = isRecord(input) && input.refresh === true;
+      const all = toModelOptions(await getModelCatalog(refresh));
+      const models = all.slice(0, MAX_LISTED_MODELS);
+      if (all.length > models.length) return { models, totalCount: all.length, truncated: true };
+      return models.length > 0 ? { models } : { models, error: "The OpenCode model catalog returned no models." };
+    } catch (error) {
+      return { models: [], error: errorText(error) };
+    }
+  };
+
+  const setRoleModel = async (input: unknown) => {
+    const record = isRecord(input) ? input : {};
+    const rawSessionID = textOf(record.sessionID);
+    const sessionID = await resolveRootSessionId(ctx, rawSessionID);
+    const agent = ctx.agent as { reload?: () => Promise<void> } | undefined;
+    return setSingleRoleModel(
+      { sessionID, roleId: textOf(record.roleId), model: textOf(record.model), revert: record.revert === true },
+      {
+        state: roleModelState,
+        timeouts: options.roleModelTimeouts,
+        workspaceDir,
+        sessionWorkspace: await resolveSessionWorkspaceRoot(ctx, rawSessionID, workspaceDir),
+        packageRoot: options.packageRoot,
+        pluginOptions: options.pluginOptions,
+        getConfig,
+        getModelCatalog: () => getModelCatalog(),
+        reloadConfig: options.reloadConfig,
+        ...(typeof agent?.reload === "function" ? { reloadAgent: () => agent.reload!() } : {}),
+        syncDirectorSession: options.syncDirectorSession,
+        emitState,
+      },
+    );
+  };
+
   const listAssets = async (input: unknown) => {
     const record = isRecord(input) ? input : {};
     const sessionID = textOf(record.sessionID);
@@ -520,5 +566,7 @@ export function createServerHandlers(options: ServerHandlerOptions) {
     stopToolSurface: fromGui(stopToolSurface),
     readToolContext: fromGui(readToolContext),
     updatePlugin: fromGui(updatePlugin),
+    listModels: fromGui(listModels),
+    setRoleModel: fromGui(setRoleModel),
   };
 }

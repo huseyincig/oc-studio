@@ -50,7 +50,7 @@ var RPC_RESULT_KEYS = {
   effortMode: 1, resolvedDirectorVariant: 1, directorId: 1, configPaths: 1, roles: 1,
   activeWorkers: 1, workerDetails: 1, activity: 1, brandSummary: 1, toolHealth: 1,
   recentPreviews: 1, appliedModel: 1, warning: 1, workspaceRoot: 1, assets: 1,
-  projects: 1, sharedLibraryDir: 1, activeProject: 1,
+  projects: 1, sharedLibraryDir: 1, activeProject: 1, models: 1,
   ok: 1, normalizedPath: 1, compareWithPath: 1, error: 1,
   pluginUpdate: 1, status: 1, message: 1, restartRequired: 1, command: 1, current: 1, latest: 1
 };
@@ -394,6 +394,18 @@ function createRpc(server, getOptions, translate) {
     },
     /** @param {string} sessionID @param {string} mode @returns {Promise<any>} */
     setEffort: function (sessionID, mode) { return call("setEffort", { sessionID: sessionID, mode: mode }, sessionID); },
+    /** @param {string} sessionID @param {boolean} [refresh] @returns {Promise<any>} */
+    listModels: function (sessionID, refresh) {
+      return call("listModels", refresh ? { sessionID: sessionID, refresh: true } : { sessionID: sessionID }, sessionID);
+    },
+    /** @param {string} sessionID @param {string} roleId @param {string} model @returns {Promise<any>} */
+    setRoleModel: function (sessionID, roleId, model) {
+      return call("setRoleModel", { sessionID: sessionID, roleId: roleId, model: model }, sessionID);
+    },
+    /** @param {string} sessionID @param {string} roleId @returns {Promise<any>} */
+    revertRoleModel: function (sessionID, roleId) {
+      return call("setRoleModel", { sessionID: sessionID, roleId: roleId, revert: true }, sessionID);
+    },
     /** @param {any} input @returns {Promise<any>} */
     listAssets: function (input) { var payload = input || {}; return call("listAssets", payload, payload.sessionID); },
     /** @param {any} input @returns {Promise<any>} */
@@ -439,12 +451,12 @@ function normalizeRoles(rows, translate) {
   if (!Array.isArray(rows)) return [];
   return rows.map(function (/** @type {any} */ row) {
     if (typeof row === "string") {
-      var key = ROLE_I18N_KEYS[row];
+      var key = Object.prototype.hasOwnProperty.call(ROLE_I18N_KEYS, row) ? ROLE_I18N_KEYS[row] : "";
       return { id: row, label: key ? translate(key) : row, custom: !key, disabled: false, model: "", defaultEffort: "" };
     }
     var r = /** @type {any} */ (row || {});
     var id = String(r.id || r.role || r.name || "");
-    var known = ROLE_I18N_KEYS[id];
+    var known = Object.prototype.hasOwnProperty.call(ROLE_I18N_KEYS, id) ? ROLE_I18N_KEYS[id] : "";
     return {
       id: id, label: known ? translate(known) : String(r.label || r.name || id),
       custom: !known, disabled: Boolean(r.disabled),

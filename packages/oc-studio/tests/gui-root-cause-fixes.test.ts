@@ -485,13 +485,13 @@ describe("narrow-sidebar team text wrapping", () => {
   it("wraps the multi-word empty state and labels in the setup cards", () => {
     const env = makeEnv();
     Object.assign(env.host.state, {
-      teamSections: { setup: true, environment: true, roles: true },
+      teamSections: { setup: true, roles: true },
       toolHealth: { mcpServers: [] },
       roles: [{ id: "mine", label: "Mine", custom: true }],
     });
     const tree = env.load("modules/team-environment.js").setupSection(env.host, "s1", { width: 360 });
-    for (const key of ["team-mcp-empty", "team-effort-label", "team-custom-heading", "team-director-label",
-      "team-director-variant-label", "team-config-heading", "team-config-loaded-label"]) wraps(tree, key);
+    for (const key of ["team-mcp-empty", "team-effort-label", "team-custom-heading"]) wraps(tree, key);
+    expect(findKey(tree, "team-env-col")).toBeFalsy();
   });
 });
 

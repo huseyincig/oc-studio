@@ -240,11 +240,12 @@ function resolveCatalogLoader(
  */
 export async function loadModelCatalog(
   ctx: ModelCatalogContextLike | null | undefined,
+  options: { refresh?: boolean } = {},
 ): Promise<ModelInfoLike[]> {
   const loader = resolveCatalogLoader(ctx);
   if (!loader) return [];
   const now = Date.now();
-  const cached = catalogCache.get(loader.owner);
+  const cached = options.refresh ? undefined : catalogCache.get(loader.owner);
   if (cached && cached.method === loader.method && cached.expiresAt > now) {
     return cached.promise;
   }

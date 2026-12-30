@@ -862,10 +862,12 @@ describe("plugin setup and dispose lifecycle", () => {
       "getState",
       "launchToolSurface",
       "listAssets",
+      "listModels",
       "listToolSurfaces",
       "readToolContext",
       "requestPreview",
       "setEffort",
+      "setRoleModel",
       "stopToolSurface",
       "updatePlugin",
     ]);

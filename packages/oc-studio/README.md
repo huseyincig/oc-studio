@@ -3,7 +3,7 @@
 Pure OpenCode V2 AI creative agency orchestration plugin, Rune Desktop Studio, and bundled local
 media MCP servers.
 
-Current npm release: **`0.2.8`** (`oc-studio@0.2.8`, npm-only — no GitHub Release), for OpenCode
+Current npm release: **`0.2.9`** (`oc-studio@0.2.9`, npm-only — no GitHub Release), for OpenCode
 `>=2.6.0 <3` (verified for `v2.7.0`) with Rune Desktop GUI contract `1.23`. Release history and the
 verification scope, including what was not run, are kept in the root
 [CHANGELOG.md](https://github.com/huseyincig/oc-studio/blob/main/CHANGELOG.md).
@@ -11,7 +11,7 @@ verification scope, including what was not run, are kept in the root
 ## Quick start (single npm package)
 
 Install from npm with `opencode plugin add oc-studio`, or add bare `"oc-studio"` (latest) or pinned
-`"oc-studio@0.2.8"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
+`"oc-studio@0.2.9"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
 **Node.js `>=20` on `PATH` is a runtime prerequisite** for npm installs (not only for building).
 
 Add the plugin to a project's `.opencode/opencode.json` or global
@@ -672,10 +672,11 @@ decision comparison:
   Overview tab also shows a compact 2×2 Resource Gate grid (Heavy jobs, Krita bridge, Static
   jobs, Queue) with an active file-write lease indicator in narrow and wide sidebars, and a
   conditional composer attention pill (`studio-attention`) surfaces work needing attention.
+  Each Agency Role shows its model inline, where you can change it with 1-step undo.
 
 Studio capabilities are declared in `gui-experimental/plugin.toml` (which publishes the
 `oc-studio.studio.v1` cross-plugin contract, with fallback `oc-studio.studio`; EN/TR locale
-parity is **697 keys**), and the Studio's types are checked with `npm run typecheck:gui` from
+parity is **706 keys**), and the Studio's types are checked with `npm run typecheck:gui` from
 the repository root. The **Live Editors** strip (`tools-bar.js`) shows HyperFrames/MakeMyClip
 editor state with distinct semantic status dots, borders, and responsive short labels across
 all 5 states (`running` green, `available` blue/`accent`, `stopped` / `noComposition` neutral

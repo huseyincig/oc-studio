@@ -5,6 +5,7 @@
 
 var teamCards = require("./team-cards.js");
 var teamSeat = require("./team-seat.js");
+var teamData = require("./team-data.js");
 
 var ROLES = [
   { id: "brand-strategist", icon: "magnifying-glass", key: "team.graph.strategy", label: "Strategy", aliases: ["brandstrategist", "strategy", "strategist"] },
@@ -81,16 +82,18 @@ function latestRun(runs) {
   return best;
 }
 
-/** @param {any} live @param {any} director @param {any[]} workers @returns {string} */
-function directorPhase(live, director, workers) {
+/** Child work drives the phase only while the root's own state is unknown. @param {any} live @param {boolean} busy @param {any} director @param {any[]} workers @returns {string} */
+function directorPhase(live, busy, director, workers) {
   var phases = workers.map(function (/** @type {any} */ worker) { return worker.phase; });
-  if ((live.rootSessionFound && live.rootBusy === true) || phases.indexOf("running") >= 0) return "running";
+  if (busy) return "running";
+  var running = phases.indexOf("running") >= 0;
   var failed = phases.indexOf("failed") >= 0, completed = phases.indexOf("completed") >= 0;
   if (!live.rootSessionFound || live.rootBusy === null) {
+    if (running) return "running";
     if (director) return director.phase;
     return failed ? "failed" : completed ? "completed" : "idle";
   }
-  return completed ? "completed" : failed ? "failed" : "idle";
+  return running ? "idle" : completed ? "completed" : failed ? "failed" : "idle";
 }
 
 /**
@@ -121,7 +124,8 @@ function resolveEdges(nodes, owners) {
  * @returns {{ nodes: any[], edges: Array<{ from: string, to: string }>, idleRoleCount: number, activeCount: number, empty: boolean }}
  */
 function buildRunGraph(host, state, sessionId) {
-  var workers = teamCards.mergeWorkers(state, host, sessionId);
+  var root = teamData.rootStateOf(host, sessionId);
+  var workers = teamData.workRows(teamCards.mergeWorkers(state, host, sessionId), root);
   /** @type {any[]} */
   var directorRuns = [];
   /** @type {any[]} */
@@ -162,12 +166,18 @@ function buildRunGraph(host, state, sessionId) {
   }
 
   var director = latestRun(directorRuns);
+  var live = teamCards.sessionContext(host, sessionId, state);
+  var isDirector = teamData.isDirectorAgent(state, root.agent);
+  var session = live.rootSession || {};
+  // A renamed director keeps its reported role label; otherwise the node uses the short "Director".
+  var named = !isDirector || (DIRECTOR_ALIASES.indexOf(normRole(root.agent)) < 0 &&
+    (state.roles || []).some(function (/** @type {any} */ role) { return role && role.id === root.agent && role.label; }));
   add({
-    key: "director", kind: "director", roleId: "creative-director", icon: "brain", worker: director,
-    label: teamCards.tr(host, "team.graph.director", "Director"),
-    phase: directorPhase(teamCards.sessionContext(host, sessionId, state), director, workers),
-    model: director ? director.model : String(state.appliedModel || ""),
-    variant: director ? director.variant : String(state.resolvedDirectorVariant || "")
+    key: "director", kind: "director", roleId: isDirector ? "creative-director" : root.agent, icon: "brain", worker: director,
+    label: named ? teamData.primaryAgentLabel(host, root.agent) : teamCards.tr(host, "team.graph.director", "Director"),
+    phase: directorPhase(live, root.busy, director, workers),
+    model: !isDirector ? root.model : teamData.sessionModel(session) || (director ? director.model : String(state.appliedModel || "")),
+    variant: !isDirector ? root.variant : String(session.variant || "") || (director ? director.variant : String(state.resolvedDirectorVariant || ""))
   }, directorRuns);
 
   /** @param {string} key @param {string} roleId @param {string} label @param {string} icon @param {any[]} runs @param {string} kind */

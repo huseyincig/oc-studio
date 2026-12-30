@@ -27,6 +27,8 @@ export type ModelProfileId = (typeof MODEL_PROFILE_IDS)[number];
 export declare const MODEL_PROFILES_FILE = "role-model-profiles.md";
 /** The one role exception the reference states in prose, below its effort table. */
 export declare const ROLE_EFFORT_EXCEPTIONS: Map<string, Partial<Record<EffortTier, string>>>;
+/** The reference's effort mapping for a role on a model, limited to what the catalog entry offers. */
+export declare function documentedVariants(deps: DoctorDeps, roleId: string, model: string, modelInfo: ModelInfoLike): VariantsByEffort | undefined;
 /** One profile of the reference in preset form; undefined when anything about it is unexpected. */
 export declare function loadOcStudioModelProfile(deps: DoctorDeps, profileId: ModelProfileId): OcStudioModelsPreset | undefined;
 export declare function loadLiveCatalog(deps: DoctorDeps): Promise<ModelInfoLike[]>;

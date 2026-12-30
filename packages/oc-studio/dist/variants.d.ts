@@ -67,5 +67,7 @@ export declare function formatModelRef(providerID: string, modelID: string, vari
  * are cached per model/context instance for 5 seconds with in-flight
  * deduplication so concurrent callers share one host round-trip.
  */
-export declare function loadModelCatalog(ctx: ModelCatalogContextLike | null | undefined): Promise<ModelInfoLike[]>;
+export declare function loadModelCatalog(ctx: ModelCatalogContextLike | null | undefined, options?: {
+    refresh?: boolean;
+}): Promise<ModelInfoLike[]>;
 //# sourceMappingURL=variants.d.ts.map

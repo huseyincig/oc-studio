@@ -83,6 +83,11 @@ Reuse these before adding a new one.
 
 `team-cards.js` also provides `grid`, `tr` (translation with fallback) and `safeFire`. These helpers may be used outside Team.
 
+**Inline role model editor** (`modules/team-role-editor.js`): two rows, identity plus actions above the model line or editor.
+Actions: `pencil-line` edits; `check` saves and `outline-undo` cancels; after a save, `outline-undo` beside edit reverts.
+Models load only on edit, into `ui.select`; above 20 models from several providers, add a provider filter.
+At narrow widths, row text uses `clippedText`.
+
 | Text size | Role |
 |---|---|
 | 15 | Panel or tab heading |

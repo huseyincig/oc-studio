@@ -10,6 +10,7 @@ import { CREATIVE_LAB_SEAT_ID } from "./creative-lab-config.js";
 import { isEffortMode } from "./config.js";
 import { normalizeMcpEntries } from "./doctor/doctor-probes-env.js";
 import { ASSET_FILTER_VALUES, PREVIEW_MODE_VALUES } from "./rpc.js";
+import { MAX_LISTED_MODELS, createRoleModelState, setSingleRoleModel, toModelOptions } from "./role-model-writer.js";
 import { isHttpUrl, resolveRootSessionId, resolveSessionWorkspaceRoot } from "./session-workspace.js";
 import { resolveDirectorVariant, roleSummaries } from "./server-state.js";
 import { createToolSurfaceManager } from "./tool-surfaces.js";
@@ -83,6 +84,7 @@ export function createServerHandlers(options) {
     const getConfig = options.getConfig ?? (() => options.config);
     const getLoaded = options.getLoaded ?? (() => options.loaded);
     const commandCtx = ctx;
+    const roleModelState = createRoleModelState();
     const toolSurfaces = options.toolSurfaces ?? createToolSurfaceManager({ workspaceDir });
     let toolHealthCache;
     let toolHealthInFlight;
@@ -312,6 +314,39 @@ export function createServerHandlers(options) {
             ...(result.warning ? { warning: result.warning } : {}),
         };
     };
+    const listModels = async (input) => {
+        try {
+            const refresh = isRecord(input) && input.refresh === true;
+            const all = toModelOptions(await getModelCatalog(refresh));
+            const models = all.slice(0, MAX_LISTED_MODELS);
+            if (all.length > models.length)
+                return { models, totalCount: all.length, truncated: true };
+            return models.length > 0 ? { models } : { models, error: "The OpenCode model catalog returned no models." };
+        }
+        catch (error) {
+            return { models: [], error: errorText(error) };
+        }
+    };
+    const setRoleModel = async (input) => {
+        const record = isRecord(input) ? input : {};
+        const rawSessionID = textOf(record.sessionID);
+        const sessionID = await resolveRootSessionId(ctx, rawSessionID);
+        const agent = ctx.agent;
+        return setSingleRoleModel({ sessionID, roleId: textOf(record.roleId), model: textOf(record.model), revert: record.revert === true }, {
+            state: roleModelState,
+            timeouts: options.roleModelTimeouts,
+            workspaceDir,
+            sessionWorkspace: await resolveSessionWorkspaceRoot(ctx, rawSessionID, workspaceDir),
+            packageRoot: options.packageRoot,
+            pluginOptions: options.pluginOptions,
+            getConfig,
+            getModelCatalog: () => getModelCatalog(),
+            reloadConfig: options.reloadConfig,
+            ...(typeof agent?.reload === "function" ? { reloadAgent: () => agent.reload() } : {}),
+            syncDirectorSession: options.syncDirectorSession,
+            emitState,
+        });
+    };
     const listAssets = async (input) => {
         const record = isRecord(input) ? input : {};
         const sessionID = textOf(record.sessionID);
@@ -500,6 +535,8 @@ export function createServerHandlers(options) {
         stopToolSurface: fromGui(stopToolSurface),
         readToolContext: fromGui(readToolContext),
         updatePlugin: fromGui(updatePlugin),
+        listModels: fromGui(listModels),
+        setRoleModel: fromGui(setRoleModel),
     };
 }
 //# sourceMappingURL=server-handlers.js.map

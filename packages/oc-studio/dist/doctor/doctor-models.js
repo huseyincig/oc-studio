@@ -2,6 +2,7 @@ import { lstatSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { resolveGlobalConfigFile } from "../config-paths.js";
 import { isEffortMode, loadConfig } from "../config.js";
+import { ConfigLockTimeoutError, withConfigWriteLock } from "./config-write-lock.js";
 import { writeFileAtomicSync } from "./doctor-config-patch.js";
 import { MODEL_PROFILES_FILE, MODEL_PROFILE_IDS, formatPresetRole, loadLiveCatalog, loadOcStudioModelProfile, loadOcStudioModelsPreset, resolvePresetCreativeLab, resolvePresetRole, resolveProfileRole, } from "./doctor-models-preset.js";
 import { classifyRoleModels, driftSources, presetDifferences } from "./doctor-models-status.js";
@@ -137,8 +138,7 @@ function matchingProfile(deps, roles, catalog) {
     });
 }
 /** Why an apply that writes nothing still leaves roles off the preset. */
-async function keptDriftNote(deps, preset, profileId) {
-    const catalog = await loadLiveCatalog(deps).catch(() => []);
+function keptDriftNote(deps, preset, profileId, catalog) {
     const roles = effectiveConfigFor(deps).config.roles;
     const resolveRole = profileId ? resolveProfileRole : resolvePresetRole;
     const { differences } = classifyRoleModels(roles, preset, catalog, resolveRole);
@@ -355,10 +355,27 @@ function profileNotes(profileId, entries, catalog) {
 }
 /** Applies catalog-verified recommended role model presets to the target config file. */
 export async function applyOcStudioModels(deps, scope = "all", options = {}) {
+    const targetPath = targetConfigPathFor(deps, scope);
+    const refused = unsafeProjectTarget(deps, scope, targetPath);
+    if (refused)
+        return refused;
+    // Loaded first so that nothing is awaited between reading the file and replacing it.
+    const catalog = await loadLiveCatalog(deps).then((models) => ({ models }), (error) => ({ error }));
+    try {
+        return await withConfigWriteLock(targetPath, () => mergeStudioModels(deps, scope, options, targetPath, catalog));
+    }
+    catch (error) {
+        if (error instanceof ConfigLockTimeoutError) {
+            return failedModelAction(`config-io-error: ${error.message}`, "config-io-error");
+        }
+        throw error;
+    }
+}
+/** Synchronous from read to rename. */
+function mergeStudioModels(deps, scope, options, targetPath, loadedCatalog) {
     const overwrite = options.overwriteModels === true;
     const profileId = options.modelProfile;
     const target = MODEL_TARGET;
-    const targetPath = targetConfigPathFor(deps, scope);
     const refused = unsafeProjectTarget(deps, scope, targetPath);
     if (refused)
         return refused;
@@ -386,9 +403,12 @@ export async function applyOcStudioModels(deps, scope = "all", options = {}) {
     };
     if (!overwrite && unconfigured.length === 0) {
         const caveats = profileId ? subscriptionNotes(profileId) : "";
-        return { ...alreadyAssigned, message: `${alreadyAssigned.message}${await keptDriftNote(deps, preset, profileId)}${caveats}` };
+        const note = keptDriftNote(deps, preset, profileId, "models" in loadedCatalog ? loadedCatalog.models : []);
+        return { ...alreadyAssigned, message: `${alreadyAssigned.message}${note}${caveats}` };
     }
-    const catalog = await loadLiveCatalog(deps);
+    if ("error" in loadedCatalog)
+        throw loadedCatalog.error;
+    const catalog = loadedCatalog.models;
     const resolveRole = profileId ? resolveProfileRole : resolvePresetRole;
     const resolve = (entries) => entries
         .map(([roleId, role]) => resolveRole(roleId, role, catalog))
@@ -529,7 +549,7 @@ export async function applyOcStudioModels(deps, scope = "all", options = {}) {
         applied.push(match.roleId);
     }
     nextDoc.roles = nextRoles;
-    // Checked again because the path can change while the model catalog loads.
+    // Checked again right before the write, as the path can be swapped by another process.
     const swapped = unsafeProjectTarget(deps, scope, targetPath);
     if (swapped)
         return swapped;

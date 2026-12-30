@@ -390,10 +390,10 @@ describe("Team setup", () => {
     byKey(tree, "team-brand-open-voice").props.onPress();
     expect(byKey(tree, "team-brand-open-profile")).toBeUndefined();
     expect(env.calls.opened.map((target) => target.path)).toEqual(["brand/brand-kit.json", "brand/brand-voice.md"]);
-    expect(textOf(tree, "role-model-0")).toBe("deepseek-v4.1-flash");
+    expect(textOf(tree, "role-model-0")).toBe("go/deepseek-v4.1-flash");
     expect(byKey(tree, "role-model-0").props.help).toBe("go/deepseek-v4.1-flash");
     expect(textOf(tree, "role-effort-0")).toBe("high");
-    expect(byKey(tree, "role-model-1")).toBeUndefined();
+    expect(textOf(tree, "role-model-1")).toBe("Session default");
     expect(byKey(tree, "role-effort-1")).toBeUndefined();
   });
 });

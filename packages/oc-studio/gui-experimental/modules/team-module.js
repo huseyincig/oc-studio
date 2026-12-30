@@ -29,10 +29,13 @@ function safeT(host, key, args, fallback) {
   if ((!raw || raw === key) && fallback !== undefined) return String(fallback);
   return raw || String(fallback !== undefined ? fallback : key);
 }
-/** @param {any} state @returns {number} */
-function workerCount(state) {
-  if (state && Array.isArray(state.workerDetails) && state.workerDetails.length) return state.workerDetails.length;
-  return state && Array.isArray(state.activeWorkers) ? state.activeWorkers.length : 0;
+/** Same rows as the Active workers card. @param {any} host @returns {number} */
+function workerCount(host) {
+  var state = (host && host.state) || {};
+  var sessionId = String(state.sessionId || "");
+  var workers = teamData.mergeWorkers(state, host, sessionId);
+  var root = teamData.rootStateOf(host, sessionId);
+  return teamData.workRows(workers, root).filter(teamData.isActive).length + (teamData.activeRootWorker(host, root, workers) ? 1 : 0);
 }
 /** @param {any} worker @returns {number} epoch ms, NaN when unreported */
 function startedMs(worker) {
@@ -143,7 +146,7 @@ function registerTeamModule(registry, host) {
       id: "team", order: 5, icon: "brain", titleKey: "tab.team",
       badge: function (/** @type {any} */ ctx) {
         var target = ctx && ctx.state ? ctx : host;
-        var count = workerCount(target && target.state ? target.state : {});
+        var count = workerCount(target);
         return count > 0 ? String(count) : "";
       },
       render: function (/** @type {any} */ view, /** @type {any} */ ctx, /** @type {string} */ sessionId, /** @type {any} */ layout) {

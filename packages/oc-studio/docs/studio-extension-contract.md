@@ -9,7 +9,7 @@ This addendum documents the additive Active Project Scope & 3-Layer Workspace fi
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `projects` | `Array<{ id: string; path: string; hasBrief?: boolean; assetCount?: number; modifiedAt?: string }>` | Discovered `projects/<id>/` workspaces. `id` is the project slug (for example `2026-12-25-launch`). |
-| `sharedLibraryDir` | `string` | Configured shared Brand & Shared library directory; shown informationally in Team config. |
+| `sharedLibraryDir` | `string` | Configured shared Brand & Shared library directory. |
 | `brandSummary.hasProfile` | `boolean` | Whether `brand/profile.md` exists. |
 | `brandSummary.profilePath` | `string` | Path of the brand profile, defaulting to `brand/profile.md` when `hasProfile` is true and no path is supplied. |
 

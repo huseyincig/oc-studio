@@ -6,6 +6,7 @@
 var teamSessions = require("./team-sessions.js");
 var teamSeat = require("./team-seat.js");
 var skillNames = require("../shell/skill-names.js");
+var helpers = require("../rpc-helpers.js");
 
 /**
  * Parse a real ISO/epoch timestamp into epoch ms. Returns NaN when missing.
@@ -234,18 +235,103 @@ function bucketOf(worker) {
   return phase === "completed" ? "completed" : "running";
 }
 
+/** @param {any} value @returns {string} */
+function normAgent(value) { return String(value || "").trim().toLowerCase().replace(/[\s_-]+/g, ""); }
+
+/** @param {any} state @param {any} agent @returns {boolean} true for none, the built-in director or the configured `directorId` */
+function isDirectorAgent(state, agent) {
+  var norm = normAgent(agent);
+  return !norm || norm === "creativedirector" || norm === "director" || norm === normAgent(state && state.directorId);
+}
+
+/** @param {any} session @returns {string} `provider/model` as reported by the live session, else "" */
+function sessionModel(session) {
+  return session && session.providerId && session.modelId ? session.providerId + "/" + session.modelId : "";
+}
+
 /**
- * The root (Director) session, which worker rows do not cover. It counts once it is busy or has spent tokens.
+ * The root session with its live primary agent, which worker rows do not cover.
+ * `used` (busy or spent tokens) drives token accounting; only `busy` counts as work.
  * @param {any} host @param {string} [sessionId]
- * @returns {{ id: string, busy: boolean, used: boolean }}
+ * @returns {{ id: string, busy: boolean, used: boolean, agent: string, model: string, variant: string, title: string, startedAt: string }}
  */
 function rootStateOf(host, sessionId) {
   var state = (host && host.state) || {};
   var context = teamSessions.sessionContext(host, sessionId, state);
+  var session = context.rootSession || {};
   var busy = context.rootBusy === true || state.rootBusy === true;
   var usage = state.usage;
   var spent = Boolean(usage && (usage.stepCount > 0 || (usage.inputTokens || 0) + (usage.outputTokens || 0) > 0));
-  return { id: context.rootId, busy: busy, used: busy || spent };
+  var agent = String(session.agent || "").trim();
+  var director = isDirectorAgent(state, agent);
+  return {
+    id: context.rootId,
+    busy: busy,
+    used: busy || spent,
+    agent: agent || String(state.directorId || "creative-director"),
+    // The applied model and resolved variant belong to the Director only.
+    model: sessionModel(session) || (director ? String(state.appliedModel || "") : ""),
+    variant: String(session.variant || (director ? state.resolvedDirectorVariant : "") || ""),
+    title: String(session.title || ""),
+    // The session reports no turn start; `created`/`updated` would fabricate a duration.
+    startedAt: ""
+  };
+}
+
+/** @param {any} host @param {string} agent @returns {string} "Build"/"Plan", agency role, reported role label, director name, else the id */
+function primaryAgentLabel(host, agent) {
+  if (agent === "build") return "Build";
+  if (agent === "plan") return "Plan";
+  var state = (host && host.state) || {};
+  /** @param {string} key @returns {string} */
+  function localized(key) {
+    var label = host && typeof host.t === "function" ? String(host.t(key) || "") : "";
+    return label && label !== key ? label : "";
+  }
+  if (Object.prototype.hasOwnProperty.call(helpers.ROLE_I18N_KEYS, agent)) return localized(helpers.ROLE_I18N_KEYS[agent]) || agent;
+  var role = (Array.isArray(state.roles) ? state.roles : []).filter(function (/** @type {any} */ entry) { return entry && entry.id === agent; })[0];
+  if (role && role.label) return String(role.label);
+  return (isDirectorAgent(state, agent) && localized("role.creativeDirector")) || agent;
+}
+
+/** @param {any} worker @param {string} id @returns {boolean} */
+function ownedBy(worker, id) {
+  return Boolean(id) && (worker.id === id || worker.childSessionId === id);
+}
+
+/**
+ * Rows that count as work: an idle root's own rows are its past turns, not tasks.
+ * @param {any[]} workers @param {{ id: string, busy: boolean }} [root] @returns {any[]}
+ */
+function workRows(workers, root) {
+  var rows = Array.isArray(workers) ? workers : [];
+  if (!root || root.busy !== false) return rows;
+  return rows.filter(function (/** @type {any} */ worker) { return !ownedBy(worker, root.id); });
+}
+
+/** @param {any[]} workers @param {string} id @returns {boolean} an unfinished row already represents the root */
+function listsActiveSession(workers, id) {
+  return workers.some(function (/** @type {any} */ worker) { return ownedBy(worker, id) && isActive(worker); });
+}
+
+/**
+ * Live worker row for a busy primary agent; it has no child session or delegated record.
+ * @param {any} host @param {any} root from rootStateOf @param {any[]} workers
+ * @returns {any} null while idle or already listed
+ */
+function activeRootWorker(host, root, workers) {
+  if (!root || root.busy !== true || listsActiveSession(workers, root.id)) return null;
+  return {
+    id: root.id || "root-agent", roleId: root.agent, label: primaryAgentLabel(host, root.agent),
+    status: "running", phase: "running", model: root.model, variant: root.variant,
+    task: root.title, startedAt: root.startedAt, isRootSession: true
+  };
+}
+
+/** Running, queued, or still-running attention rows; ended or failed runs are not active work. @param {any} worker */
+function isActive(worker) {
+  var bucket = bucketOf(worker);
+  return bucket === "running" || bucket === "waiting" || (bucket === "attention" && worker.phase === "running");
 }
 
 /**
@@ -255,16 +341,14 @@ function rootStateOf(host, sessionId) {
  */
 function summarizeWorkers(workers, rootState) {
   var out = { total: 0, attention: 0, waiting: 0, running: 0, completed: 0 };
-  var listed = false;
-  (Array.isArray(workers) ? workers : []).forEach(function (/** @type {any} */ worker) {
-    if (teamSeat.isSeat(worker)) return;
+  var rows = workRows(workers, rootState).filter(function (/** @type {any} */ worker) { return !teamSeat.isSeat(worker); });
+  rows.forEach(function (/** @type {any} */ worker) {
     out.total += 1;
     out[bucketOf(worker)] += 1;
-    if (rootState && rootState.id && (worker.id === rootState.id || worker.childSessionId === rootState.id)) listed = true;
   });
-  if (rootState && rootState.used && !listed) {
+  if (rootState && rootState.busy === true && !listsActiveSession(rows, rootState.id)) {
     out.total += 1;
-    out[rootState.busy ? "running" : "completed"] += 1;
+    out.running += 1;
   }
   return out;
 }
@@ -282,5 +366,11 @@ module.exports = {
   bucketOf: bucketOf,
   summarizeWorkers: summarizeWorkers,
   rootStateOf: rootStateOf,
+  primaryAgentLabel: primaryAgentLabel,
+  isDirectorAgent: isDirectorAgent,
+  sessionModel: sessionModel,
+  workRows: workRows,
+  activeRootWorker: activeRootWorker,
+  isActive: isActive,
   sessionContext: teamSessions.sessionContext
 };

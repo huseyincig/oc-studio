@@ -4,6 +4,29 @@ All notable changes to **OC-Studio** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.2.9] - 2026-12-30
+
+Twelfth npm release of OC-Studio as a single package (`oc-studio@0.2.9`, npm-only; no GitHub Release) for OpenCode `>=2.6.0 <3` (verified for `v2.7.0`) with Rune Desktop GUI contract `1.23`, with **5,991 passed / 3 skipped / 0 failed automated tests across 235 files in 5 workspaces** (`oc-studio` 189 files / 5,423 passed; `oc-gimp` 11 files / 151 passed, 1 skipped; `oc-inkscape` 15 files / 211 passed, 1 skipped; `oc-krita` 16 files / 158 passed, 1 skipped; `oc-pixabay` 4 files / 48 passed) and **25 / 25 package-verification targets passing** (`scripts/check-package.mjs`), EN/TR locale parity at **706 keys**, 0 `check:secrets` findings, and 0 `check:repo` errors.
+
+Honest `NOT_RUN` on the final `0.2.9` HEAD: automated live VM Desktop GUI deep tour (the Ubuntu GUI harness still targets the OpenCode `v2.6.7` pane layout, which predates the `v2.7.0` multi-plugin launcher), live 3-OS production re-run after `4e8813e`, live OpenCode catalog `modelProfile` apply, and human audio listening (`Listening check: NOT_RUN`).
+
+### Added
+
+- **Inline Agency Role models (Rune Desktop Team tab):** each role shows its model and can change it in place through the `listModels` (with `totalCount` / `truncated`) and `setRoleModel` RPCs. The write goes to the config layer in effect (a project `oc-studio.json` that sets the role's model, otherwise the global one), roles pinned in OpenCode plugin options are refused, and effort variants are reconciled with the new model.
+- **1-step undo:** `setRoleModel` with `revert: true` (reported through `canRevert` / `reverted`) restores the server's snapshot of the previous setting, including `"Session default"`, `#variant` pins, and custom `variantsByEffort`, and refuses to overwrite a later external edit.
+- **Safer config writes:** role model changes and the Doctor's `applyOcStudioModels` share a per-path config write lock, atomic writes are protected against short writes, and `loadConfig` rejects reserved prototype names as role IDs.
+
+### Fixed
+
+- **Live primary-agent status (Rune Desktop Team tab):** the session's primary agent (`creative-director`, `build`, `plan`, or a custom primary agent) is now tracked in Active Workers, the Worker Status donut, the Team tab badge, and the Graph strictly while busy. An idle agent leaves no lingering active state.
+- Primary-agent entries no longer inherit another agent's Director variant or derive turn durations from `session.updated`; Model Usage token accounting is preserved.
+
+### Removed
+
+- The redundant read-only **Director & Configuration** card in Team setup, plus its 10 unused EN/TR locale keys (`716` to `706` during development; `0.2.8` shipped `697`).
+
 ## [0.2.8] - 2026-12-30
 
 Eleventh npm release of OC-Studio as a single package (`oc-studio@0.2.8`, npm-only; no GitHub Release) for OpenCode `>=2.6.0 <3` (verified for `v2.7.0`) with Rune Desktop GUI contract `1.23`, with **5,876 passed / 3 skipped / 0 failed automated tests across 230 files in 5 workspaces** (`oc-studio` 184 files / 5,308 passed; `oc-gimp` 11 files / 151 passed, 1 skipped; `oc-inkscape` 15 files / 211 passed, 1 skipped; `oc-krita` 16 files / 158 passed, 1 skipped; `oc-pixabay` 4 files / 48 passed) and **25 / 25 package-verification targets passing** (`scripts/check-package.mjs`, including root/package `THIRD_PARTY_NOTICES.md` parity), EN/TR locale parity at **697 keys**, 0 `check:secrets` findings, 0 `check:repo` errors, and **21 / 22 tracked upstream components `current`** (`hyperframes` is intentionally pinned at `0.10.81` while `0.10.82` is available).
@@ -352,6 +375,7 @@ First npm release of OC-Studio as a single package (`oc-studio@0.1.0`, npm-only;
 - Fail-closed classification: authentication, quota, payment and permission errors never trigger model fallback, silent downgrade or unapproved installs; doctor installs require explicit `confirm: true`.
 
 [Unreleased]: https://github.com/huseyincig/oc-studio/commits/main
+[0.2.9]: https://www.npmjs.com/package/oc-studio/v/0.2.9
 [0.2.8]: https://www.npmjs.com/package/oc-studio/v/0.2.8
 [0.2.7]: https://www.npmjs.com/package/oc-studio/v/0.2.7
 [0.2.6]: https://www.npmjs.com/package/oc-studio/v/0.2.6

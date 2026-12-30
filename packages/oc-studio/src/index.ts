@@ -474,7 +474,8 @@ export default Plugin.define({
         isWebSearchUnconfigured: () => websearchObserved && (websearchDefault === undefined || websearchDefault === false),
         isGuiAttached: () => lastGuiActivityAt !== undefined && Date.now() - lastGuiActivityAt < GUI_ACTIVITY_TTL_MS,
       });
-      const getModelCatalog = async (): Promise<ModelInfoLike[]> => loadModelCatalog(ctx);
+      const getModelCatalog = async (refresh?: boolean): Promise<ModelInfoLike[]> =>
+        loadModelCatalog(ctx, { refresh });
       const commandCtx: CommandContextLike = ctx;
       const doctorModelHost = ctx as unknown as {
         model?: { list?: () => Promise<unknown> | unknown };
@@ -661,6 +662,9 @@ export default Plugin.define({
         ctx, config, loaded, getConfig, getLoaded: () => currentLoaded, pluginUpdate,
         effortState, getModelCatalog, workspaceDir, emitState, emitPreview, toolSurfaces, signal: controller.signal,
         onRegisterToolHealthInvalidator: (fn) => { invalidateToolHealth = fn; },
+        packageRoot, pluginOptions: ctx.options,
+        reloadConfig: () => { currentLoaded = loadConfig({ workspaceDir, packageRoot, pluginOptions: ctx.options }); },
+        syncDirectorSession: (sessionID) => directorModel.resync(sessionID),
         ...runtime.handlerOptions,
         onGuiActivity: () => {
           noteGuiActivity();
