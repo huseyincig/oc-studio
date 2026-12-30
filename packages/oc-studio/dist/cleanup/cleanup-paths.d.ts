@@ -13,8 +13,14 @@ export declare function assertCleanupWorkspace(root: string, host?: CleanupHost)
 export declare function resolveStrictCleanupWorkspaceRoot(ctx: SessionWorkspaceContextLike, sessionID: string | undefined, host?: CleanupHost): Promise<string>;
 /** `base/...parts` when every part is a real directory, never a link or junction. */
 export declare function realDirectory(base: string, parts: readonly string[]): string | undefined;
-export declare function ensureDirChain(base: string, parts: readonly string[]): string;
+/** `created` collects the folders this call made, shallowest first. */
+export declare function ensureDirChain(base: string, parts: readonly string[], created?: string[]): string;
 export declare function resolveProjectTarget(workspaceRoot: string, projectId: string): ProjectTarget;
+/**
+ * Read-only `resolveProjectTarget` that also accepts a project not created yet: what exists on the way must be
+ * real folders. A missing project has empty `dev` and `ino` until it is created.
+ */
+export declare function planProjectTarget(workspaceRoot: string, projectId: string): ProjectTarget;
 /** Synchronous: the project and every folder down to `parts` are still real and unmoved. */
 export declare function chainIntact(project: ProjectTarget, parts: readonly string[]): boolean;
 export type RestoreOutcome = "restored" | "conflict" | "mismatch" | "unsafe";

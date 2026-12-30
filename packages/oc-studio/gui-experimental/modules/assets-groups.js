@@ -237,14 +237,20 @@ function renderGroupCard(host, sessionId, group, ops) {
     var frame = group.frames[index];
     var handle = frame ? ops.thumbHandle(host, frame.path) : null;
     var children = !frame ? [] : [handle
-      ? ui.image({ key: key + "-image-" + index, image: handle, label: helpers.baseName(frame.path), fit: "contain", w: "full", h: 64, radius: 4 })
+      ? ui.image({ key: key + "-image-" + index, image: handle, label: helpers.baseName(frame.path), fit: /\.svg$/i.test(frame.path) ? "contain" : "cover", w: "full", h: 64, radius: 4 })
       : ui.icon("photo", { key: key + "-icon-" + index, size: 18 })];
     if (index === 3 && count > 4) children.push(ui.box({ key: "asset-series-more-pin", pin: { bottom: 4, left: 4 } }, [ui.badge({ key: "asset-series-more", text: "+" + (count - 4), variant: "neutral" })]));
-    return ui.box({ key: key + "-tile-" + index, w: "full", minW: 0, h: 64, fill: "surface-1", border: "border-weak", radius: 4, clip: true, align: "center", justify: "center" }, children);
+    var props = /** @type {any} */ ({ key: key + "-tile-" + index, grow: 1, shrink: true, minW: 0, h: 64, fill: "surface-2", border: "border-weak", radius: 4, clip: true });
+    // Rune collapses a w:"full" image inside a flex-centered box, so only image-less tiles center.
+    if (!frame || !handle) Object.assign(props, { align: "center", justify: "center" });
+    return ui.box(props, children);
+  });
+  var rows = [0, 1].map(function (row) {
+    return ui.row({ key: key + "-row-" + row, w: "full", minW: 0, gap: 3 }, tiles.slice(row * 2, row * 2 + 2));
   });
   var marks = pinnedMarks(host, group.status, group.members.map(function (/** @type {any} */ entry) { return entry.path; }));
   var press = ui.col({ key: "asset-series-press", w: "full", minW: 0, role: "button", label: openText + ": " + group.title, help: group.path, onPress: open }, [
-    ui.box({ key: "asset-series-grid", w: "full", minW: 0, cols: 2, gap: 3 }, tiles)
+    ui.col({ key: "asset-series-grid", w: "full", minW: 0, gap: 3 }, rows)
   ]);
   var countPin = ui.box({ key: "asset-series-count-pin", pin: { top: 6, left: 6 } }, [ui.badge({ key: "asset-series-count", text: countText, variant: "neutral" })]);
   var collage = ui.box({ key: "asset-series-collage", w: "full", minW: 0, clip: true, radius: 8 }, [press, countPin].concat(marks));

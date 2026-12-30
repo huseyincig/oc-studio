@@ -82,13 +82,15 @@ export function realDirectory(base: string, parts: readonly string[]): string | 
   return current;
 }
 
-export function ensureDirChain(base: string, parts: readonly string[]): string {
+/** `created` collects the folders this call made, shallowest first. */
+export function ensureDirChain(base: string, parts: readonly string[], created?: string[]): string {
   let current = base;
   for (const part of parts) {
     current = join(current, part);
     if (!lstatBig(current)) {
       try {
         mkdirSync(current);
+        created?.push(current);
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       }
@@ -112,6 +114,29 @@ export function resolveProjectTarget(workspaceRoot: string, projectId: string): 
     projectId, relative: location.projectRoot, root: directory, workspaceRoot,
     dev: String(stat.dev), ino: String(stat.ino),
   };
+}
+
+/**
+ * Read-only `resolveProjectTarget` that also accepts a project not created yet: what exists on the way must be
+ * real folders. A missing project has empty `dev` and `ino` until it is created.
+ */
+export function planProjectTarget(workspaceRoot: string, projectId: string): ProjectTarget {
+  const location = parseProjectId(projectId);
+  const parts = location?.projectRoot.split("/");
+  if (!location || !parts?.every(isSafeName)) return resolveProjectTarget(workspaceRoot, projectId);
+  let current = workspaceRoot;
+  for (const [index, part] of parts.entries()) {
+    current = join(current, part);
+    const stat = lstatBig(current);
+    if (!stat) {
+      return {
+        projectId, relative: location.projectRoot, root: join(current, ...parts.slice(index + 1)), workspaceRoot,
+        dev: "", ino: "",
+      };
+    }
+    if (!stat.isDirectory() || realpathOrUndefined(current) !== current) break;
+  }
+  return resolveProjectTarget(workspaceRoot, projectId);
 }
 
 /** Synchronous: the project and every folder down to `parts` are still real and unmoved. */

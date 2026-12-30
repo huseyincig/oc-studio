@@ -1,14 +1,16 @@
 /** Follows the worker using each plugin-owned `.oc-work/<callId>/` folder. */
 import { rmdirSync } from "node:fs";
 import { findProjectReferences } from "../delegation-receipt.js";
-import { resolveProjectTarget, resolveStrictCleanupWorkspaceRoot } from "./cleanup-paths.js";
-import { commitScratchRoot, createScratchFolder, planScratchRoot, rootPath } from "./cleanup-scratch-roots.js";
+import { planProjectTarget, resolveStrictCleanupWorkspaceRoot } from "./cleanup-paths.js";
+import { commitScratchRoot, createScratchFolder, planScratchRoot, removeEmptyParents, rootPath, } from "./cleanup-scratch-roots.js";
 import { endedUnsuccessfully } from "./cleanup-types.js";
 export { commitScratchRoot, createScratchFolder, planScratchRoot, registerScratchRoot, } from "./cleanup-scratch-roots.js";
 const MAX_TRACKED = 512;
 const SCRATCH_PATH = /\.oc-work\/(call-[a-f0-9]{16})\//g;
 /** The folder assigned by this launch: the line is appended last. */
 export const assignedScratchId = (prompt) => [...prompt.matchAll(SCRATCH_PATH)].at(-1)?.[1];
+/** Whether a reference may name a folder to create, rather than a file or a template fragment. */
+const namesNewFolder = ({ slug, nextChar }) => !/YYYY|\$/.test(slug) && !/^[<{[*]/.test(nextChar) && (nextChar === "/" || !/\.[a-z0-9]{1,8}$/i.test(slug));
 /** Host statuses that say how a child ended; anything else proves nothing. */
 const REPORTED_OUTCOMES = new Map([
     ["completed", "completed"], ["succeeded", "completed"],
@@ -71,15 +73,21 @@ export function createScratchTracker(options) {
                     return undefined;
                 const workspaceRoot = await resolveStrictCleanupWorkspaceRoot(ctx, parentSessionId, options.host);
                 const text = prompt.replace(/\\/g, "/").replaceAll(`${workspaceRoot.replace(/\\/g, "/")}/`, "");
-                const ids = new Set(findProjectReferences(text).filter((ref) => !ref.unanchored).map((ref) => ref.id));
-                const projects = [...ids].flatMap((id) => {
+                const references = findProjectReferences(text).filter((ref) => !ref.unanchored);
+                const ids = new Set(references.map((ref) => ref.id));
+                const creatable = new Set(references.filter(namesNewFolder).map((ref) => ref.id));
+                const planned = [...ids].flatMap((id) => {
                     try {
-                        return [resolveProjectTarget(workspaceRoot, id)];
+                        const project = planProjectTarget(workspaceRoot, id);
+                        return project.ino || creatable.has(id) ? [project] : [];
                     }
                     catch {
                         return [];
                     }
                 });
+                // A missing project mentioned beside an existing one must not make the assignment ambiguous.
+                const existing = planned.filter((project) => project.ino);
+                const projects = existing.length > 0 ? existing : planned;
                 if (projects.length !== 1)
                     return undefined;
                 if ((await store.read(projects[0].root)).status === "corrupt")
@@ -189,6 +197,8 @@ export function createScratchTracker(options) {
                 catch (error) {
                     removed = error.code === "ENOENT";
                 }
+                if (removed)
+                    removeEmptyParents(scratch);
                 await store.update(scratch.project.root, (record) => {
                     if (removed)
                         record.roots = record.roots.filter((root) => root.callId !== callId);

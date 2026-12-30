@@ -334,27 +334,71 @@ describe("Compare", () => {
 });
 
 describe("Series collage tiles", () => {
-  const seriesCard = (folder: string, env: ReturnType<typeof makeEnv>, thumbHandle: (host: any, path: string) => unknown) => {
+  const seriesCard = (folder: string, env: ReturnType<typeof makeEnv>, thumbHandle: (host: any, path: string) => unknown, count = 3, ext = "png") => {
     const groups = env.load("assets-groups");
-    const series = groups.groupDeliverableSeries([1, 2, 3].map((n) => asset(`${folder}page-0${n}.png`)), env.host.state);
+    const series = groups.groupDeliverableSeries(Array.from({ length: count }, (_, i) => asset(`${folder}page-0${i + 1}.${ext}`)), env.host.state);
     return groups.renderGroupCard(env.host, "s1", series[0], { thumbHandle });
   };
+  const handle = (_host: any, path: string) => ({ path });
+  const key = "asset-series-exports/page/page-01.png";
 
-  it("contains each frame on a bordered matte with keys unique across cards", () => {
-    const env = makeEnv();
-    const handle = (_host: any, path: string) => ({ path });
-    const cards = ["exports/page/", "sources/page/"].map((folder) => seriesCard(folder, env, handle));
-    const tileKeys = cards.flatMap((card) => keys(card).filter((key) => /-(tile|image|icon)-\d$/.test(String(key))));
-    expect(tileKeys).toHaveLength(8 + 6);
-    expect(new Set(tileKeys).size).toBe(tileKeys.length);
-    const key = "asset-series-exports/page/page-01.png";
-    expect(byKey(cards[0], key + "-tile-0").props).toMatchObject({ fill: "surface-1", border: "border-weak", h: 64, clip: true });
-    expect(byKey(cards[0], key + "-image-0").props).toMatchObject({ fit: "contain", w: "full", h: 64 });
+  it("lays the collage out as two flex rows of two tiles without a nested grid", () => {
+    const card = seriesCard("exports/page/", makeEnv(), handle, 4);
+    const grid = byKey(card, "asset-series-grid");
+    expect(grid.kind).toBe("col");
+    expect(grid.props).toMatchObject({ w: "full", minW: 0, gap: 3 });
+    expect(grid.children.map((row: any) => [row.kind, row.props.key])).toEqual([["row", key + "-row-0"], ["row", key + "-row-1"]]);
+    for (const row of grid.children) expect(row.props).toMatchObject({ w: "full", minW: 0, gap: 3 });
+    expect(grid.children.map((row: any) => row.children.map((tile: any) => tile.props.key))).toEqual([
+      [key + "-tile-0", key + "-tile-1"], [key + "-tile-2", key + "-tile-3"],
+    ]);
+    for (const tile of grid.children.flatMap((row: any) => row.children)) {
+      expect(tile.props).toMatchObject({ grow: 1, shrink: true, minW: 0, h: 64, fill: "surface-2", border: "border-weak", radius: 4, clip: true });
+    }
+    expect(findAll(card, (n) => n.props.cols !== undefined)).toEqual([]);
   });
 
-  it("falls back to an icon when a frame has no handle", () => {
+  it("cover-fills image tiles without flex centering and centers only fallback tiles", () => {
+    const card = seriesCard("exports/page/", makeEnv(), handle);
+    for (const index of [0, 1, 2]) {
+      const tile = byKey(card, `${key}-tile-${index}`);
+      expect(tile.props.align).toBeUndefined();
+      expect(tile.props.justify).toBeUndefined();
+      expect(tile.children[0].props).toMatchObject({ key: `${key}-image-${index}`, fit: "cover", w: "full", h: 64, radius: 4 });
+    }
+    expect(byKey(card, key + "-tile-3").props).toMatchObject({ align: "center", justify: "center" });
+    expect(byKey(card, key + "-tile-3").children).toEqual([]);
+  });
+
+  it("contains vector frames instead of cropping them", () => {
+    const card = seriesCard("exports/page/", makeEnv(), handle, 3, "svg");
+    expect(byKey(card, "asset-series-exports/page/page-01.svg-image-0").props.fit).toBe("contain");
+  });
+
+  it("keeps tile and row keys unique across cards", () => {
+    const env = makeEnv();
+    const cards = ["exports/page/", "sources/page/"].map((folder) => seriesCard(folder, env, handle));
+    const tileKeys = cards.flatMap((card) => keys(card).filter((entry) => /-(row|tile|image|icon)-\d$/.test(String(entry))));
+    expect(tileKeys).toHaveLength(4 + 8 + 6);
+    expect(new Set(tileKeys).size).toBe(tileKeys.length);
+  });
+
+  it("keeps the overflow badge and the pinned QA and compare marks", () => {
+    const env = makeEnv({ compareA: "exports/page/page-02.png", compareB: "exports/page/page-05.png" });
+    const groups = env.load("assets-groups");
+    const rows = [1, 2, 3, 4, 5, 6].map((n) => asset(`exports/page/page-0${n}.png`, { qa: { verdict: "pass", hashStatus: "verified" } }));
+    const card = groups.renderGroupCard(env.host, "s1", groups.groupDeliverableSeries(rows, env.host.state)[0], { thumbHandle: handle });
+    expect(byKey(byKey(card, key + "-tile-3"), "asset-series-more").props.text).toBe("+2");
+    const collage = byKey(card, "asset-series-collage");
+    expect(byKey(collage, "asset-qa-badge").props.variant).toBe("success");
+    expect(byKey(collage, "asset-a-badge").props.text).toBe("A");
+    expect(byKey(collage, "asset-b-badge").props.text).toBe("B");
+  });
+
+  it("falls back to a centered icon when a frame has no handle", () => {
     const card = seriesCard("exports/page/", makeEnv(), () => null);
-    expect(byKey(card, "asset-series-exports/page/page-01.png-icon-0").props.name).toBe("photo");
+    expect(byKey(card, key + "-icon-0").props.name).toBe("photo");
+    expect(byKey(card, key + "-tile-0").props).toMatchObject({ align: "center", justify: "center" });
   });
 });
 

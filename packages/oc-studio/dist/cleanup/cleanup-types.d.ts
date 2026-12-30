@@ -141,6 +141,8 @@ export interface ScratchPlan {
 export interface CreatedScratch extends ScratchPlan {
     rootDev: string;
     rootIno: string;
+    /** Project folders made for this launch, shallowest first. */
+    createdDirs?: string[];
 }
 export interface ScratchSettlement {
     prompt: string;

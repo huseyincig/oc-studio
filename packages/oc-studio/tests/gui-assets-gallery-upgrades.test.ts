@@ -200,7 +200,14 @@ describe("carousel series groups", () => {
     const env = makeEnv({ assets: slides(7, () => passed), assetView });
     const tree = await env.settled();
     const collage = byKey(tree, "asset-series-collage");
-    expect(byKey(collage, "asset-series-grid").props.cols).toBe(2);
+    const grid = byKey(collage, "asset-series-grid");
+    expect(grid.kind).toBe("col");
+    expect(grid.props.cols).toBeUndefined();
+    expect(grid.children.map((row: any) => row.kind)).toEqual(["row", "row"]);
+    expect(grid.children.map((row: any) => row.children.map((tile: any) => images(tile).map((n) => n.props.image.path.slice(dir.length))))).toEqual([
+      [["slide-01.png"], ["slide-02.png"]],
+      [["slide-03.png"], ["slide-04.png"]],
+    ]);
     expect(images(collage).map((n) => n.props.image.path.slice(dir.length))).toEqual(["slide-01.png", "slide-02.png", "slide-03.png", "slide-04.png"]);
     expect(byKey(collage, "asset-series-more").props.text).toBe("+3");
     expect(byKey(collage, "asset-series-count").props.text).toBe("7 frames");

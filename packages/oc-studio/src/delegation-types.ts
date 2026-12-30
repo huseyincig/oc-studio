@@ -141,7 +141,7 @@ export interface BeforeExecuteHookOptions {
   cooldowns?: ModelCooldownStore;
   /** Adds the machine's concurrency advice to fresh visual assignments. */
   hardware?: Pick<HardwareBudget, "limits" | "workerLine">;
-  /** Gives a delegation that names one existing project its own scratch folder. */
+  /** Gives a delegation that names one project, existing or new, its own scratch folder. */
   scratch?: ScratchHooks;
 }
 

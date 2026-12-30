@@ -402,8 +402,8 @@ describe("cleanup scratch tracking", () => {
     return { workspace, project, tracker, plan, state };
   }
 
-  it("creates nothing without exactly one existing project", async () => {
-    for (const prompt of ["Write copy", "projects/missing", "projects/p1 and projects/p2"]) {
+  it("creates nothing without exactly one project", async () => {
+    for (const prompt of ["Write copy", "projects/a and projects/b", "projects/p1 and projects/p2"]) {
       const env = await tracked("x");
       mkdirSync(join(env.workspace, "projects/p2"));
       expect(await env.tracker.prepare("root", prompt)).toBeUndefined();

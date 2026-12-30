@@ -1,4 +1,5 @@
 import type { Stats } from "node:fs";
+import type { DoctorDeps } from "../doctor/doctor-types.js";
 import type { QaExecOptions, QaExecResult } from "./qa-exec.js";
 import type { QaCheckInput, QaResult } from "./qa-types.js";
 export interface QaRunnerDeps {
@@ -6,6 +7,8 @@ export interface QaRunnerDeps {
     signal?: AbortSignal;
     exec?: (file: string, args: string[], opts: QaExecOptions) => Promise<QaExecResult>;
     find?: (name: string) => Promise<string | undefined>;
+    /** Host that the default `find` searches. */
+    host?: Partial<Pick<DoctorDeps, "platform" | "env" | "homeDir" | "existsSync">>;
     now?: () => string;
     /** Budget for all probe and decode calls of one run. */
     totalTimeoutMs?: number;

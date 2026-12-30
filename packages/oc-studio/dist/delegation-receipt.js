@@ -81,7 +81,8 @@ export function findProjectReferences(text) {
         const slug = match[1].replace(/\.+$/, "");
         const channelPrefix = /^[^/]+\/$/.test(prefix);
         const parsed = parseProjectPath(`${channelPrefix ? prefix : ""}projects/${slug}`);
-        return parsed ? [{ ...parsed, unanchored: !channelPrefix && prefix !== "" }] : [];
+        const nextChar = normalized.charAt(match.index + match[0].length);
+        return parsed ? [{ ...parsed, unanchored: !channelPrefix && prefix !== "", nextChar }] : [];
     });
 }
 export function extractClaimedPaths(text) {

@@ -1,7 +1,10 @@
 import { lstatSync, realpathSync, statSync } from "node:fs";
 import type { Stats } from "node:fs";
 import { relative, resolve, sep } from "node:path";
+import { extraPathDirs } from "../doctor/doctor-probe-helper.js";
 import { findOnPath } from "../doctor/doctor-proc.js";
+import { createDoctorDeps } from "../doctor/doctor-types.js";
+import type { DoctorDeps } from "../doctor/doctor-types.js";
 import { resolveWorkspacePath } from "../path-containment.js";
 import { runBounded } from "./qa-exec.js";
 import type { QaExecOptions, QaExecResult } from "./qa-exec.js";
@@ -26,6 +29,8 @@ export interface QaRunnerDeps {
   signal?: AbortSignal;
   exec?: (file: string, args: string[], opts: QaExecOptions) => Promise<QaExecResult>;
   find?: (name: string) => Promise<string | undefined>;
+  /** Host that the default `find` searches. */
+  host?: Partial<Pick<DoctorDeps, "platform" | "env" | "homeDir" | "existsSync">>;
   now?: () => string;
   /** Budget for all probe and decode calls of one run. */
   totalTimeoutMs?: number;
@@ -206,6 +211,14 @@ async function checkFile(
   }
 }
 
+/** A service daemon's PATH often omits where FFmpeg lives, so the doctor's folders are searched too. */
+function hostFinder({ host, signal }: QaRunnerDeps): (name: string) => Promise<string | undefined> {
+  const doctor = createDoctorDeps(host);
+  const { platform, env, existsSync } = doctor;
+  const extraDirs = extraPathDirs(doctor);
+  return (name) => findOnPath(name, { platform, env, existsSync, extraDirs, ...(signal ? { signal } : {}) });
+}
+
 export async function runQaCheck(input: QaCheckInput, deps: QaRunnerDeps): Promise<QaResult> {
   // Resolve everything first so an unsafe path fails the call before any work runs.
   const targets = new Map(input.files.map((name) => {
@@ -213,7 +226,7 @@ export async function runQaCheck(input: QaCheckInput, deps: QaRunnerDeps): Promi
     return [target.path, target];
   }));
   const deadline = Date.now() + (deps.totalTimeoutMs ?? TOTAL_TIMEOUT_MS);
-  const find = deps.find ?? ((name: string) => findOnPath(name, deps.signal ? { signal: deps.signal } : {}));
+  const find = deps.find ?? hostFinder(deps);
   const found = new Map<string, Promise<string | undefined>>();
   const shared: QaRunnerDeps = {
     ...deps,

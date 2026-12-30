@@ -1,6 +1,8 @@
 import { lstatSync, realpathSync, statSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
+import { extraPathDirs } from "../doctor/doctor-probe-helper.js";
 import { findOnPath } from "../doctor/doctor-proc.js";
+import { createDoctorDeps } from "../doctor/doctor-types.js";
 import { resolveWorkspacePath } from "../path-containment.js";
 import { runBounded } from "./qa-exec.js";
 import { QaOversizeError, hashFile } from "./qa-hash.js";
@@ -187,6 +189,13 @@ async function checkFile(target, expected, deps, deadline) {
         checked.incomplete = true;
     }
 }
+/** A service daemon's PATH often omits where FFmpeg lives, so the doctor's folders are searched too. */
+function hostFinder({ host, signal }) {
+    const doctor = createDoctorDeps(host);
+    const { platform, env, existsSync } = doctor;
+    const extraDirs = extraPathDirs(doctor);
+    return (name) => findOnPath(name, { platform, env, existsSync, extraDirs, ...(signal ? { signal } : {}) });
+}
 export async function runQaCheck(input, deps) {
     // Resolve everything first so an unsafe path fails the call before any work runs.
     const targets = new Map(input.files.map((name) => {
@@ -194,7 +203,7 @@ export async function runQaCheck(input, deps) {
         return [target.path, target];
     }));
     const deadline = Date.now() + (deps.totalTimeoutMs ?? TOTAL_TIMEOUT_MS);
-    const find = deps.find ?? ((name) => findOnPath(name, deps.signal ? { signal: deps.signal } : {}));
+    const find = deps.find ?? hostFinder(deps);
     const found = new Map();
     const shared = {
         ...deps,

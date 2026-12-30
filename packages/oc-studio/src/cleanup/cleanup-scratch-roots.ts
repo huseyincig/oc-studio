@@ -2,9 +2,10 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
+import { realpathOrUndefined } from "../path-containment.js";
 import { ensureDirChain, lstatBig, resolveProjectTarget } from "./cleanup-paths.js";
 import type { ProvenanceStore } from "./cleanup-provenance.js";
-import { CLEANUP_LIMITS, WORK_DIR } from "./cleanup-types.js";
+import { CLEANUP_LIMITS, CleanupRefusal, WORK_DIR } from "./cleanup-types.js";
 import type { CreatedScratch, ProjectTarget, ScratchPlan, ScratchRoot } from "./cleanup-types.js";
 
 export function planScratchRoot(project: ProjectTarget): ScratchPlan {
@@ -18,12 +19,33 @@ export function planScratchRoot(project: ProjectTarget): ScratchPlan {
 
 export const rootPath = (scratch: ScratchPlan): string => join(scratch.project.root, WORK_DIR, scratch.callId);
 
+/** Removes what a launch that never ran leaves behind. Never recursive, so anything in use survives. */
+export function removeEmptyParents({ project, createdDirs = [] }: CreatedScratch): void {
+  try {
+    rmdirSync(join(project.root, WORK_DIR));
+    for (const directory of [...createdDirs].reverse()) rmdirSync(directory);
+  } catch {
+    // The first folder still holding something keeps everything above it.
+  }
+}
+
+/** Creates a project that was planned before it existed, and records which folder it is. */
+function materialize(project: ProjectTarget, createdDirs: string[]): ProjectTarget {
+  if (project.ino) return project;
+  const directory = ensureDirChain(project.workspaceRoot, project.relative.split("/"), createdDirs);
+  if (realpathOrUndefined(directory) !== directory) throw new CleanupRefusal("the project folder is not real.");
+  const stat = lstatBig(directory)!;
+  return { ...project, dev: String(stat.dev), ino: String(stat.ino) };
+}
+
 export function createScratchFolder(plan: ScratchPlan): CreatedScratch | undefined {
   try {
-    ensureDirChain(plan.project.root, [WORK_DIR]);
+    const createdDirs: string[] = [];
+    const project = materialize(plan.project, createdDirs);
+    ensureDirChain(project.root, [WORK_DIR]);
     mkdirSync(rootPath(plan));
     const stat = lstatBig(rootPath(plan))!;
-    return { ...plan, rootDev: String(stat.dev), rootIno: String(stat.ino) };
+    return { ...plan, project, createdDirs, rootDev: String(stat.dev), rootIno: String(stat.ino) };
   } catch {
     return undefined;
   }
@@ -70,6 +92,7 @@ export async function commitScratchRoot(
   if (!recorded) {
     try {
       rmdirSync(rootPath(created));
+      removeEmptyParents(created);
     } catch {
       // Already in use; it stays, unrecorded.
     }

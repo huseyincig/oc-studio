@@ -86,6 +86,8 @@ const PATH_BOUNDARY = /[\s"'`()[\]{}<>,;:*?!|=“”‘’«»]/;
 export interface ProjectReference extends ProjectPath {
   /** Written inside a longer path, so whether it sits in a channel is unknown. */
   unanchored: boolean;
+  /** The character right after the folder name; empty at the end of the text. */
+  nextChar: string;
 }
 
 /** The text of a path written before `end`. */
@@ -106,7 +108,8 @@ export function findProjectReferences(text: string): ProjectReference[] {
     const slug = match[1]!.replace(/\.+$/, "");
     const channelPrefix = /^[^/]+\/$/.test(prefix);
     const parsed = parseProjectPath(`${channelPrefix ? prefix : ""}projects/${slug}`);
-    return parsed ? [{ ...parsed, unanchored: !channelPrefix && prefix !== "" }] : [];
+    const nextChar = normalized.charAt(match.index + match[0].length);
+    return parsed ? [{ ...parsed, unanchored: !channelPrefix && prefix !== "", nextChar }] : [];
   });
 }
 

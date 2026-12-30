@@ -17,6 +17,8 @@ export interface ClaimVerification {
 export interface ProjectReference extends ProjectPath {
     /** Written inside a longer path, so whether it sits in a channel is unknown. */
     unanchored: boolean;
+    /** The character right after the folder name; empty at the end of the text. */
+    nextChar: string;
 }
 /**
  * Campaign folders named in prose, keeping a relative `<channel>/` prefix. A

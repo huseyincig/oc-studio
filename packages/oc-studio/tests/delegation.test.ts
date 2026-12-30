@@ -603,7 +603,8 @@ describe("scratch folders of launches that never finish", () => {
     await expect(refused(env.event)).rejects.toThrow("admission refused");
     expect(recorded).toBe(1);
     await vi.waitFor(async () => expect(await env.roots()).toEqual([]));
-    expect(readdirSync(join(env.project, ".oc-work"))).toEqual([]);
+    expect(existsSync(join(env.project, ".oc-work"))).toBe(false);
+    expect(existsSync(env.project)).toBe(true);
     await runtime.dispose();
   });
 
