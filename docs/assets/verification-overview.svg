@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="448" viewBox="0 0 1200 448" role="img" aria-labelledby="title desc">
-  <title id="title">OC-Studio v0.2.7 release verification</title>
-  <desc id="desc">npm-only release oc-studio@0.2.7, 29 December 2026. Automated verification: 5,475 passed, 3 skipped, 0 failed across 219 files in all 5 workspaces. Package targets (check-package): 23 of 23 pass; 697 EN/TR locale keys, en.json equals tr.json. Doctor targets: 36, of which 33 are full-setup and 3 explicit-only. For 0.2.7, live CLI validation ran on OpenCode v2.6.7 across Ubuntu, macOS and Windows, and targeted B07, B12 and B09 checks passed. For 0.2.7, live VM Desktop GUI and audio listening are NOT_RUN. Earlier live baselines: 0.2.5 Ubuntu Desktop GUI, deep tour 30 of 30 and editors tour 2 of 2. 0.2.3 3-OS Desktop baseline: oc_doctor 29 of 29 across Ubuntu, macOS and Windows; live GIMP 3, Inkscape 1.4 and Windows seslen-tts; Adaptive Briefing 3 of 3; Ubuntu GUI 30 of 30; Windows TR GUI 23 of 23.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="606" viewBox="0 0 1200 606" role="img" aria-labelledby="title desc">
+  <title id="title">OC-Studio v0.2.8 release verification</title>
+  <desc id="desc">npm-only release oc-studio@0.2.8, 30 December 2026. Automated verification: 5,876 passed, 3 skipped, 0 failed across 230 files in all 5 workspaces. Package targets (check-package): 25 of 25 pass; 697 EN/TR locale keys, en.json equals tr.json. Doctor targets: 40, of which 36 are environment tools, one is retired-tools cleanup and 3 are explicit-only. 0.2.8 verification: a 60-scenario live CLI campaign on OpenCode v2.7.0 across 3 OSes, up through 4e8813e, with 57 PASS, 3 PARTIAL and 0 FAIL; a Doctor, Typst and OpenPencil isolated live smoke, 37 of 37; an 8-scenario vertical trace. 21 of 22 upstream pins current (hyperframes 0.10.81). NOT_RUN: live VM Desktop GUI re-run on final HEAD, live model-catalog profile apply, audio listening, live 3-OS production re-run after 4e8813e. Earlier live baselines, not final 0.2.8 build results: R007 Ubuntu Desktop --tour deep 30 of 30 (8e6b213, OpenCode v2.7.0; macOS TCC BLOCKED). 0.2.5 Ubuntu Desktop GUI, deep tour 30 of 30 and editors tour 2 of 2. 0.2.3 3-OS Desktop baseline: oc_doctor 29 of 29 across Ubuntu, macOS and Windows; live GIMP 3, Inkscape 1.4 and Windows seslen-tts; Adaptive Briefing 3 of 3; Ubuntu GUI 30 of 30; Windows TR GUI 23 of 23.</desc>
 
-  <rect x="0.5" y="0.5" width="1199" height="447" rx="14" fill="#111619" stroke="#353e42"/>
-  <path d="M0 102.5H1200M300.5 103V318M600.5 103V318M900.5 103V318M0 318.5H1200" fill="none" stroke="#353e42"/>
+  <rect x="0.5" y="0.5" width="1199" height="605" rx="14" fill="#111619" stroke="#353e42"/>
+  <path d="M0 102.5H1200M300.5 103V318M600.5 103V318M900.5 103V318M0 318.5H1200M0 450.5H1200" fill="none" stroke="#353e42"/>
 
   <!-- Studio frame with checkmark -->
   <g fill="none" stroke="#72d9ad" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
@@ -14,19 +14,19 @@
 
   <g font-family="Inter, Segoe UI, Arial, sans-serif">
     <text x="98" y="50" fill="#f2f5f4" font-size="28" font-weight="700" letter-spacing="1">OC-STUDIO</text>
-    <text x="98" y="77" fill="#94a6a1" font-size="16">v0.2.7 Release Verification • 29 December 2026 • npm-only (oc-studio@0.2.7)</text>
+    <text x="98" y="77" fill="#94a6a1" font-size="16">v0.2.8 Release Verification • 30 December 2026 • npm-only (oc-studio@0.2.8)</text>
 
     <g transform="translate(32 0)">
       <text x="0" y="143" fill="#94a6a1" font-size="14" font-weight="600" letter-spacing="1.2">AUTOMATED TESTS</text>
-      <text x="0" y="211" fill="#f2f5f4" font-size="52" font-weight="700">5,475</text>
+      <text x="0" y="211" fill="#f2f5f4" font-size="52" font-weight="700">5,876</text>
       <text x="0" y="250" fill="#72d9ad" font-size="17" font-weight="700" letter-spacing="1.5">PASSED</text>
       <text x="0" y="278" fill="#94a6a1" font-size="14">3 skipped · 0 failed</text>
-      <text x="0" y="298" fill="#94a6a1" font-size="14">219 files · all 5 workspaces</text>
+      <text x="0" y="298" fill="#94a6a1" font-size="14">230 files · all 5 workspaces</text>
     </g>
 
     <g transform="translate(332 0)">
       <text x="0" y="143" fill="#94a6a1" font-size="14" font-weight="600" letter-spacing="1.2">PACKAGE TARGETS</text>
-      <text x="0" y="211" fill="#f2f5f4" font-size="52" font-weight="700">23 / 23</text>
+      <text x="0" y="211" fill="#f2f5f4" font-size="52" font-weight="700">25 / 25</text>
       <text x="0" y="250" fill="#72d9ad" font-size="17" font-weight="700" letter-spacing="1.5">PASS</text>
       <text x="0" y="278" fill="#94a6a1" font-size="14">check-package</text>
       <text x="0" y="298" fill="#94a6a1" font-size="14">697 EN/TR locale keys · en = tr</text>
@@ -34,27 +34,36 @@
 
     <g transform="translate(632 0)">
       <text x="0" y="143" fill="#94a6a1" font-size="14" font-weight="600" letter-spacing="1.2">DOCTOR TARGETS</text>
-      <text x="0" y="211" fill="#f2f5f4" font-size="52" font-weight="700">36</text>
+      <text x="0" y="211" fill="#f2f5f4" font-size="52" font-weight="700">40</text>
       <text x="0" y="250" fill="#72d9ad" font-size="17" font-weight="700" letter-spacing="1.5">TARGETS</text>
-      <text x="0" y="278" fill="#94a6a1" font-size="14">33 full-setup</text>
-      <text x="0" y="298" fill="#94a6a1" font-size="14">3 explicit-only</text>
+      <text x="0" y="278" fill="#94a6a1" font-size="14">36 env + retired-tools</text>
+      <text x="0" y="298" fill="#94a6a1" font-size="14">+ 3 explicit-only</text>
     </g>
 
     <g transform="translate(932 0)">
-      <text x="0" y="143" fill="#94a6a1" font-size="14" font-weight="600" letter-spacing="1.2">0.2.7 LIVE CLI</text>
-      <text x="0" y="211" fill="#f2f5f4" font-size="52" font-weight="700">3 OS</text>
-      <text x="0" y="250" fill="#72d9ad" font-size="17" font-weight="700" letter-spacing="1.5">VALIDATED</text>
-      <text x="0" y="278" fill="#94a6a1" font-size="14">v2.6.7 · targeted B07/B12/B09 PASS</text>
-      <text x="0" y="298" fill="#e8bd72" font-size="14">NOT_RUN: Desktop GUI, listening</text>
+      <text x="0" y="143" fill="#94a6a1" font-size="14" font-weight="600" letter-spacing="1.2">PRE-0.2.8 LIVE CLI</text>
+      <text x="0" y="211" fill="#f2f5f4" font-size="52" font-weight="700">57 / 60</text>
+      <text x="0" y="250" fill="#72d9ad" font-size="17" font-weight="700" letter-spacing="1.5">PASS</text>
+      <text x="0" y="278" fill="#94a6a1" font-size="14">3 PARTIAL · 0 FAIL</text>
+      <text x="0" y="298" fill="#94a6a1" font-size="14">3 OSes · OpenCode v2.7.0</text>
     </g>
 
     <g transform="translate(32 0)">
-      <text x="0" y="349" fill="#94a6a1" font-size="14" font-weight="600" letter-spacing="1.2">EARLIER LIVE BASELINES (NOT 0.2.7 RESULTS)</text>
-      <text x="0" y="378" fill="#f2f5f4" font-size="14" font-weight="700">0.2.5</text>
-      <text x="64" y="378" fill="#94a6a1" font-size="14">Ubuntu Desktop GUI: deep tour 30/30 · editors tour 2/2</text>
-      <text x="0" y="404" fill="#f2f5f4" font-size="14" font-weight="700">0.2.3</text>
-      <text x="64" y="404" fill="#94a6a1" font-size="14">3-OS Desktop baseline: oc_doctor 29/29 on Ubuntu, macOS and Windows · live GIMP 3, Inkscape 1.4 and Windows seslen-tts</text>
-      <text x="64" y="426" fill="#94a6a1" font-size="14">Adaptive Briefing 3/3 · Ubuntu GUI 30/30 · Windows TR GUI 23/23</text>
+      <text x="0" y="349" fill="#94a6a1" font-size="14" font-weight="600" letter-spacing="1.2">0.2.8 VERIFICATION</text>
+      <text x="0" y="378" fill="#94a6a1" font-size="14">60-scenario live CLI campaign on OpenCode v2.7.0 across 3 OSes, up through 4e8813e: 57 PASS / 3 PARTIAL / 0 FAIL</text>
+      <text x="0" y="404" fill="#94a6a1" font-size="14">Doctor/Typst/OpenPencil isolated live smoke 37/37 · 8-scenario vertical trace · 21 / 22 upstream pins current (hyperframes 0.10.81)</text>
+      <text x="0" y="430" fill="#e8bd72" font-size="14">NOT_RUN: live VM Desktop GUI re-run on final HEAD · live model-catalog profile apply · audio listening · live 3-OS production re-run after 4e8813e</text>
+    </g>
+
+    <g transform="translate(32 0)">
+      <text x="0" y="481" fill="#94a6a1" font-size="14" font-weight="600" letter-spacing="1.2">EARLIER LIVE BASELINES (NOT FINAL 0.2.8 BUILD RESULTS)</text>
+      <text x="0" y="510" fill="#f2f5f4" font-size="14" font-weight="700">0.2.5</text>
+      <text x="64" y="510" fill="#94a6a1" font-size="14">Ubuntu Desktop GUI: deep tour 30/30 · editors tour 2/2</text>
+      <text x="0" y="536" fill="#f2f5f4" font-size="14" font-weight="700">0.2.3</text>
+      <text x="64" y="536" fill="#94a6a1" font-size="14">3-OS Desktop baseline: oc_doctor 29/29 on Ubuntu, macOS and Windows · live GIMP 3, Inkscape 1.4 and Windows seslen-tts</text>
+      <text x="64" y="558" fill="#94a6a1" font-size="14">Adaptive Briefing 3/3 · Ubuntu GUI 30/30 · Windows TR GUI 23/23</text>
+      <text x="0" y="584" fill="#f2f5f4" font-size="14" font-weight="700">R007</text>
+      <text x="64" y="584" fill="#94a6a1" font-size="14">Ubuntu Desktop --tour deep 30/30 (8e6b213, v2.7.0; macOS TCC BLOCKED)</text>
     </g>
   </g>
 </svg>

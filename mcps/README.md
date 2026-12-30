@@ -88,7 +88,7 @@ The root `package.json` includes `mcps/*` in `workspaces` and excludes `mcps/_te
 | [`oc-inkscape/`](./oc-inkscape/README.md) | Zero-dependency Inkscape 1.4.x/1.5+ MCP server (14 tools) plus 5 role-agnostic vector design skills: core loop, social/ad formats, logo and brand marks, multilingual typography, and visual polish. `trace_bitmap` uses Inkscape 1.4 `object-trace`. |
 | [`oc-gimp/`](./oc-gimp/README.md) | Zero-dependency GIMP 3.x headless Python-Fu MCP server (14 tools) plus 5 role-agnostic raster/photo skills: core loop, masks & compositing, color grading & retouch, typography & social, and export critique. `doc_filter_ops.filter` publishes the exact 26-filter `enum` (verified against Python `_FILTER_ALLOWLIST` in `mcps/oc-gimp/src/tools-edit.ts`) for Code Mode schema discovery via `search("oc-gimp")`. `curves` points are normalized to `[0, 1]` for GIMP 3 `curves_spline`. |
 | [`oc-krita/`](./oc-krita/README.md) | Zero-dependency Krita 5+ hybrid MCP server (14 tools) + authenticated loopback PyKrita bridge plugin + offline `.kra` inspector plus 5 role-agnostic illustration/animation skills: core loop, illustration & painting, concept art, vector text, and 2D animation & color management. After `doc_history` `undo`/`restore`, `reload_document` syncs the live document. |
-| [`oc-pixabay/`](./oc-pixabay/README.md) | 8-tool stock sourcing MCP server (photos, illustrations, vectors, B-roll video) + role-agnostic `oc-pixabay-stock` skill: token-lean slim hits, 24h disk cache, free cached pagination/detail, and `workspace_path` downloads into `assets/stock/` or `projects/YYYY-MM-DD-slug/assets/stock/` with project-scoped `ATTRIBUTION.md` compliance. |
+| [`oc-pixabay/`](./oc-pixabay/README.md) | 8-tool stock sourcing MCP server (photos, illustrations, vectors, B-roll video) + role-agnostic `oc-pixabay-stock` skill: token-lean slim hits, 24h disk cache, free cached pagination/detail, direct asset lookup by `hit_id` + `kind` (no `result_id` needed), and `workspace_path` downloads into `assets/stock/` or `projects/YYYY-MM-DD-slug/assets/stock/` with project-scoped `ATTRIBUTION.md` compliance. |
 
 See each module's README for its in-memory registration, the contributor/development manual
 `mcp.servers` + `skills` override option, multilingual font verification, and Windows 11 notes.
@@ -108,7 +108,7 @@ See `mcps/_template/README.md` for the template's checklist.
 ## `opencode.json` registration examples
 
 **Primary setup (npm users):** install the single `oc-studio` package (`opencode plugin add
-oc-studio` or `"oc-studio"` / `"oc-studio@0.2.7"` in `plugins`) and run `/oc-doctor`. No
+oc-studio` or `"oc-studio"` / `"oc-studio@0.2.8"` in `plugins`) and run `/oc-doctor`. No
 `opencode.json` wiring is needed or written: the bundled servers (from
 `node_modules/oc-studio/mcps/oc-<name>/dist/index.js`) and their `skills/` directories register in
 memory via `ctx.mcp.transform` + `ctx.skill.transform`, so `opencode plugin update` is
@@ -175,7 +175,7 @@ OpenCode V2 defaults `"protocol"` to `"auto"` (probes `2026-07-28` and falls bac
 `initialize`). You can optionally add `"protocol": "legacy"` for classic MCP servers to skip the
 initial discovery probe, or register servers with `opencode mcp add --global <name> -- <command...>`.
 
-OpenCode V2.6.7 Code Mode may expose MCP tools through the `execute` tool with discovery via
+OpenCode V2 Code Mode may expose MCP tools through the `execute` tool with discovery via
 `search()` instead of listing every `<server>_<tool>` as a direct tool. Set `"codemode": false` on a
 server entry when you want its tools available directly, or call them from Code Mode with
 `execute`/`search()`.

@@ -4,6 +4,41 @@ All notable changes to **OC-Studio** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.8] - 2026-12-30
+
+Eleventh npm release of OC-Studio as a single package (`oc-studio@0.2.8`, npm-only; no GitHub Release) for OpenCode `>=2.6.0 <3` (verified for `v2.7.0`) with Rune Desktop GUI contract `1.23`, with **5,876 passed / 3 skipped / 0 failed automated tests across 230 files in 5 workspaces** (`oc-studio` 184 files / 5,308 passed; `oc-gimp` 11 files / 151 passed, 1 skipped; `oc-inkscape` 15 files / 211 passed, 1 skipped; `oc-krita` 16 files / 158 passed, 1 skipped; `oc-pixabay` 4 files / 48 passed) and **25 / 25 package-verification targets passing** (`scripts/check-package.mjs`, including root/package `THIRD_PARTY_NOTICES.md` parity), EN/TR locale parity at **697 keys**, 0 `check:secrets` findings, 0 `check:repo` errors, and **21 / 22 tracked upstream components `current`** (`hyperframes` is intentionally pinned at `0.10.81` while `0.10.82` is available).
+
+Inventory: 9 built-in plugin tools, 4 bundled local MCP servers (50 tools), 30 bundled skills (14 agency + 16 MCP) plus 8 doctor-managed upstream skills (6 HyperFrames, MakeMyClip `editor`, and OpenPencil `open-pencil`), 39 manifest components, and 40 doctor targets: 37 in `"all"` (36 environment tools plus `retired-tools` cleanup) and 3 explicit-only (`oc-studio-models`, `studio-isolation`, `repo-update`).
+
+Verification for `0.2.8`:
+
+- Live 3-OS CLI production campaign on OpenCode `v2.7.0` (60 natural-prompt scenarios across Ubuntu, macOS, and Windows, on pre-`0.2.8` builds, versioned `0.2.7`, up through `4e8813e`): **57 PASS / 3 PARTIAL / 0 FAIL**, 256 delegations, 0 duplicate workers, route read in 58/60, independent QA in 59/60, plus multi-client Rune Desktop sidebar checks.
+- Pre-release isolated live Doctor / Typst / OpenPencil smoke: 37/37 user-space targets `ok`, a 2-page A4 PDF compiled with `typst` `0.15.1`, and `openpencil-skills` `0.19.0` SHA-256 verified.
+- 8-scenario targeted static vertical trace (`bb8b571`).
+
+Honest `NOT_RUN` on the final `0.2.8` HEAD: live VM Desktop GUI re-run, live 3-OS production re-run after `4e8813e`, live OpenCode catalog `modelProfile` apply, and human audio listening (`Listening check: NOT_RUN`). The latest archived Ubuntu Desktop GUI deep tour is from pre-release run `R007` (`8e6b213`, OpenCode `v2.7.0`): `--tour deep` 30/30 PASS; in that run macOS GUI was `BLOCKED` by TCC, and Windows recorded frames `01-21` with `22-30` `NOT_RUN`. The earlier `0.2.5` Ubuntu Desktop GUI (`--tour deep` 30/30 and `--tour editors` 2/2) and `0.2.3` 3-OS baselines are separate, older results.
+
+### Added
+
+- Doctor-managed tools declared in `upstream-manifest.json`: `gmic` `4.1.1` (targeted masked photo repair and color match), `typst` `0.15.1` (multi-page PDF and series pagination), and `openpencil-skills` `0.19.0` (the upstream `open-pencil` skill with a SHA-256 receipt). Tesseract OCR gains the French `fra` pack (`tessdata_fast` `4.1.0`).
+- `modelProfile` support in `oc_doctor_apply`: 15 subscription profiles parsed directly from `examples/role-model-profiles.md` (the single source of truth), `modelProfilesPath` in `oc_doctor`, live catalog verification, Creative Lab pool replacement on overwrite, cross-layer fallback containment, OpenAI ChatGPT-vs-API-key and Gemini pilot/commercial caveats, and applied-profile drift recognition.
+- `oc-pixabay` direct asset lookup by ID (`hit_id` + `kind`, without `result_id`).
+- A read-only `sharedLibraryDir` runtime context hint, inline tool capability descriptions and explicit `Compound chaining` rules in `adaptive-production-routes.md`, and distilled static, brand, motion, footage, and QA craft guidance.
+- Centralized `THIRD_PARTY_NOTICES.md`, shipped at the repository root and in the package.
+
+### Changed
+
+- `examples/oc-studio.opencode-go.json` now carries the zero-MiMo `go` profile (`muse-ember-1.1`, `deepseek-v4.1-flash`, `hy4-flash`), and `examples/role-model-profiles.md` / `.tr.md` cover 15 subscription profiles (OpenCode Go, Claude Pro, ChatGPT Plus, Google AI Ultra).
+- OpenCode `v2.7.0` compatibility and security: a `ctx.permission.hook("evaluate")` hook denies `opencode_api` / `opencode_session_*` for delegated subagents and Creative Lab seats; Code Mode `fetch()` guidance is version-neutral in place of the removed `webfetch` tool; a skill load-order regression test (`#76371`) was added; and the workspace `@opencode/plugin` dependency is `^2.7.0`.
+- Upstream pins: `hyperframes` `0.10.81` and `katex` `0.19.5`.
+- Removed the remaining "optional / add-on" doctor wording across tools, prompts, skills, and inventory.
+- Open-source acknowledgements are centralized in `THIRD_PARTY_NOTICES.md`, and inline external links were removed from 7 skill files.
+
+### Fixed
+
+- Doctor truth and reliability: every missing environment tool reports `missing` (`optionalState` removed); `uv` no longer backtracks to prereleases (`--no-config --reinstall --prerelease=disallow`); the V2 `opencode` CLI binary is verified on Linux, macOS, and Windows (`plugin-update.ts`); and `retired-tools` cleans up managed `edge-tts` / `ema-lightning` venvs.
+- Visual sourcing, QA, and orchestration: purpose-driven medium and asset selection with keyless licensed fallbacks; complementary stage skill discovery and the Windows MakeMyClip `editor` skill install; same-provider fallback telemetry; broken-MCP warnings on startup, reconnect, and active steer; an `oc_doctor_apply` `sessionAgentOf` execution guard; a PDF QR rasterize QA step; ephemeral cleanup and cancellation sealing; and multi-client Rune Desktop sidebar, collage, and SVG cache fixes.
+
 ## [0.2.7] - 2026-12-29
 
 Tenth npm release of OC-Studio as a single package (`oc-studio@0.2.7`, npm-only; no GitHub Release) for OpenCode `>=2.6.0 <3` (verified on `v2.6.7`) with Rune Desktop GUI contract `1.23`, with **5,475 passed / 3 skipped / 0 failed automated tests across 219 files in 5 workspaces** (`oc-studio` 173 files / 4,912 passed; `oc-gimp` 11 files / 151 passed, 1 skipped; `oc-inkscape` 15 files / 211 passed, 1 skipped; `oc-krita` 16 files / 158 passed, 1 skipped; `oc-pixabay` 4 files / 43 passed) and **23 / 23 package-verification targets passing** (`scripts/check-package.mjs`), EN/TR locale parity at **697 keys**, 0 `check:secrets` findings, 0 `check:repo` errors, and **20 / 21 tracked upstream components `current`** (`hyperframes` is intentionally pinned at `0.10.80` while `0.10.81` is available).
@@ -317,6 +352,7 @@ First npm release of OC-Studio as a single package (`oc-studio@0.1.0`, npm-only;
 - Fail-closed classification: authentication, quota, payment and permission errors never trigger model fallback, silent downgrade or unapproved installs; doctor installs require explicit `confirm: true`.
 
 [Unreleased]: https://github.com/huseyincig/oc-studio/commits/main
+[0.2.8]: https://www.npmjs.com/package/oc-studio/v/0.2.8
 [0.2.7]: https://www.npmjs.com/package/oc-studio/v/0.2.7
 [0.2.6]: https://www.npmjs.com/package/oc-studio/v/0.2.6
 [0.2.5]: https://www.npmjs.com/package/oc-studio/v/0.2.5

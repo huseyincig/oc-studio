@@ -7,7 +7,7 @@ Engineering contract for **OC-Studio** (`huseyincig/oc-studio`). Read this befor
 | Area | Canonical authority |
 |---|---|
 | Product overview, setup, workflows | [README.md](README.md) and [packages/oc-studio/README.md](packages/oc-studio/README.md) |
-| Release history (`0.2.7`, npm-only) | [CHANGELOG.md](CHANGELOG.md) |
+| Release history (`0.2.8`, npm-only) | [CHANGELOG.md](CHANGELOG.md) |
 | Server plugin, delegation, watchdog, RPC | `packages/oc-studio/src/` (`index.ts`, `delegation*.ts`, `worker-watchdog*.ts`, `watchdog/`, `rpc*.ts`) |
 | Rune Desktop GUI (contract `1.23`) | `packages/oc-studio/gui-experimental/` (`plugin.toml`, `shell/`, `modules/`, `locales/`) |
 | Roles, prompts, skills | `packages/oc-studio/prompts/`, `packages/oc-studio/skills/` |
@@ -33,7 +33,7 @@ OC-Studio is a native OpenCode V2 multi-agent media production studio shipped as
 | `packages/oc-studio/gui-experimental/` | Zero-build CommonJS Rune Desktop Studio (`shell/`, `modules/`, `locales/en.json`, `locales/tr.json`) |
 | `packages/oc-studio/prompts/`, `skills/` | Agency role prompts and role-agnostic methodology/MCP skills |
 | `mcps/oc-{inkscape,gimp,krita,pixabay}/` | Local media MCP servers bundled into `packages/oc-studio/mcps/` |
-| `CHANGELOG.md` | Root release history (Keep a Changelog; `0.2.7` is npm-only, no GitHub Release) |
+| `CHANGELOG.md` | Root release history (Keep a Changelog; `0.2.8` is npm-only, no GitHub Release) |
 | `scripts/`, `.github/workflows/` | MCP bundling, upstream drift checker, CI checks |
 
 ## Engineering standards
@@ -105,4 +105,4 @@ OC-Studio is a native OpenCode V2 multi-agent media production studio shipped as
   - Doctor / manifest changes: verify `npm run check:upstream` and `npm pack --dry-run --workspace=packages/oc-studio`.
 - **Compiled `dist/` tracking:** Because `packages/oc-studio/dist/` is tracked in Git, keep compiled outputs in sync whenever `packages/oc-studio/src/` changes.
 - **Honest live-host distinction:** Passing unit/mock tests never prove real OpenCode Desktop layout or live V2 runtime behavior; report unrun live checks honestly as `NOT_RUN`.
-- **Release & VM discipline:** The `0.2.7` release is npm-only (package `oc-studio@0.2.7`; no GitHub Release and no GitHub release-tag links in docs — the root [CHANGELOG.md](CHANGELOG.md) links `0.2.7` to npmjs.com). Before publishing, run `npm run release:check` and keep the root `CHANGELOG.md` entry in sync. Agents **never** run `npm publish` on their own; run `npm publish --workspace=packages/oc-studio --access public` **only** when the user explicitly instructs an npm release and `npm run release:check` passes. Do not repeatedly reinstall onto the Ubuntu/Windows/macOS test VMs for minor edits; reserve live VM runs for meaningful end-to-end verification.
+- **Release & VM discipline:** The `0.2.8` release is npm-only (package `oc-studio@0.2.8`; no GitHub Release and no GitHub release-tag links in docs — the root [CHANGELOG.md](CHANGELOG.md) links `0.2.8` to npmjs.com). Before publishing, run `npm run release:check` and keep the root `CHANGELOG.md` entry in sync. Agents **never** run `npm publish` on their own; run `npm publish --workspace=packages/oc-studio --access public` **only** when the user explicitly instructs an npm release and `npm run release:check` passes. Do not repeatedly reinstall onto the Ubuntu/Windows/macOS test VMs for minor edits; reserve live VM runs for meaningful end-to-end verification.

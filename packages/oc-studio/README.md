@@ -3,13 +3,15 @@
 Pure OpenCode V2 AI creative agency orchestration plugin, Rune Desktop Studio, and bundled local
 media MCP servers.
 
-Current npm release: **`0.2.7`** (`oc-studio@0.2.7`, npm-only — no GitHub Release). Release history is
-kept in the root [CHANGELOG.md](https://github.com/huseyincig/oc-studio/blob/main/CHANGELOG.md).
+Current npm release: **`0.2.8`** (`oc-studio@0.2.8`, npm-only — no GitHub Release), for OpenCode
+`>=2.6.0 <3` (verified for `v2.7.0`) with Rune Desktop GUI contract `1.23`. Release history and the
+verification scope, including what was not run, are kept in the root
+[CHANGELOG.md](https://github.com/huseyincig/oc-studio/blob/main/CHANGELOG.md).
 
 ## Quick start (single npm package)
 
 Install from npm with `opencode plugin add oc-studio`, or add bare `"oc-studio"` (latest) or pinned
-`"oc-studio@0.2.7"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
+`"oc-studio@0.2.8"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
 **Node.js `>=20` on `PATH` is a runtime prerequisite** for npm installs (not only for building).
 
 Add the plugin to a project's `.opencode/opencode.json` or global
@@ -44,7 +46,8 @@ The single `oc-studio` package bundles:
 
 ## Requirements
 
-- OpenCode Desktop / host v2.6.x; peer dependency `@opencode/plugin >=2.6.0 <3` (lockfile: `2.6.7`).
+- OpenCode Desktop / host `>=2.6.0 <3` (verified for `v2.7.0`); peer dependency
+  `@opencode/plugin >=2.6.0 <3` (workspace development dependency: `^2.7.0`).
 - Node.js on `PATH` in three tiers, matching `upstream-manifest.json`: **Node >= 20** for the
   OC-Studio plugin core and the bundled MCP servers, which are invoked via `node`
   (the `dist/index.js` entry of each bundled server for npm installs), so npm users need
@@ -67,8 +70,8 @@ Declared in `package.json`:
 | `./gui-experimental` | `gui-experimental/plugin.toml` | Rune Desktop GUI manifest (contract `1.23`) |
 
 Published package files (`files` in `package.json`) include `dist`, `mcps`, `prompts`, `skills`,
-`examples`, `gui-experimental`, `upstream-manifest.json`, `README.md`, `CHANGELOG.md`, and
-`LICENSE`. `prepack` runs `scripts/bundle-mcps.mjs` to populate `mcps/` with the four built MCP
+`examples`, `gui-experimental`, `upstream-manifest.json`, `README.md`, `CHANGELOG.md`,
+`LICENSE`, and `THIRD_PARTY_NOTICES.md`. `prepack` runs `scripts/bundle-mcps.mjs` to populate `mcps/` with the four built MCP
 servers, their skills, and Krita's PyKrita bridge source, and to copy the root `CHANGELOG.md` into
 the package. The GUI manifest follows the default-deny capability model: any
 privileged host capability the Studio needs is declared explicitly in `plugin.toml`, and the GUI
@@ -230,6 +233,10 @@ installers:
 - `skills/oc-brand-guardian-qa/SKILL.md` - severity-ranked pre-delivery review, video delivery QA,
   and regression checks.
 
+Separately from these bundled skills, `/oc-doctor` manages 8 upstream skills: 6 HyperFrames skills,
+the MakeMyClip `editor` skill, and the OpenPencil `open-pencil` skill (`openpencil-skills` `0.19.0`,
+SHA-256 verified).
+
 ## Commands and desktop capabilities
 
 The agency workflow uses the plugin's own tools (`oc_delegate`, `oc_client_init`, `oc_studio_preview`,
@@ -270,8 +277,8 @@ capabilities:
 - `oc_doctor` / `oc_doctor_apply`: read-only environment check and batch installs/fixes.
   `oc_doctor_apply` is available in primary sessions (including `build` and `creative-director`)
   and blocked only for delegated non-director studio subagents (both context-hook hiding and
-  execution-time refusal). `"all"` covers all 36 environment tools (plus `retired-tools` cleanup); only `oc-studio-models`,
-  `studio-isolation`, and `repo-update` are explicit-only.
+  execution-time refusal). `"all"` covers 37 of the 40 doctor targets (all 36 environment tools plus `retired-tools`
+  cleanup); only `oc-studio-models`, `studio-isolation`, and `repo-update` are explicit-only.
 - `tools.browser.*`: the built-in side Browser for client and competitor websites, public social
   research, and live HTML, SVG, or HyperFrames previews.
 - `open_file`: open a produced file in the Desktop session.
