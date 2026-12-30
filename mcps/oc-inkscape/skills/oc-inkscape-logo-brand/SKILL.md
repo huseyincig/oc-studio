@@ -13,6 +13,13 @@ truth table. Tool names below are bare MCP names; OpenCode prefixes them with `o
 All guidance here is in English; any logotype or brand copy is designed in the client's target
 language.
 
+## Mark concept before geometry
+
+Before any construction grid, write a one-line concept brief: what the brand means, the core
+metaphor, and what to avoid. Combine at most two conceptual devices (for example initial + meaning,
+abstracted product action, fused objects, negative space, constructed geometry). Reject a generic
+category-default cliché at this stage.
+
 ## Geometric grid and modular construction
 
 Rebuilding from a reference image, mirroring, radial/grid repeats (`create_tile_clones`), or fixing holes and seams: read [references/construction.md](references/construction.md).

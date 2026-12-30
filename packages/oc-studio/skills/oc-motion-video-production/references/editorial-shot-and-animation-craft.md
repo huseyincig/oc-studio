@@ -33,6 +33,18 @@ When rhythmic music is central use local beat analysis; for speech or quiet stor
 is a phrase, pause, action or reaction, not automatically the beat grid. Don't leave a dialogue
 line unnaturally cut solely to hit a beat.
 
+- **The meaningful subject carries the action.** After entrances land, if only drift or waiting
+  remains, rework the material or event instead of animating wrappers or accents to fake life.
+  Reading holds and intentional rests are still deliberate pacing.
+- **Hand over the focal point at each seam.** Carry the viewer's attention across the cut or
+  transition. In wipes, masks and expanding-shape reveals, inspect partial-cover frames: the outgoing
+  scene must not vanish early, nor the incoming one peek prematurely.
+- **The camera must not swallow subject motion.** Establish a readable framing, perform the action,
+  then reframe. In a multi-element relay, the outgoing element visibly yields focus before the next
+  claims it.
+- **Hold the grammar, vary with content.** Keep graphic, typographic and motion grammar consistent;
+  vary density, scale, depth, intensity and pause length as the content needs. Variety is not a quota.
+
 ## Character animation on local tools
 
 - Make a small model sheet or stable reference for a recurring character: shape, face, costume,
@@ -61,11 +73,18 @@ Choose camera/framing for vertical, horizontal, square or other delivery, with r
 subjects, caption-safe areas and readable labels. For sound-off content, preserve sufficient
 visual or caption context without duplicating the prose via giant headlines.
 
+Shape a key graphic or type action as one phrase, using preparation, travel, contact,
+follow-through and rest only as the action warrants. Time the main action, secondary response and
+copy together. Retune easing in playback for each move's distance and object size rather than reusing
+one curve blindly.
+
 ## Editorial pass before full render
 
 View the sequence in order, including actual spoken lines if applicable. Ask what a first-time
 viewer would infer at each boundary. Inspect action continuity, text-reading window, emotional
 turn and clean ending. For a long or complex job a rough animatic/preview pays for itself; for a
 one-cut trim the single preview suffices. Reuse existing local previews, not new tooling.
+Stills cannot prove motion feel: judge pacing, smoothness and sync at real playback speed, testing
+the riskiest passage first. If real-time playback is unavailable, report motion feel as unverified.
 A rendered clip with perfect codec, beat sync and legible titles can still fail when a prerequisite
 or narrative action is missing. Fix that at the script/storyboard/source, not with effects.

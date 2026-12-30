@@ -190,6 +190,14 @@ briefs, competitor research, captions, drafts, and one-off creative decisions st
 `still_9x16` and `video_captions_9x16` are distinct standards: keep them separate when handing off
 static cover graphics versus burned-in captions.
 
+Keep brand memory traceable without changing the keys above. In an optional top-level `provenance`
+map, mark each color and font `observed` (with source page or file), `client-supplied`, or `derived`,
+for example `"provenance": { "palette.primary[0]": "observed: https://<client-site>" }`. A `derived`
+value enters permanent `brand/` memory only after client approval, and is never presented as an
+official brand standard. Keep every discovered logo variant and
+choose `logos.primary` deliberately: client master file, then a clean vector or transparent lockup,
+then the app icon or favicon as fallback. A photographic social-preview (OG) image is never a logo.
+
 ### `brand/brand-voice.md` (verbal constants)
 
 - **Formality:** exact register per market — German `Sie` or `du`, Turkish `siz` or `sen`; record

@@ -74,6 +74,12 @@ screenshots.
 
 Recheck the smallest tier on a phone; a proportional scale can fall below legibility on small canvases.
 
+**Tracking and line length:** start body copy at normal tracking. Open all-caps labels and kickers by
+`+0.06` to `+0.1em`; tighten large Latin display headings slightly, from `-0.01em` toward `-0.03em` as
+size grows; judge all-caps display by eye. Never track joined scripts such as Arabic, and never
+tighten CJK. Aim for about 45-75 characters per line in brochure and PDF body copy. After tightening,
+zoom in on `İ`, `Ğ`, `Ş` and umlauts so marks never collide.
+
 **Depth layers**, back to front; use only what the message needs:
 
 - **Mesh:** two or three soft `radial-gradient` fields in brand colors.
@@ -101,6 +107,15 @@ A multi-panel print-and-screen piece built from the same poster system, not a se
   with the layout owner chosen by the Art Direction Decision (GIMP, OpenPencil, or Inkscape),
   embedding prepared photos, and confirm that owner meets the bleed and PDF needs before building —
   no other DTP system (paginated flowing text uses Typst, below).
+
+### Identity presentation board
+
+- One clear job per panel, using only what the brand needs: mark, construction logic, color roles,
+  type specimen, digital or physical application, imagery direction, essence line.
+- Vary panel visual intensity for rhythm: quiet panels beside image-led and detail panels.
+- Use the identical approved mark, palette and typography on every application panel; drift across
+  mockups is a defect.
+- Keep editable masters and label mockups explicitly as mockups.
 
 ### Multi-page editorial with Typst
 
@@ -219,6 +234,9 @@ Keep tilt modest enough that on-screen text stays readable.
 
 - **60-30-10:** dominant, supporting, accent. At most three colors plus neutrals.
 - **Hierarchy:** headline at least 3× body size.
+- **More than size:** separate the lead element from the next level on at least two axes (size,
+  weight, whitespace, alignment, tracking). Keep one first-place focal point by demoting a competing
+  price, headline or badge, and keep spacing within a group visibly tighter than between groups.
 - **1.618:** a useful ratio for splits, margins, and steps between type sizes.
 - **WCAG contrast:** at least `4.5:1` for body text, `3:1` for large text and UI elements. Measure
   against the lightest or darkest part of the image actually behind the text.

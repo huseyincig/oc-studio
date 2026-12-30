@@ -279,6 +279,17 @@ For rendered video, verify the technical container before visual sign-off (see
   spans get one further batched, targeted extraction. Run `hyperframes check` only when the producer did not report a passing check
   on the current source or a visual/technical defect points to composition breakage; never re-run
   `npx` checks on an already-verified clean render.
+- **Rendered join audit (edited video):** compute each join's output time from the edit list (running
+  kept durations, less transition overlaps). Without an edit list (for example a supplied export),
+  take join times from an existing scene CSV of that export or record the join audit as unverified.
+  Fold a few frames per join, within ±1 s, into the **Bounded video pass** extraction command rather
+  than adding a separate pass, to catch flash or stray frames, framing jumps, captions straddling a
+  cut and overlays starting mid-animation; compare exported duration with the edit-list total.
+  `oc_qa_check` uses `blackdetect=d=0.5`: check shorter black gaps with the
+  `blackdetect=d=0.1:pix_th=0.10` command in `oc-ffmpeg-production`. Sampled frames can miss a single
+  stray frame: run `scenedetect -i <export> -o <scratch dir> -m 1 detect-content list-scenes` and
+  inspect one-frame scenes (unverified if the tool is missing). A `showwavespic` image helps spot
+  abrupt clicks or cuts but never counts as human listening. After a fix, re-check only changed joins.
 - **Re-check after targeted fixes:** run `oc_qa_check`, then visually re-inspect the changed beats and anything the fix could have shifted, not every unchanged frame.
 - For talking-head or transcript-driven edits routed through MakeMyClip Editor (`@makemyclip/editor`,
   upstream `editor` skill / `makemyclip-editor` MCP), verify cuts and J/L-cuts do not clip words,

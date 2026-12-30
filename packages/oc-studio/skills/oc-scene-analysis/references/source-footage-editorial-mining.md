@@ -26,6 +26,11 @@ inspect promising intervals and adjacent context more closely. Record inspected 
 unobserved modality and actual gaps; a sparse contact sheet cannot prove absent action.
 When the user asks for whole-source discovery, do not claim complete coverage of unseen spans.
 
+For long or multi-take sources, derive a phrase-level reading view from the cached word-level JSON,
+with no second transcription: one phrase per line (source, start-end, text), breaking at pauses of
+0.5 s or more or at verified speaker changes. Never invent speaker labels. Keep the word timestamps
+for exact edges.
+
 ## 2. Distinguish audience behavior from editorial strength
 
 Evidence precedence depends on the question:
@@ -63,6 +68,19 @@ can break appropriate ties but does not override truth. Aim at the requested cou
 fewer with explanation if the source has fewer valid choices. The default 20-55 s is only an
 initial envelope (actual thought, format and user duration govern). Refine start/end around
 complete clause, action and natural pauses; avoid black tails, mid-word cuts and false hooks.
+
+**Grade cut points by pause.** A pause of 0.4 s or more is a clean cut candidate; 0.15-0.4 s is a
+caution zone needing frame and audio inspection; under 0.15 s is a tight boundary, so move the edge.
+On a speaker change, allow 0.4-0.6 s of air. Confirm tight edges with FFmpeg `silencedetect` (set
+`noise` for the recording's room tone, for example `-35dB`, and `d` below the pause being checked).
+These are practical starting values, not rigid cutoffs; the 80-120 ms breath pad still applies.
+
+**A wordless gap is not necessarily empty.** Protect laughs, sighs, applause, gestures and physical
+reaction tails after a punchline. Check both audio level and frames before trimming a non-speech gap.
+
+**Choose takes beat by beat.** Group alternate takes by intended narrative beat and compare
+completeness, verbal slips, delivery energy, framing/eyeline and audio consistency. Order the chosen
+takes by narrative flow, not recording order; retake removal still passes the existing review gate.
 
 | Synthetic source span | Observation | Decision |
 |---|---|---|
