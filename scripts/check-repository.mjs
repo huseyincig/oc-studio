@@ -36,6 +36,7 @@ const PATH_RULES = [
   ["private artifact", /(?:^|\/)\.agentworks\//i],
   ["local temp directory", /(?:^|\/)\.temp\//i],
   ["local test archive", /(?:^|\/)\.tests\//i],
+  ["local reference archive", /(?:^|\/)\.reference\//i],
   ["archive", /\.(?:tgz|tar\.gz|zip)$/i],
   ["nested AGENTS.md", /\/AGENTS\.md$/i],
 ];
@@ -48,6 +49,7 @@ const LOCAL_LEAK_RULES = [
   ],
   ["local root agent config path", /\/root\/\.(?:gemini|claude|codex|opencode|config)\//i],
   ["local temp reference", /(?:^|[\s(`"'/])\.temp\/[A-Za-z0-9._-]/i],
+  ["local reference path", /(?:^|[\s(`"'/])\.reference\/[A-Za-z0-9._-]/i],
 ];
 
 export function checkPaths(files) {

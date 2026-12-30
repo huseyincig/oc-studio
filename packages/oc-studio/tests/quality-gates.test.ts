@@ -269,6 +269,17 @@ describe("repository gate", () => {
     expect(repo.checkPaths(["tests/test-index.md", "packages/oc-studio/tests/quality-gates.test.ts"])).toEqual([]);
   });
 
+  it("rejects the local .reference/ archive and references to it but not ordinary reference/ paths", () => {
+    expect(repo.checkPaths([".reference/watchlist.json"])).toEqual([
+      ".reference/watchlist.json: local reference archive must not be tracked",
+    ]);
+    expect(repo.checkPaths(["reference/watchlist.json", "packages/oc-studio/skills/s/references/a.md"])).toEqual([]);
+    expect(repo.checkLocalLeaks([{ path: "docs/a.md", text: "See .reference/watchlist.json\n" }])).toEqual([
+      "docs/a.md:1: local reference path",
+    ]);
+    expect(repo.checkLocalLeaks([{ path: "docs/b.md", text: "See reference/watchlist.json\n" }])).toEqual([]);
+  });
+
   it("rejects local .temp/ directories while allowing tracked .agents/ rules", () => {
     expect(repo.checkPaths([".temp/rapor/notes.md"])).toEqual([
       ".temp/rapor/notes.md: local temp directory must not be tracked",
