@@ -1,7 +1,7 @@
 import { lstatSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { resolveGlobalConfigFile } from "../config-paths.js";
-import { loadConfig } from "../config.js";
+import { isEffortMode, loadConfig } from "../config.js";
 import { writeFileAtomicSync } from "./doctor-config-patch.js";
 import { MODEL_PROFILES_FILE, MODEL_PROFILE_IDS, formatPresetRole, loadLiveCatalog, loadOcStudioModelProfile, loadOcStudioModelsPreset, resolvePresetCreativeLab, resolvePresetRole, resolveProfileRole, } from "./doctor-models-preset.js";
 import { classifyRoleModels, driftSources, presetDifferences } from "./doctor-models-status.js";
@@ -413,6 +413,14 @@ export async function applyOcStudioModels(deps, scope = "all", options = {}) {
             ? model
             : undefined;
     };
+    // Built-in roles always have an effective effort, so only the user's own layers count here.
+    const effortLayers = profileId
+        ? [...overridingLayers(deps).map((layer) => layer.roles), rawTargetRoles(deps, "global")]
+        : [];
+    const effortSet = (roleId) => effortLayers.some((roles) => {
+        const role = roles[roleId];
+        return isRecord(role) && isEffortMode(role.defaultEffort);
+    });
     const blocked = [];
     const matched = resolve(overwrite ? Object.entries(preset.roles) : unconfigured).filter((match) => {
         if (!overwrite)
@@ -489,7 +497,7 @@ export async function applyOcStudioModels(deps, scope = "all", options = {}) {
             ? nextRoles[match.roleId]
             : {};
         const nextRole = { ...existing, model: match.model };
-        if (!replaced.has(match.roleId) && existing.defaultEffort === undefined) {
+        if (!replaced.has(match.roleId) && existing.defaultEffort === undefined && !effortSet(match.roleId)) {
             nextRole.defaultEffort = match.defaultEffort;
         }
         if (overwrite) {

@@ -7,6 +7,8 @@ export type * from "./delegation-types.js";
 export declare const DELEGATE_TOOL_NAME = "oc_delegate";
 /** Built-in host tool that `oc_delegate` is rewritten to before execution. */
 export declare const SUBAGENT_TOOL_NAME = "subagent";
+/** Starts the line the runtime wiring appends to a delegated prompt for a broken required MCP server. */
+export declare const MCP_WARNING_PREFIX = "[oc-studio] Warning: MCP server not connected: ";
 /** Pure JSON Schema for the `oc_delegate` tool input. */
 export declare const OC_DELEGATE_INPUT_SCHEMA: {
     readonly type: "object";

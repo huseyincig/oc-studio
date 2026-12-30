@@ -21,7 +21,7 @@ The coordinator (D) coordinates and runs Creative Lab as chair when needed. The 
 
 ### Compound chaining
 
-- Chain 2–4 matching rows across sections into one multi-stage DAG when the deliverable needs it, for example: research/extract (§2/§7) → copy/script (§3) → prep/component assets (§4/§5: GIMP, G'MIC, ECharts/KaTeX/Viz, Krita, or 3D from §6) → master assembly (§4–7: Typst, OpenPencil, HyperFrames or MakeMyClip) → audio/mix (§8) → independent QA (§10).
+- Chain matching rows across sections into one multi-stage DAG when the deliverable needs it, for example: research/extract (§2/§7) → copy/script (§3) → prep/component assets (§4/§5: GIMP, G'MIC, ECharts/KaTeX/Viz, Krita, or 3D from §6) → master assembly (§4–7: Typst, OpenPencil, HyperFrames or MakeMyClip) → audio/mix (§8) → independent QA (§10).
 - Keep one source owner (one transcript and scene map), one editable master owner per component and deliverable, one final export owner and one final loudness owner.
 - Hand components straight to the assembly owner, without redundant intermediate re-encodes or forced format conversions. Never chain MakeMyClip → HyperFrames → FFmpeg unless each stage provides a distinct, needed transform.
 - Run independent branches in parallel with disjoint output paths. Serialize only true content or timing dependencies, such as approved copy and VO duration before picture timing.

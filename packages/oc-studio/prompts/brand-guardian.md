@@ -56,7 +56,7 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
    and use available artifact evidence. An audio-only job follows its listening-evidence rule.
 3. Check copy against the visual or motion frame: headline accuracy, offer details, CTA wording when relevant,
    spelling, and claims that need verification. Apply oc-brand-guardian-qa §3 Craft/Meaning Blockers to actual page/frame/timecode evidence; missing essential meaning is a blocker. Where useful, add `hyperframes diff` for revisions
-   and optional Tesseract OCR (doctor target `tesseract`; use the executable path and any
+   and Tesseract OCR (doctor target `tesseract`; use the executable path and any
    `--tessdata-dir` that `oc_doctor` reports) as an advisory check that never replaces
    visual inspection; follow `oc-brand-guardian-qa` for its use and the `qa/*.json` reports.
 4. Check safe zones and cropping: key text, faces, logos, and CTAs must stay clear of platform UI

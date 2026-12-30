@@ -59,6 +59,29 @@ export const DELEGATE_TOOL_NAME = "oc_delegate";
 /** Built-in host tool that `oc_delegate` is rewritten to before execution. */
 export const SUBAGENT_TOOL_NAME = "subagent";
 
+/** Starts the line the runtime wiring appends to a delegated prompt for a broken required MCP server. */
+export const MCP_WARNING_PREFIX = "[oc-studio] Warning: MCP server not connected: ";
+
+/** A steer's text is queued before the warning is added, so it is carried over at delivery. */
+async function deliverSteer(options: DelegationToolOptions | undefined, input: unknown, context?: SteerCallContext) {
+  const last = isRecord(input) ? stringValue(input.prompt)?.split("\n\n").at(-1) : undefined;
+  const warning = last?.startsWith(MCP_WARNING_PREFIX) ? last : undefined;
+  const session = options?.ctx?.session;
+  const ctx: DelegationToolOptions["ctx"] =
+    warning && typeof session?.prompt === "function"
+      ? {
+          ...options!.ctx,
+          session: {
+            ...session,
+            prompt: (message, requestOptions) =>
+              session.prompt!({ ...message, text: `${message.text}\n\n${warning}` }, requestOptions),
+          },
+        }
+      : options?.ctx;
+  const steered = await executePendingSteer(options?.effortState, ctx, input, context, options?.onSteered);
+  return steered && warning ? { ...steered, content: `${steered.content}\n\n${warning}` } : steered;
+}
+
 /** Pure JSON Schema for the `oc_delegate` tool input. */
 export const OC_DELEGATE_INPUT_SCHEMA = {
   type: "object",
@@ -134,7 +157,7 @@ export function registerDelegationTool(
     input: OC_DELEGATE_INPUT_SCHEMA,
     options: { codemode: false },
     execute: async (input: unknown, context?: SteerCallContext): Promise<DelegatedToolResult> => {
-      const steered = await executePendingSteer(options?.effortState, options?.ctx, input, context, options?.onSteered);
+      const steered = await deliverSteer(options, input, context);
       if (steered) return steered;
       const agent = isRecord(input) && typeof input.agent === "string" ? input.agent : "unknown";
       throw new Error(

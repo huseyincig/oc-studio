@@ -1,6 +1,7 @@
 import { parseProjectPath } from "./asset-priority.js";
 import { CampaignContinuity, verifyBackgroundClaimReceipt } from "./campaign-continuity.js";
 import { MAX_FALLBACKS, detailLists, displayPath, restorableFallbacks, retiredFallback, text as cleanText, } from "./campaign-continuity-entry.js";
+import { DELEGATE_TOOL_NAME, MCP_WARNING_PREFIX } from "./delegation.js";
 import { findProjectReferences } from "./delegation-receipt.js";
 import { adoptBackgroundWorker, bindChildToCall } from "./delegation-workers-model.js";
 import { releaseBackgroundChild } from "./delegation-workers.js";
@@ -406,11 +407,22 @@ export function createStudioRuntime(options) {
             // The warning is advisory; keep the last known state.
         }
     };
-    /** Runs on a delegation that is about to launch, fresh or reusing a child. */
+    const warnBrokenMcps = (input) => {
+        const missing = (REQUIRED_MCPS[text(input.agent).trim()] ?? []).filter((name) => brokenMcps.has(name));
+        if (missing.length === 0)
+            return;
+        input.prompt = `${text(input.prompt)}\n\n${MCP_WARNING_PREFIX}${missing.join(", ")}.`;
+    };
+    /** Runs on a delegation that is about to launch or steer a child. */
     const onDelegated = async (event) => {
-        if (event.tool !== "subagent" || !isRecord(event.input))
+        if (!isRecord(event.input))
             return;
         const input = event.input;
+        // An `oc_delegate` call that kept its name and names a child is a steer.
+        if (event.tool === DELEGATE_TOOL_NAME && input.sessionID)
+            return warnBrokenMcps(input);
+        if (event.tool !== "subagent")
+            return;
         const prompt = text(input.prompt);
         if (/projects[\\/]/.test(prompt)) {
             const workspaceDir = await resolveSessionWorkspaceRoot(ctx, event.sessionID, options.workspaceDir);
@@ -420,10 +432,7 @@ export function createStudioRuntime(options) {
         }
         if (input.sessionID)
             recordChild(event.sessionID, (d) => d.childSessionID === input.sessionID);
-        const missing = (REQUIRED_MCPS[text(input.agent)] ?? []).filter((name) => brokenMcps.has(name));
-        if (missing.length === 0)
-            return;
-        input.prompt = `${text(input.prompt)}\n\n[oc-studio] Warning: MCP server not connected: ${missing.join(", ")}.`;
+        warnBrokenMcps(input);
     };
     const acquireLease = lease.wrapBefore(async () => undefined);
     const releaseSlot = gate.wrapAfter(async () => undefined);

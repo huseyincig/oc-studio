@@ -528,6 +528,26 @@ describe("runtime resilience wiring", () => {
   const failedGimp = async () => ({ data: [{ name: "oc-gimp", status: { status: "failed" } }] });
   const MCP_WARNING = "MCP server not connected: oc-gimp.";
 
+  it("warns when steering an active child while a required MCP server is disconnected", async () => {
+    const env = createHost();
+    env.ctx.mcp.list = failedGimp;
+    await env.setup();
+    await env.background(await env.before("c1", "art-director"), "ses_child");
+    await startChild(env, "ses_child", "art-director");
+    const tool = env.host.tools.get("oc_delegate") as {
+      execute(input: unknown, context: unknown): Promise<State>;
+    };
+
+    const event = await env.before("c2", "art-director", { sessionID: "ses_child", prompt: "revise" });
+    expect(event.tool).toBe("oc_delegate");
+    const result = await tool.execute(event.input, { sessionID: "root", id: "c2" });
+
+    expect(result.content).toContain(MCP_WARNING);
+    expect(env.host.promptCalls).toEqual([
+      { sessionID: "ses_child", delivery: "steer", text: `revise\n\n[oc-studio] Warning: ${MCP_WARNING}` },
+    ]);
+  });
+
   it("warns about a server that had already failed before the plugin subscribed", async () => {
     const env = createHost();
     env.ctx.mcp.list = failedGimp;

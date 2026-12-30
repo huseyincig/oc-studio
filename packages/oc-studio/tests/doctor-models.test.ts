@@ -971,6 +971,15 @@ describe("applied profiles and cross-layer containment", () => {
     expect(Object.keys(fx.read().global!)).toEqual(["creativeLab"]);
   });
 
+  it("does not outrank a role effort set in another layer", async () => {
+    const fx = profileFixture(GO_CLAUDE);
+    writeGlobal(fx, { roles: { copywriter: { defaultEffort: "deep" } } });
+    expect((await fx.apply("go-claude")).status).toBe("fixed");
+    expect(effective(fx).roles.copywriter?.defaultEffort).toBe("deep");
+    expect(fx.read().roles.copywriter).not.toHaveProperty("defaultEffort");
+    expect(fx.read().roles["art-director"]?.defaultEffort).toBe("balanced");
+  });
+
   it("blocks an inherited out-of-profile fallback when the profile has no usable one", async () => {
     const fx = profileFixture(CLAUDE_ONLY);
     writeGlobal(fx, { roles: { "creative-director": { fallback: { model: METERED } } } });
@@ -1056,11 +1065,12 @@ describe("applied profiles and cross-layer containment", () => {
     }
   });
 
-  it("never calls a doctor target optional in sources or skills", () => {
-    for (const root of ["src", "skills"]) {
+  it("never calls a doctor target optional in sources, skills or prompts", () => {
+    for (const root of ["src", "skills", "prompts"]) {
       for (const entry of listTree(join(packageRoot, root)).filter((path) => /\.(ts|md)$/.test(path))) {
         const path = isAbsolute(entry) ? entry : join(packageRoot, root, entry);
         const text = readFileSync(path, "utf8");
+        expect(text, entry).not.toContain("optional Tesseract");
         expect(text, entry).not.toContain("optional doctor target");
         expect(text, entry).not.toContain("(optional, doctor target");
       }

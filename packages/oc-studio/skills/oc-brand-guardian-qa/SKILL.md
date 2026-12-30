@@ -204,7 +204,9 @@ code or barcode, decode the **final rendered PNG or extracted video frame** offl
 `dist/full/zxing_full.wasm` passed as `wasmBinary`, never the CDN default. Loading snippet:
 `static-design-recipes.md` in `oc-art-direction-design`. This single decode run is not a forensic
 measurement script. The decoded payload must match the brief verbatim; an unreadable or
-wrong-payload code is a Blocker. If `oc_doctor` reports `zxing` as `missing`, `error` or
+wrong-payload code is a Blocker. For a delivered PDF with QR codes or barcodes, rasterize the
+actual delivered PDF page(s) (for example with the Inkscape CLI) and decode those rasters with
+`zxing`, not only a separate PNG preview. If `oc_doctor` reports `zxing` as `missing`, `error` or
 `unsupported`, or its detail says it is unmanaged, do not run it (a managed `outdated` copy only if
 healthy and compatible, else update it via `/oc-doctor`): record the scan check as unverified, which
 blocks approval.
