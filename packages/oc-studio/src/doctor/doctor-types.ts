@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { runCapture } from "./doctor-proc.js";
 import type { HardwareConfig } from "../hardware-config.js";
 import type { HardwareReport } from "./hardware-profile.js";
+import type { ModelProfileId } from "./doctor-models-preset.js";
 
 /** Every concrete target accepted by `oc_doctor_apply` (plus `"all"` at the tool boundary). */
 export const DOCTOR_TARGET_IDS = [
@@ -129,6 +130,8 @@ export interface DoctorApplyOptions {
   includeRecommended?: boolean;
   /** Replace configured role models with the preset; needs an explicit "oc-studio-models" target. */
   overwriteModels?: boolean;
+  /** Apply this subscription profile instead of the Go preset; needs the same target. */
+  modelProfile?: ModelProfileId;
 }
 
 export interface LanguageDownloadEstimate {
@@ -152,6 +155,8 @@ export interface LanguageInstallPlan {
 export interface DoctorReport {
   /** The loaded package's capability inventory, when the file exists. */
   capabilityInventoryPath?: string;
+  /** The loaded package's subscription model profiles, when the file exists. */
+  modelProfilesPath?: string;
   ok: boolean;
   platform: NodeJS.Platform;
   scope: DoctorScope;

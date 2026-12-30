@@ -1,5 +1,6 @@
 import type { HardwareConfig } from "../hardware-config.js";
 import type { HardwareReport } from "./hardware-profile.js";
+import type { ModelProfileId } from "./doctor-models-preset.js";
 /** Every concrete target accepted by `oc_doctor_apply` (plus `"all"` at the tool boundary). */
 export declare const DOCTOR_TARGET_IDS: readonly ["uv", "retired-tools", "inkscape", "gimp", "krita", "krita-bridge", "ffmpeg", "hyperframes", "hyperframes-skills", "yt-dlp", "realesrgan", "rembg", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic", "openpencil", "three", "gltf-transform", "earshot", "echarts", "katex", "viz", "clip-onnx", "deepfilternet", "rhubarb", "zxing", "openpencil-skills", "typst", "gmic", "scenedetect", "makemyclip", "makemyclip-skills", "whisper-cpp", "whisper-model", "opencode-config", "oc-studio-models", "studio-isolation", "repo-update"];
 export type DoctorTargetId = (typeof DOCTOR_TARGET_IDS)[number];
@@ -41,6 +42,8 @@ export interface DoctorApplyOptions {
     includeRecommended?: boolean;
     /** Replace configured role models with the preset; needs an explicit "oc-studio-models" target. */
     overwriteModels?: boolean;
+    /** Apply this subscription profile instead of the Go preset; needs the same target. */
+    modelProfile?: ModelProfileId;
 }
 export interface LanguageDownloadEstimate {
     target: DoctorTargetId;
@@ -61,6 +64,8 @@ export interface LanguageInstallPlan {
 export interface DoctorReport {
     /** The loaded package's capability inventory, when the file exists. */
     capabilityInventoryPath?: string;
+    /** The loaded package's subscription model profiles, when the file exists. */
+    modelProfilesPath?: string;
     ok: boolean;
     platform: NodeJS.Platform;
     scope: DoctorScope;

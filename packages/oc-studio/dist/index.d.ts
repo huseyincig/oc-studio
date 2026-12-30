@@ -57,8 +57,8 @@ export { OC_DOCTOR_COMMAND_DESCRIPTION, OC_DOCTOR_COMMAND_NAME, buildDoctorComma
 export type { DoctorCommandContextLike, DoctorCommandSessionLike, RegisterDoctorCommandOptions, } from "./doctor/doctor-command.js";
 export { applyDoctor, planInstallTarget } from "./doctor/doctor-installers.js";
 export type { DoctorApplyOptions, DoctorInstallPlan, DoctorInstallStep, } from "./doctor/doctor-installers.js";
-export { applyOcStudioModels, loadOcStudioModelsPreset, probeOcStudioModels } from "./doctor/doctor-models.js";
-export type { OcStudioModelsPreset, OcStudioModelsPresetRole, } from "./doctor/doctor-models.js";
+export { MODEL_PROFILE_IDS, applyOcStudioModels, loadOcStudioModelProfile, loadOcStudioModelsPreset, probeOcStudioModels, } from "./doctor/doctor-models.js";
+export type { ModelProfileId, OcStudioModelsPreset, OcStudioModelsPresetRole, } from "./doctor/doctor-models.js";
 export { detectMakeMyClipConfig, distNeedsRebuild, inspectOpenCodeConfig, isProjectConfigPath, normalizeMcpEntries, probeEnvironment, probeOcStudioConfig, probeOpenCodeConfig, probeOpenCodeMcp, probeRepoUpdate, runDoctor, staleWorkspacePackages, } from "./doctor/doctor-probes-env.js";
 export type { DoctorMcpEntry, OpenCodeConfigFindings } from "./doctor/doctor-probes-env.js";
 export { applyRealesrganInstall, planRembgInstall, planUvPipxToolInstall, realesrganInstallDir, rembgVenvDir, } from "./doctor/doctor-local-tools.js";

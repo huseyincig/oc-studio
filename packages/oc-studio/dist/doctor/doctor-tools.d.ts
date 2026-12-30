@@ -36,6 +36,9 @@ export declare const OC_DOCTOR_OUTPUT_SCHEMA: {
         readonly capabilityInventoryPath: {
             readonly type: "string";
         };
+        readonly modelProfilesPath: {
+            readonly type: "string";
+        };
         readonly items: {
             readonly type: "array";
             readonly items: {
@@ -306,6 +309,11 @@ export declare const OC_DOCTOR_APPLY_INPUT_SCHEMA: {
             readonly type: "boolean";
             readonly description: "Replace configured role models with the current preset; only when the user chose it, with \"oc-studio-models\" in targets.";
         };
+        readonly modelProfile: {
+            readonly type: "string";
+            readonly enum: readonly ["go", "claude", "openai", "gemini", "go-claude", "go-openai", "go-gemini", "claude-openai", "claude-gemini", "openai-gemini", "go-claude-openai", "go-claude-gemini", "go-openai-gemini", "claude-openai-gemini", "go-claude-openai-gemini"];
+            readonly description: "Subscription model profile to apply instead of the default Go preset, only when the user asked for it, with \"oc-studio-models\" in targets; add overwriteModels: true to replace configured models.";
+        };
     };
     readonly required: readonly ["confirm"];
     readonly additionalProperties: false;
@@ -377,6 +385,9 @@ export declare const OC_DOCTOR_APPLY_OUTPUT_SCHEMA: {
                     readonly type: "string";
                 };
                 readonly capabilityInventoryPath: {
+                    readonly type: "string";
+                };
+                readonly modelProfilesPath: {
                     readonly type: "string";
                 };
                 readonly items: {
@@ -632,6 +643,9 @@ export declare const OC_DOCTOR_APPLY_OUTPUT_SCHEMA: {
                     readonly type: "string";
                 };
                 readonly capabilityInventoryPath: {
+                    readonly type: "string";
+                };
+                readonly modelProfilesPath: {
                     readonly type: "string";
                 };
                 readonly items: {

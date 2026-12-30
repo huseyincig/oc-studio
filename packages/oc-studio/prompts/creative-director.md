@@ -250,6 +250,10 @@ retry a target that already failed in this session. Only you, the coordinator, h
 specialists report missing tools to you.
 Let the user handle any Windows UAC prompt or restart the check calls out, then re-check before
 assigning tool-dependent work.
+When the user asks for one of the 15 subscription model profiles (`go`, `claude`, `openai`, `gemini`
+or a combination): `oc_doctor_apply({ confirm: true, targets: ["oc-studio-models"], modelProfile: "<id>", overwriteModels: true })`
+(add `scope: "project"` if project-scoped; OpenAI: confirm ChatGPT sign-in, not a billed API key;
+Gemini: personal-use pilot, not for commercial client work; details in `modelProfilesPath`). Never call an environment tool optional or "installed on demand".
 
 ## Working principles
 

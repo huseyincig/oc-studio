@@ -99,7 +99,10 @@ targets remain explicit-only. Nothing installs without a user-started doctor/set
 - **OpenCode config & cleanup (in `"all"`):** `opencode-config`, `retired-tools` (removes retired
   OC-Studio-managed venvs/shims such as `edge-tts` and `ema-lightning`).
 - **Explicit-only (not in `"all"`):** `oc-studio-models`, `studio-isolation` (project-config
-  only), `repo-update` (checkout update / status report).
+  only), `repo-update` (checkout update / status report). `oc-studio-models` applies the OpenCode
+  Go preset (`examples/oc-studio.opencode-go.json`, no MiMo) by default, or one of the 15
+  subscription profiles in `examples/role-model-profiles.md` through `modelProfile` on
+  `oc_doctor_apply`, only when the user asks for it.
 
 The pinned stack lives solely in `packages/oc-studio/upstream-manifest.json`
 (39 component keys; exact versions, download URLs, and SHA-256 pins are authoritative
@@ -155,10 +158,11 @@ HyperFrames Pro, and like all paid/cloud/telemetry workflows need explicit opt-i
   for agency work, previews, and settings.
 - **3-layer workspace:** `sharedLibraryDir` (optional read-only shared pool) -> client/
   channel workspace (`brand/`, `assets/`) -> `projects/YYYY-MM-DD-slug/` per campaign.
-- **Hardware stance:** free/local tools first-class on <= 4 GB VRAM; no local LLM and no
-  paid media API is ever required. Heavy tools are never required or installed silently:
-  they arrive only through a user-started `/oc-doctor` setup (which applies all pending
-  environment tools directly) or an explicit request.
+- **Hardware stance:** free/local tools stay first-class on <= 4 GB VRAM; no local LLM or
+  paid external media API is required. Nothing installs silently: installs need a user-started
+  `/oc-doctor` setup or an explicit request. All 36 environment tools belong to the full setup,
+  so `/oc-doctor` applies the pending ones directly; never skip them or call them optional or
+  on-demand.
 
 ## Overlap & anti-duplication matrix
 

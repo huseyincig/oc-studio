@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  autoFixableDoctorTargets, buildDoctorChoices, formatDoctorActionLines,
+  FULL_SETUP_DIRECTIVE, autoFixableDoctorTargets, buildDoctorChoices, formatDoctorActionLines,
 } from "../src/doctor/doctor-choices.js";
 import { buildDoctorCommandText } from "../src/doctor/doctor-command.js";
 import { applyDoctor } from "../src/doctor/doctor-installers.js";
@@ -47,7 +47,9 @@ describe("honest tool reporting", () => {
     expect(text).toContain("- [missing] title-cmudict: summary-cmudict");
     expect(text).toContain("- [outdated] title-seslen-tts 1.2: summary-seslen-tts");
     expect(text).toContain("- [ok] title-gimp 3.0: summary-gimp");
-    expect(text).not.toMatch(/optional/i);
+    // The only allowed use of the word is the directive that forbids it.
+    expect(text).toContain(`\n${FULL_SETUP_DIRECTIVE}\n`);
+    expect(text.replace(FULL_SETUP_DIRECTIVE, "")).not.toMatch(/optional/i);
   });
 
   it("tells /oc-doctor never to overclaim", () => {

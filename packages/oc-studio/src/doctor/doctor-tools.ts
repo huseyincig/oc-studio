@@ -5,6 +5,8 @@ import { withSkillEngineCoexistence } from "./doctor-coexistence.js";
 import { applyDoctor } from "./doctor-installers.js";
 import { withCapabilityInventory } from "./doctor-inventory.js";
 import { readProductionLanguages, saveProductionLanguages } from "./doctor-languages.js";
+import { MODEL_PROFILE_IDS } from "./doctor-models-preset.js";
+import type { ModelProfileId } from "./doctor-models-preset.js";
 import { runDoctor } from "./doctor-probes-env.js";
 import {
   DOCTOR_ALL_TARGETS, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, createDoctorDeps, isPlatformUnsupported,
@@ -70,6 +72,7 @@ const REPORT_SCHEMA = {
     scope: { type: "string", enum: [...DOCTOR_SCOPES] },
     workspaceDir: { type: "string" },
     capabilityInventoryPath: { type: "string" },
+    modelProfilesPath: { type: "string" },
     items: { type: "array", items: REPORT_ITEM_SCHEMA },
     missing: { type: "array", items: { type: "string" } },
     outdated: { type: "array", items: { type: "string" } },
@@ -180,6 +183,11 @@ export const OC_DOCTOR_APPLY_INPUT_SCHEMA = {
     overwriteModels: {
       type: "boolean",
       description: "Replace configured role models with the current preset; only when the user chose it, with \"oc-studio-models\" in targets.",
+    },
+    modelProfile: {
+      type: "string",
+      enum: [...MODEL_PROFILE_IDS],
+      description: "Subscription model profile to apply instead of the default Go preset, only when the user asked for it, with \"oc-studio-models\" in targets; add overwriteModels: true to replace configured models.",
     },
   },
   required: ["confirm"],
@@ -294,6 +302,7 @@ interface ApplyInput {
   scope: DoctorScope;
   productionLanguages?: string[];
   overwriteModels?: boolean;
+  modelProfile?: ModelProfileId;
 }
 
 function validateApplyInput(input: unknown): ApplyInput {
@@ -318,10 +327,18 @@ function validateApplyInput(input: unknown): ApplyInput {
   if (overwriteModels === true && !targets.includes("oc-studio-models")) {
     throw new TypeError('invalid-targets: overwriteModels requires "oc-studio-models" in targets ("all" is not enough).');
   }
+  const modelProfile = input.modelProfile as ModelProfileId | undefined;
+  if (modelProfile !== undefined && !MODEL_PROFILE_IDS.includes(modelProfile)) {
+    throw new TypeError(`invalid-targets: modelProfile must be one of ${MODEL_PROFILE_IDS.join(", ")}.`);
+  }
+  if (modelProfile !== undefined && !targets.includes("oc-studio-models")) {
+    throw new TypeError('invalid-targets: modelProfile requires "oc-studio-models" in targets ("all" is not enough).');
+  }
   return {
     targets: [...new Set(targets as string[])], scope: validateScope(input.scope),
     ...(productionLanguages ? { productionLanguages } : {}),
     ...(overwriteModels ? { overwriteModels } : {}),
+    ...(modelProfile ? { modelProfile } : {}),
   };
 }
 
@@ -343,6 +360,7 @@ export function formatDoctorReport(raw: DoctorReport, { actions = true } = {}): 
       : `oc_doctor (${report.platform}, scope=${report.scope}): ${verdict}`;
   const lines = [headline, `workspace: ${report.workspaceDir}`];
   if (report.capabilityInventoryPath) lines.push(`capabilityInventoryPath: ${report.capabilityInventoryPath}`);
+  if (report.modelProfilesPath) lines.push(`modelProfilesPath: ${report.modelProfilesPath}`);
   for (const item of report.items) {
     const version = item.version ? ` ${item.version}` : "";
     lines.push(`- [${item.status}] ${item.title}${version}: ${item.summary}`);
@@ -450,7 +468,7 @@ export function registerDoctorTools(
     {
       name: OC_DOCTOR_TOOL_NAME,
       description:
-        "Read-only environment doctor for oc-studio. Checks Inkscape, GIMP 3, Krita 5+, the Krita bridge, FFmpeg/ffprobe, Node.js, HyperFrames CLI and skills, PySceneDetect (scenedetect-headless), MakeMyClip Editor CLI/MCP and upstream skill, the CMUdict pronunciation dictionary, Whisper.cpp (whisper-cli) and its multilingual model (ggml-small.bin), yt-dlp, Real-ESRGAN NCNN Vulkan, rembg, OpenCode MCP/config, role model presets, uv (Python manager), Tesseract OCR, Seslen Turkish TTS, Piper English/German/French TTS, AntV Infographic, the add-on design/chart/audio/vision libraries and CLIs, leftover retired tools, and checkout freshness (local git checkouts only). Reports missing or outdated items with target ids; never installs or edits files. Before the first video encode or upscale, call once with section: \"hardware\" for verified FFmpeg encoder arguments and tile size/concurrency limits.",
+        "Read-only environment doctor for oc-studio. Checks Inkscape, GIMP 3, Krita 5+, the Krita bridge, FFmpeg/ffprobe, Node.js, HyperFrames CLI and skills, PySceneDetect (scenedetect-headless), MakeMyClip Editor CLI/MCP and upstream skill, the CMUdict pronunciation dictionary, Whisper.cpp (whisper-cli) and its multilingual model (ggml-small.bin), yt-dlp, Real-ESRGAN NCNN Vulkan, rembg, OpenCode MCP/config, role model presets, uv (Python manager), Tesseract OCR, Seslen Turkish TTS, Piper English/German/French TTS, AntV Infographic, design/chart/audio/vision libraries and CLIs, leftover retired tools, and checkout freshness (local git checkouts only). Full setup covers all 36 managed environment apps, CLIs, libraries, skills, and local models. Reports missing or outdated items with target ids; never installs or edits files. Before the first video encode or upscale, call once with section: \"hardware\" for verified FFmpeg encoder arguments and tile size/concurrency limits.",
       input: OC_DOCTOR_INPUT_SCHEMA,
       output: OC_DOCTOR_OUTPUT_SCHEMA,
       options: { codemode: { pinned: true, idempotent: true } },
@@ -492,6 +510,7 @@ export function registerDoctorTools(
               includeRecommended: parsed.targets.includes(RECOMMENDED) ||
                 (parsed.targets.includes("all") && parsed.productionLanguages !== undefined),
               ...(parsed.overwriteModels ? { overwriteModels: true } : {}),
+              ...(parsed.modelProfile ? { modelProfile: parsed.modelProfile } : {}),
               ...(context?.signal ? { signal: context.signal } : {}),
             });
         // Re-read: an install such as oc-studio-models can change what the loader resolves.

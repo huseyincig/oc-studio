@@ -121,7 +121,7 @@ describe("overwriteModels", () => {
     const action = await fx.apply(true);
     expect(action.status).toBe("fixed");
     expect(action.message).toContain(`copywriter model old/copy -> ${MUSE}`);
-    expect(action.message).toContain(`brand-strategist model old/brand -> ${MIMO}`);
+    expect(action.message).toContain(`brand-strategist model old/brand -> ${DEEPSEEK}`);
     const written = fx.read();
     expect(written.roles.copywriter).toEqual({
       ...custom.roles.copywriter,
@@ -129,7 +129,8 @@ describe("overwriteModels", () => {
       variantsByEffort: { low: "low", balanced: "medium", deep: "high" },
     });
     expect(written.roles["brand-strategist"]).toEqual({
-      model: MIMO,
+      model: DEEPSEEK,
+      variantsByEffort: { low: "low", balanced: "high", deep: "max" },
       fallback: { model: MUSE, variantsByEffort: { low: "low", balanced: "high", deep: "xhigh" } },
     });
     expect(written.roles["art-director"]).toEqual(custom.roles["art-director"]);

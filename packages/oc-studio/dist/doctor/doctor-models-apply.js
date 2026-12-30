@@ -1,7 +1,9 @@
 import { applyOcStudioModels } from "./doctor-models.js";
 /** Applies the role model preset, reloads agents, then moves the director session onto it. */
-export async function applyModelsWithReload(deps, scope, overwriteModels) {
-    const action = await applyOcStudioModels(deps, scope, { overwriteModels });
+export async function applyModelsWithReload(deps, scope, overwriteModels, modelProfile) {
+    const action = await applyOcStudioModels(deps, scope, {
+        overwriteModels, ...(modelProfile ? { modelProfile } : {}),
+    });
     if (action.status !== "fixed" && action.status !== "already_ok")
         return action;
     let reloaded = false;

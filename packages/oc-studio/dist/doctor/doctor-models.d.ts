@@ -1,6 +1,7 @@
+import type { ModelProfileId } from "./doctor-models-preset.js";
 import type { DoctorApplyAction, DoctorDeps, DoctorItem, DoctorScope } from "./doctor-types.js";
-export { loadOcStudioModelsPreset } from "./doctor-models-preset.js";
-export type { OcStudioModelsPreset, OcStudioModelsPresetRole } from "./doctor-models-preset.js";
+export { MODEL_PROFILE_IDS, loadOcStudioModelProfile, loadOcStudioModelsPreset } from "./doctor-models-preset.js";
+export type { ModelProfileId, OcStudioModelsPreset, OcStudioModelsPresetRole } from "./doctor-models-preset.js";
 /**
  * The one `oc-studio.json` a doctor write targets. Both layers pick the file `loadConfig`
  * reads, so a legacy `%APPDATA%` or root project file is never shadowed.
@@ -23,5 +24,6 @@ export declare function readTargetDocument(deps: DoctorDeps, targetPath: string)
 /** Applies catalog-verified recommended role model presets to the target config file. */
 export declare function applyOcStudioModels(deps: DoctorDeps, scope?: DoctorScope, options?: {
     overwriteModels?: boolean;
+    modelProfile?: ModelProfileId;
 }): Promise<DoctorApplyAction>;
 //# sourceMappingURL=doctor-models.d.ts.map

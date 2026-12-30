@@ -325,11 +325,11 @@ as a waived timecode with the brief reason recorded. A documented creative treat
 
 - **`hyperframes diff`:** frame-by-frame comparison against a previous cut or reference; use `--at`
   (chosen moments), `--sbs` (side by side), `--json`, and `--hide`. Confirm syntax with `--help`.
-- **Tesseract OCR (optional, doctor target `"tesseract"`):** an **advisory** deterministic check on
+- **Tesseract OCR (doctor target `tesseract`; advisory check):** an **advisory** deterministic check on
   extracted frames or stills for prices, phone numbers, URLs, and `İ/ı/ğ/ş/ß` glyphs:
   `tesseract <image> stdout -l <packs> --oem 1 --psm 3`, where `<packs>` joins with `+` only the
   copy's language pack(s) that `oc_doctor` reports installed — never assume all four packs
-  (`tur`/`deu`/`eng`/`fra`) are present when the user selected a subset. If the required language pack is missing, report it to the coordinator (or in direct/solo mode follow the Doctor permission flow); request one approval if needed to extend saved `productionLanguages` alongside `targets: ["tesseract"]` via coordinator-only `oc_doctor_apply`.
+  (`tur`/`deu`/`eng`/`fra`) are present when the user selected a subset. If the required language pack is missing, a delegated specialist reports it to the coordinator and does not ask the user about languages; only the coordinator (or direct/solo mode) follows the Doctor flow, passing `productionLanguages` (the saved list plus the missing code) with `targets: ["tesseract"]` to `oc_doctor_apply`, with no separate language question.
   Check the `oc_doctor` report first (or request it) and call the reported `tesseract` executable
   path; on Windows it may be `%ProgramFiles%\Tesseract-OCR\tesseract.exe`, outside `PATH`. When the
   report names a managed tessdata directory, add `--tessdata-dir <dir>`.

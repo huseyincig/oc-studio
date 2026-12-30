@@ -98,6 +98,7 @@ export function classifyRoleModels(
   roles: Record<string, RoleModelSettings>,
   preset: OcStudioModelsPreset | undefined,
   catalog: readonly ModelInfoLike[],
+  resolve: typeof resolvePresetRole = resolvePresetRole,
 ): ModelStates {
   const states: ModelStates = { missing: [], differences: [] };
   if (catalog.length === 0) return states;
@@ -105,7 +106,7 @@ export function classifyRoleModels(
     if (role.disabled === true || typeof role.model !== "string" || !role.model.trim()) continue;
     if (!catalogOffers(catalog, role.model)) states.missing.push({ roleId, model: role.model });
     const recommended = preset && Object.hasOwn(preset.roles, roleId) ? preset.roles[roleId] : undefined;
-    const resolved = recommended && resolvePresetRole(roleId, recommended, catalog);
+    const resolved = recommended && resolve(roleId, recommended, catalog);
     if (resolved) states.differences.push(...presetDifferences(role, resolved));
   }
   return states;

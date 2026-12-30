@@ -1,5 +1,5 @@
 import type { CommandEditorLike } from "../commands.js";
-import { buildDoctorChoices, formatDoctorActionLines } from "./doctor-choices.js";
+import { FULL_SETUP_DIRECTIVE, buildDoctorChoices, formatDoctorActionLines } from "./doctor-choices.js";
 import { withSkillEngineCoexistence } from "./doctor-coexistence.js";
 import { withCapabilityInventory } from "./doctor-inventory.js";
 import { runDoctor } from "./doctor-probes-env.js";
@@ -51,6 +51,7 @@ export function buildDoctorCommandText(report: DoctorReport): string {
     "- List every missing, outdated, unsupported, warning, or error item with its target id and what it means.",
     "- Briefly summarize items that are already OK.",
     "- Every tool is part of the full setup. Never claim that everything is installed while any item is missing, outdated or broken.",
+    `- ${FULL_SETUP_DIRECTIVE}`,
     "",
     "Only missing, outdated or broken items are applied without a question. repo-update and oc-studio-models are explicit-only: repo-update needs an explicit request, and the role model & variant preset (targets: [\"oc-studio-models\"]) changes the project (.opencode/oc-studio.json) or global (~/.config/opencode/oc-studio.json) oc-studio.json config only when the user picks apply.",
     "Mention that on Windows a UAC prompt or new session may be needed for PATH changes, and restart Krita only if it is already open while the bridge plugin is updated, or if auto-launch fails.",

@@ -6,7 +6,6 @@
       "models": [
         "opencode-go/muse-ember-1.1",
         "opencode-go/deepseek-v4.1-flash",
-        "opencode-go/mimo-v2.6-flash",
         "opencode-go/hy4-flash"
       ],
       "variantsByModel": {
@@ -27,8 +26,9 @@
       }
     },
     "brand-strategist": {
-      "model": "opencode-go/mimo-v2.6-flash",
+      "model": "opencode-go/deepseek-v4.1-flash",
       "defaultEffort": "balanced",
+      "variantsByEffort": { "low": "low", "balanced": "high", "deep": "max" },
       "fallback": {
         "model": "opencode-go/muse-ember-1.1",
         "variantsByEffort": { "low": "low", "balanced": "high", "deep": "xhigh" }
@@ -48,22 +48,26 @@
       "defaultEffort": "balanced",
       "variantsByEffort": { "low": "low", "balanced": "high", "deep": "max" },
       "fallback": {
-        "model": "opencode-go/muse-ember-1.1",
-        "variantsByEffort": { "low": "low", "balanced": "high", "deep": "xhigh" }
+        "model": "opencode-go/hy4-flash",
+        "variantsByEffort": { "low": "none", "balanced": "high", "deep": "high" }
       }
     },
     "motion-designer": {
       "model": "opencode-go/deepseek-v4.1-flash",
       "defaultEffort": "balanced",
       "variantsByEffort": { "low": "low", "balanced": "high", "deep": "max" },
-      "fallback": { "model": "opencode-go/mimo-v2.6-flash" }
-    },
-    "brand-guardian": {
-      "model": "opencode-go/mimo-v2.6-flash",
-      "defaultEffort": "balanced",
       "fallback": {
         "model": "opencode-go/muse-ember-1.1",
         "variantsByEffort": { "low": "low", "balanced": "high", "deep": "xhigh" }
+      }
+    },
+    "brand-guardian": {
+      "model": "opencode-go/muse-ember-1.1",
+      "defaultEffort": "balanced",
+      "variantsByEffort": { "low": "low", "balanced": "high", "deep": "xhigh" },
+      "fallback": {
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "variantsByEffort": { "low": "low", "balanced": "high", "deep": "max" }
       }
     }
   }

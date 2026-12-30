@@ -57,7 +57,7 @@ export function driftSources(roles, resolved, layers) {
     }
     return sources;
 }
-export function classifyRoleModels(roles, preset, catalog) {
+export function classifyRoleModels(roles, preset, catalog, resolve = resolvePresetRole) {
     const states = { missing: [], differences: [] };
     if (catalog.length === 0)
         return states;
@@ -67,7 +67,7 @@ export function classifyRoleModels(roles, preset, catalog) {
         if (!catalogOffers(catalog, role.model))
             states.missing.push({ roleId, model: role.model });
         const recommended = preset && Object.hasOwn(preset.roles, roleId) ? preset.roles[roleId] : undefined;
-        const resolved = recommended && resolvePresetRole(roleId, recommended, catalog);
+        const resolved = recommended && resolve(roleId, recommended, catalog);
         if (resolved)
             states.differences.push(...presetDifferences(role, resolved));
     }

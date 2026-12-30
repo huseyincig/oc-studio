@@ -1,3 +1,4 @@
+import { resolvePresetRole } from "./doctor-models-preset.js";
 import type { OcStudioModelsPreset, ResolvedPresetRole } from "./doctor-models-preset.js";
 import type { ModelInfoLike } from "../variants.js";
 export interface RoleModelSettings {
@@ -31,5 +32,5 @@ export interface ConfigLayerRoles {
  * precedence down; a value none of them sets counts as global.
  */
 export declare function driftSources(roles: Record<string, RoleModelSettings>, resolved: readonly ResolvedPresetRole[], layers: readonly ConfigLayerRoles[]): Map<ConfigLayerName, string[]>;
-export declare function classifyRoleModels(roles: Record<string, RoleModelSettings>, preset: OcStudioModelsPreset | undefined, catalog: readonly ModelInfoLike[]): ModelStates;
+export declare function classifyRoleModels(roles: Record<string, RoleModelSettings>, preset: OcStudioModelsPreset | undefined, catalog: readonly ModelInfoLike[], resolve?: typeof resolvePresetRole): ModelStates;
 //# sourceMappingURL=doctor-models-status.d.ts.map

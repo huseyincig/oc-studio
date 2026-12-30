@@ -32,6 +32,9 @@ export function sanitizeReport(report) {
         ...(report.capabilityInventoryPath !== undefined
             ? { capabilityInventoryPath: sanitizeField(report.capabilityInventoryPath) }
             : {}),
+        ...(report.modelProfilesPath !== undefined
+            ? { modelProfilesPath: sanitizeField(report.modelProfilesPath) }
+            : {}),
         items: report.items.map((item) => ({
             ...item,
             id: sanitizeField(item.id),

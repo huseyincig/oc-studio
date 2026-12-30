@@ -19,41 +19,48 @@ A row is an eligible path given its condition. Rows with overlapping tasks are e
 
 The coordinator (D) coordinates and runs Creative Lab as chair when needed. The researcher (R) researches; the writer (W) creates or revises actual copy/scripts; the static designer (A) authors static art; the motion/audio producer (M) authors motion, edits and audio; the independent reviewer (Q) reviews client-facing deliverables and is the sole owner of `oc_qa_check`. Creative Lab seats are invoked only by the chair through the existing mode contract, never as production roles.
 
+### Compound chaining
+
+- Chain 2–4 matching rows across sections into one multi-stage DAG when the deliverable needs it, for example: research/extract (§2/§7) → copy/script (§3) → prep/component assets (§4/§5: GIMP, G'MIC, ECharts/KaTeX/Viz, Krita, or 3D from §6) → master assembly (§4–7: Typst, OpenPencil, HyperFrames or MakeMyClip) → audio/mix (§8) → independent QA (§10).
+- Keep one source owner (one transcript and scene map), one editable master owner per component and deliverable, one final export owner and one final loudness owner.
+- Hand components straight to the assembly owner, without redundant intermediate re-encodes or forced format conversions. Never chain MakeMyClip → HyperFrames → FFmpeg unless each stage provides a distinct, needed transform.
+- Run independent branches in parallel with disjoint output paths. Serialize only true content or timing dependencies, such as approved copy and VO duration before picture timing.
+
 ### Skill and reference key
 
 Use exact skill IDs for `skills[]`, and named files in the brief. Core discipline skill per role: R `oc-brand-strategy-research`; W `oc-advertising-copywriting`; A `oc-art-direction-design`; M `oc-motion-video-production`; Q `oc-brand-guardian-qa`. Key below identifies **additional** skills and relevant on-demand references for a selected method; select only the applicable entries. Do not send the complete key to a child.
 
 The recipient loads the named skill and reads the file under that skill's base directory; it is not a workspace path.
 
-| Key | Additional skills when applicable | Reference (`<skill>/<file>`) |
-| --- | --- | --- |
-| ED | — | oc-creative-direction/references/editorial-direction.md (D plans substantive new/adapted content) |
-| RES | — | oc-brand-strategy-research/references/editorial-and-reference-research.md |
-| SOCIAL | oc-social-growth-research | oc-social-growth-research/references/content-intelligence.md; platform-creative-evidence.md |
-| WRITE | — | oc-advertising-copywriting/references/editorial-writing-craft.md |
-| SCRIPT | — | oc-advertising-copywriting/references/video-and-animation-script-craft.md |
-| STATIC | — | oc-art-direction-design/references/static-design-recipes.md |
-| SERIES | — | oc-art-direction-design/references/carousel-design-recipes.md |
-| PENCIL | open-pencil (upstream) | oc-art-direction-design/references/openpencil-design-guide.md |
-| TYPST | — | oc-art-direction-design/references/static-design-recipes.md, Typst section |
-| INFO | — | oc-art-direction-design/references/infographic-design-guide.md |
-| DATA | — | oc-art-direction-design/references/charts-formulas-diagrams-guide.md |
-| PHOTO | oc-local-image-prep; oc-gimp-core; oc-gimp-masks-compositing / oc-gimp-color-retouch / oc-gimp-typography-social / oc-gimp-export-critique (producer pre-export self-check, not independent QA) | selected photo/GIMP skills; not all at once |
-| VECTOR | oc-inkscape-core; oc-inkscape-logo-brand / oc-inkscape-social-ads / oc-inkscape-typography / oc-inkscape-visual-polish | selected Inkscape skill |
-| PAINT | oc-krita-core; oc-krita-illustration-painting / oc-krita-concept-art / oc-krita-animation-color / oc-krita-vector-text | selected Krita skill |
-| STOCK | oc-pixabay-stock | selected stock skill; attribution and permissions |
-| SHOT | — | oc-motion-video-production/references/editorial-shot-and-animation-craft.md |
-| HF | hyperframes; hyperframes-registry (when a reusable block fits); hyperframes-cli (when CLI render/check/measure/capture is used); media-use (when local grading/mixing/logo resolve fits) | installed HyperFrames skill references; look at local registry before rebuilding a suitable visual |
-| CUT | oc-scene-analysis | oc-scene-analysis/references/source-footage-editorial-mining.md |
-| MATCH | oc-scene-analysis | oc-scene-analysis/references/clip-semantic-search-guide.md |
-| EDIT | editor | installed MakeMyClip editor skill; use its references for actual editing |
-| FF | oc-ffmpeg-production | applicable FFmpeg skill section |
-| VO | oc-voiceover-captions | oc-voiceover-captions/references/seslen-turkish-direction.md or piper-multilingual-direction.md for the actual language |
-| SOUND | oc-ffmpeg-production when a mix is needed | oc-motion-video-production/references/earshot-sfx-production.md |
-| SPEECH | oc-ffmpeg-production | oc-motion-video-production/references/audio-cleanup-lipsync-guide.md |
-| 3D | hyperframes (when composing motion) | oc-motion-video-production/references/threejs-3d-production.md |
-| QR | — | oc-art-direction-design/references/static-design-recipes.md, QR section |
-| QA | oc-ffmpeg-production / oc-voiceover-captions only if applicable | oc-brand-guardian-qa/references/craft-blockers.md |
+| Key | Additional skills when applicable | Reference (`<skill>/<file>`) | Best for / when to choose |
+| --- | --- | --- | --- |
+| ED | — | oc-creative-direction/references/editorial-direction.md (D plans substantive new/adapted content) | Editorial angle and structure for new or adapted content |
+| RES | — | oc-brand-strategy-research/references/editorial-and-reference-research.md | Sourced facts, brand discovery and reference analysis |
+| SOCIAL | oc-social-growth-research | oc-social-growth-research/references/content-intelligence.md; platform-creative-evidence.md | Platform, competitor and audience evidence |
+| WRITE | — | oc-advertising-copywriting/references/editorial-writing-craft.md | Copy, captions, hooks and editorial prose |
+| SCRIPT | — | oc-advertising-copywriting/references/video-and-animation-script-craft.md | Narration, dialogue and beat-by-beat video scripts |
+| STATIC | — | oc-art-direction-design/references/static-design-recipes.md | Single stills, print pieces and layout craft |
+| SERIES | — | oc-art-direction-design/references/carousel-design-recipes.md | Carousels and multi-asset visual sequences |
+| PENCIL | open-pencil (upstream) | oc-art-direction-design/references/openpencil-design-guide.md | OpenPencil: editable multi-artboard layouts and reusable components |
+| TYPST | — | oc-art-direction-design/references/static-design-recipes.md, Typst section | Typst: paginated, text-flow or multilingual documents |
+| INFO | — | oc-art-direction-design/references/infographic-design-guide.md | AntV: process, timeline, hierarchy and comparison infographics |
+| DATA | — | oc-art-direction-design/references/charts-formulas-diagrams-guide.md | ECharts: quantitative plots; KaTeX: formulas; Viz.js: auto-laid-out node graphs |
+| PHOTO | oc-local-image-prep; oc-gimp-core; oc-gimp-masks-compositing / oc-gimp-color-retouch / oc-gimp-typography-social / oc-gimp-export-critique (producer pre-export self-check, not independent QA) | selected photo/GIMP skills; not all at once | GIMP: photo compositing/retouch; G'MIC: targeted inpaint/color match; rembg: cutouts; Real-ESRGAN: undersized/soft upscale |
+| VECTOR | oc-inkscape-core; oc-inkscape-logo-brand / oc-inkscape-social-ads / oc-inkscape-typography / oc-inkscape-visual-polish | selected Inkscape skill | Inkscape: logos, SVG, exact geometry and vector typography |
+| PAINT | oc-krita-core; oc-krita-illustration-painting / oc-krita-concept-art / oc-krita-animation-color / oc-krita-vector-text | selected Krita skill | Krita: illustration, concept art and layered character poses |
+| STOCK | oc-pixabay-stock | selected stock skill; attribution and permissions | Pixabay: licensed stock photos, illustrations, vectors and B-roll |
+| SHOT | — | oc-motion-video-production/references/editorial-shot-and-animation-craft.md | Shot planning, pacing and animation craft |
+| HF | hyperframes; hyperframes-registry (when a reusable block fits); hyperframes-cli (when CLI render/check/measure/capture is used); media-use (when local grading/mixing/logo resolve fits) | installed HyperFrames skill references; look at local registry before rebuilding a suitable visual | HyperFrames: designed motion, HTML compositions and snapshots |
+| CUT | oc-scene-analysis | oc-scene-analysis/references/source-footage-editorial-mining.md | PySceneDetect: scene boundaries; Whisper: speech transcripts for footage mining |
+| MATCH | oc-scene-analysis | oc-scene-analysis/references/clip-semantic-search-guide.md | CLIP ONNX: English-prompt visual pre-filtering of large media sets |
+| EDIT | editor | installed MakeMyClip editor skill; use its references for actual editing | MakeMyClip: footage/talking-head timelines, reframes and captions |
+| FF | oc-ffmpeg-production | applicable FFmpeg skill section | FFmpeg: direct trim/convert, custom filters, mixing and encoding |
+| VO | oc-voiceover-captions | oc-voiceover-captions/references/seslen-turkish-direction.md or piper-multilingual-direction.md for the actual language | Seslen: Turkish voice; Piper: English/German/French voice; captions |
+| SOUND | oc-ffmpeg-production when a mix is needed | oc-motion-video-production/references/earshot-sfx-production.md | Earshot: procedural SFX and ambience, not music |
+| SPEECH | oc-ffmpeg-production | oc-motion-video-production/references/audio-cleanup-lipsync-guide.md | DeepFilterNet: noisy raw speech; Rhubarb: 2D mouth cues |
+| 3D | hyperframes (when composing motion) | oc-motion-video-production/references/threejs-3d-production.md | Three.js: 3D scenes; glTF Transform: oversized model optimization |
+| QR | — | oc-art-direction-design/references/static-design-recipes.md, QR section | ZXing: QR/barcode generation and scan verification |
+| QA | oc-ffmpeg-production / oc-voiceover-captions only if applicable | oc-brand-guardian-qa/references/craft-blockers.md | Independent delivery review; Tesseract: advisory text reading |
 
 Skill lists must respect actual role/seat visibility, configured skill scope and user overrides. If a long job needs more than 5 explicit task skills, choose the decisive ones for that delegation; its specialist can discover permitted details when relevant. For an art asset embedded in a video, the art owner reads its craft and exports a component; the motion owner reads the motion references and owns the final video. No blanket load of all skills. No Creative Lab skill outside its designated mode/seat.
 
@@ -89,7 +96,7 @@ Skill lists must respect actual role/seat visibility, configured skill scope and
 
 For raster preparation, upscale only undersized/soft assets when it improves the deliverable. Use rembg only when a cutout is needed. GIMP is the compositing/retouch owner. Keep the original source unchanged. Fonts/icons from managed `oc_fonts`/`oc_icons` are support assets, not compulsory stages.
 
-Targeted conditions, never default stages: G'MIC CLI (PHOTO) only for a specific masked inpaint or reference color match, with GIMP keeping the XCF and masks; `tesseract` to help recover wording from a faded or low-contrast raster during intake/prep, confirmed by eye and, for prices, names and contacts, by the user; Typst CLI (TYPST) only when multi-page pagination or text flow is the problem.
+Targeted condition, never a default stage: `tesseract` may help recover wording from a faded or low-contrast raster during intake/prep, confirmed by eye and, for prices, names and contacts, by the user.
 
 Single ad / poster: the tool follows the chosen approach (photo composite, original artwork, or type/shape-led and print work) per the Art Direction Decision in `oc-art-direction-design`; pick the matching row below.
 
@@ -101,6 +108,7 @@ Single ad / poster: the tool follows the chosen approach (photo composite, origi
 | Editable card with structured text, components or reusable layout | OpenPencil or locally authored HTML/CSS if format permits | A / STATIC, PENCIL or HF | OpenPencil .pen/.fig + export; HTML master + HyperFrames snapshot only for HTML route |
 | Product packshot / transparent image | inspect → selective Real-ESRGAN if needed → rembg if cutout needed → GIMP masks/retouch | A / PHOTO | GIMP; true subject/logo/proportions preserved |
 | Product photo already clean and sufficient | GIMP direct retouch/composite or deliver without unnecessary processing | A / PHOTO | GIMP or unchanged source as requested |
+| Specific masked photo repair, small-distraction removal or reference color match that GIMP native retouch does not handle well | GIMP master and mask → targeted G'MIC CLI masked inpaint / `match_rgb` prep → new GIMP layer; never a default step for every photo | A / PHOTO | GIMP keeps the .xcf and masks; compare before/after at 100% |
 | Before/after comparison supplied by user | align matched sources → GIMP or Inkscape comparison layout | A / STATIC, PHOTO or VECTOR | single chosen layout owner; no manipulated false proof |
 | Logo, monogram, vector mark, brand pattern | original vector concept → Inkscape | A / VECTOR | editable SVG and requested variants; check original shape at small sizes |
 | Corporate identity / brand kit, reusable multi-asset set | vector master/logo → color/type system → OpenPencil/Inkscape components → export agreed variants | A / VECTOR, PENCIL if multi-artboard | each asset has one master; avoid forcing OpenPencil for unrelated items |
@@ -126,6 +134,7 @@ Social carousel: the tool follows the chosen approach (photo, illustration, vect
 | Photo-first carousel, portfolio, travel, restaurant, product collection | W sequencing if needed → GIMP photo-based slides; optional OpenPencil only if true shared-artboard editing is wanted | A / SERIES, PHOTO or PENCIL | selected single layout owner |
 | Brand/vector carousel with exact graphical masters | W/brand lock → Inkscape | A / SERIES, VECTOR | editable SVG per page; consistent style |
 | HTML-origin carousel, text/data-driven layout or reproducible variant series | W/data → HTML/CSS → HyperFrames snapshot (still) | A or M / SERIES, HF | HTML source + one snapshot owner; no needless video |
+| Text- or data-heavy multi-page carousel, catalog, portfolio or multilingual editorial series needing structured pagination and clean text flow | prepared assets → Typst `.typ` pagination → PDF/PNG export; alternative to OpenPencil or HTML | A / SERIES, TYPST | Typst; .typ + PDF/PNG; check every page for overflow and glyphs |
 | Comic/manga or illustrated multi-panel carousel | W literal panel/voice progression → Krita illustration → selected layout if needed | A / SERIES, PAINT | Krita or chosen assembly owner; preserve panel sequence and speech readability |
 | Product educational/comparative carousel | verified specs → W progression → selected OpenPencil/Inkscape/GIMP or INFO constituent | A / SERIES, relevant visual key | compare like-for-like, do not fabricate evidence |
 | Campaign set with posters, stories, cover, multiple panels and formats | D common concept/brand kit → A parallel deliverables, reuse component masters → cross-set QA | A / SERIES, STATIC, appropriate visual keys | distinct owner per output; consistency across outputs |
@@ -242,6 +251,7 @@ The route's medium and source select the tool; these modifiers decide form, crop
 | CLIP unavailable (including Intel macOS per installed guide) | contact sheets, transcript search, scene timestamp review; no hidden cloud vision service, never claim CLIP ran. |
 | Rhubarb unavailable on supported-target gap (Linux/Windows ARM64 per guide) or unsuitable for language | hand-key a few appropriate mouth poses from audio where task allows; if exact lip sync is essential, report limitation; don't generate fake cue evidence. |
 | Real-ESRGAN cannot run Vulkan or resource bound | GIMP high-quality scaling, report neural upscale not executed; use better original if important. |
+| G'MIC or Typst unavailable | G'MIC: GIMP native retouch/healing. Typst: OpenPencil or Inkscape for short multi-page layouts. Disclose the limits; never claim the unavailable tool ran. |
 | Resource constraints | sequential heavy jobs, smaller working previews, bounded texture/tile/thread use per owning skill/Resource Gate; retain final resolution or disclose actual change. No extra duplicate model download. |
 | Browser/Browse, stock, reference video or analytics inaccessible | stop unavailable/denied surface per research skill; for visuals continue down the [real visual sourcing chain](../../oc-art-direction-design/references/real-visual-sourcing.md) (no silent downgrade); for evidence use authorized supplied sources or public observations; deliver a clear coverage/claim status, never guess or bypass access. |
 | Need vector chart/infographic editability | use chart/graph SVG renderer or custom Inkscape based on requirement; AntV foreignObject-to-Inkscape compatibility cannot be presumed. |
@@ -257,4 +267,4 @@ The route's medium and source select the tool; these modifiers decide form, crop
 
 The reference covers source types, research and authorized references, text-only copy, all supported static/series outputs, diagrams/maps/formulas, motion/3D/character, existing media editing and repurposing, audio-only, language, multi-platform versions, brand/campaign, revisions and QA. A new legitimate task may compose existing rows; do not expand the table with every sector × platform × tool permutation.
 
-Capability anchors: OpenPencil (§4–5); Three.js/glTF Transform (§6); Earshot (§6,8); ECharts/KaTeX/Viz (§5–6); CLIP (§2,4,7); DeepFilterNet/Rhubarb (§6–8); ZXing (§4–5,10); AntV (§5); GIMP/Krita/Inkscape (§4–6); Whisper/PySceneDetect/MakeMyClip/FFmpeg (§7–8); rembg/Real-ESRGAN (§4,7); font/icon/Pixabay/browser (§2,4,10); Seslen/Piper (§8); Tesseract/oc_qa_check (QA, as applicable to actual deliverable). Node, uv, cached models, tessdata, cmudict, plugin/GUI contracts are shared infrastructure rather than autonomous production stages. Doctor reports tool status; inventory owns versions and platform constraints. Do not run a tool simply to prove it exists.
+Capability anchors: OpenPencil (§4–5); G'MIC (§4); Typst (§4–5); Three.js/glTF Transform (§6); Earshot (§6,8); ECharts/KaTeX/Viz (§5–6); CLIP (§2,4,7); DeepFilterNet/Rhubarb (§6–8); ZXing (§4–5,10); AntV (§5); GIMP/Krita/Inkscape (§4–6); Whisper/PySceneDetect/MakeMyClip/FFmpeg (§7–8); rembg/Real-ESRGAN (§4,7); font/icon/Pixabay/browser (§2,4,10); Seslen/Piper (§8); Tesseract (§4 intake, QA); oc_qa_check (QA, as applicable to actual deliverable). Node, uv, cached models, tessdata, cmudict, plugin/GUI contracts are shared infrastructure rather than autonomous production stages. Doctor reports tool status; inventory owns versions and platform constraints. Do not run a tool simply to prove it exists.

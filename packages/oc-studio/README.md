@@ -431,10 +431,21 @@ the catalog. Apply it explicitly with
 roles, already-configured role models, and any `fallback` (including `null`) are preserved.
 `"all"` never includes `oc-studio-models`.
 
-The current preset assigns `opencode-go/muse-ember-1.1` to `creative-director` and `copywriter`,
-`opencode-go/deepseek-v4.1-flash` to `art-director` and `motion-designer`, and
-`opencode-go/mimo-v2.6-flash` to `brand-strategist` and `brand-guardian`, with per-role fallbacks and
-a four-model Creative Lab pool. The preset file is authoritative for variants and fallbacks. After
+The current preset assigns `opencode-go/muse-ember-1.1` to `creative-director`, `copywriter` and
+`brand-guardian`, and `opencode-go/deepseek-v4.1-flash` to `brand-strategist`, `art-director` and
+`motion-designer`, with per-role fallbacks and a three-model Creative Lab pool (no MiMo). The preset
+file is authoritative for variants and fallbacks.
+
+**Subscription profiles:** `oc_doctor_apply` also takes `modelProfile` (with `"oc-studio-models"`
+in `targets`), one of `go`, `claude`, `openai`, `gemini`, `go-claude`, `go-openai`, `go-gemini`,
+`claude-openai`, `claude-gemini`, `openai-gemini`, `go-claude-openai`, `go-claude-gemini`,
+`go-openai-gemini`, `claude-openai-gemini` or `go-claude-openai-gemini`. The tables are read from
+[`examples/role-model-profiles.md`](examples/role-model-profiles.md), and every model and variant is
+checked against the live catalog. With `overwriteModels: true` the profile also replaces the Creative
+Lab pool (kept if fewer than two of its Lab models are available). A role whose primary model is
+missing temporarily uses its single fallback; with neither, its settings stay as they are. Both cases
+are reported. Gemini profiles depend on a Google pilot meant for personal use (declared end
+2027-01-09). After
 an `oc-studio-models` apply, the active director session switches to the configured model
 immediately. A director session is also aligned once on its first message (remembered across plugin
 reloads), so later manual model choices are left alone. Models missing from the live catalog are not
@@ -580,8 +591,8 @@ The full six-role default configuration is in
 [`examples/oc-studio.example.json`](examples/oc-studio.example.json); a directly copyable recommended
 provider preset is available in
 [`examples/oc-studio.opencode-go.json`](examples/oc-studio.opencode-go.json). For other subscription
-mixes (OpenCode Go, Claude Pro, ChatGPT Plus and their combinations), see the role and model
-profile reference in [English](examples/role-model-profiles.md) or
+mixes (15 profiles across OpenCode Go, Claude Pro, ChatGPT Plus and Google AI Ultra), see the role
+and model profile reference in [English](examples/role-model-profiles.md) or
 [Turkish](examples/role-model-profiles.tr.md).
 
 ```json

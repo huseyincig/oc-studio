@@ -279,8 +279,15 @@ export type {
   DoctorInstallPlan,
   DoctorInstallStep,
 } from "./doctor/doctor-installers.js";
-export { applyOcStudioModels, loadOcStudioModelsPreset, probeOcStudioModels } from "./doctor/doctor-models.js";
+export {
+  MODEL_PROFILE_IDS,
+  applyOcStudioModels,
+  loadOcStudioModelProfile,
+  loadOcStudioModelsPreset,
+  probeOcStudioModels,
+} from "./doctor/doctor-models.js";
 export type {
+  ModelProfileId,
   OcStudioModelsPreset,
   OcStudioModelsPresetRole,
 } from "./doctor/doctor-models.js";

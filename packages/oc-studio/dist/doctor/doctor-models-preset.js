@@ -1,7 +1,8 @@
 /** Loads the bundled role model preset and narrows it to what the live catalog offers. */
 import { isEffortMode } from "../config.js";
 import { normalizeCreativeLabConfig } from "../creative-lab-config.js";
-import { normalizeFallback, normalizeVariantsByEffort } from "../model-config.js";
+import { DEFAULT_ROLES } from "../default-roles.js";
+import { MODEL_REF, normalizeFallback, normalizeVariantsByEffort } from "../model-config.js";
 import { getAvailableVariantIds, loadModelCatalog, parseModelRef, } from "../variants.js";
 import { pathApiFor } from "./doctor-path.js";
 const EFFORT_TIERS = ["low", "balanced", "deep"];
@@ -56,6 +57,112 @@ export function loadOcStudioModelsPreset(deps) {
         global,
         ...(creativeLab !== undefined ? { creativeLab: normalizeCreativeLabConfig(creativeLab) } : {}),
         roles,
+    };
+}
+/** Subscription profiles of `examples/role-model-profiles.md`, the only source of their tables. */
+export const MODEL_PROFILE_IDS = [
+    "go", "claude", "openai", "gemini",
+    "go-claude", "go-openai", "go-gemini", "claude-openai", "claude-gemini", "openai-gemini",
+    "go-claude-openai", "go-claude-gemini", "go-openai-gemini", "claude-openai-gemini",
+    "go-claude-openai-gemini",
+];
+export const MODEL_PROFILES_FILE = "role-model-profiles.md";
+const MAX_PROFILES_CHARS = 256 * 1024;
+const RESERVED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const EFFORT_HEADER = "| Route | Catalog efforts | Low | Balanced | Deep |";
+const PROFILE_HEADER = "| Role | Primary model | Single fallback |";
+const LAB_PREFIX = "**Creative Lab:**";
+/** The one role exception the reference states in prose, below its effort table. */
+export const ROLE_EFFORT_EXCEPTIONS = new Map([
+    ["copywriter opencode-go/muse-ember-1.1", { low: "low", balanced: "medium", deep: "high" }],
+]);
+/** Lines between two headings; empty unless both are present. */
+function section(lines, from, to) {
+    const start = lines.findIndex((line) => line.startsWith(from));
+    const end = lines.findIndex((line, index) => index > start && line.startsWith(to));
+    return start < 0 || end < 0 ? [] : lines.slice(start + 1, end);
+}
+/** Cells of the rows under `header`, skipping the separator row. */
+function tableRows(lines, header) {
+    const start = lines.indexOf(header);
+    if (start < 0)
+        return [];
+    const rows = [];
+    for (let index = start + 2; index < lines.length && lines[index].startsWith("|"); index += 1) {
+        rows.push(lines[index].split("|").slice(1, -1).map((cell) => cell.trim()));
+    }
+    return rows;
+}
+function codeSpan(cell) {
+    const inner = cell?.startsWith("`") && cell.endsWith("`") ? cell.slice(1, -1) : "";
+    return inner && !inner.includes("`") ? inner : undefined;
+}
+function profileModelRef(value) {
+    if (!value || !MODEL_REF.test(value) || value.includes("#"))
+        return undefined;
+    return value.split("/").some((part) => RESERVED_KEYS.has(part)) ? undefined : value;
+}
+function effortTable(lines) {
+    const table = new Map();
+    for (const cells of tableRows(section(lines, "## 4.", "## 5."), EFFORT_HEADER)) {
+        const model = profileModelRef(codeSpan(cells[0]));
+        const [low, balanced, deep] = cells.slice(2).map(codeSpan);
+        if (model && low && balanced && deep)
+            table.set(model, { low, balanced, deep });
+    }
+    return table;
+}
+/** One profile of the reference in preset form; undefined when anything about it is unexpected. */
+export function loadOcStudioModelProfile(deps, profileId) {
+    if (!MODEL_PROFILE_IDS.includes(profileId))
+        return undefined;
+    const api = pathApiFor(deps.platform, deps.packageRoot);
+    let text;
+    try {
+        text = deps.readText(api.join(deps.packageRoot, "examples", MODEL_PROFILES_FILE));
+    }
+    catch {
+        return undefined;
+    }
+    if (text === undefined || text.length > MAX_PROFILES_CHARS)
+        return undefined;
+    const lines = text.split("\n").map((line) => line.trim());
+    const profiles = section(lines, "## 3.", "## 4.");
+    const start = profiles.findIndex((line) => line.startsWith("### 3.") && line.endsWith(` \`${profileId}\``));
+    if (start < 0)
+        return undefined;
+    const end = profiles.findIndex((line, index) => index > start && line.startsWith("### "));
+    const profile = profiles.slice(start + 1, end < 0 ? undefined : end);
+    const efforts = effortTable(lines);
+    const roles = new Map();
+    for (const cells of tableRows(profile, PROFILE_HEADER)) {
+        const [roleId, model, fallback] = cells.map(codeSpan);
+        if (!roleId || !Object.hasOwn(DEFAULT_ROLES, roleId) || roles.has(roleId))
+            return undefined;
+        const tiers = (ref) => {
+            const valid = profileModelRef(ref);
+            const variantsByEffort = valid && (ROLE_EFFORT_EXCEPTIONS.get(`${roleId} ${valid}`) ?? efforts.get(valid));
+            return variantsByEffort ? { model: valid, variantsByEffort: { ...variantsByEffort } } : undefined;
+        };
+        const primary = tiers(model);
+        const backup = tiers(fallback);
+        if (!primary || !backup || primary.model === backup.model)
+            return undefined;
+        roles.set(roleId, { ...primary, defaultEffort: "balanced", fallback: backup });
+    }
+    if (roles.size !== Object.keys(DEFAULT_ROLES).length)
+        return undefined;
+    const labLine = profile.find((line) => line.startsWith(LAB_PREFIX)) ?? "";
+    const models = [...labLine.matchAll(/`([^`]*)`/g)].map((match) => profileModelRef(match[1]) ?? "");
+    if (models.length < MIN_COUNCIL_MODELS || models.some((model) => !efforts.has(model)))
+        return undefined;
+    return {
+        global: { defaultEffort: "auto", directorId: "creative-director" },
+        creativeLab: {
+            models,
+            variantsByModel: Object.fromEntries(models.map((model) => [model, { ...efforts.get(model) }])),
+        },
+        roles: Object.fromEntries(roles),
     };
 }
 export async function loadLiveCatalog(deps) {
@@ -158,6 +265,24 @@ export function resolvePresetRole(roleId, role, catalog) {
         defaultEffort: role.defaultEffort,
         ...(variantsByEffort ? { variantsByEffort } : {}),
         ...(fallback ? { fallback } : {}),
+    };
+}
+/**
+ * A profile role on exactly the named providers. Without its primary the single fallback stands
+ * in, with no further fallback; undefined when neither is offered.
+ */
+export function resolveProfileRole(roleId, role, catalog) {
+    const primary = resolveFallback({ model: role.model, variantsByEffort: role.variantsByEffort }, catalog);
+    const backup = resolveFallback(role.fallback, catalog);
+    const chosen = primary ?? backup;
+    if (!chosen)
+        return undefined;
+    return {
+        roleId,
+        ...chosen,
+        defaultEffort: role.defaultEffort,
+        ...(primary && backup ? { fallback: backup } : {}),
+        temporary: !primary,
     };
 }
 export function resolvePresetCreativeLab(lab, catalog) {

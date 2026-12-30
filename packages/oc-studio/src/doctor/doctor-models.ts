@@ -1,15 +1,27 @@
 import { lstatSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
+import type { ModelInfoLike } from "../variants.js";
+import type { CreativeLabConfig } from "../creative-lab-config.js";
 import { resolveGlobalConfigFile } from "../config-paths.js";
 import { loadConfig } from "../config.js";
 import { writeFileAtomicSync } from "./doctor-config-patch.js";
 import {
+  MODEL_PROFILES_FILE,
+  MODEL_PROFILE_IDS,
   formatPresetRole,
   loadLiveCatalog,
+  loadOcStudioModelProfile,
   loadOcStudioModelsPreset,
   resolvePresetCreativeLab,
   resolvePresetRole,
+  resolveProfileRole,
 } from "./doctor-models-preset.js";
-import type { OcStudioModelsPreset, ResolvedPresetRole } from "./doctor-models-preset.js";
+import type {
+  ModelProfileId,
+  OcStudioModelsPreset,
+  OcStudioModelsPresetRole,
+  ResolvedPresetRole,
+} from "./doctor-models-preset.js";
 import { classifyRoleModels, driftSources, presetDifferences } from "./doctor-models-status.js";
 import type { ConfigLayerRoles } from "./doctor-models-status.js";
 import { isProjectConfigPathConfined } from "./doctor-opencode-config.js";
@@ -24,8 +36,8 @@ import type {
   DoctorTargetId,
 } from "./doctor-types.js";
 
-export { loadOcStudioModelsPreset } from "./doctor-models-preset.js";
-export type { OcStudioModelsPreset, OcStudioModelsPresetRole } from "./doctor-models-preset.js";
+export { MODEL_PROFILE_IDS, loadOcStudioModelProfile, loadOcStudioModelsPreset } from "./doctor-models-preset.js";
+export type { ModelProfileId, OcStudioModelsPreset, OcStudioModelsPresetRole } from "./doctor-models-preset.js";
 
 const MODEL_TARGET: DoctorTargetId = "oc-studio-models";
 const ALL_ASSIGNED_SUMMARY = "All agency roles have explicit model assignments.";
@@ -80,11 +92,15 @@ function rawTargetRoles(deps: DoctorDeps, scope: DoctorScope): Record<string, un
   return loaded.ok && isRecord(loaded.doc.roles) ? loaded.doc.roles : {};
 }
 
-/** Layers that can sit above a written file, highest precedence first. */
-function overridingLayers(deps: DoctorDeps): ConfigLayerRoles[] {
+function pluginConfig(deps: DoctorDeps): Record<string, unknown> {
   const options = isRecord(deps.pluginOptions) ? deps.pluginOptions : {};
   const wrapped = isRecord(options.config) && !isRecord(options.global) && !isRecord(options.roles);
-  const plugin = wrapped ? (options.config as Record<string, unknown>) : options;
+  return wrapped ? (options.config as Record<string, unknown>) : options;
+}
+
+/** Layers that can sit above a written file, highest precedence first. */
+function overridingLayers(deps: DoctorDeps): ConfigLayerRoles[] {
+  const plugin = pluginConfig(deps);
   return [
     { name: "plugin options", roles: isRecord(plugin.roles) ? plugin.roles : {} },
     { name: "project", roles: rawTargetRoles(deps, "project") },
@@ -104,20 +120,89 @@ function overrideWarning(deps: DoctorDeps, resolved: readonly ResolvedPresetRole
   return ` Warning: another config layer still overrides the preset: ${parts.join("; ")}.`;
 }
 
+function labLayerName(deps: DoctorDeps): string {
+  const definesLab = (doc: Record<string, unknown>): boolean =>
+    (isRecord(doc.global) ? doc.global : doc).creativeLab !== undefined;
+  if (definesLab(pluginConfig(deps))) return "plugin options";
+  const path = studioConfigPath(deps, "project");
+  if (unsafeProjectTarget(deps, "project", path)) return "global config";
+  const project = readTargetDocument(deps, path);
+  return project.ok && definesLab(project.doc) ? "project config" : "global config";
+}
+
+/** Names each model and Lab pool that still differs from the applied profile, with its layer. */
+function outsideProfileWarning(
+  deps: DoctorDeps,
+  preset: OcStudioModelsPreset,
+  applied: readonly ResolvedPresetRole[],
+  lab: CreativeLabConfig | undefined,
+): string {
+  const effective = effectiveConfigFor(deps).config;
+  const layers = overridingLayers(deps);
+  const layerName = (roleId: string, field: "model" | "fallback"): string => {
+    const layer = layers.find((entry) =>
+      (entry.roles[roleId] as Record<string, unknown> | undefined)?.[field] !== undefined);
+    if (!layer) return "global config";
+    return layer.name === "project" ? "project config" : layer.name;
+  };
+  const outside: string[] = [];
+  for (const { roleId, model, fallback } of applied) {
+    const role = effective.roles[roleId];
+    if (!role || role.disabled === true) continue;
+    if (role.model && role.model !== model) {
+      outside.push(`${roleId} model ${role.model} (${layerName(roleId, "model")})`);
+    }
+    const own = preset.roles[roleId]!;
+    const allowed = fallback ? [fallback.model] : [own.model, own.fallback?.model];
+    if (role.fallback && !allowed.includes(role.fallback.model)) {
+      outside.push(`${roleId} fallback ${role.fallback.model} (${layerName(roleId, "fallback")})`);
+    }
+  }
+  const pool = effective.global.creativeLab?.models;
+  if (lab && pool && !isDeepStrictEqual(pool, lab.models)) {
+    outside.push(`creativeLab ${pool.join(", ") || "(empty)"} (${labLayerName(deps)})`);
+  }
+  return outside.length > 0
+    ? ` Warning: another config layer still overrides the profile: ${outside.join("; ")}.`
+    : "";
+}
+
+/** The first profile whose catalog-resolved roles are exactly what is configured. */
+function matchingProfile(
+  deps: DoctorDeps,
+  roles: ReturnType<typeof effectiveConfigFor>["config"]["roles"],
+  catalog: readonly ModelInfoLike[],
+): ModelProfileId | undefined {
+  return MODEL_PROFILE_IDS.find((profileId) => {
+    const profile = loadOcStudioModelProfile(deps, profileId);
+    return profile !== undefined && Object.entries(profile.roles).every(([roleId, role]) => {
+      const current = roles[roleId];
+      if (current?.disabled === true) return true;
+      const resolved = resolveProfileRole(roleId, role, catalog);
+      return current !== undefined && resolved !== undefined && presetDifferences(current, resolved).length === 0;
+    });
+  });
+}
+
 /** Why an apply that writes nothing still leaves roles off the preset. */
-async function keptDriftNote(deps: DoctorDeps, preset: OcStudioModelsPreset): Promise<string> {
+async function keptDriftNote(
+  deps: DoctorDeps,
+  preset: OcStudioModelsPreset,
+  profileId: ModelProfileId | undefined,
+): Promise<string> {
   const catalog = await loadLiveCatalog(deps).catch(() => []);
   const roles = effectiveConfigFor(deps).config.roles;
-  const { differences } = classifyRoleModels(roles, preset, catalog);
+  const resolveRole = profileId ? resolveProfileRole : resolvePresetRole;
+  const { differences } = classifyRoleModels(roles, preset, catalog, resolveRole);
   if (differences.length === 0) return "";
   const resolved = Object.entries(preset.roles)
-    .map(([roleId, role]) => resolvePresetRole(roleId, role, catalog))
+    .map(([roleId, role]) => resolveRole(roleId, role, catalog))
     .filter((entry): entry is ResolvedPresetRole => entry !== undefined);
   const sources = driftSources(roles, resolved, overridingLayers(deps));
   const scope = sources.has("project") ? ' and scope: "project" (the project config overrides global)' : "";
   const options = sources.has("plugin options") ? " Values set in plugin options can only be changed in your OpenCode config." : "";
   return ` Nothing was changed: existing roles differ from the current preset (${differences.join("; ")}). ` +
-    `To apply the preset, rerun with overwriteModels: true${scope}.${options}`;
+    `To apply the preset, rerun with ${profileId ? `modelProfile: "${profileId}", ` : ""}overwriteModels: true${scope}.${options}`;
 }
 
 function acceptsPresetFallback(targetRole: unknown, effectiveFallback: unknown): boolean {
@@ -151,6 +236,13 @@ export async function probeOcStudioModels(
   const effective = effectiveConfigFor(deps);
   const catalog = await loadLiveCatalog(deps).catch(() => []);
   const { missing, differences } = classifyRoleModels(effective.config.roles, preset, catalog);
+  // A deliberately applied profile is not drift from the Go preset.
+  const profile = differences.length > 0 && missing.length === 0
+    ? matchingProfile(deps, effective.config.roles, catalog)
+    : undefined;
+  if (profile) {
+    return { ...base, summary: ALL_ASSIGNED_SUMMARY, hint: `Role models match model profile "${profile}".` };
+  }
   const unconfigured = Object.entries(preset?.roles ?? {}).filter(
     ([roleId]) => !hasExplicitModel(effective.config.roles[roleId]?.model),
   );
@@ -333,23 +425,58 @@ export function readTargetDocument(deps: DoctorDeps, targetPath: string): Target
   return { ok: true, doc: parsed };
 }
 
+const GEMINI_NOTE =
+  " Note: the Google AI Ultra pilot is for personal use (declared end 2027-01-09); avoid confidential or commercial client work until commercial eligibility is confirmed.";
+
+const OPENAI_NOTE =
+  ' Note: the live catalog cannot tell ChatGPT Plus ("Sign in with ChatGPT") from a metered OpenAI API key; confirm the openai provider uses ChatGPT sign-in, not a billed API key.';
+
+function subscriptionNotes(profileId: ModelProfileId): string {
+  return `${profileId.includes("openai") ? OPENAI_NOTE : ""}${profileId.includes("gemini") ? GEMINI_NOTE : ""}`;
+}
+
+/** What a profile apply could not take from the profile, for the roles in `entries`. */
+function profileNotes(
+  profileId: ModelProfileId,
+  entries: ReadonlyArray<[string, OcStudioModelsPresetRole]>,
+  catalog: readonly ModelInfoLike[],
+): string {
+  const temporary: string[] = [];
+  const missing: string[] = [];
+  for (const [roleId, role] of entries) {
+    const resolved = resolveProfileRole(roleId, role, catalog);
+    if (!resolved) missing.push(`${roleId} (${role.model}, ${role.fallback?.model})`);
+    else if (resolved.temporary) temporary.push(`${roleId} (${role.model} unavailable, using ${resolved.model})`);
+  }
+  return [
+    temporary.length > 0 ? ` Temporary fallback in use: ${temporary.join("; ")}.` : "",
+    missing.length > 0
+      ? ` Not in the live catalog, existing settings kept: ${missing.join("; ")}.`
+      : "",
+    subscriptionNotes(profileId),
+  ].join("");
+}
+
 /** Applies catalog-verified recommended role model presets to the target config file. */
 export async function applyOcStudioModels(
   deps: DoctorDeps,
   scope: DoctorScope = "all",
-  options: { overwriteModels?: boolean } = {},
+  options: { overwriteModels?: boolean; modelProfile?: ModelProfileId } = {},
 ): Promise<DoctorApplyAction> {
   const overwrite = options.overwriteModels === true;
+  const profileId = options.modelProfile;
   const target = MODEL_TARGET;
   const targetPath = targetConfigPathFor(deps, scope);
   const refused = unsafeProjectTarget(deps, scope, targetPath);
   if (refused) return refused;
   const loaded = readTargetDocument(deps, targetPath);
   if (!loaded.ok) return loaded.action;
-  const preset = loadOcStudioModelsPreset(deps);
+  const preset = profileId ? loadOcStudioModelProfile(deps, profileId) : loadOcStudioModelsPreset(deps);
   if (!preset || Object.keys(preset.roles).length === 0) {
     return failedModelAction(
-      "Unable to load the role model preset from examples/oc-studio.opencode-go.json.",
+      profileId
+        ? `not-found: unable to load model profile "${profileId}" from examples/${MODEL_PROFILES_FILE}.`
+        : "Unable to load the role model preset from examples/oc-studio.opencode-go.json.",
       "not-found",
     );
   }
@@ -366,14 +493,38 @@ export async function applyOcStudioModels(
     message: `All agency roles already have explicit model assignments in ${targetPath}.`,
   };
   if (!overwrite && unconfigured.length === 0) {
-    return { ...alreadyAssigned, message: `${alreadyAssigned.message}${await keptDriftNote(deps, preset)}` };
+    const caveats = profileId ? subscriptionNotes(profileId) : "";
+    return { ...alreadyAssigned, message: `${alreadyAssigned.message}${await keptDriftNote(deps, preset, profileId)}${caveats}` };
   }
   const catalog = await loadLiveCatalog(deps);
+  const resolveRole = profileId ? resolveProfileRole : resolvePresetRole;
   const resolve = (entries: typeof unconfigured) => entries
-    .map(([roleId, role]) => resolvePresetRole(roleId, role, catalog))
+    .map(([roleId, role]) => resolveRole(roleId, role, catalog))
     .filter((entry): entry is ResolvedPresetRole => entry !== undefined);
+  const considered = (overwrite ? Object.entries(preset.roles) : unconfigured).filter(([roleId]) => {
+    const own = targetRoles[roleId];
+    return !(isRecord(own) && own.disabled === true) && effective.config.roles[roleId]?.disabled !== true;
+  });
+  const notes = profileId ? profileNotes(profileId, considered, catalog) : "";
+  if (profileId && resolve(Object.entries(preset.roles)).length === 0) {
+    return failedModelAction(
+      `not-found: no role of model profile "${profileId}" has its primary or fallback model in the live catalog; no file was written.${notes}`,
+      "not-found",
+    );
+  }
   const changes: string[] = [];
   const replaced = new Set<string>();
+  const lowerRoles = profileId && overwrite && scope === "project" ? rawTargetRoles(deps, "global") : {};
+  /** A lower layer's fallback from outside the profile, which would apply when this file sets none. */
+  const inheritedOutside = (match: ResolvedPresetRole): string | undefined => {
+    const lower = lowerRoles[match.roleId];
+    const model = isRecord(lower) && isRecord(lower.fallback) ? lower.fallback.model : undefined;
+    const own = preset.roles[match.roleId]!;
+    return !match.fallback && typeof model === "string" && model !== own.model && model !== own.fallback?.model
+      ? model
+      : undefined;
+  };
+  const blocked: string[] = [];
   const matched = resolve(overwrite ? Object.entries(preset.roles) : unconfigured).filter((match) => {
     if (!overwrite) return true;
     const own = isRecord(targetRoles[match.roleId]) ? (targetRoles[match.roleId] as Record<string, unknown>) : {};
@@ -384,40 +535,56 @@ export async function applyOcStudioModels(
       variantsByEffort: own.variantsByEffort ?? other?.variantsByEffort,
       fallback: own.fallback !== undefined ? own.fallback : other?.fallback,
     }, match);
+    // A profile leaves no model outside itself, so a fallback it cannot offer is removed.
+    const stale = profileId !== undefined && !match.fallback && isRecord(own.fallback);
+    if (stale) differences.push(`${match.roleId} fallback removed`);
+    const leak = own.fallback === null ? undefined : inheritedOutside(match);
+    if (leak) differences.push(`${match.roleId} fallback ${leak} -> disabled`);
     if (differences.length === 0) return false;
     // Nothing to write when this file already holds the preset and only another layer differs.
     const fallback = own.fallback === undefined && other?.fallback === null ? null : own.fallback;
-    if (presetDifferences({ ...own, fallback }, match).length === 0) return false;
+    if (!stale && !leak && presetDifferences({ ...own, fallback }, match).length === 0) return false;
     changes.push(...differences);
     if (unconfigured.every(([roleId]) => roleId !== match.roleId)) replaced.add(match.roleId);
     return true;
   });
   const available = overwrite ? resolve(Object.entries(preset.roles)) : [];
-  if (matched.length === 0 && available.length > 0) {
-    const warning = overrideWarning(deps, available);
-    return warning
-      ? { ...alreadyAssigned, message: `${targetPath} already holds the preset values; nothing was written.${warning}` }
-      : alreadyAssigned;
+  const flat = isFlatConfigDoc(loaded.doc);
+  const targetGlobal = flat ? loaded.doc : loaded.doc.global;
+  const targetLab = isRecord(targetGlobal) ? targetGlobal.creativeLab : undefined;
+  // An explicitly chosen profile replaces the Lab; otherwise one defined anywhere, even empty, stays.
+  const replaceLab = profileId !== undefined && overwrite;
+  const lab = replaceLab || (effective.config.global.creativeLab === undefined && targetLab === undefined)
+    ? resolvePresetCreativeLab(preset.creativeLab, catalog)
+    : undefined;
+  const labReplaced = replaceLab && lab !== undefined && !isDeepStrictEqual(targetLab, lab);
+  const labGap = replaceLab && !lab
+    ? " Creative Lab was left unchanged: fewer than two of the profile's Lab models are in the live catalog."
+    : "";
+  const named = profileId ? `model profile "${profileId}"` : "role model presets";
+  const outsideWarning = (roles: readonly ResolvedPresetRole[]): string =>
+    profileId ? outsideProfileWarning(deps, preset, roles, replaceLab ? lab : undefined) : "";
+  if (matched.length === 0 && !labReplaced && available.length > 0) {
+    const warning = `${overrideWarning(deps, available)}${outsideWarning(available)}`;
+    const message = warning
+      ? `${targetPath} already holds the preset values; nothing was written.${warning}`
+      : alreadyAssigned.message;
+    return { ...alreadyAssigned, message: profileId ? `${message} Checked ${named}.${labGap}${notes}` : message };
   }
-  if (matched.length === 0) {
+  if (matched.length === 0 && !labReplaced) {
     return failedModelAction(
-      "not-found: none of the preset models are available in the active OpenCode catalog; no file was written. See examples/oc-studio.example.json for manual role model configuration.",
+      `not-found: none of the preset models are available in the active OpenCode catalog; no file was written. See examples/oc-studio.example.json for manual role model configuration.${notes}`,
       "not-found",
     );
   }
-  const flat = isFlatConfigDoc(loaded.doc);
+  // A profile writes no global settings: a project file's would outrank the user's global ones.
+  const seed = profileId ? undefined : preset.global;
   // A flat file takes the preset settings it lacks at top level instead of a `global` object.
-  const nextDoc: Record<string, unknown> = flat ? { ...preset.global, ...loaded.doc } : { ...loaded.doc };
-  if (!flat && !isRecord(nextDoc.global) && preset.global) {
-    nextDoc.global = { ...preset.global };
+  const nextDoc: Record<string, unknown> = flat ? { ...seed, ...loaded.doc } : { ...loaded.doc };
+  if (!flat && !isRecord(nextDoc.global) && seed) {
+    nextDoc.global = { ...seed };
   }
-  // A Creative Lab defined anywhere, even an empty one, is left to the user.
-  const targetGlobal = flat ? loaded.doc : loaded.doc.global;
-  const lab =
-    effective.config.global.creativeLab === undefined &&
-    !(isRecord(targetGlobal) && targetGlobal.creativeLab !== undefined)
-      ? resolvePresetCreativeLab(preset.creativeLab, catalog)
-      : undefined;
+  if (labReplaced) changes.push(`creativeLab -> ${lab!.models!.join(", ")}`);
   if (lab && flat) nextDoc.creativeLab = lab;
   else if (lab) nextDoc.global = { ...(isRecord(nextDoc.global) ? nextDoc.global : {}), creativeLab: lab };
   const nextRoles: Record<string, unknown> = { ...targetRoles };
@@ -436,6 +603,12 @@ export async function applyOcStudioModels(
       else delete nextRole.variantsByEffort;
       const disabled = existing.fallback === null || effective.config.roles[match.roleId]?.fallback === null;
       if (match.fallback && !disabled) nextRole.fallback = match.fallback;
+      else if (profileId && !disabled) delete nextRole.fallback;
+      const leak = disabled ? undefined : inheritedOutside(match);
+      if (leak) {
+        nextRole.fallback = null;
+        blocked.push(`${match.roleId} (${leak})`);
+      }
     } else {
       if (existing.variantsByEffort === undefined && match.variantsByEffort) {
         nextRole.variantsByEffort = match.variantsByEffort;
@@ -460,7 +633,11 @@ export async function applyOcStudioModels(
       "config-io-error",
     );
   }
-  let message = `Applied role model presets to ${targetPath} for ${applied.join(", ")}.`;
+  let message = `Applied ${named} to ${targetPath} for ${(applied.length > 0 ? applied : ["creativeLab"]).join(", ")}.`;
   if (overwrite) message += ` Changes: ${changes.join("; ")}.${overrideWarning(deps, available)}`;
-  return { target, status: "fixed", message };
+  if (blocked.length > 0) {
+    message += ` Set fallback: null so an inherited model outside the profile cannot run: ${blocked.join("; ")}. Remove that key to let a later apply restore a fallback.`;
+  }
+  message += outsideWarning(overwrite ? available : matched);
+  return { target, status: "fixed", message: `${message}${labGap}${notes}` };
 }

@@ -227,7 +227,7 @@ async function applyWindowsTesseract(deps, signal, executedOnce) {
     }
     return completeWindowsTesseract(deps, signal);
 }
-async function applyInstallTarget(deps, target, before, scope, signal, executedOnce, overwriteModels) {
+async function applyInstallTarget(deps, target, before, scope, signal, executedOnce, overwriteModels, modelProfile) {
     if (target === "uv")
         return applyUvInstall(deps, signal);
     if (target === "retired-tools")
@@ -239,7 +239,7 @@ async function applyInstallTarget(deps, target, before, scope, signal, executedO
     if (target === "studio-isolation")
         return applyStudioIsolation(deps);
     if (target === "oc-studio-models")
-        return applyModelsWithReload(deps, scope, overwriteModels);
+        return applyModelsWithReload(deps, scope, overwriteModels, modelProfile);
     if (target === "krita-bridge")
         return applyKritaBridge(deps, before);
     if (target === "realesrgan")
@@ -434,7 +434,7 @@ export async function applyDoctor(deps, options) {
         }
         try {
             const overwrite = options.overwriteModels === true && explicitTargets.has("oc-studio-models");
-            actions.push(await applyInstallTarget(activeDeps, target, before, scope, signal, executedOnce, overwrite));
+            actions.push(await applyInstallTarget(activeDeps, target, before, scope, signal, executedOnce, overwrite, options.modelProfile));
         }
         catch (error) {
             actions.push(failedAction(target, `Unexpected error: ${error instanceof Error ? error.message : String(error)}`, "unknown"));

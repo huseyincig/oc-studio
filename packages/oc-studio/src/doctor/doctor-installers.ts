@@ -305,13 +305,14 @@ async function applyInstallTarget(
   signal: AbortSignal | undefined,
   executedOnce: Set<string>,
   overwriteModels: boolean,
+  modelProfile: DoctorApplyOptions["modelProfile"],
 ): Promise<DoctorApplyAction> {
   if (target === "uv") return applyUvInstall(deps, signal);
   if (target === "retired-tools") return applyRetiredToolsCleanup(deps);
   if (target === "repo-update") return applyRepoUpdate(deps, signal);
   if (target === "opencode-config") return applyOpencodeConfig(deps, scope);
   if (target === "studio-isolation") return applyStudioIsolation(deps);
-  if (target === "oc-studio-models") return applyModelsWithReload(deps, scope, overwriteModels);
+  if (target === "oc-studio-models") return applyModelsWithReload(deps, scope, overwriteModels, modelProfile);
   if (target === "krita-bridge") return applyKritaBridge(deps, before);
   if (target === "realesrgan") return applyRealesrganInstall(deps, signal);
   if (target === "piper-tts") return installPiperTts(deps, signal);
@@ -490,7 +491,9 @@ export async function applyDoctor(
     }
     try {
       const overwrite = options.overwriteModels === true && explicitTargets.has("oc-studio-models");
-      actions.push(await applyInstallTarget(activeDeps, target, before, scope, signal, executedOnce, overwrite));
+      actions.push(await applyInstallTarget(
+        activeDeps, target, before, scope, signal, executedOnce, overwrite, options.modelProfile,
+      ));
     } catch (error) {
       actions.push(failedAction(target, `Unexpected error: ${error instanceof Error ? error.message : String(error)}`, "unknown"));
     }

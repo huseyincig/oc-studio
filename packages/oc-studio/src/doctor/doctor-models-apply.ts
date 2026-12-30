@@ -1,4 +1,5 @@
 import { applyOcStudioModels } from "./doctor-models.js";
+import type { ModelProfileId } from "./doctor-models.js";
 import type { DoctorApplyAction, DoctorDeps, DoctorScope } from "./doctor-types.js";
 
 /** Applies the role model preset, reloads agents, then moves the director session onto it. */
@@ -6,8 +7,11 @@ export async function applyModelsWithReload(
   deps: DoctorDeps,
   scope: DoctorScope,
   overwriteModels: boolean,
+  modelProfile?: ModelProfileId,
 ): Promise<DoctorApplyAction> {
-  const action = await applyOcStudioModels(deps, scope, { overwriteModels });
+  const action = await applyOcStudioModels(deps, scope, {
+    overwriteModels, ...(modelProfile ? { modelProfile } : {}),
+  });
   if (action.status !== "fixed" && action.status !== "already_ok") return action;
   let reloaded = false;
   if (typeof deps.reloadAgent === "function") {

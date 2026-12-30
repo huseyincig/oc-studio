@@ -472,6 +472,16 @@ describe("oc_client_init trust boundary", () => {
     for (const tool of writers) await expect(anonymous(tool, "seen-child")).resolves.toBeUndefined();
   });
 
+  it("resolves an unnamed, unseen studio child from the host before refusing the writers", async () => {
+    const hookFor = (agent: string) => makeHook({ ctx: makeCtx({ sessionResult: { id: "host-child", agent } }) }).hook;
+    for (const tool of [OC_CLIENT_INIT_TOOL_NAME, "oc_doctor_apply"]) {
+      const event = { tool, sessionID: "host-child", input: {} } as unknown as BeforeExecuteEventLike;
+      await expect(Promise.resolve(hookFor("art-director")(event)))
+        .rejects.toThrow(/not available to the studio subagent "art-director"/);
+      await expect(Promise.resolve(hookFor("build")(event))).resolves.toBeUndefined();
+    }
+  });
+
   it("bounds the remembered studio subagent sessions", async () => {
     const context = createContextHook(makeConfig());
     for (let index = 0; index <= 512; index += 1) context({ agent: "copywriter", sessionID: `bounded-${index}`, tools: {} });

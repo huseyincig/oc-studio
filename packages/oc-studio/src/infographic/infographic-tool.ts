@@ -102,7 +102,7 @@ export function registerInfographicTool(editor: InfographicToolEditorLike, optio
   editor.add({
     name: OC_INFOGRAPHIC_TOOL_NAME,
     description:
-      `Render data infographics offline from AntV Infographic ${ANTV_INFOGRAPHIC_VERSION} templates into HyperFrames-ready HTML inside the workspace. Requires the optional doctor target antv-infographic. Icons come only from local Lucide SVGs (install with oc_icons). The SVG uses <foreignObject> HTML text: render it with HyperFrames or a browser, not Inkscape.`,
+      `Render data infographics offline from AntV Infographic ${ANTV_INFOGRAPHIC_VERSION} templates into HyperFrames-ready HTML inside the workspace. Requires the doctor target antv-infographic. Icons come only from local Lucide SVGs (install with oc_icons). The SVG uses <foreignObject> HTML text: render it with HyperFrames or a browser, not Inkscape.`,
     input: OC_INFOGRAPHIC_INPUT_SCHEMA,
     output: OC_INFOGRAPHIC_OUTPUT_SCHEMA,
     // Direct-only: Code Mode would bypass the context hook's role restriction.

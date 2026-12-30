@@ -2,7 +2,7 @@
  * What happens after a doctor run: environment findings are applied directly, and the role model
  * preset is the only question. Ids and labels are static; probe text never enters them.
  */
-import { doctorTargetTitle } from "./doctor-types.js";
+import { DOCTOR_ALL_TARGETS, doctorTargetTitle } from "./doctor-types.js";
 /** These change the user's role models or the checkout, so they are never applied unprompted. */
 const SEPARATE = ["oc-studio-models", "repo-update"];
 /** Every missing, outdated or broken tool that `oc_doctor_apply` can act on. */
@@ -45,11 +45,14 @@ function presetCalls(report, targets) {
 }
 /** A direct `oc_doctor` run may be the agent's own check, so it is not consent by itself. */
 const DIRECT_RUN_BOUNDS = "when to act: follow the instruction below only when the user asked to run the doctor, set up, fix, install or update the environment. For a read-only question (\"what's missing?\") or an internal re-check, report the findings, ask nothing and make no apply call. Do not retry targets that already failed in this session. Delegated specialists report back to the coordinator instead of calling oc_doctor_apply.";
+const ENVIRONMENT_TOOLS = DOCTOR_ALL_TARGETS.filter((target) => target !== "retired-tools").length;
+export const FULL_SETUP_DIRECTIVE = `All ${ENVIRONMENT_TOOLS} environment tools are standard full-setup components — never describe or skip any missing tool as optional or 'installed on demand'.`;
 /** The instruction shared by `oc_doctor` and `/oc-doctor`; empty when there is nothing to do. */
 export function formatDoctorActionLines(report, { userCommand = false } = {}) {
     const targets = autoFixableDoctorTargets(report);
     const [group] = buildDoctorChoices(report);
-    const bounds = userCommand ? [] : [DIRECT_RUN_BOUNDS];
+    // `/oc-doctor` states the directive in its own summary rules.
+    const bounds = userCommand ? [] : [DIRECT_RUN_BOUNDS, FULL_SETUP_DIRECTIVE];
     if (!group) {
         const goAhead = userCommand ? ", and running the doctor is the user's go-ahead" : "";
         return targets.length === 0 ? [] : [

@@ -66,7 +66,7 @@ export { installGoogleFont, listLocalFonts, resolveUserFontsDir, } from "./fonts
 export { OC_DOCTOR_APPLY_INPUT_SCHEMA, OC_DOCTOR_APPLY_OUTPUT_SCHEMA, OC_DOCTOR_APPLY_TOOL_NAME, OC_DOCTOR_INPUT_SCHEMA, OC_DOCTOR_OUTPUT_SCHEMA, OC_DOCTOR_TOOL_NAME, formatDoctorApplyResult, formatDoctorReport, registerDoctorTools, } from "./doctor/doctor-tools.js";
 export { OC_DOCTOR_COMMAND_DESCRIPTION, OC_DOCTOR_COMMAND_NAME, buildDoctorCommandText, registerDoctorCommand, } from "./doctor/doctor-command.js";
 export { applyDoctor, planInstallTarget } from "./doctor/doctor-installers.js";
-export { applyOcStudioModels, loadOcStudioModelsPreset, probeOcStudioModels } from "./doctor/doctor-models.js";
+export { MODEL_PROFILE_IDS, applyOcStudioModels, loadOcStudioModelProfile, loadOcStudioModelsPreset, probeOcStudioModels, } from "./doctor/doctor-models.js";
 export { detectMakeMyClipConfig, distNeedsRebuild, inspectOpenCodeConfig, isProjectConfigPath, normalizeMcpEntries, probeEnvironment, probeOcStudioConfig, probeOpenCodeConfig, probeOpenCodeMcp, probeRepoUpdate, runDoctor, staleWorkspacePackages, } from "./doctor/doctor-probes-env.js";
 export { applyRealesrganInstall, planRembgInstall, planUvPipxToolInstall, realesrganInstallDir, rembgVenvDir, } from "./doctor/doctor-local-tools.js";
 export { installPiperTts, isPiperVoicesOnlyPending, PIPER_VOICES_CACHED, piperTtsBinPath, piperTtsVenvDir, piperVoicesDir, planPiperTtsInstall, probePiperTts, } from "./doctor/doctor-piper-tts.js";

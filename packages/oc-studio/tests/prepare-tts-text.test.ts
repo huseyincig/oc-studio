@@ -668,9 +668,11 @@ describe("oc-voiceover-captions/SKILL.md", () => {
     expect(voiceover.replace(/\s+/g, " ")).toMatch(/single confidential client or brand codename[\s\S]{0,200}user approval[\s\S]{0,100}third-party/);
   });
 
-  it("asks once to add a missing OCR language pack", () => {
+  it("routes a missing OCR language pack through the coordinator without asking about languages", () => {
     const guardian = readFileSync(join(dirname(SCRIPT), "../../oc-brand-guardian-qa/SKILL.md"), "utf8");
-    expect(guardian).toMatch(/one approval[\s\S]{0,100}`productionLanguages`[\s\S]{0,150}`targets: \["tesseract"\]`[\s\S]{0,50}`oc_doctor_apply`/);
+    expect(guardian).toMatch(/delegated specialist reports it to the coordinator and does not ask the user about languages/);
+    expect(guardian).toMatch(/`productionLanguages`[\s\S]{0,100}`targets: \["tesseract"\]`[\s\S]{0,50}`oc_doctor_apply`/);
+    expect(guardian).not.toContain("one approval");
   });
 
   it("keeps AI-voice disclosure and technical TTS identifiers out of videos and visuals", () => {

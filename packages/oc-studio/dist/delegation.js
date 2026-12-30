@@ -240,8 +240,9 @@ export function createBeforeExecuteHook(options) {
         assertSkillScope(event, config, effectiveRole);
         // Hiding the tool is only visibility shaping; refuse the write here too.
         if (event.tool === OC_DOCTOR_APPLY_TOOL_NAME || event.tool === OC_CLIENT_INIT_TOOL_NAME) {
-            if (effectiveRole && isStudioSubagent(config, effectiveRole)) {
-                throw new Error(`${event.tool} is not available to the studio subagent "${effectiveRole}".`);
+            const caller = effectiveRole ?? stringValue(event.agent) ?? (await sessionAgentOf(ctx, event.sessionID));
+            if (caller && isStudioSubagent(config, caller)) {
+                throw new Error(`${event.tool} is not available to the studio subagent "${caller}".`);
             }
         }
         if (event.tool === OC_CLEANUP_TOOL_NAME) {
