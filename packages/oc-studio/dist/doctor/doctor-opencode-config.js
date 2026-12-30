@@ -5,7 +5,7 @@ import { isWindowsRootedPath, pathApiFor } from "./doctor-path.js";
 import { isProjectConfigPath, isProjectConfigPathConfined, opencodeConfigCandidates, selectOpenCodeConfigPath, } from "./doctor-opencode-paths.js";
 import { getEnvValue } from "./doctor-proc.js";
 import { probeFfmpeg } from "./doctor-probes-apps.js";
-import { isMakeMyClipInstalled, probeMakeMyClip, probeMakeMyClipSkills, probeWhisperCpp, probeWhisperModel, } from "./doctor-video-tools.js";
+import { isMakeMyClipInstalled, probeMakeMyClip, probeWhisperCpp, probeWhisperModel, } from "./doctor-video-tools.js";
 import { doctorTargetTitle } from "./doctor-types.js";
 function isRecord(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -268,12 +268,6 @@ export function inspectOpenCodeConfig(deps, scope = "all", options = {}) {
         ok,
     };
 }
-/** Resolves the parent skills root directory for a discovered `<skill>/SKILL.md` file. */
-export function makeMyClipSkillRootDir(platform, skillPath) {
-    const api = pathApiFor(platform, skillPath);
-    const dir = api.dirname(skillPath);
-    return api.basename(skillPath).toLowerCase() === "skill.md" ? api.dirname(dir) : dir;
-}
 /** Detects installed MakeMyClip plus system FFmpeg/central Whisper paths for opencode-config patching. */
 export async function detectMakeMyClipConfig(deps, isProjectConfigOrOptions = false) {
     const isProjectConfig = typeof isProjectConfigOrOptions === "boolean"
@@ -282,22 +276,18 @@ export async function detectMakeMyClipConfig(deps, isProjectConfigOrOptions = fa
     const cli = await probeMakeMyClip(deps);
     if (!isMakeMyClipInstalled(cli))
         return undefined;
-    const [ffmpeg, whisper, model, skills] = await Promise.all([
+    const [ffmpeg, whisper, model] = await Promise.all([
         probeFfmpeg(deps),
         probeWhisperCpp(deps),
         probeWhisperModel(deps),
-        probeMakeMyClipSkills(deps),
     ]);
-    const skillDir = isProjectConfig && skills.status === "ok" && skills.path
-        ? makeMyClipSkillRootDir(deps.platform, skills.path)
-        : undefined;
+    // No `skills` entry: a healthy editor skill always sits in a root OpenCode already scans.
     return {
         command: cli.path ? [cli.path, "mcp"] : ["clip", "mcp"],
         ...(isProjectConfig ? { workspaceDir: deps.workspaceDir } : {}),
         ...(ffmpeg.status === "ok" && ffmpeg.path ? { ffmpegPath: ffmpeg.path } : {}),
         ...(whisper.status === "ok" && whisper.path ? { whisperPath: whisper.path } : {}),
         ...(model.status === "ok" && model.path ? { whisperModelPath: model.path } : {}),
-        ...(skillDir ? { skillDir } : {}),
     };
 }
 /** Builds the `opencode-config` doctor item from config findings. */

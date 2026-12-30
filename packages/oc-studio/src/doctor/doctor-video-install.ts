@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
-  accessSync, chmodSync, closeSync, constants, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readSync,
+  accessSync, chmodSync, closeSync, constants, copyFileSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync,
   realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,10 +20,11 @@ import {
   MAKEMYCLIP_MIN_NODE_MAJOR, MAX_WHISPER_CPP_DOWNLOAD_BYTES, MAX_WHISPER_MODEL_DOWNLOAD_BYTES,
   WHISPER_CPP_RELEASE_PAGE_URL, WHISPER_CPP_RELEASE_TAG, WHISPER_MODEL_OVERRIDE_MIN_BYTES, WHISPER_SMALL_MODEL_BYTES,
   WHISPER_SMALL_MODEL_SHA256, WHISPER_SMALL_MODEL_URL,
-  findBundledMakeMyClipSkillsDir, inspectWhisperModelFile, managedNpmPrefixDir, probeNodeVersion, scenedetectVenvDir,
-  whisperCppReleaseSha256, whisperCppReleaseUrl, whisperInstallDir, whisperModelPath,
+  findBundledMakeMyClipSkillsDir, inspectWhisperModelFile, makeMyClipSkillInstallDir, managedNpmPrefixDir, probeNodeVersion,
+  scenedetectVenvDir, whisperCppReleaseSha256, whisperCppReleaseUrl, whisperInstallDir, whisperModelPath,
 } from "./doctor-video-tools.js";
 import { installSpec } from "./upstream-manifest.js";
+import { scanSkillRoots } from "./upstream-skill-readiness.js";
 
 function basePathApi(platform: NodeJS.Platform, base: string): typeof posix | typeof win32 {
   if (platform === "win32") return isWindowsRootedPath(base) ? win32 : posix;
@@ -129,11 +130,11 @@ export async function planMakeMyClipInstall(deps: DoctorDeps): Promise<{ steps: 
   return { steps, manualCommand: `npm ${args.join(" ")}` };
 }
 
-/** Plans the upstream MakeMyClip skill install, or reports bundled package skills already ready. */
+/** Plans the upstream MakeMyClip skill install; a bundled package copy needs no command. */
 export async function planMakeMyClipSkillsInstall(deps: DoctorDeps): Promise<{ steps: DoctorInstallStep[]; manualCommand: string }> {
   const bundled = await findBundledMakeMyClipSkillsDir(deps);
   if (bundled) {
-    return { steps: [], manualCommand: `Bundled @makemyclip/editor/skills is already ready at ${bundled}.` };
+    return { steps: [], manualCommand: `Bundled @makemyclip/editor/skills at ${bundled} will be copied into ${makeMyClipSkillInstallDir(deps)}.` };
   }
   return {
     steps: [{ file: "npx", args: ["--yes", "skills", "add", "MakeMyClip/editor", "--global", "--agent", "opencode", "--yes"], timeoutMs: 600_000, cwd: tmpdir() }],
@@ -264,6 +265,76 @@ function replaceDirAtomically(stageDir: string, destDir: string, backupPrefix: s
   }
   if (backupDir !== undefined) {
     try { rmSync(backupDir, { recursive: true, force: true }); } catch { /* best effort cleanup */ }
+  }
+}
+
+function assertNotSymlink(candidate: string): void {
+  try {
+    if (lstatSync(candidate).isSymbolicLink()) throw new Error(`Refusing to write through symlinked path: ${candidate}.`);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+}
+
+/** Copies directories and regular files verbatim; symlinks and special files are skipped. */
+function copyRegularTree(source: string, destination: string): void {
+  mkdirSync(destination, { mode: 0o755 });
+  for (const entry of readdirSync(source, { withFileTypes: true })) {
+    const from = resolve(source, entry.name);
+    const to = resolve(destination, entry.name);
+    if (entry.isDirectory()) copyRegularTree(from, to);
+    else if (entry.isFile()) copyFileSync(from, to);
+  }
+}
+
+/** `editor` is a generic name, so only a copy that identifies as MakeMyClip may be replaced. */
+function assertReplaceableSkill(skillFile: string): void {
+  let text: string;
+  try {
+    text = readFileSync(skillFile, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  if (text.trim() && !/makemyclip|clip timeline/i.test(text)) {
+    throw new Error(`Refusing to overwrite ${skillFile}: it is not a MakeMyClip skill. Rename or move that folder, then retry.`);
+  }
+}
+
+/** Copies the installed package's `editor` skill into OpenCode's global skills root, without network access. */
+export async function applyMakeMyClipSkillsInstall(
+  deps: DoctorDeps, bundledDir: string, signal?: AbortSignal,
+): Promise<DoctorApplyAction> {
+  const target: DoctorTargetId = "makemyclip-skills";
+  if ((signal ?? deps.signal)?.aborted) return failure(target, "MakeMyClip skill installation aborted.", "aborted");
+  const destDir = makeMyClipSkillInstallDir(deps);
+  const api = basePathApi(deps.platform, destDir);
+  const skillsRoot = api.dirname(destDir);
+  const source = basePathApi(deps.platform, bundledDir).join(bundledDir, "editor");
+  let stageRoot: string | undefined;
+  try {
+    assertNotSymlink(skillsRoot);
+    assertNotSymlink(destDir);
+    assertReplaceableSkill(api.join(destDir, "SKILL.md"));
+    mkdirSync(skillsRoot, { recursive: true, mode: 0o755 });
+    stageRoot = mkdtempSync(api.join(skillsRoot, ".oc-editor-stage-"));
+    const stage = api.join(stageRoot, "editor");
+    copyRegularTree(source, stage);
+    const [staged] = scanSkillRoots(deps, ["editor"], [stageRoot]);
+    if (!staged || staged.brokenPath) throw new Error("Bundled editor skill is incomplete without its symlinked files.");
+    replaceDirAtomically(stage, destDir, ".oc-backup-");
+    try { await deps.reloadSkill?.(); } catch { /* best effort */ }
+    return {
+      target, status: "installed",
+      message: `Installed the MakeMyClip editor skill from ${source} into ${destDir}. Open a new session or restart OpenCode to load it.`,
+    };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    return failure(
+      target, `Unable to install the MakeMyClip editor skill: ${detail} Manual action: copy ${source} to ${destDir}.`, "command-failed",
+    );
+  } finally {
+    if (stageRoot) { try { rmSync(stageRoot, { recursive: true, force: true }); } catch { /* cleanup best effort */ } }
   }
 }
 

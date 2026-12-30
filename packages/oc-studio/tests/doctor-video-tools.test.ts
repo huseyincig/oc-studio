@@ -1,4 +1,6 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, truncateSync, writeFileSync } from "node:fs";
+import {
+  existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, posix } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -11,13 +13,13 @@ import { extractSafeTarGz } from "../src/doctor/doctor-tar.js";
 import { DOCTOR_ALL_TARGETS, DOCTOR_TARGET_IDS, createDoctorDeps, doctorTargetTitle } from "../src/doctor/doctor-types.js";
 import type { DoctorDeps, DoctorExec } from "../src/doctor/doctor-types.js";
 import {
-  applyWhisperCppInstall, applyWhisperModelInstall, planMakeMyClipInstall, planMakeMyClipSkillsInstall,
-  planScenedetectInstall,
+  applyMakeMyClipSkillsInstall, applyWhisperCppInstall, applyWhisperModelInstall, planMakeMyClipInstall,
+  planMakeMyClipSkillsInstall, planScenedetectInstall,
 } from "../src/doctor/doctor-video-install.js";
 import {
   MAX_WHISPER_CPP_DOWNLOAD_BYTES, WHISPER_CPP_RELEASE_SHA256, WHISPER_CPP_RELEASE_TAG, WHISPER_CPP_RELEASE_URLS,
   WHISPER_MODEL_MIN_BYTES, WHISPER_MODEL_OVERRIDE_MIN_BYTES, WHISPER_SMALL_MODEL_BYTES, WHISPER_SMALL_MODEL_SHA256,
-  WHISPER_SMALL_MODEL_URL, probeMakeMyClip, probeMakeMyClipSkills, probeScenedetect, probeWhisperCpp, probeWhisperModel,
+  WHISPER_SMALL_MODEL_URL, makeMyClipSkillInstallDir, probeMakeMyClip, probeMakeMyClipSkills, probeScenedetect, probeWhisperCpp, probeWhisperModel,
   scenedetectVenvDir, whisperCppReleaseSha256, whisperInstallDir, whisperModelDir, whisperModelPath,
 } from "../src/doctor/doctor-video-tools.js";
 import { buildTestTarGz, cleanupTempDirs, execFail, execResult, makeRepoFixture, makeTempDir } from "./doctor-fixtures.js";
@@ -239,6 +241,175 @@ describe("video tool install planning", () => {
   });
 });
 
+describe("makemyclip-skills install from the pinned package", () => {
+  function makeBundledFixture(env: Record<string, string> = {}) {
+    const fx = makeRepoFixture({ platform: "linux" });
+    const modules = join(fx.root, "global-node-modules");
+    const source = join(modules, "@makemyclip", "editor", "skills", "editor");
+    writeEditorSkill(join(source, "SKILL.md"));
+    writeFileSync(join(fx.binDir, "node"), "#!/bin/sh\n", { mode: 0o755 });
+    const calls: string[] = [];
+    const exec: DoctorExec = async (file, args) => {
+      calls.push([basename(file), ...args].join(" "));
+      if (basename(file) === "node" && args[0] === "--version") return execResult(file, args, { stdout: "v24.0.0" });
+      if (basename(file) === "npm" && args[0] === "root") return execResult(file, args, { stdout: `${modules}\n` });
+      return execFail(file, args);
+    };
+    const deps: DoctorDeps = { ...fx.deps, env: { ...fx.deps.env, ...env }, exec };
+    const skills = join(env.XDG_CONFIG_HOME ?? join(fx.homeDir, ".config"), "opencode", "skills");
+    return { fx, deps, source, skills, target: join(skills, "editor"), calls };
+  }
+  const apply = async (deps: DoctorDeps) => {
+    const result = await applyDoctor(deps, { confirm: true, targets: ["makemyclip-skills"] });
+    return { result, action: result.actions.find((entry) => entry.target === "makemyclip-skills") };
+  };
+
+  it("reports missing when the skill exists only in global node_modules", async () => {
+    const { deps } = makeBundledFixture();
+    const item = await probeMakeMyClipSkills(deps);
+    expect(item).toMatchObject({ status: "missing", fixable: true });
+    expect(`${item.summary} ${item.hint}`).toContain("@makemyclip/editor");
+  });
+
+  it.each(["home", "xdg"] as const)("copies the bundled skill into the %s OpenCode root without npx", async (kind) => {
+    const xdg = kind === "xdg" ? makeTempDir("oc-xdg-") : undefined;
+    const { fx, deps, source, skills, target, calls } = makeBundledFixture(xdg ? { XDG_CONFIG_HOME: xdg } : {});
+    if (process.platform !== "win32") symlinkSync(join(fx.root, "outside.md"), join(source, "references", "linked.md"));
+    const { result, action } = await apply(deps);
+    expect(action?.status).toBe("installed");
+    expect(result.ok).toBe(true);
+    expect(result.diff.regressed).toEqual([]);
+    for (const file of ["SKILL.md", "references/effects.md", "references/captions.md"]) {
+      expect(readFileSync(join(target, file), "utf8")).toBe(readFileSync(join(source, file), "utf8"));
+    }
+    expect(readdirSync(join(target, "references"))).not.toContain("linked.md");
+    expect(readdirSync(skills)).toEqual(["editor"]);
+    expect(calls.filter((call) => call.startsWith("npx"))).toEqual([]);
+    expect(await probeMakeMyClipSkills(deps)).toMatchObject({ status: "ok", path: join(target, "SKILL.md") });
+  });
+
+  it("replaces a broken copy at the install target and leaves a workspace override alone", async () => {
+    const { fx, deps, target } = makeBundledFixture();
+    mkdirSync(target, { recursive: true });
+    writeFileSync(join(target, "SKILL.md"), "");
+    const override = join(fx.workspaceDir, ".opencode", "skills", "editor");
+    mkdirSync(override, { recursive: true });
+    writeFileSync(join(override, "SKILL.md"), "");
+    const { result, action } = await apply(deps);
+    expect(action?.status).toBe("installed");
+    expect(result.diff.regressed).toEqual([]);
+    expect(readFileSync(join(target, "SKILL.md"), "utf8")).toBe("# MakeMyClip\n");
+    expect(readFileSync(join(override, "SKILL.md"), "utf8")).toBe("");
+    expect(readdirSync(override)).toEqual(["SKILL.md"]);
+  });
+
+  it.each(["target", "parent"] as const)("never writes through a symlinked destination %s", async (kind) => {
+    if (process.platform === "win32") return;
+    const { fx, deps, source, skills, target } = makeBundledFixture();
+    const outside = join(fx.root, "outside");
+    mkdirSync(outside);
+    const link = kind === "target" ? target : skills;
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(outside, link, "dir");
+    let reloads = 0;
+    const action = await applyMakeMyClipSkillsInstall({ ...deps, reloadSkill: () => { reloads += 1; } }, dirname(source));
+    expect(action).toMatchObject({ status: "failed" });
+    expect(action.message).toMatch(/symlink/i);
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    expect(readdirSync(outside)).toEqual([]);
+    expect(reloads).toBe(0);
+  });
+
+  it.each(["dangling", "incomplete"] as const)("reports a %s symlinked target as manual-only", async (kind) => {
+    if (process.platform === "win32") return;
+    const { fx, deps, skills, target, calls } = makeBundledFixture();
+    const linked = join(fx.root, "linked-editor");
+    if (kind === "incomplete") mkdirSync(linked);
+    mkdirSync(skills, { recursive: true });
+    symlinkSync(linked, target, "dir");
+    const item = await probeMakeMyClipSkills(deps);
+    expect(item).toMatchObject({ status: "warning", fixable: false });
+    expect(item.hint).toMatch(/remove or repair the symlink/i);
+    expect(item.hint).not.toContain("oc_doctor_apply");
+    const { result, action } = await apply(deps);
+    expect(action?.status).toBe("already_ok");
+    expect(result.ok).toBe(true);
+    expect(lstatSync(target).isSymbolicLink()).toBe(true);
+    expect(existsSync(linked)).toBe(kind === "incomplete");
+    expect(calls.filter((call) => call.startsWith("npx"))).toEqual([]);
+  });
+
+  it("never overwrites an unrelated user skill named editor", async () => {
+    const { deps, target } = makeBundledFixture();
+    mkdirSync(target, { recursive: true });
+    writeFileSync(join(target, "SKILL.md"), "# My text editor helper\n");
+    writeFileSync(join(target, "notes.md"), "keep me\n");
+    let reloads = 0;
+    const { result, action } = await apply({ ...deps, reloadSkill: () => { reloads += 1; } });
+    expect(action).toMatchObject({ status: "failed" });
+    expect(action?.message).toMatch(/not.*MakeMyClip/i);
+    expect(result.ok).toBe(false);
+    expect(readFileSync(join(target, "SKILL.md"), "utf8")).toBe("# My text editor helper\n");
+    expect(readFileSync(join(target, "notes.md"), "utf8")).toBe("keep me\n");
+    expect(readdirSync(target).sort()).toEqual(["SKILL.md", "notes.md"]);
+    expect(reloads).toBe(0);
+  });
+
+  it.each(["resolves", "throws"] as const)("reloads skills after a successful copy when reload %s", async (kind) => {
+    const { deps } = makeBundledFixture();
+    let reloads = 0;
+    const { action } = await apply({
+      ...deps,
+      reloadSkill: () => {
+        reloads += 1;
+        if (kind === "throws") throw new Error("reload failed");
+      },
+    });
+    expect(action?.status).toBe("installed");
+    expect(action?.message).toMatch(/new session or restart OpenCode/);
+    expect(reloads).toBe(1);
+  });
+
+  it("keeps a complete project opencode config ok after installing the skill", async () => {
+    const { fx, deps: base } = makeBundledFixture();
+    writeFileSync(join(fx.binDir, "clip"), "#!/bin/sh\n", { mode: 0o755 });
+    const deps: DoctorDeps = {
+      ...base,
+      exec: async (file, args, options) => basename(file) === "clip" && args[0] === "--version"
+        ? execResult(file, args, { stdout: "MakeMyClip Editor 0.7.7" }) : base.exec(file, args, options),
+    };
+    const configPath = join(fx.workspaceDir, ".opencode", "opencode.json");
+    mkdirSync(dirname(configPath), { recursive: true });
+    writeFileSync(configPath, patchOpenCodeConfigText("{}", { packageRoot: fx.packageRoot, platform: "linux" }).content);
+    await applyDoctor(deps, { confirm: true, targets: ["opencode-config"] });
+    const before = readFileSync(configPath, "utf8");
+    const { result } = await apply(deps);
+    expect(result.before.items.find((item) => item.id === "opencode-config")?.status).toBe("ok");
+    expect(result.after.items.find((item) => item.id === "opencode-config")?.status).toBe("ok");
+    expect(result.ok).toBe(true);
+    expect(result.diff.regressed).toEqual([]);
+    expect(readFileSync(configPath, "utf8")).toBe(before);
+  });
+
+  it.each([
+    ["linux", "/home/u", undefined, "/home/u/.config/opencode/skills/editor"],
+    ["darwin", "/Users/u", undefined, "/Users/u/.config/opencode/skills/editor"],
+    ["darwin", "/Users/u", "/Users/u/xdg", "/Users/u/xdg/opencode/skills/editor"],
+    ["win32", "C:\\Users\\Alice", undefined, "C:\\Users\\Alice\\.config\\opencode\\skills\\editor"],
+    ["win32", "C:\\Users\\Alice", "D:\\xdg", "D:\\xdg\\opencode\\skills\\editor"],
+  ] as const)("targets the %s OpenCode skills root (home %s, XDG %s)", (platform, homeDir, xdg, expected) => {
+    const deps = { ...fakeDeps(platform), homeDir, env: xdg ? { XDG_CONFIG_HOME: xdg } : {} };
+    expect(makeMyClipSkillInstallDir(deps)).toBe(expected);
+  });
+
+  it("falls back to npx skills add when no bundled copy exists", async () => {
+    const { deps, source, calls } = makeBundledFixture();
+    rmSync(source, { recursive: true });
+    await apply(deps);
+    expect(calls).toContain("npx --yes skills add MakeMyClip/editor --global --agent opencode --yes");
+  });
+});
+
 describe("Whisper.cpp pinned installs and safe extraction", () => {
   it("uses Homebrew on macOS, rejects archive SHA mismatch, and safely extracts tar.gz", async () => {
     const mac = makeRepoFixture({ platform: "darwin" });
@@ -452,9 +623,8 @@ describe("MakeMyClip OpenCode config wiring", () => {
     const skillFile = join(fx.workspaceDir, ".opencode", "skills", "editor", "SKILL.md");
     writeEditorSkill(skillFile);
     const projectOptions = await detectMakeMyClipConfig(deps, true);
-    expect(projectOptions).toMatchObject({
-      command: [clip, "mcp"], workspaceDir: fx.workspaceDir, skillDir: dirname(dirname(skillFile)),
-    });
+    expect(projectOptions).toMatchObject({ command: [clip, "mcp"], workspaceDir: fx.workspaceDir });
+    expect(projectOptions).not.toHaveProperty("skillDir");
     expect(projectOptions).not.toHaveProperty("whisperModelPath");
     const globalOptions = await detectMakeMyClipConfig(deps, false);
     expect(globalOptions).toMatchObject({ command: [clip, "mcp"] });

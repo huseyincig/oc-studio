@@ -70,12 +70,15 @@ illustration stay fully valid when they are the intent.
 - **Data visualization**: the relationship in real data is the message.
 - **2.5D / layered**: depth clarifies or adds drama.
 
-**Approach -> local tool route** (once the approach is chosen):
+**Approach -> local tool route** (once the approach is chosen). For GIMP, Krita or Inkscape, load
+the tool's `*-core` skill first, then only the companions listed there that match the current stage
+and task, never all of them:
 
 - Photo: real/licensed source (`oc-pixabay-stock`), prep (`oc-local-image-prep`), then GIMP
-  (`oc-gimp-color-retouch`, `oc-gimp-masks-compositing`, `oc-gimp-export-critique`).
-- Illustration, characters, expressive anatomy: Krita (`oc-krita-concept-art`,
-  `oc-krita-illustration-painting`) or verified licensed artwork; never crude hand-coded SVG
+  (`oc-gimp-core`; as needed `oc-gimp-color-retouch`, `oc-gimp-masks-compositing`,
+  `oc-gimp-export-critique` for producer pre-export self-check, not independent QA).
+- Illustration, characters, expressive anatomy: Krita (`oc-krita-core`; as needed
+  `oc-krita-concept-art`, `oc-krita-illustration-painting`) or verified licensed artwork; never crude hand-coded SVG
   primitives. Where expressive illustration is essential, check a representative sketch at intended size before investing in the full artwork; the available programmatic Krita strokes are not proof of illustration quality.
 - Type-led, vector, geometric, logo, technical diagram: `oc-inkscape-core`, plus
   `oc-inkscape-visual-polish` when studio polish fits.

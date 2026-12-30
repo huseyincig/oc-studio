@@ -92,6 +92,8 @@ Craft rules:
 - **Wordmark + symbol lockups:** fix clear space as a multiple of a mark module (for example `1x`
   the stem width), define minimum sizes, and align the wordmark baseline optically to the symbol.
 - Keep editable masters with live text for wordmarks; only flatten on an export copy.
+- When a wordmark or lockup needs type craft (font choice, glyph coverage, spacing), load
+  [Multilingual Typography](../oc-inkscape-typography/SKILL.md).
 
 ## Bitmap and pixelart tracing discipline
 

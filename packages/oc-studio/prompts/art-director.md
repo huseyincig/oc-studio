@@ -64,7 +64,8 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
      `infographic-design-guide.md` as needed.
    - **GIMP 3 (`oc-gimp`):** photo retouching, color grading, compositing, masks, and cutouts via
      `oc-gimp-core`, `oc-gimp-color-retouch`, `oc-gimp-masks-compositing`, and
-     `oc-gimp-typography-social`.
+     `oc-gimp-typography-social`, plus `oc-gimp-export-critique` (producer self-check before export
+      and handoff; it never replaces independent QA).
    - **Krita 5+ (`oc-krita`):** digital painting, illustration, concept art, and 2D frame animation
      via `oc-krita-core`, `oc-krita-illustration-painting`, `oc-krita-concept-art`,
      `oc-krita-animation-color`, and `oc-krita-vector-text`. Live ops auto-launch a silent managed background bridge (`autoLaunchBridge`); ask the user to

@@ -18,7 +18,7 @@ import { probePiperTts } from "./doctor-piper-tts.js";
 import { probeOcStudioModels } from "./doctor-models.js";
 import { probeAntvInfographic, probeTesseract } from "./doctor-optional-tools.js";
 import { probeRetiredTools } from "./doctor-retired-tools.js";
-import { makeMyClipSkillRootDir, probeOpenCodeConfig } from "./doctor-opencode-config.js";
+import { probeOpenCodeConfig } from "./doctor-opencode-config.js";
 import { probeRepoUpdate } from "./doctor-repo-probe.js";
 import { probeSeslenTts } from "./doctor-seslen-tts.js";
 import { probeUv } from "./doctor-uv.js";
@@ -282,9 +282,6 @@ export async function probeEnvironment(deps, scope = "all", context = {}) {
     const makeMyClipSkills = makeMyClip.status === "unsupported"
         ? undefined
         : context.makeMyClipSkills ?? (await probeMakeMyClipSkills(deps));
-    const makeMyClipSkillDir = makeMyClipSkills?.status === "ok" && makeMyClipSkills.path
-        ? makeMyClipSkillRootDir(deps.platform, makeMyClipSkills.path)
-        : undefined;
     let makeMyClipOptions;
     if (isMakeMyClipInstalled(makeMyClip)) {
         const [ffmpeg, whisper, model] = await Promise.all([
@@ -297,7 +294,6 @@ export async function probeEnvironment(deps, scope = "all", context = {}) {
             ...(ffmpeg.status === "ok" && ffmpeg.path ? { ffmpegPath: ffmpeg.path } : {}),
             ...(whisper.status === "ok" && whisper.path ? { whisperPath: whisper.path } : {}),
             ...(model.status === "ok" && model.path ? { whisperModelPath: model.path } : {}),
-            ...(makeMyClipSkillDir ? { skillDir: makeMyClipSkillDir } : {}),
         };
     }
     return [
@@ -305,7 +301,6 @@ export async function probeEnvironment(deps, scope = "all", context = {}) {
         ...(makeMyClipSkills ? [makeMyClipSkills] : []),
         probeOpenCodeConfig(deps, scope, {
             makeMyClipInstalled: isMakeMyClipInstalled(makeMyClip),
-            ...(makeMyClipSkillDir ? { makeMyClipSkillDir } : {}),
             ...(makeMyClipOptions ? { makeMyClip: makeMyClipOptions } : {}),
         }),
         await probeOpenCodeMcp(deps),

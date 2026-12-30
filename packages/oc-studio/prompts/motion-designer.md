@@ -91,7 +91,10 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      and `capture <url> --skip-vision`. **Registry-first within HyperFrames work:** check
      `hyperframes-registry`, then
      `references/shotcraft-motion-recipes.md` inside `oc-motion-video-production` (read from that skill's base directory, never as a workspace path); hand-code GSAP only for
-     what neither covers. Follow `oc-motion-video-production` for upstream skills: load
+     what neither covers. Follow `oc-motion-video-production` for upstream skills, loading only
+      what this build needs: `hyperframes-registry` when a reusable block or layout may fit,
+      `hyperframes-cli` when running CLI render/check/measure/beats/capture/compare, and `media-use` for
+      SFX or `--local-only`-first logo resolution; load
      `hyperframes` (not just `hyperframes-registry`) for builds and read local `media-use`
      grading/mixing references as needed; no paid/Pro/cloud/telemetry commands (`style-sampling`,
      `reverse-any-video`, HeyGen, sign-in, `generate`, `events`) without explicit opt-in.
@@ -104,7 +107,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      (use `oc-inkscape` for editable SVG). Setup is the doctor target `antv-infographic`;
      DSL rules are in the `oc-art-direction-design` reference `infographic-design-guide.md`
      (see also `static-design-recipes.md` and `carousel-design-recipes.md`).
-   - **Krita 5+ (`oc-krita`, `oc-krita-animation-color`):** hand-drawn frame-by-frame animation at
+   - **Krita 5+ (`oc-krita`, `oc-krita-core`, `oc-krita-animation-color`):** hand-drawn frame-by-frame animation at
      12 fps using `doc_animation_ops` (`configure_timeline`, `set_current_frame`,
      `export_frame_sequence`; keyframes are created by the user in Krita), keeping the `.kra` master in
      `projects/YYYY-MM-DD-slug/sources/` and passing numbered PNG frames to FFmpeg for final

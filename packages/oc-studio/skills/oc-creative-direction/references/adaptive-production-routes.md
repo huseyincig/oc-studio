@@ -37,12 +37,12 @@ The recipient loads the named skill and reads the file under that skill's base d
 | PENCIL | — | oc-art-direction-design/references/openpencil-design-guide.md |
 | INFO | — | oc-art-direction-design/references/infographic-design-guide.md |
 | DATA | — | oc-art-direction-design/references/charts-formulas-diagrams-guide.md |
-| PHOTO | oc-local-image-prep; oc-gimp-core; oc-gimp-masks-compositing / oc-gimp-color-retouch / oc-gimp-typography-social | selected photo/GIMP skills; not all at once |
+| PHOTO | oc-local-image-prep; oc-gimp-core; oc-gimp-masks-compositing / oc-gimp-color-retouch / oc-gimp-typography-social / oc-gimp-export-critique (producer pre-export self-check, not independent QA) | selected photo/GIMP skills; not all at once |
 | VECTOR | oc-inkscape-core; oc-inkscape-logo-brand / oc-inkscape-social-ads / oc-inkscape-typography / oc-inkscape-visual-polish | selected Inkscape skill |
 | PAINT | oc-krita-core; oc-krita-illustration-painting / oc-krita-concept-art / oc-krita-animation-color / oc-krita-vector-text | selected Krita skill |
 | STOCK | oc-pixabay-stock | selected stock skill; attribution and permissions |
 | SHOT | — | oc-motion-video-production/references/editorial-shot-and-animation-craft.md |
-| HF | hyperframes; hyperframes-registry (when a block is needed); hyperframes-cli (as needed) | installed HyperFrames skill references; look at local registry before rebuilding a suitable visual |
+| HF | hyperframes; hyperframes-registry (when a reusable block fits); hyperframes-cli (when CLI render/check/measure/capture is used); media-use (when local grading/mixing/logo resolve fits) | installed HyperFrames skill references; look at local registry before rebuilding a suitable visual |
 | CUT | oc-scene-analysis | oc-scene-analysis/references/source-footage-editorial-mining.md |
 | MATCH | oc-scene-analysis | oc-scene-analysis/references/clip-semantic-search-guide.md |
 | EDIT | editor | installed MakeMyClip editor skill; use its references for actual editing |

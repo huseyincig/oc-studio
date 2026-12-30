@@ -10,13 +10,15 @@ export declare function planMakeMyClipInstall(deps: DoctorDeps): Promise<{
     steps: DoctorInstallStep[];
     manualCommand: string;
 }>;
-/** Plans the upstream MakeMyClip skill install, or reports bundled package skills already ready. */
+/** Plans the upstream MakeMyClip skill install; a bundled package copy needs no command. */
 export declare function planMakeMyClipSkillsInstall(deps: DoctorDeps): Promise<{
     steps: DoctorInstallStep[];
     manualCommand: string;
 }>;
 /** Best-effort links the managed npm `clip` binary into `~/.local/bin` on POSIX. */
 export declare function linkManagedMakeMyClip(deps: DoctorDeps): void;
+/** Copies the installed package's `editor` skill into OpenCode's global skills root, without network access. */
+export declare function applyMakeMyClipSkillsInstall(deps: DoctorDeps, bundledDir: string, signal?: AbortSignal): Promise<DoctorApplyAction>;
 export declare function installWhisperTar(deps: DoctorDeps, archive: Buffer, destDir: string, manual: string, activeSignal: AbortSignal | undefined): DoctorApplyAction;
 /** Installs Whisper.cpp: Homebrew on macOS, pinned official archives on Linux/Windows. */
 export declare function applyWhisperCppInstall(deps: DoctorDeps, signal?: AbortSignal): Promise<DoctorApplyAction>;

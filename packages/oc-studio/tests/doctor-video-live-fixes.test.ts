@@ -163,7 +163,7 @@ describe("doctor live regression fixes", () => {
     }
     expect(await probeMakeMyClip(deps)).toMatchObject({ status: "ok", path: managedClip, version: "1.2.3" });
     expect(await findBundledMakeMyClipSkillsDir(deps)).toBe(skillDir);
-    expect(await probeMakeMyClipSkills(deps)).toMatchObject({ status: "ok", path: bundledSkill });
+    expect(await probeMakeMyClipSkills(deps)).toMatchObject({ status: "missing", fixable: true });
 
     const homeBin = join(fx.homeDir, ".local", "bin");
     const homeClip = join(homeBin, "clip");

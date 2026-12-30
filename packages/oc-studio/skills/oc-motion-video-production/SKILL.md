@@ -215,6 +215,15 @@ This section is the single authority for local-vs-paid policy. Choose the 1-2 ac
 `Read`, from the installed skill root reported by `oc_doctor`. Reading these docs is never cloud or
 billing approval.
 
+**Load upstream skills by stage**, only those this build needs, never all at once:
+
+- `hyperframes-registry`: before hand-coding GSAP, when a reusable motion block or layout fits.
+- `hyperframes-cli`: when running HyperFrames CLI render, check, measure, beats, capture or compare
+  commands.
+- `media-use`: for local grading, audio mixing, SFX or logo resolution (`--local-only` first).
+
+Loading a skill does not opt in to its paid or cloud commands (below).
+
 | Need | Read (relative to the skill root) |
 |---|---|
 | HyperFrames render/craft contract | `hyperframes` core `SKILL.md` (**not** replaced by `hyperframes-registry`) |
@@ -293,7 +302,7 @@ Pick exactly one primary production path per job, then verify with the owning QA
 | Talking-head and multi-source editing, transcript edits, silence/retake removal, J/L-cuts, word-highlighted captions, 9:16/1:1/4:5 reframe, -14 LUFS loudness, NLE XML | **MakeMyClip Editor** (upstream `editor` skill / `makemyclip-editor` MCP, `@makemyclip/editor`, Node >= 24) — interactive browser timeline via `clip ui` (previewable in the OpenCode Desktop right Browser pane) or the `clip timeline` CLI (see below); DaVinci Resolve / Premiere Pro / Final Cut Pro XML export | Timelines and NLE XML in `sources/`, drafts in `exports/`, approved finals in `deliverables/` |
 | HTML/CSS/SVG-composed motion graphics (real assets included), product commercials, kinetic typography, local beat/audio analysis, registry blocks | **HyperFrames** (upstream CLI + upstream skills, never forked) — commands in §4; inspect live HTML previews in the side Browser | Projects in `sources/`, renders in `exports/`, approved finals in `deliverables/` |
 | Ready-made data, process, or comparison infographics (still, or timed HyperFrames composition holding a static frame) | **`oc_infographic`** (AntV, offline), rendered by HyperFrames; any GSAP motion timeline is authored separately in HyperFrames Studio | Compositions in `sources/`, renders in `exports/`, approved finals in `deliverables/` |
-| Hand-drawn frame-by-frame animation (12 fps PNG sequences) | **Krita 5+ (`oc-krita`, `oc-krita-animation-color`)** — `configure_timeline`, `set_current_frame`, `export_frame_sequence` for existing user-provided keyframes; the bridge does not create keyframes. Otherwise animate designed poses in HyperFrames; encode actual numbered PNG frames with FFmpeg | `.kra` master in `sources/`, frame sequences/drafts in `exports/`, approved finals in `deliverables/` |
+| Hand-drawn frame-by-frame animation (12 fps PNG sequences) | **Krita 5+ (`oc-krita`, `oc-krita-core`, `oc-krita-animation-color`)** — `configure_timeline`, `set_current_frame`, `export_frame_sequence` for existing user-provided keyframes; the bridge does not create keyframes. Otherwise animate designed poses in HyperFrames; encode actual numbered PNG frames with FFmpeg | `.kra` master in `sources/`, frame sequences/drafts in `exports/`, approved finals in `deliverables/` |
 | Standalone muxing, sidechain ducking, ASS subtitle burn-in, `blackdetect`/`freezedetect`, transcoding, `ffprobe` QC | **FFmpeg (`oc-ffmpeg-production`)** — system `ffmpeg`/`ffprobe` CLI, H.264/AAC delivery encoding, two-pass `loudnorm` only when FFmpeg owns loudness | Drafts in `exports/`, approved finals in `deliverables/` |
 
 **Shared environment reuse:** MakeMyClip must always reuse the system FFmpeg via

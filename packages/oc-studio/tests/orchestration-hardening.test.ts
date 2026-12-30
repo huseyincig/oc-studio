@@ -945,6 +945,69 @@ describe("operational discipline in prompts and skills", () => {
   });
 });
 
+describe("complementary skill discovery links", () => {
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const flat = (path: string) => read(path).replace(/\s+/g, " ");
+  const mcp = (server: string, skill: string) => `../../mcps/oc-${server}/skills/${skill}/SKILL.md`;
+  const routes = "skills/oc-creative-direction/references/adaptive-production-routes.md";
+  const motion = "skills/oc-motion-video-production/SKILL.md";
+  const design = "skills/oc-art-direction-design/SKILL.md";
+  const row = (key: string) => read(routes).split("\n").find((line) => line.startsWith(`| ${key} |`)) ?? "";
+
+  it("offers GIMP export critique as a producer self-check, never as independent QA", () => {
+    expect(flat("prompts/art-director.md")).toMatch(
+      /`oc-gimp-export-critique` \(producer self-check before export and handoff; it never replaces independent QA\)/,
+    );
+    expect(row("PHOTO")).toContain("oc-gimp-export-critique (producer pre-export self-check, not independent QA)");
+    const masks = flat(mcp("gimp", "oc-gimp-masks-compositing"));
+    expect(masks).toContain("(../oc-gimp-export-critique/SKILL.md)");
+    expect(masks).toContain("this self-check comes before independent QA and never replaces it");
+  });
+
+  it("loads the tool core first, then only task-matching companions", () => {
+    expect(flat(design)).toContain(
+      "load the tool's `*-core` skill first, then only the companions listed there that match the current stage and task, never all of them",
+    );
+  });
+
+  it("triggers HyperFrames companions by stage without blanket loading or paid commands", () => {
+    for (const path of [motion, "prompts/motion-designer.md"]) {
+      const text = flat(path);
+      expect(text, path).toMatch(/`hyperframes-registry`:? (?:before hand-coding GSAP, )?when a reusable/);
+      expect(text, path).toMatch(/`hyperframes-cli`:? (?:when )?.{0,30}running .{0,20}CLI/);
+      expect(text, path).toMatch(/`media-use`:? for .{0,60}logo/);
+      expect(text, path).toContain("`oc-krita-core`, `oc-krita-animation-color`");
+      expect(text, path).toContain("paid");
+    }
+    expect(flat(motion)).toContain("only those this build needs, never all at once");
+    expect(flat(motion)).toContain("Loading a skill does not opt in to its paid or cloud commands");
+    expect(flat("prompts/motion-designer.md")).toContain("loading only what this build needs");
+    for (const skill of ["hyperframes-registry (when", "hyperframes-cli (when", "media-use (when"]) {
+      expect(row("HF")).toContain(skill);
+    }
+  });
+
+  it("routes Inkscape and Krita work from their core skills", () => {
+    const inkscape = read(mcp("inkscape", "oc-inkscape-core"));
+    const krita = read(mcp("krita", "oc-krita-core"));
+    const stage2 = (text: string) => text.match(/### Stage 2[\s\S]*?(?=### Stage 3)/)?.[0] ?? "";
+    expect(inkscape).toContain("## Task router");
+    expect(stage2(inkscape)).toContain("(../oc-inkscape-logo-brand/SKILL.md)");
+    expect(stage2(inkscape)).toContain("(../oc-inkscape-social-ads/SKILL.md)");
+    expect(flat(mcp("inkscape", "oc-inkscape-logo-brand"))).toContain("(../oc-inkscape-typography/SKILL.md)");
+    expect(krita).toContain("## Task router");
+    expect(stage2(krita)).toContain("(../oc-krita-concept-art/SKILL.md)");
+  });
+
+  it("keeps the edited skill files free of concrete role IDs", () => {
+    const roleId = /(?<![\w-])(creative-director|brand-strategist|copywriter|art-director|motion-designer|brand-guardian)(?![\w-])/;
+    for (const path of [
+      design, motion, routes, mcp("gimp", "oc-gimp-masks-compositing"), mcp("inkscape", "oc-inkscape-core"),
+      mcp("inkscape", "oc-inkscape-logo-brand"), mcp("krita", "oc-krita-core"),
+    ]) expect(read(path), path).not.toMatch(roleId);
+  });
+});
+
 describe("route discipline", () => {
   const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
   const flat = (path: string) => read(path).replace(/\s+/g, " ");

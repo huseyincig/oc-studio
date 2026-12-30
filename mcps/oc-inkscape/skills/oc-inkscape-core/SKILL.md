@@ -19,6 +19,18 @@ OpenCode session they are prefixed with `oc-inkscape_` (for example `oc-inkscape
 **Language rule:** All skill instructions are in English. Design copy is written in the client's
 target language (German, English, Turkish, or as briefed); never translate approved client copy.
 
+## Task router
+
+Load only the companion skill(s) matching the current task and stage, never all of them.
+
+| When the task says… | Load |
+| --- | --- |
+| "create / open / inspect / save / export" | this skill (`oc-inkscape-core`) |
+| "logo", "brand mark", "monogram", "icon", "identity" | [`oc-inkscape-logo-brand`](../oc-inkscape-logo-brand/SKILL.md) |
+| "social post", "story", "carousel", "ad", "flyer", "print layout" | [`oc-inkscape-social-ads`](../oc-inkscape-social-ads/SKILL.md) |
+| "headline", "wordmark", "font", "multilingual copy" | [`oc-inkscape-typography`](../oc-inkscape-typography/SKILL.md) |
+| "depth", "gradient", "effect", "polish", "critique" | [`oc-inkscape-visual-polish`](../oc-inkscape-visual-polish/SKILL.md) |
+
 ## The 14 tools at a glance
 
 | Tool | Purpose |
@@ -80,6 +92,9 @@ Treat each stage as a gate. Do not skip visual review or rely on a command's exi
 
 Rough massing before details in a chosen vector layout. Simple parametric shapes are composition guides or intentional finished vector elements, never placeholder hero substitutes when real imagery is required:
 
+- Before block-in, load [Logo & Brand Marks](../oc-inkscape-logo-brand/SKILL.md) for brand mark,
+  logo, icon or identity work, or [Social & Ad Formats](../oc-inkscape-social-ads/SKILL.md) for
+  social posts, carousels, ads or print/flyer layouts.
 - Place the focal point first, then supporting masses and negative space.
 - Build a three-value study (dark / mid / light) before adding gradient, texture, or type polish.
 - Assign roles by color and value, not by decoration; check that the eye lands on the message.

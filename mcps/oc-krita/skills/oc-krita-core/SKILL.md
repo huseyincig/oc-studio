@@ -25,6 +25,18 @@ translate approved client copy.
 Inheritance, Working with Text, Soft Proofing, Animation). Tool contracts are grounded in
 `mcps/oc-krita/src/types.ts`.
 
+## Task router
+
+Load only the companion skill(s) matching the current task and stage, never all of them.
+
+| When the task says… | Load |
+| --- | --- |
+| "create / open / inspect / save / export", "bridge setup" | this skill (`oc-krita-core`) |
+| "concept", "thumbnails", "value study", "lighting study", "storyboard" | [`oc-krita-concept-art`](../oc-krita-concept-art/SKILL.md) |
+| "sketch", "inking", "flats", "shading", "painting" | [`oc-krita-illustration-painting`](../oc-krita-illustration-painting/SKILL.md) |
+| "text", "speech bubble", "callout", "vector shape" | [`oc-krita-vector-text`](../oc-krita-vector-text/SKILL.md) |
+| "animation", "frames", "color space", "soft proofing" | [`oc-krita-animation-color`](../oc-krita-animation-color/SKILL.md) |
+
 ## The 14 tools at a glance
 
 | Tool | Purpose |
@@ -65,6 +77,8 @@ rendered PNG returned by `doc_render_export { mode: "preview" }`.
 
 ### Stage 2 — Composition & Semantic Layer Stack
 
+When the brief needs thumbnails, value or lighting studies, or storyboards, load
+[Concept Art](../oc-krita-concept-art/SKILL.md).
 Block in large shapes, values, and focal hierarchy before rendering detail. The seven-layer
 semantic stack is created automatically by `doc_create`; verify its order with `doc_inspect` and
 adjust only if the brief needs extra layers:

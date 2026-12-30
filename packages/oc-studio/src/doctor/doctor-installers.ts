@@ -24,9 +24,11 @@ import { runDoctor } from "./doctor-probes-env.js";
 import { isSeslenPrewarmPending } from "./doctor-seslen-cache.js";
 import { linkSeslenTts, noteSeslenPrewarmFailure, planSeslenTtsPrewarm, seslenFailureManual, seslenTtsCliPath } from "./doctor-seslen-tts.js";
 import { applyUvInstall, shouldAutoInjectUv, softenAutoUvFailure } from "./doctor-uv.js";
-import { applyWhisperCppInstall, applyWhisperModelInstall, linkManagedMakeMyClip } from "./doctor-video-install.js";
+import {
+  applyMakeMyClipSkillsInstall, applyWhisperCppInstall, applyWhisperModelInstall, linkManagedMakeMyClip,
+} from "./doctor-video-install.js";
 import { probeHyperframes } from "./doctor-probes-apps.js";
-import { isMakeMyClipInstalled, probeMakeMyClip } from "./doctor-video-tools.js";
+import { findBundledMakeMyClipSkillsDir, isMakeMyClipInstalled, probeMakeMyClip } from "./doctor-video-tools.js";
 import { compareVersions, installSpec, shortVersion, upstream } from "./upstream-manifest.js";
 import {
   DOCTOR_ALL_TARGETS, DOCTOR_SCOPES, DOCTOR_TARGET_IDS, doctorTargetTitle, isPlatformUnsupported,
@@ -319,6 +321,10 @@ async function applyInstallTarget(
   if (target === "whisper-cpp") return applyWhisperCppInstall(deps, signal);
   if (target === "whisper-model") return applyWhisperModelInstall(deps, signal);
   if (target === "cmudict") return applyCmudictInstall(deps, signal);
+  if (target === "makemyclip-skills") {
+    const bundled = await findBundledMakeMyClipSkillsDir(deps);
+    if (bundled) return applyMakeMyClipSkillsInstall(deps, bundled, signal);
+  }
   if (target === "makemyclip") {
     const gate = makeMyClipNodeGate(before);
     if (gate) return gate;
@@ -333,9 +339,6 @@ async function applyInstallTarget(
     ? { target, kind: "command", ...planSeslenTtsPrewarm(deps) }
     : await planInstallTarget(target, deps);
   if (plan.steps.length === 0) {
-    if (target === "makemyclip-skills" && plan.kind === "internal") {
-      return { target, status: "already_ok", message: plan.manualCommand };
-    }
     return failedAction(
       target,
       `No installer is available for ${doctorTargetTitle(target)}. Manual action: ${plan.manualCommand}`,

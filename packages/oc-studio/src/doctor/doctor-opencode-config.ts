@@ -16,7 +16,7 @@ import {
 import { getEnvValue } from "./doctor-proc.js";
 import { probeFfmpeg } from "./doctor-probes-apps.js";
 import {
-  isMakeMyClipInstalled, probeMakeMyClip, probeMakeMyClipSkills, probeWhisperCpp, probeWhisperModel,
+  isMakeMyClipInstalled, probeMakeMyClip, probeWhisperCpp, probeWhisperModel,
 } from "./doctor-video-tools.js";
 import { doctorTargetTitle } from "./doctor-types.js";
 import type { DoctorDeps, DoctorItem, DoctorScope } from "./doctor-types.js";
@@ -309,13 +309,6 @@ export function inspectOpenCodeConfig(
   };
 }
 
-/** Resolves the parent skills root directory for a discovered `<skill>/SKILL.md` file. */
-export function makeMyClipSkillRootDir(platform: NodeJS.Platform, skillPath: string): string {
-  const api = pathApiFor(platform, skillPath);
-  const dir = api.dirname(skillPath);
-  return api.basename(skillPath).toLowerCase() === "skill.md" ? api.dirname(dir) : dir;
-}
-
 /** Detects installed MakeMyClip plus system FFmpeg/central Whisper paths for opencode-config patching. */
 export async function detectMakeMyClipConfig(
   deps: DoctorDeps,
@@ -326,22 +319,18 @@ export async function detectMakeMyClipConfig(
     : isProjectConfigOrOptions.isProjectConfig === true;
   const cli = await probeMakeMyClip(deps);
   if (!isMakeMyClipInstalled(cli)) return undefined;
-  const [ffmpeg, whisper, model, skills] = await Promise.all([
+  const [ffmpeg, whisper, model] = await Promise.all([
     probeFfmpeg(deps),
     probeWhisperCpp(deps),
     probeWhisperModel(deps),
-    probeMakeMyClipSkills(deps),
   ]);
-  const skillDir = isProjectConfig && skills.status === "ok" && skills.path
-    ? makeMyClipSkillRootDir(deps.platform, skills.path)
-    : undefined;
+  // No `skills` entry: a healthy editor skill always sits in a root OpenCode already scans.
   return {
     command: cli.path ? [cli.path, "mcp"] : ["clip", "mcp"],
     ...(isProjectConfig ? { workspaceDir: deps.workspaceDir } : {}),
     ...(ffmpeg.status === "ok" && ffmpeg.path ? { ffmpegPath: ffmpeg.path } : {}),
     ...(whisper.status === "ok" && whisper.path ? { whisperPath: whisper.path } : {}),
     ...(model.status === "ok" && model.path ? { whisperModelPath: model.path } : {}),
-    ...(skillDir ? { skillDir } : {}),
   };
 }
 

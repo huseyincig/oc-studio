@@ -9,7 +9,9 @@ Use this skill whenever an image needs selective visibility, cutouts, luminosity
 masking, or multi-layer compositing in GIMP through `oc-gimp`. Start with
 [GIMP Core](../oc-gimp-core/SKILL.md) for the five-stage loop, semantic layers, snapshots, and the
 Windows GIMP 3.x truth table. Load [Color & Retouch](../oc-gimp-color-retouch/SKILL.md) for the
-adjustments applied under a mask.
+adjustments applied under a mask. Before export, load
+[Export & Critique](../oc-gimp-export-critique/SKILL.md) for the producer's own critique; this
+self-check comes before independent QA and never replaces it.
 
 Tool names are bare MCP names; OpenCode prefixes them with `oc-gimp_`. All prose is in English;
 on-canvas copy stays in the client's target language.

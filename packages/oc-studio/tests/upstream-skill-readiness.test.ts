@@ -126,10 +126,10 @@ describe("upstream skill readiness", () => {
     };
     mkdirSync(join(bundled, "editor"), { recursive: true });
     writeFileSync(join(bundled, "editor", "SKILL.md"), "# editor\n");
-    expect((await probeMakeMyClipSkills(deps)).status).toBe("warning");
+    expect((await probeMakeMyClipSkills(deps)).status).toBe("missing");
     expect((await planMakeMyClipSkillsInstall(deps)).steps).toHaveLength(1);
     install(bundled, "editor");
-    expect(await probeMakeMyClipSkills(deps)).toMatchObject({ status: "ok", path: join(bundled, "editor", "SKILL.md") });
+    expect(await probeMakeMyClipSkills(deps)).toMatchObject({ status: "missing", fixable: true });
     expect((await planMakeMyClipSkillsInstall(deps)).steps).toEqual([]);
     mkdirSync(join(fx.agents, "editor"), { recursive: true });
     expect((await probeMakeMyClipSkills(deps)).status).toBe("warning");
@@ -171,7 +171,7 @@ describe("upstream skill readiness", () => {
     };
     install(bundled, "editor");
     mkdirSync(join(fx.workspace, "editor"), { recursive: true });
-    expect(await probeMakeMyClipSkills(deps)).toMatchObject({ status: "warning", fixable: false });
+    expect(await probeMakeMyClipSkills(deps)).toMatchObject({ status: "warning", fixable: true });
     expect((await planMakeMyClipSkillsInstall(deps)).steps).toEqual([]);
   });
 

@@ -1,4 +1,4 @@
-import { realpathSync, statSync } from "node:fs";
+import { lstatSync, realpathSync, statSync } from "node:fs";
 import { posix, win32 } from "node:path";
 import { isWindowsRootedPath, pathApiFor } from "./doctor-path.js";
 import { extraPathDirs, managedNpmPrefixDir, missingItem, parseNodeVersion, parseVersionParts, probeBinary, windowsLocations } from "./doctor-probe-helper.js";
@@ -502,17 +502,45 @@ async function bundledMakeMyClipSkills(deps) {
         .map((root) => basePathApi(deps.platform, root).join(root, "@makemyclip", "editor", "skills"));
     return scanSkillRoots(deps, ["editor"], roots);
 }
-/** Finds a complete bundled skills directory, unless a broken global copy still needs a reinstall. */
+function isSymlink(candidate) {
+    try {
+        return lstatSync(candidate).isSymbolicLink();
+    }
+    catch {
+        return false;
+    }
+}
+/** OpenCode's global `editor` skill directory, the destination for the bundled copy. */
+export function makeMyClipSkillInstallDir(deps) {
+    const xdg = getEnvValue(deps.env, "XDG_CONFIG_HOME")?.trim();
+    const api = pathApiFor(deps.platform, deps.workspaceDir, deps.homeDir, xdg);
+    return api.join(xdg || api.join(deps.homeDir, ".config"), "opencode", "skills", "editor");
+}
+/**
+ * Finds a complete bundled skills directory. A broken global copy outside the install target cannot
+ * be repaired by copying, so it is left to the upstream installer.
+ */
 export async function findBundledMakeMyClipSkillsDir(deps) {
-    if (scanSkillRoots(deps, ["editor"]).some((copy) => copy.scope === "global" && copy.brokenPath))
+    const target = makeMyClipSkillInstallDir(deps);
+    const unrepairable = scanSkillRoots(deps, ["editor"])
+        .some((copy) => copy.scope === "global" && copy.brokenPath && copy.dir !== target);
+    if (unrepairable)
         return undefined;
     const healthy = (await bundledMakeMyClipSkills(deps)).find((copy) => !copy.brokenPath);
     return healthy && basePathApi(deps.platform, healthy.dir).dirname(healthy.dir);
 }
-/** Probes installed upstream MakeMyClip editor skill locations; the npm package copy also counts. */
+/** Probes the MakeMyClip editor skill in OpenCode-scanned roots; OpenCode never reads global node_modules. */
 export async function probeMakeMyClipSkills(deps) {
     const title = doctorTargetTitle("makemyclip-skills");
-    const { healthy, broken, fixable } = judgeSkillCopies(scanSkillRoots(deps, ["editor"]), await bundledMakeMyClipSkills(deps));
+    const installed = scanSkillRoots(deps, ["editor"]);
+    const judged = judgeSkillCopies(installed, []);
+    const { healthy, broken } = judged;
+    // The installer never writes through a symlink, so such a copy cannot be fixed by applying.
+    const target = makeMyClipSkillInstallDir(deps);
+    const brokenGlobals = installed.filter((copy) => copy.scope === "global" && copy.brokenPath);
+    const linked = brokenGlobals.length > 0 && brokenGlobals.every((copy) => copy.dir === target) &&
+        [target, pathApiFor(deps.platform, target).dirname(target)].find(isSymlink);
+    const fixable = !linked && judged.fixable;
     const skillFile = (dir) => basePathApi(deps.platform, dir).join(dir, "SKILL.md");
     const detail = healthy.map((copy) => skillFile(copy.dir)).join("; ");
     if (broken) {
@@ -520,11 +548,18 @@ export async function probeMakeMyClipSkills(deps) {
             id: "makemyclip-skills", target: "makemyclip-skills", title, status: "warning", fixable,
             summary: `MakeMyClip upstream skill is broken: ${brokenSkillSummary(broken.brokenPath)}`,
             path: skillFile(broken.dir), ...(detail ? { detail } : {}),
-            hint: fixable ? `Reinstall with oc_doctor_apply (targets: ["makemyclip-skills"]). ${WORKSPACE_OVERRIDE_NOTE}` : WORKSPACE_OVERRIDE_NOTE,
+            hint: linked
+                ? `Remove or repair the symlink at ${linked} by hand; installers never write through symlinks.`
+                : fixable ? `Reinstall with oc_doctor_apply (targets: ["makemyclip-skills"]). ${WORKSPACE_OVERRIDE_NOTE}` : WORKSPACE_OVERRIDE_NOTE,
         };
     }
     if (healthy.length === 0) {
-        return missingItem("makemyclip-skills", "makemyclip-skills", title, "MakeMyClip upstream skill (editor/SKILL.md) was not found.", "Install the MakeMyClip upstream skill with oc_doctor_apply (npx --yes skills add MakeMyClip/editor --global --agent opencode --yes).");
+        const bundled = (await bundledMakeMyClipSkills(deps)).some((copy) => !copy.brokenPath);
+        return missingItem("makemyclip-skills", "makemyclip-skills", title, bundled
+            ? "MakeMyClip upstream skill is not in an OpenCode skills directory (@makemyclip/editor ships skills/editor, which OpenCode does not scan)."
+            : "MakeMyClip upstream skill (editor/SKILL.md) was not found.", bundled
+            ? 'Copy it into OpenCode\'s global skills directory with oc_doctor_apply (targets: ["makemyclip-skills"]).'
+            : "Install the MakeMyClip upstream skill with oc_doctor_apply (npx --yes skills add MakeMyClip/editor --global --agent opencode --yes).");
     }
     return {
         id: "makemyclip-skills", target: "makemyclip-skills", title, status: "ok", fixable: false,

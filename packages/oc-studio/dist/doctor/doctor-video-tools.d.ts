@@ -67,8 +67,13 @@ export interface ModelInspectionOptions {
 export declare function inspectWhisperModelFile(deps: DoctorDeps, candidate: string, options?: ModelInspectionOptions): ModelInspection;
 /** Probes the central Whisper.cpp small model without triggering downloads. */
 export declare function probeWhisperModel(deps: DoctorDeps): Promise<DoctorItem>;
-/** Finds a complete bundled skills directory, unless a broken global copy still needs a reinstall. */
+/** OpenCode's global `editor` skill directory, the destination for the bundled copy. */
+export declare function makeMyClipSkillInstallDir(deps: DoctorDeps): string;
+/**
+ * Finds a complete bundled skills directory. A broken global copy outside the install target cannot
+ * be repaired by copying, so it is left to the upstream installer.
+ */
 export declare function findBundledMakeMyClipSkillsDir(deps: DoctorDeps): Promise<string | undefined>;
-/** Probes installed upstream MakeMyClip editor skill locations; the npm package copy also counts. */
+/** Probes the MakeMyClip editor skill in OpenCode-scanned roots; OpenCode never reads global node_modules. */
 export declare function probeMakeMyClipSkills(deps: DoctorDeps): Promise<DoctorItem>;
 //# sourceMappingURL=doctor-video-tools.d.ts.map
