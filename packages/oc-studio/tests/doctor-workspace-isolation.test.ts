@@ -98,7 +98,7 @@ describe("installer isolation from the workspace", () => {
   const wheels = ["llvmlite", "numba", "onnxruntime", "numpy", "scipy"];
 
   it.each([
-    ["uv", ["tool", "install", "--no-config", ...wheels.flatMap((name) => ["--no-build-package", name]), "rembg[cpu,cli]"]],
+    ["uv", ["tool", "install", "--no-config", "--reinstall", "--prerelease=disallow", ...wheels.flatMap((name) => ["--no-build-package", name]), "rembg[cpu,cli]"]],
     ["pipx", ["install", `--pip-args=--only-binary=${wheels.join(",")}`, "rembg[cpu,cli]"]],
   ] as const)("runs %s from a neutral cwd with a scrubbed env", async (tool, expected) => {
     const { deps, calls } = installerFixture(tool);

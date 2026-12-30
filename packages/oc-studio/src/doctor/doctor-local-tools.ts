@@ -24,6 +24,8 @@ export const REALESRGAN_RELEASE_URLS: Partial<Record<NodeJS.Platform, string>> =
 const INSTALL_TIMEOUT_MS = 600_000;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
 const REMBG_SPEC = installSpec("rembg");
+// --reinstall repairs a broken uv-owned tool environment; unlike --force, it never overwrites a foreign executable.
+export const UV_TOOL_FLAGS: readonly string[] = ["--no-config", "--reinstall", "--prerelease=disallow"];
 
 function probeEnv(deps: DoctorDeps): NodeJS.ProcessEnv {
   return { ...deps.env, LANG: "C", LC_ALL: "C", LANGUAGE: "en" };
@@ -286,9 +288,11 @@ export async function planUvPipxToolInstall(
   const display = quoteManual ? `"${spec}"` : spec;
   const flags = wheelOnlyArgs(onlyBinaryPackages);
   const uv = await findTool(deps, ["uv"], knownToolPaths(deps, "uv"));
-  if (uv) return { steps: [installStep(uv, ["tool", "install", "--no-config", ...flags.uv, spec])], manualCommand: [uv, "tool install", ...flags.uv, display].join(" ") };
+  const uvFlags = [...UV_TOOL_FLAGS, ...flags.uv];
+  if (uv) return { steps: [installStep(uv, ["tool", "install", ...uvFlags, spec])], manualCommand: [uv, "tool install", ...uvFlags, display].join(" ") };
   const pipx = await findTool(deps, ["pipx"], knownToolPaths(deps, "pipx"));
-  if (pipx) return { steps: [installStep(pipx, ["install", ...flags.pipx, spec])], manualCommand: [pipx, "install", ...flags.pipx, display].join(" ") };
+  const pipxFlags = flags.pipx;
+  if (pipx) return { steps: [installStep(pipx, ["install", ...pipxFlags, spec])], manualCommand: [pipx, "install", ...pipxFlags, display].join(" ") };
   return undefined;
 }
 
@@ -324,16 +328,17 @@ export async function planIsolatedPythonToolInstall(
     const venvApi = basePathApi(deps.platform, venvDir);
     const venvPython = deps.platform === "win32" ? venvApi.join(venvDir, "Scripts", "python.exe") : venvApi.join(venvDir, "bin", "python");
     const pyLauncher = deps.platform === "win32" && /(?:^|[\\/])py\.exe$/i.test(python);
-    const venvArgs = pyLauncher ? ["-3", "-I", "-m", "venv", venvDir] : ["-I", "-m", "venv", venvDir];
+    const venvArgs = [...(pyLauncher ? ["-3"] : []), "-I", "-m", "venv", "--clear", venvDir];
     return {
       steps: [
         installStep(python, venvArgs, 120_000),
         installStep(venvPython, ["-I", "-m", "pip", "install", "--upgrade", ...flags.pip, spec]),
       ],
-      manualCommand: `${python} ${pyLauncher ? "-3 " : ""}-I -m venv ${venvDir} && ${venvPython} -I -m pip install --upgrade ${[...flags.pip, spec].join(" ")}`,
+      // Quoted: an unquoted path with spaces would make --clear wipe the wrong directory.
+      manualCommand: `"${python}" ${pyLauncher ? "-3 " : ""}-I -m venv --clear "${venvDir}" && "${venvPython}" -I -m pip install --upgrade ${[...flags.pip, display].join(" ")}`,
     };
   }
-  const uvManual = [...flags.uv, display].join(" "), pipxManual = [...flags.pipx, display].join(" ");
+  const uvManual = [...UV_TOOL_FLAGS, ...flags.uv, display].join(" "), pipxManual = [...flags.pipx, display].join(" ");
   return { steps: [], manualCommand: `Install uv (https://docs.astral.sh/uv/) or pipx, then run uv tool install ${uvManual} or pipx install ${pipxManual}.` };
 }
 

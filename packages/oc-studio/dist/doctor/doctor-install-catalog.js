@@ -5,7 +5,7 @@ import { pathApiFor } from "./doctor-path.js";
 import { extraPathDirs } from "./doctor-probe-helper.js";
 import { findOnPath } from "./doctor-proc.js";
 import { findHyperframesBinary } from "./doctor-probes-apps.js";
-import { REALESRGAN_RELEASE_PAGE_URL, planRembgInstall, planUvPipxToolInstall, } from "./doctor-local-tools.js";
+import { REALESRGAN_RELEASE_PAGE_URL, planRembgInstall, planUvPipxToolInstall, UV_TOOL_FLAGS, } from "./doctor-local-tools.js";
 import { earshotUnsupported, planEChartsInstall, planGltfTransformInstall, planKatexInstall, planOpenPencilInstall, planThreeInstall, planVizInstall, planZxingInstall, } from "./doctor-media-extensions.js";
 import { binaryManualCommand, clipOnnxManualCommand } from "./doctor-audio-vision-tools.js";
 import { planAntvInfographicInstall } from "./doctor-optional-tools.js";
@@ -415,7 +415,7 @@ export async function planInstallTarget(target, deps) {
                 }
                 else {
                     manualText =
-                        "Install yt-dlp with your package manager, or run: uv tool install yt-dlp (or pipx install yt-dlp).";
+                        `Install yt-dlp with your package manager, or run: uv tool install ${UV_TOOL_FLAGS.join(" ")} yt-dlp (or pipx install yt-dlp).`;
                 }
             }
         }

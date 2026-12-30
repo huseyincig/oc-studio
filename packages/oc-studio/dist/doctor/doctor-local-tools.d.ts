@@ -4,6 +4,7 @@ import type { DoctorInstallStep } from "./doctor-install-catalog.js";
 export { REALESRGAN_RELEASE_SHA256, verifyAndExtractRealesrganZip } from "./doctor-realesrgan-zip.js";
 export declare const REALESRGAN_RELEASE_PAGE_URL: string;
 export declare const REALESRGAN_RELEASE_URLS: Partial<Record<NodeJS.Platform, string>>;
+export declare const UV_TOOL_FLAGS: readonly string[];
 /** Parses yt-dlp calendar or semver output such as `2026.03.17` into normalized parts. */
 export declare const parseYtDlpVersion: (output: string) => VersionParts | undefined;
 /** Probes the yt-dlp CLI (calendar versions or semver). */

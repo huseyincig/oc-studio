@@ -185,7 +185,7 @@ describe("video tool install planning", () => {
     const uv = join(uvFx.binDir, "uv");
     writeFileSync(uv, "#!/bin/sh\n", { mode: 0o755 });
     expect((await planInstallTarget("scenedetect", { ...uvFx.deps, existsSync: (c) => c === uv })).steps[0])
-      .toMatchObject({ file: uv, args: ["tool", "install", "--no-config", "scenedetect-headless"] });
+      .toMatchObject({ file: uv, args: ["tool", "install", "--no-config", "--reinstall", "--prerelease=disallow", "scenedetect-headless"] });
     const pipxFx = makeRepoFixture({ platform: "linux" });
     const pipx = join(pipxFx.binDir, "pipx");
     writeFileSync(pipx, "#!/bin/sh\n", { mode: 0o755 });
@@ -200,7 +200,7 @@ describe("video tool install planning", () => {
     };
     const venvPlan = await planScenedetectInstall(pyDeps);
     const venvDir = scenedetectVenvDir(pyDeps);
-    expect(venvPlan.steps[0]).toMatchObject({ file: python, args: ["-I", "-m", "venv", venvDir] });
+    expect(venvPlan.steps[0]).toMatchObject({ file: python, args: ["-I", "-m", "venv", "--clear", venvDir] });
     expect(venvPlan.steps[1]).toMatchObject({
       file: join(venvDir, "bin", "python"), args: ["-I", "-m", "pip", "install", "--upgrade", "scenedetect-headless"],
     });

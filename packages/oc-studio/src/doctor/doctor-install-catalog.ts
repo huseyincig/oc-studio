@@ -9,6 +9,7 @@ import {
   REALESRGAN_RELEASE_PAGE_URL,
   planRembgInstall,
   planUvPipxToolInstall,
+  UV_TOOL_FLAGS,
 } from "./doctor-local-tools.js";
 import {
   earshotUnsupported, planEChartsInstall, planGltfTransformInstall, planKatexInstall, planOpenPencilInstall,
@@ -467,7 +468,7 @@ export async function planInstallTarget(
           manualText = fallback.manualCommand;
         } else {
           manualText =
-            "Install yt-dlp with your package manager, or run: uv tool install yt-dlp (or pipx install yt-dlp).";
+            `Install yt-dlp with your package manager, or run: uv tool install ${UV_TOOL_FLAGS.join(" ")} yt-dlp (or pipx install yt-dlp).`;
         }
       }
     } else if (target === "ffmpeg") {

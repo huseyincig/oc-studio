@@ -144,10 +144,11 @@ Never install `rembg` (or its ONNX runtime dependencies) into global system Pyth
 embedded Python bundled with GIMP or Krita. Mixing packages into those interpreters can break the
 host applications and their MCP bridges.
 
-Use one of these isolated installers instead (the same commands `/oc-doctor` applies):
+Prefer `/oc-doctor`, which also enforces wheel-only flags for compiled packages. The commands below
+are simplified manual equivalents:
 
 ```bash
-uv tool install "rembg[cpu,cli]"
+uv tool install --no-config --reinstall --prerelease=disallow "rembg[cpu,cli]"
 # or
 pipx install "rembg[cpu,cli]"
 # or a dedicated managed venv (never the system or app-embedded Python)

@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { join, posix } from "node:path";
+import { join, posix, win32 } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { planInstallTarget } from "../src/doctor/doctor-install-catalog.js";
 import {
@@ -8,6 +8,7 @@ import {
   applyRealesrganInstall,
   parseYtDlpVersion,
   planRembgInstall,
+  planUvPipxToolInstall,
   probeRealesrgan,
   probeRembg,
   probeYtDlp,
@@ -329,16 +330,14 @@ describe("local tool install planning", () => {
     const uv = await planInstallTarget("yt-dlp", fakeDeps("linux", { files: ["/usr/bin/uv"] }));
     expect(uv.steps[0]).toMatchObject({
       file: "/usr/bin/uv",
-      args: ["tool", "install", "--no-config", "yt-dlp"],
+      args: ["tool", "install", "--no-config", "--reinstall", "--prerelease=disallow", "yt-dlp"],
     });
     const pipx = await planInstallTarget("yt-dlp", fakeDeps("linux", { files: ["/usr/bin/pipx"] }));
-    expect(pipx.steps[0]).toMatchObject({
-      file: "/usr/bin/pipx",
-      args: ["install", "yt-dlp"],
-    });
+    expect(pipx.steps[0]?.file).toBe("/usr/bin/pipx");
+    expect(pipx.steps[0]?.args).toEqual(["install", "yt-dlp"]);
     const none = await planInstallTarget("yt-dlp", fakeDeps("linux"));
     expect(none.steps).toEqual([]);
-    expect(none.manualCommand).toContain("uv tool install yt-dlp");
+    expect(none.manualCommand).toContain("uv tool install --no-config --reinstall --prerelease=disallow yt-dlp");
     expect(none.manualCommand).toContain("pipx install yt-dlp");
   });
 
@@ -349,7 +348,7 @@ describe("local tool install planning", () => {
     expect(uvPlan.steps[0]).toMatchObject({
       file: "/usr/bin/uv",
       args: [
-        "tool", "install", "--no-config",
+        "tool", "install", "--no-config", "--reinstall", "--prerelease=disallow",
         "--no-build-package", "llvmlite",
         "--no-build-package", "numba",
         "--no-build-package", "onnxruntime",
@@ -359,7 +358,7 @@ describe("local tool install planning", () => {
       ],
     });
     expect(uvPlan.manualCommand).toBe(
-      '/usr/bin/uv tool install --no-build-package llvmlite --no-build-package numba --no-build-package onnxruntime --no-build-package numpy --no-build-package scipy "rembg[cpu,cli]"',
+      '/usr/bin/uv tool install --no-config --reinstall --prerelease=disallow --no-build-package llvmlite --no-build-package numba --no-build-package onnxruntime --no-build-package numpy --no-build-package scipy "rembg[cpu,cli]"',
     );
 
     const pipxPlan = await planInstallTarget(
@@ -380,20 +379,20 @@ describe("local tool install planning", () => {
     expect(venvPlan.steps).toHaveLength(2);
     expect(venvPlan.steps[0]).toMatchObject({
       file: "/usr/bin/python3",
-      args: ["-I", "-m", "venv", venvDir],
+      args: ["-I", "-m", "venv", "--clear", venvDir],
     });
     expect(venvPlan.steps[1]).toMatchObject({
       file: posix.join(venvDir, "bin", "python"),
       args: ["-I", "-m", "pip", "install", "--upgrade", "--only-binary=llvmlite,numba,onnxruntime,numpy,scipy", "rembg[cpu,cli]"],
     });
     expect(venvPlan.steps.every((step) => step.file !== "pip")).toBe(true);
-    expect(venvPlan.manualCommand).toContain("python3");
+    expect(venvPlan.manualCommand).toContain(`"/usr/bin/python3" -I -m venv --clear "${venvDir}" && `);
     expect(venvPlan.manualCommand).toContain("--only-binary=llvmlite,numba,onnxruntime,numpy,scipy");
 
     const none = await planInstallTarget("rembg", fakeDeps("linux"));
     expect(none.steps).toEqual([]);
     expect(none.manualCommand).toContain(
-      'uv tool install --no-build-package llvmlite --no-build-package numba --no-build-package onnxruntime --no-build-package numpy --no-build-package scipy "rembg[cpu,cli]"',
+      'uv tool install --no-config --reinstall --prerelease=disallow --no-build-package llvmlite --no-build-package numba --no-build-package onnxruntime --no-build-package numpy --no-build-package scipy "rembg[cpu,cli]"',
     );
     expect(none.manualCommand).toContain(
       'pipx install --pip-args=--only-binary=llvmlite,numba,onnxruntime,numpy,scipy "rembg[cpu,cli]"',
@@ -402,6 +401,38 @@ describe("local tool install planning", () => {
     const internal = await planInstallTarget("realesrgan", fakeDeps("linux"));
     expect(internal).toMatchObject({ target: "realesrgan", kind: "internal", steps: [] });
     expect(internal.manualCommand).toContain("Real-ESRGAN");
+  });
+
+  it.each(["linux", "darwin", "win32"] as const)(
+    "plans uv reinstall/no-prerelease flags and unforced pipx argv and manual commands on %s",
+    async (platform) => {
+      const home = platform === "win32" ? "C:\\Users\\Alice" : "/home/alice";
+      const toolPath = (tool: string) => platform === "win32"
+        ? win32.join(home, ".local", "bin", `${tool}.exe`)
+        : posix.join(home, ".local", "bin", tool);
+      const uvFlags = ["--no-config", "--reinstall", "--prerelease=disallow"];
+
+      const uv = await planUvPipxToolInstall(fakeDeps(platform, { homeDir: home, files: [toolPath("uv")] }), "rembg[cpu,cli]", true);
+      expect(uv?.steps[0]?.args).toEqual(["tool", "install", ...uvFlags, "rembg[cpu,cli]"]);
+      expect(uv?.manualCommand).toBe(`${toolPath("uv")} tool install ${uvFlags.join(" ")} "rembg[cpu,cli]"`);
+
+      const pipx = await planUvPipxToolInstall(fakeDeps(platform, { homeDir: home, files: [toolPath("pipx")] }), "rembg[cpu,cli]", true);
+      expect(pipx?.steps[0]?.args).toEqual(["install", "rembg[cpu,cli]"]);
+      expect(pipx?.manualCommand).toBe(`${toolPath("pipx")} install "rembg[cpu,cli]"`);
+    },
+  );
+
+  it("quotes every path and the spec in the venv manual command when the home directory has a space", async () => {
+    const home = "C:\\Users\\John Smith";
+    const localAppData = `${home}\\AppData\\Local`;
+    const python = `${localAppData}\\Programs\\Python\\Python312\\python.exe`;
+    const venvDir = `${localAppData}\\oc-studio\\venvs\\rembg`;
+    const plan = await planRembgInstall(
+      fakeDeps("win32", { env: { USERPROFILE: home, LOCALAPPDATA: localAppData }, files: [python] }),
+    );
+    expect(plan.manualCommand).toBe(
+      `"${python}" -I -m venv --clear "${venvDir}" && "${venvDir}\\Scripts\\python.exe" -I -m pip install --upgrade --only-binary=llvmlite,numba,onnxruntime,numpy,scipy "rembg[cpu,cli]"`,
+    );
   });
 
   it("skips Microsoft Store WindowsApps python stubs and uses py -3 when needed", async () => {
@@ -420,7 +451,7 @@ describe("local tool install planning", () => {
     );
     expect(withReal.steps[0]).toMatchObject({
       file: realPython,
-      args: ["-I", "-m", "venv", "C:\\Users\\Alice\\AppData\\Local\\oc-studio\\venvs\\rembg"],
+      args: ["-I", "-m", "venv", "--clear", "C:\\Users\\Alice\\AppData\\Local\\oc-studio\\venvs\\rembg"],
     });
     expect(withReal.steps[0]?.file).not.toMatch(/WindowsApps/i);
 
@@ -433,7 +464,7 @@ describe("local tool install planning", () => {
     );
     expect(withLauncher.steps[0]).toMatchObject({
       file: pyLauncher,
-      args: ["-3", "-I", "-m", "venv", "C:\\Users\\Alice\\AppData\\Local\\oc-studio\\venvs\\rembg"],
+      args: ["-3", "-I", "-m", "venv", "--clear", "C:\\Users\\Alice\\AppData\\Local\\oc-studio\\venvs\\rembg"],
     });
   });
 });
