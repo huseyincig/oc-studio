@@ -303,9 +303,9 @@ function renderProjectBar(host, state, sessionId, directory, layout) {
     var stripItems = items.slice(0, 2).concat(pinned, items.slice(2).filter(function (/** @type {any} */ item) { return item.id !== selected; }));
     body = ui.row({ key: "studio-project-strip", scrollX: true, dragAxis: "x", gap: 4, align: "center", w: "full", minW: 0, clip: true }, choices(scopePill, stripItems));
   } else if (!isWide) {
-    body = ui.col({ key: "studio-project-list", gap: 4, w: "full", minW: 0, clip: true, scrollY: true, maxH: 220 }, choices(scopeRow));
+    body = ui.col({ key: "studio-project-list", gap: 4, w: "full", minW: 0, clip: true, scrollY: true, maxH: 296 }, choices(scopeRow));
   } else {
-    body = ui.box({ key: "studio-project-grid", cols: 2, gap: 6, w: "full", minW: 0, clip: true, scrollY: true, maxH: 240 }, choices(function (item, isActive, onPress) {
+    body = ui.box({ key: "studio-project-grid", cols: 2, gap: 6, w: "full", minW: 0, clip: true, scrollY: true, maxH: 300 }, choices(function (item, isActive, onPress) {
       return scopeTile(host, item, isActive, onPress);
     }));
   }

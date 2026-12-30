@@ -333,6 +333,31 @@ describe("Compare", () => {
   });
 });
 
+describe("Series collage tiles", () => {
+  const seriesCard = (folder: string, env: ReturnType<typeof makeEnv>, thumbHandle: (host: any, path: string) => unknown) => {
+    const groups = env.load("assets-groups");
+    const series = groups.groupDeliverableSeries([1, 2, 3].map((n) => asset(`${folder}page-0${n}.png`)), env.host.state);
+    return groups.renderGroupCard(env.host, "s1", series[0], { thumbHandle });
+  };
+
+  it("contains each frame on a bordered matte with keys unique across cards", () => {
+    const env = makeEnv();
+    const handle = (_host: any, path: string) => ({ path });
+    const cards = ["exports/page/", "sources/page/"].map((folder) => seriesCard(folder, env, handle));
+    const tileKeys = cards.flatMap((card) => keys(card).filter((key) => /-(tile|image|icon)-\d$/.test(String(key))));
+    expect(tileKeys).toHaveLength(8 + 6);
+    expect(new Set(tileKeys).size).toBe(tileKeys.length);
+    const key = "asset-series-exports/page/page-01.png";
+    expect(byKey(cards[0], key + "-tile-0").props).toMatchObject({ fill: "surface-1", border: "border-weak", h: 64, clip: true });
+    expect(byKey(cards[0], key + "-image-0").props).toMatchObject({ fit: "contain", w: "full", h: 64 });
+  });
+
+  it("falls back to an icon when a frame has no handle", () => {
+    const card = seriesCard("exports/page/", makeEnv(), () => null);
+    expect(byKey(card, "asset-series-exports/page/page-01.png-icon-0").props.name).toBe("photo");
+  });
+});
+
 describe("Assets", () => {
   it("offers a visible menu button, duration badge and area subtitle", async () => {
     for (const view of ["list", "grid", "cards"]) {

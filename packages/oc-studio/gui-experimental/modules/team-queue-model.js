@@ -5,7 +5,9 @@
 
 var teamCards = require("./team-cards.js");
 var teamSeat = require("./team-seat.js");
+var teamData = require("./team-data.js");
 var projectScope = require("../shell/project-scope.js");
+var helpers = require("../rpc-helpers.js");
 
 var LANES = ["running", "review", "attention", "done"];
 
@@ -74,6 +76,40 @@ function isPendingQaAdvisory(item) {
     /^no brand-guardian qa yet\b/i.test(String(item.label || item.text || item.message || "").trim());
 }
 
+/** Paths listed by a "Claimed files missing from …: a, b" warning; empty for any other row. @param {any} state @param {any} item @returns {string[]} */
+function claimedFiles(state, item) {
+  if (String(item.kind || item.type || "").toLowerCase() !== "qa") return [];
+  var text = String(item.label || item.text || item.message || "").trim();
+  var colon = text.indexOf(": ");
+  if (colon < 0 || !/^claimed files missing from\b/i.test(text)) return [];
+  return text.slice(colon + 2).split(", ").map(function (path) { return projectScope.relativizePath(state, path); }).filter(Boolean);
+}
+
+/** Project ids named anywhere in free text or a path. @param {any} state @param {string} text @returns {string[]} */
+function projectsNamed(state, text) {
+  var plain = String(text || "").replace(/\\/g, "/");
+  [state.workspaceRoot, state.sessionDirectory].forEach(function (root) {
+    var prefix = String(root || "").replace(/\\/g, "/").replace(/\/+$/, "");
+    if (prefix) plain = plain.split(prefix + "/").join("");
+  });
+  return (plain.match(/(?:[^\s\/"'`(),:;]+\/)?projects\/[^\s\/"'`(),:;]+/g) || [])
+    .map(function (match) { return helpers.projectOfPath(match.replace(/\.+$/, "")); })
+    .filter(Boolean);
+}
+
+/** @param {any} state @param {string[]} files @returns {boolean} */
+function allPresent(state, files) {
+  /** @type {Record<string, number>} */
+  var present = {};
+  var delivered = state.continuity && state.continuity.verifiedDeliverables;
+  [state.assets, delivered].forEach(function (rows) {
+    (Array.isArray(rows) ? rows : []).forEach(function (/** @type {any} */ row) {
+      present[projectScope.relativizePath(state, helpers.assetPathOf(row))] = 1;
+    });
+  });
+  return files.every(function (path) { return present[path] === 1; });
+}
+
 /** @param {any} state @param {any} [host] @param {string} [sessionId] @returns {Record<string, any[]>} */
 function collectQueue(state, host, sessionId) {
   /** @type {Record<string, any[]>} */
@@ -87,6 +123,8 @@ function collectQueue(state, host, sessionId) {
   /** @type {Record<string, number>} */
   var failedRoles = {};
   var latestGuardianStartMs = -Infinity;
+  /** @type {{ startedMs: number, projects: string[] }[]} */
+  var guardianRuns = [];
   /** @type {Record<string, number>} */
   var advisories = {};
   teamCards.mergeWorkers(state, host, sessionId).forEach(function (/** @type {any} */ worker) {
@@ -101,6 +139,7 @@ function collectQueue(state, host, sessionId) {
       // A run only covers what existed when it started; an unknown start covers nothing.
       var startedMs = Date.parse(worker.startedAt);
       if (startedMs > latestGuardianStartMs) latestGuardianStartMs = startedMs;
+      guardianRuns.push({ startedMs: startedMs, projects: projectsNamed(state || {}, worker.path + " " + worker.task) });
     }
     if (!lane) return;
     var signal = lane === "attention" ? healthSignal(worker) : "";
@@ -117,6 +156,13 @@ function collectQueue(state, host, sessionId) {
       seat: teamSeat.isSeat(worker) ? worker : null
     });
   });
+  // Seats belong to the Creative Lab view; restored ones never reach mergeWorkers.
+  /** @type {Record<string, number>} */
+  var failedSeatIds = {};
+  teamData.mergeCouncilSeats(state, host, sessionId).forEach(function (/** @type {any} */ seat) {
+    if (seat.phase === "failed" || healthSignal(seat) === "interrupted") failedSeatIds[String(seat.id)] = 1;
+  });
+  var hasFailedSeat = Object.keys(failedSeatIds).length > 0;
   var activityTypes = ["export", "preview", "deliverable", "review", "qa", "validate", "validation", "error", "failed", "blocked", "delegation", "worker", "watchdog"];
   /** @type {Record<string, number>} */
   var repeats = {};
@@ -134,9 +180,19 @@ function collectQueue(state, host, sessionId) {
     if (activityTypes.indexOf(kind) < 0) return;
     // Nudges are history; a still-stuck worker reaches Attention through its own health.
     if (/^watchdog nudge\b/i.test(text)) return;
+    var itemMs = Date.parse(item.timestamp || item.endedAt || item.startedAt);
+    var missing = claimedFiles(state || {}, item);
+    if (missing.length) {
+      if (allPresent(state || {}, missing)) return;
+      var projects = missing.map(function (path) { return helpers.projectOfPath(path); }).filter(Boolean);
+      // No slack: only a run that started at or after the warning can have seen it.
+      if (guardianRuns.some(function (run) {
+        return itemMs <= run.startedMs && (!run.projects.length || projects.every(function (id) { return run.projects.indexOf(id) >= 0; }));
+      })) return;
+    }
     if (isPendingQaAdvisory(item)) {
       // The slack covers a receipt written just after an immediately launched guardian run.
-      if (Date.parse(item.timestamp || item.endedAt || item.startedAt) <= latestGuardianStartMs + 2000) return;
+      if (itemMs <= latestGuardianStartMs + 2000) return;
       var advisory = text + "|" + normRole(item.roleId || item.role);
       if (advisories[advisory]) return;
       advisories[advisory] = 1;
@@ -147,9 +203,17 @@ function collectQueue(state, host, sessionId) {
       if (workerIds[String(item.id || "")] || workerLabels[text.toLowerCase()]) return;
       var itemRoleNorm = normRole(item.roleId || item.role);
       var textNorm = normRole(text);
-      // A failure may belong to an evicted row, so only a failed same-role worker can stand in for it.
-      var roles = /fail|error|interrupt|block|cancel/i.test(String(item.status || "")) ? failedRoles : workerRoles;
-      if (itemRoleNorm ? roles[itemRoleNorm] : Object.keys(roles).some(function (r) { return textNorm.indexOf(r) >= 0; })) return;
+      var seatRow = itemRoleNorm ? itemRoleNorm === "creativelabseat" : textNorm.indexOf("creativelabseat") >= 0;
+      if (seatRow) {
+        if (activityLane(item) !== "attention") return;
+        // The state normalizer fills a missing workerId with the role id.
+        var seatId = normRole(itemWorkerId) === "creativelabseat" ? "" : itemWorkerId;
+        if (failedSeatIds[String(item.id || "")] || (seatId ? failedSeatIds[seatId] : hasFailedSeat)) return;
+      } else {
+        // A failure may belong to an evicted row, so only a failed same-role worker can stand in for it.
+        var roles = /fail|error|interrupt|block|cancel/i.test(String(item.status || "")) ? failedRoles : workerRoles;
+        if (itemRoleNorm ? roles[itemRoleNorm] : Object.keys(roles).some(function (r) { return textNorm.indexOf(r) >= 0; })) return;
+      }
     }
     var lane = activityLane(item);
     var rawPath = String(item.path || item.assetPath || "");

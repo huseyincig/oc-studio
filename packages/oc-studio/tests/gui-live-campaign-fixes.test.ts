@@ -643,6 +643,124 @@ describe("narrow sidebar badges", () => {
   });
 });
 
+describe("Queue lanes after delegated runs", () => {
+  const seatActivity = (n: number, extra: Record<string, unknown> = {}) => ({
+    id: "seat-act-" + n, kind: "delegation", roleId: "creative-lab-seat", label: "Delegated to creative-lab-seat",
+    workerId: "seat-" + n, status: "running", timestamp: "2026-12-29T22:00:00Z", ...extra
+  });
+  const queue = (state: Record<string, any>) => {
+    const env = makeEnv(state);
+    return env.load("modules/team-queue-model.js").collectQueue(env.host.state);
+  };
+  const labels = (rows: any[]) => plain(rows.map((row) => row.label));
+
+  it("keeps completed Creative Lab seat delegations out of the production lanes", () => {
+    const lanes = queue({
+      councilSeats: [1, 2, 3, 4, 5, 6].map((n) => ({ id: "seat-" + n, roleId: "creative-lab-seat", status: "completed" })),
+      activity: [1, 2, 3, 4, 5, 6].map((n) => seatActivity(n))
+    });
+    for (const lane of ["running", "review", "attention", "done"]) expect(lanes[lane], lane).toHaveLength(0);
+  });
+
+  it("keeps production delegations and unmatched seat failures", () => {
+    const lanes = queue({
+      activity: [
+        seatActivity(1),
+        seatActivity(2, { status: "failed", label: "Creative Lab seat failed" }),
+        { id: "p1", kind: "delegation", roleId: "art-director", label: "Delegated to art-director", status: "running" }
+      ]
+    });
+    expect(labels(lanes.running)).toEqual(["Delegated to art-director"]);
+    expect(labels(lanes.attention)).toEqual(["Creative Lab seat failed"]);
+  });
+
+  it("drops a seat failure row already covered by a failed seat", () => {
+    const lanes = queue({
+      councilSeats: [{ id: "seat-1", roleId: "creative-lab-seat", status: "failed" }],
+      activity: [seatActivity(1, { status: "failed" })]
+    });
+    expect(lanes.attention).toHaveLength(0);
+  });
+
+  const claimed = (timestamp: string) => ({
+    id: "claim", kind: "qa", status: "warning", label: "Claimed files missing from copywriter (child-1): copy.md", timestamp
+  });
+  const guardian = (status: string) => ({ id: "g1", roleId: "brand-guardian", status, startedAt: "2026-12-29T23:12:00Z", endedAt: "2026-12-29T23:18:00Z" });
+
+  it("supersedes a claimed-files warning only after a later completed guardian run", () => {
+    const review = (at: string, rows: any[]) => labels(queue({ workerDetails: rows, activity: [claimed(at)] }).review)
+      .filter((label: string) => label.startsWith("Claimed files"));
+    expect(review("2026-12-29T23:09:00Z", [guardian("completed")])).toHaveLength(0);
+    expect(review("2026-12-29T23:09:00Z", [])).toHaveLength(1);
+    expect(review("2026-12-29T23:09:00Z", [guardian("running")])).toHaveLength(1);
+    expect(review("2026-12-29T23:15:00Z", [guardian("completed")])).toHaveLength(1);
+  });
+
+  const claimedRows = (state: Record<string, any>) => queue(state).review.filter((row: any) => row.label.startsWith("Claimed files"));
+  const claim = (files: string, timestamp = "2026-12-29T23:09:00Z") => ({
+    ...claimed(timestamp), label: "Claimed files missing from copywriter (child-1): " + files
+  });
+
+  it("gives a claimed-files warning no slack after the guardian start", () => {
+    const rows = (at: string) => claimedRows({ workerDetails: [guardian("completed")], activity: [claimed(at)] });
+    expect(rows("2026-12-29T23:12:00Z")).toHaveLength(0);
+    expect(rows("2026-12-29T23:12:01Z")).toHaveLength(1);
+  });
+
+  it("does not let a guardian run for another project supersede the warning", () => {
+    const rows = (files: string, extra: Record<string, unknown>) =>
+      claimedRows({ workspaceRoot: "/ws", workerDetails: [{ ...guardian("completed"), ...extra }], activity: [claim(files)] });
+    expect(rows("projects/a/copy.md", { task: "QA projects/b/exports." })).toHaveLength(1);
+    expect(rows("projects/a/copy.md", { path: "projects/b/exports/hero.png" })).toHaveLength(1);
+    expect(rows("acme/projects/a/copy.md", { task: "QA globex/projects/a/" })).toHaveLength(1);
+    expect(rows("projects/a/copy.md, projects/b/copy.md", { task: "QA projects/a/" })).toHaveLength(1);
+    expect(rows("projects/a/copy.md", { task: "QA /ws/projects/a." })).toHaveLength(0);
+    expect(rows("acme/projects/a/copy.md", { task: "QA `acme/projects/a/exports`" })).toHaveLength(0);
+    expect(rows("projects/a/copy.md", { task: "Review the final set" })).toHaveLength(0);
+  });
+
+  it("clears the warning once every missing file exists", () => {
+    const files = "projects/a/copy.md, projects/a/hooks.md";
+    const rows = (state: Record<string, any>) => claimedRows({ activity: [claim(files)], ...state });
+    expect(rows({ assets: [{ path: "projects/a/copy.md" }] })).toHaveLength(1);
+    expect(rows({
+      assets: [{ path: "projects/a/copy.md" }],
+      continuity: { verifiedDeliverables: [{ path: "projects/a/hooks.md" }] }
+    })).toHaveLength(0);
+  });
+
+  it("hides only the failure rows of seats that are themselves failed", () => {
+    const failed = (n: number, extra: Record<string, unknown> = {}) =>
+      seatActivity(n, { status: "failed", label: "Seat " + n + " failed", ...extra });
+    const seat = { id: "seat-1", roleId: "creative-lab-seat", status: "failed" };
+    for (const source of ["councilSeats", "workerDetails"]) {
+      const lanes = queue({ [source]: [seat], activity: [failed(1), failed(2)] });
+      expect(labels(lanes.attention).filter((label: string) => label.endsWith("failed")), source).toEqual(["Seat 2 failed"]);
+    }
+    // The state normalizer fills a missing workerId with the role id.
+    for (const workerId of ["", "creative-lab-seat"]) {
+      expect(queue({ councilSeats: [seat], activity: [failed(3, { workerId })] }).attention).toHaveLength(0);
+      expect(queue({ activity: [failed(3, { workerId })] }).attention).toHaveLength(1);
+    }
+  });
+});
+
+describe("compact top tabs", () => {
+  it("drops tab icons below 380px without touching the source items", () => {
+    const env = makeEnv({}, trLocale);
+    const tab = { id: "assets", label: "Varlıklar", icon: "folder", badge: () => "66", render: () => null };
+    const registry = { statusStrip: () => [], tabsSorted: () => [tab] };
+    const panel = env.load("studio-panel.js");
+    const items = (width: number, reg: any) => byKey(panel.renderStudioPanel({}, env.host, { sessionId: "s1", width, height: 500 }, reg), "studio-tabs").props.items;
+    for (const reg of [registry, null]) {
+      for (const item of items(360, reg)) expect(item.icon).toBeUndefined();
+      expect(items(440, reg).every((item: any) => Boolean(item.icon))).toBe(true);
+    }
+    expect(items(360, registry)[0]).toMatchObject({ id: "assets", label: "Varlıklar", badge: "66" });
+    expect(tab.icon).toBe("folder");
+  });
+});
+
 describe("locales", () => {
   it("has identical key sets and no forbidden Turkish root", () => {
     expect(Object.keys(trLocale).sort()).toEqual(Object.keys(en).sort());

@@ -90,7 +90,7 @@ describe("Project Scope selector", () => {
     const tree = setup({ projectScopeExpanded: true }).render(NARROW);
     expect(bodies(tree)).toEqual(["studio-project-list"]);
     const list = byKey(tree, "studio-project-list");
-    expect(list.props).toMatchObject({ scrollY: true, maxH: 220, w: "full", minW: 0, clip: true });
+    expect(list.props).toMatchObject({ scrollY: true, maxH: 296, w: "full", minW: 0, clip: true });
     expect(list.children).toHaveLength(IDS.length);
     for (const row of list.children) expect(row.props).toMatchObject({ role: "button", focusable: true, w: "full", minW: 0, clip: true, shrink: false });
     expect(byKey(tree, "studio-project-row-label-" + LONG + "-box").props).toMatchObject({ grow: 1, shrink: true, minW: 0, clip: true });
@@ -102,7 +102,7 @@ describe("Project Scope selector", () => {
     const tree = setup().render(WIDE);
     expect(bodies(tree)).toEqual(["studio-project-grid"]);
     const grid = byKey(tree, "studio-project-grid");
-    expect(grid.props).toMatchObject({ cols: 2, gap: 6, w: "full", minW: 0, clip: true, scrollY: true, maxH: 240 });
+    expect(grid.props).toMatchObject({ cols: 2, gap: 6, w: "full", minW: 0, clip: true, scrollY: true, maxH: 300 });
     expect(grid.children).toHaveLength(IDS.length);
     for (const tile of grid.children) expect(tile.props).toMatchObject({ role: "button", focusable: true, w: "full", minW: 0, clip: true, radius: 8, pad: 8 });
     expect(byKey(tree, "studio-project-tile-label-" + LONG).props).toMatchObject({ text: LONG, truncate: true });

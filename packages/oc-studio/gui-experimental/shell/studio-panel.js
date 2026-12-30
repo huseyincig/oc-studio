@@ -326,7 +326,12 @@ function buildStudioPanel(view, host, props, registry, layout, state) {
     variant: "pill",
     size: "small",
     value: activeId,
-    items: tabItems,
+    // Icons are dropped when compact so long localized labels and badges stay clear of the edge.
+    items: !layout.isCompact ? tabItems : tabItems.map(function (/** @type {any} */ item) {
+      var copy = Object.assign({}, item);
+      delete copy.icon;
+      return copy;
+    }),
     onChange: function (/** @type {any} */ event) {
       if (!event || !event.value) return;
       var nextTab = String(event.value);

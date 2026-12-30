@@ -237,10 +237,10 @@ function renderGroupCard(host, sessionId, group, ops) {
     var frame = group.frames[index];
     var handle = frame ? ops.thumbHandle(host, frame.path) : null;
     var children = !frame ? [] : [handle
-      ? ui.image({ key: "asset-series-image-" + index, image: handle, label: helpers.baseName(frame.path), fit: "cover", w: "full", h: 64, radius: 4 })
-      : ui.icon("photo", { key: "asset-series-icon-" + index, size: 18 })];
+      ? ui.image({ key: key + "-image-" + index, image: handle, label: helpers.baseName(frame.path), fit: "contain", w: "full", h: 64, radius: 4 })
+      : ui.icon("photo", { key: key + "-icon-" + index, size: 18 })];
     if (index === 3 && count > 4) children.push(ui.box({ key: "asset-series-more-pin", pin: { bottom: 4, left: 4 } }, [ui.badge({ key: "asset-series-more", text: "+" + (count - 4), variant: "neutral" })]));
-    return ui.box({ key: "asset-series-tile-" + index, w: "full", minW: 0, h: 64, fill: "surface-2", radius: 4, clip: true, align: "center", justify: "center" }, children);
+    return ui.box({ key: key + "-tile-" + index, w: "full", minW: 0, h: 64, fill: "surface-1", border: "border-weak", radius: 4, clip: true, align: "center", justify: "center" }, children);
   });
   var marks = pinnedMarks(host, group.status, group.members.map(function (/** @type {any} */ entry) { return entry.path; }));
   var press = ui.col({ key: "asset-series-press", w: "full", minW: 0, role: "button", label: openText + ": " + group.title, help: group.path, onPress: open }, [

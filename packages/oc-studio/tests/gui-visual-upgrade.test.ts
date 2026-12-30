@@ -142,6 +142,35 @@ function makeChromeEnv(stateOverrides: Record<string, any> = {}) {
   };
 }
 
+describe("small vector icons in Assets thumbnails", () => {
+  const thumbs = (assetView: string, path: string) => {
+    const { host, load } = makeHost();
+    Object.assign(host.state, { sessionId: "s1", activeProject: "all", assetView, assets: [{ path, kind: "image" }] });
+    const render = () => load("modules/assets-module.js").renderAssets({}, host, "s1", { width: 440 });
+    render();
+    return new Promise<any>((done) => setTimeout(() => done(render()), 0));
+  };
+  const byKey = (tree: any, key: string) => findNode(tree, (n) => n.props.key === key);
+
+  it.each(["assets/icons/lucide/lock.svg", "exports/mark.svg", "assets/icons/lock.png"])("contains %s inside a padded frame", async (path) => {
+    const grid = await thumbs("grid", path);
+    expect(byKey(grid, "asset-card-image").props).toMatchObject({ fit: "contain" });
+    expect(byKey(grid, "asset-card-icon-frame").props).toMatchObject({ fill: "surface-2", pad: 8 });
+    const list = await thumbs("list", path);
+    expect(byKey(list, "asset-thumb").props).toMatchObject({ fit: "contain" });
+    expect(byKey(list, "asset-thumb-frame").props).toMatchObject({ fill: "surface-2", pad: 4, w: 40, h: 40 });
+  });
+
+  it("keeps raster photos cover-cropped", async () => {
+    for (const [view, key] of [["grid", "asset-card-image"], ["list", "asset-thumb"]] as const) {
+      const tree = await thumbs(view, "exports/photo.jpg");
+      expect(byKey(tree, key).props.fit).toBe("cover");
+      expect(byKey(tree, "asset-card-icon-frame")).toBeUndefined();
+      expect(byKey(tree, "asset-thumb-frame")).toBeUndefined();
+    }
+  });
+});
+
 describe("OC-Studio visual upgrade", () => {
   it("omits redundant left sidebar.section card and registers alwaysInTitlebar Studio toggle", () => {
     const env = makeChromeEnv({

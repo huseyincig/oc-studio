@@ -259,6 +259,15 @@ function deferLoad(host, path, mode, key) {
 }
 
 /**
+ * Reading the state subscribes the render to the async decode outcome.
+ * @param {any} host @param {any} handle @returns {boolean}
+ */
+function decodeFailed(host, handle) {
+  var state = peekState(host.svc, handle);
+  return Boolean(state && state.status === "error");
+}
+
+/**
  * Render-safe image access: returns a cached handle and queues any missing load.
  * A host that cannot load workspace images stays the only source through its own loaders.
  * @param {any} host
@@ -274,21 +283,22 @@ function viewImage(host, path, mode) {
     var cached = peek(mode === "thumb" ? "thumb" : "full", key);
     if (cached === null && mode === "thumb") cached = peek("full", key);
     if (cached === null && hosted.has(mode + "|" + key)) cached = hosted.get(mode + "|" + key);
-    if (cached !== null) return { handle: cached, loading: false };
+    if (cached !== null) return { handle: decodeFailed(host, cached) ? null : cached, loading: false };
     deferLoad(host, src, mode, key);
     return { handle: null, loading: !failed.has(mode + "|" + key) };
   }
   var handle = peek(mode === "thumb" ? "thumb" : "full", key);
   if (handle !== null) {
-    if (mode !== "progressive") return { handle: handle, loading: false };
     var status = peekState(host.svc, handle);
-    if (!status || status.status !== "loading") return { handle: handle, loading: false };
+    if (status && status.status === "error") return { handle: null, loading: false };
+    if (mode !== "progressive" || !status || status.status !== "loading") return { handle: handle, loading: false };
     var small = peek("thumb", key);
     if (small === null && !failed.has("thumb|" + key)) deferLoad(host, src, "thumb", key);
-    return { handle: small === null ? handle : small, loading: false };
+    return { handle: small === null || decodeFailed(host, small) ? handle : small, loading: false };
   }
   deferLoad(host, src, mode, key);
   var standIn = mode === "progressive" ? peek("thumb", key) : null;
+  if (standIn !== null && decodeFailed(host, standIn)) standIn = null;
   return { handle: standIn, loading: standIn === null && !failed.has(mode + "|" + key) };
 }
 

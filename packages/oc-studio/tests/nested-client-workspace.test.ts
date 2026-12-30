@@ -208,6 +208,44 @@ describe("3-layer channel workspace", () => {
     expect(brandSummaryFor(root, { projectSlug: "ccc:p" })).toEqual({ hasKit: false, hasVoice: false });
   });
 
+  it("stays neutral workspace-wide when several clients have brand kits", () => {
+    const root = makeTempDir("oc-studio-nested-brand-multi-");
+    writeBrand(root, "client-a", "Client A");
+    writeBrand(root, "client-b", "Client B");
+    for (const projectSlug of ["", "all", "ALL", "__brand__"]) {
+      expect(brandSummaryFor(root, { projectSlug }), projectSlug).toEqual({ hasKit: false, hasVoice: false });
+    }
+    expect(brandSummaryFor(root)).toEqual({ hasKit: false, hasVoice: false });
+    expect(brandSummaryFor(root, { projectSlug: "client-a:p" }).brandName).toBe("Client A");
+    expect(brandSummaryFor(root, { projectSlug: "client-b:p" }).brandName).toBe("Client B");
+  });
+
+  it("never lends a channel brand to a root project", () => {
+    const root = channelWorkspace();
+    writeTree(root, ["projects/2026-12-29-stillflow-launch/brief.md"]);
+    expect(brandSummaryFor(root, { projectSlug: "2026-12-29-stillflow-launch" }))
+      .toEqual({ hasKit: false, hasVoice: false });
+  });
+
+  it("stays neutral when several clients have brand files but no kit", () => {
+    const root = makeTempDir("oc-studio-nested-brand-nokit-");
+    writeFile(join(root, "client-a", "brand", "profile.md"));
+    expect(brandSummaryFor(root).profilePath).toBe("client-a/brand/profile.md");
+    writeFile(join(root, "client-b", "brand", "brand-voice.md"));
+    expect(brandSummaryFor(root)).toEqual({ hasKit: false, hasVoice: false });
+  });
+
+  it("does not treat a brand as unique when the channel scan is capped", () => {
+    const root = makeTempDir("oc-studio-nested-brand-capped-");
+    writeBrand(root, "client-00", "Visible");
+    for (let i = 1; i <= 64; i += 1) {
+      mkdirSync(join(root, `client-${String(i).padStart(2, "0")}`, "assets"), { recursive: true });
+    }
+    expect(listChannelDirs(root, realpathSync(root)).capped).toBe(true);
+    expect(brandSummaryFor(root)).toEqual({ hasKit: false, hasVoice: false });
+    expect(brandSummaryFor(root, { projectSlug: "client-00:p" }).brandName).toBe("Visible");
+  });
+
   it("keeps identical slugs in different channels apart", () => {
     const root = makeTempDir("oc-studio-nested-collide-");
     for (const channel of ["client-a", "client-b"]) {
@@ -370,7 +408,7 @@ describe("bounded channel and project scans", () => {
     const handlers = makeHandlers(root);
     const clock = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
     try {
-      const brand = async (refresh = false, projectSlug = "") =>
+      const brand = async (refresh = false, projectSlug = "client-a:p") =>
         (await handlers.getState({ sessionID: "s1", refresh, projectSlug })).brandSummary.brandName;
       expect(await brand()).toBe("Before");
       writeBrand(root, "client-a", "After");

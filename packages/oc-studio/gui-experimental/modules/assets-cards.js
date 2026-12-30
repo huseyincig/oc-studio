@@ -111,7 +111,12 @@ function thumbnail(host, asset, ops, visual) {
     : { w: "full", fill: "surface-2", border: "border-weak", radius: 6, h: 72, align: "center", justify: "center", gap: 4 };
   /** @type {any} */
   var content;
-  if (handle) {
+  if (handle && !visual && ((ops.isIcon && ops.isIcon(asset)) || ops.extensionOf(path) === "svg")) {
+    // Cover-cropping a small vector turns it into an unreadable blob.
+    content = ui.box({ key: "asset-card-icon-frame", w: "full", h: 108, pad: 8, fill: "surface-2", radius: 6, align: "center", justify: "center" }, [
+      ui.image({ key: "asset-card-image", image: handle, label: cardTitle(asset), fit: "contain", w: "full", h: 92 })
+    ]);
+  } else if (handle) {
     content = ui.image({ key: "asset-card-image", image: handle, label: cardTitle(asset), fit: visual ? "contain" : "cover", w: "full", h: visual ? 148 : 108, radius: 6 });
   } else {
     var ext = ops.extensionOf(path);

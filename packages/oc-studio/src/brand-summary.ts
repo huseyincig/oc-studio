@@ -106,13 +106,22 @@ function channelBrand(root: string, rootReal: string, channel: ChannelDir): Bran
 }
 
 /**
- * Brand kit presence and summary for the Studio state view. A channel project
- * reads its channel's brand, then the root's, and never another channel's.
+ * Brand kit presence and summary for the Studio state view.
+ *
+ * A channel project reads its channel's brand, then the root's. Any other
+ * specific project reads only the root's.
+ *
+ * Workspace-wide (empty, "all" or "__brand__"), the root's brand wins if it has
+ * one. Otherwise the sole channel with a brand kit is used or, when no channel
+ * has a kit, the sole channel with any brand file. The result stays neutral when
+ * neither is unique, or when the channel scan was capped.
  */
 export function brandSummaryFor(workspaceDir: string, options: { projectSlug?: string } = {}): BrandSummary {
   const root = resolve(workspaceDir);
   // A blank directory would resolve to the process cwd.
   const rootReal = workspaceDir.trim() ? realpathOrUndefined(root) : undefined;
+  const slug = (options.projectSlug ?? "").trim().toLowerCase();
+  const specificProject = slug !== "" && slug !== "all" && slug !== "__brand__";
   const selected = parseProjectId(options.projectSlug ?? "")?.channel;
   if (selected !== undefined && rootReal) {
     const channel = channelDir(root, rootReal, selected);
@@ -120,14 +129,13 @@ export function brandSummaryFor(workspaceDir: string, options: { projectSlug?: s
     if (own) return own;
   }
   const top = summarizeBrand("", (relativePath) => workspaceFile(workspaceDir, relativePath));
-  if (selected !== undefined || hasBrand(top) || !rootReal) return top;
-  let first: BrandSummary | undefined;
-  for (const channel of listChannelDirs(root, rootReal).channels) {
-    const summary = channelBrand(root, rootReal, channel);
-    if (summary?.hasKit) return summary;
-    first ??= summary;
-  }
-  return first ?? top;
+  if (specificProject || hasBrand(top) || !rootReal) return top;
+  const { channels, capped } = listChannelDirs(root, rootReal);
+  if (capped) return top;
+  const brands = channels.flatMap((channel) => channelBrand(root, rootReal, channel) ?? []);
+  const kits = brands.filter((summary) => summary.hasKit);
+  const candidates = kits.length > 0 ? kits : brands;
+  return candidates.length === 1 ? candidates[0]! : top;
 }
 
 function summarizeBrand(prefix: string, find: FindBrandFile): BrandSummary {

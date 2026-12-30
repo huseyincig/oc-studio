@@ -128,7 +128,13 @@ function thumbnailNode(host, asset) {
   var master = roleOf(asset) === "master";
   var source = master ? companionPathOf(asset) : asset && (asset.kind === "image" || IMAGE_EXTS[extensionOf(asset.path)]) ? assetPath(asset) : "";
   var handle = source ? thumbHandle(host, source) : assetsGroups.posterHandle(host, asset);
-  if (handle) return ui.image({ key: "asset-thumb", image: handle, label: String((asset && (asset.label || asset.path)) || ""), fit: "cover", w: 40, h: 40, radius: 6 });
+  if (handle) {
+    var name = String((asset && (asset.label || asset.path)) || "");
+    if (!isIcon(asset) && extensionOf(assetPath(asset)) !== "svg") return ui.image({ key: "asset-thumb", image: handle, label: name, fit: "cover", w: 40, h: 40, radius: 6 });
+    return ui.box({ key: "asset-thumb-frame", w: 40, h: 40, pad: 4, fill: "surface-2", radius: 6, align: "center", justify: "center" }, [
+      ui.image({ key: "asset-thumb", image: handle, label: name, fit: "contain", w: 32, h: 32 })
+    ]);
+  }
   var kind = asset && asset.kind;
   return ui.icon(kind === "image" ? "photo" : kind === "video" ? "outline-video" : kind === "audio" ? "outline-audio" : "folder", { key: "asset-icon", size: 16 });
 }
