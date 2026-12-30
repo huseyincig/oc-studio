@@ -24,6 +24,10 @@ export interface ModelFallbackHookOptions {
     cooldowns: ModelCooldownStore;
     getModelCatalog: () => Promise<ModelInfoLike[]>;
     onFallbackChange?: (change: FallbackChange) => void;
+    /** A swap left to model resolution; the plugin never switches the session, so never restores it. */
+    onSameProviderFallback?: (entry: ActiveFallback) => void;
+    /** Sees each primary request before shaping; true when it ended a recorded same-provider swap. */
+    onPrimaryRequest?: (sessionID: string, agent: string, primaryKey: string) => boolean;
 }
 export interface ModelFallbackController {
     getActiveFallbacks(): ActiveFallback[];

@@ -40,6 +40,10 @@ export interface ModelFallbackHookOptions {
   cooldowns: ModelCooldownStore;
   getModelCatalog: () => Promise<ModelInfoLike[]>;
   onFallbackChange?: (change: FallbackChange) => void;
+  /** A swap left to model resolution; the plugin never switches the session, so never restores it. */
+  onSameProviderFallback?: (entry: ActiveFallback) => void;
+  /** Sees each primary request before shaping; true when it ended a recorded same-provider swap. */
+  onPrimaryRequest?: (sessionID: string, agent: string, primaryKey: string) => boolean;
 }
 
 export interface ModelFallbackController {
@@ -118,7 +122,7 @@ async function fallbackRefFor(
 async function resolveModel(
   options: ModelFallbackHookOptions,
   event: { sessionID: string; agent: string; kind: string; model: ActiveModel },
-): Promise<string | undefined> {
+): Promise<{ ref: string; fallback: boolean } | undefined> {
   const { model } = event;
   const role = primaryRoleOf(options.getConfig(), event.agent, model);
   if (!role) return undefined;
@@ -133,14 +137,16 @@ async function resolveModel(
   if (!swap && !unavailable && (event.kind !== "primary" || model.variant)) return undefined;
   const tier = await effectiveTier(options.effortState, event.sessionID, role, model.variant);
   if (swap) {
-    return fallbackRefFor(options.effortState, event.sessionID, selected, model.providerID, catalog, tier);
+    const ref = await fallbackRefFor(options.effortState, event.sessionID, selected, model.providerID, catalog, tier);
+    return { ref, fallback: true };
   }
   if (unavailable) {
-    return formatModelRef(model.providerID, model.id, resolveEffortVariant(info, tier, role.variantsByEffort));
+    const variant = resolveEffortVariant(info, tier, role.variantsByEffort);
+    return { ref: formatModelRef(model.providerID, model.id, variant), fallback: false };
   }
   const mapped = role.variantsByEffort?.[tier];
   if (!mapped || isPersistentVariant(mapped) || !getAvailableVariantIds(info).includes(mapped)) return undefined;
-  return formatModelRef(model.providerID, model.id, mapped);
+  return { ref: formatModelRef(model.providerID, model.id, mapped), fallback: false };
 }
 
 function keyOfRef(ref: string): string | undefined {
@@ -279,6 +285,17 @@ export async function registerModelFallbackHooks(
   const failovers = new SessionFailovers(session, options);
   // Without model resolution an immediate retry would hit the same model again.
   let canSwap = false;
+  /** Session to the cooldown episode already reported for it. */
+  const reported = new Map<string, string>();
+  const firstReport = (sessionID: string, primaryKey: string): boolean => {
+    const trippedAt = options.cooldowns.snapshot().find((item) => item.model === primaryKey)?.trippedAtMs;
+    const episode = `${primaryKey}@${trippedAt}`;
+    if (reported.get(sessionID) === episode) return false;
+    reported.delete(sessionID);
+    reported.set(sessionID, episode);
+    if (reported.size > MAX_SWITCHED_SESSIONS) reported.delete(reported.keys().next().value!);
+    return true;
+  };
   handles.push(
     await session.hook("retry", async (event) => {
       try {
@@ -297,13 +314,15 @@ export async function registerModelFallbackHooks(
         const catalog = await options.getModelCatalog();
         const selected = selectRoleModel(role, catalog, options.cooldowns);
         if (!selected?.usedFallback) return;
-        if (selected.base.providerID.toLowerCase() === event.model.providerID.toLowerCase()) {
-          if (canSwap) event.decision = { retry: true, delay: 0 };
-          return;
-        }
-        if (!session.switchModel) return;
+        const sameProvider = selected.base.providerID.toLowerCase() === event.model.providerID.toLowerCase();
+        if (sameProvider) {
+          if (!canSwap) return;
+          event.decision = { retry: true, delay: 0 };
+          const primaryKey = modelKey(event.model.providerID, event.model.id);
+          if (!options.onSameProviderFallback || !firstReport(event.sessionID, primaryKey)) return;
+        } else if (!session.switchModel) return;
         const tier = await effectiveTier(options.effortState, event.sessionID, role, event.model.variant);
-        const switched = await failovers.failOver({
+        const entry: ActiveFallback = {
           sessionID: event.sessionID,
           agent: event.agent,
           primaryRef: formatModelRef(event.model.providerID, event.model.id, event.model.variant),
@@ -311,13 +330,15 @@ export async function registerModelFallbackHooks(
             options.effortState,
             event.sessionID,
             selected,
-            selected.base.providerID,
+            sameProvider ? event.model.providerID : selected.base.providerID,
             catalog,
             tier,
           ),
           switchedAt: Date.now(),
           reason: failureClass,
-        }, event.model);
+        };
+        if (sameProvider) return options.onSameProviderFallback?.(entry);
+        const switched = await failovers.failOver(entry, event.model);
         // The host's next attempt resolves the session's new model.
         if (switched) event.decision = { retry: true, delay: 0 };
       } catch {
@@ -330,8 +351,27 @@ export async function registerModelFallbackHooks(
       await session.hook("experimental.model.resolve", async (event) => {
         try {
           await failovers.beforeRequest(event);
-          const ref = await resolveModel(options, event);
-          if (ref) event.model = Model.Ref.parse(ref);
+          const primary = event.kind === "primary";
+          // A cleared entry is reported afresh if the session comes back to the same cooldown.
+          if (primary && event.agent && options.onPrimaryRequest?.(
+            event.sessionID, event.agent, modelKey(event.model.providerID, event.model.id),
+          )) reported.delete(event.sessionID);
+          const resolved = await resolveModel(options, event);
+          if (!resolved) return;
+          const requested = event.model;
+          event.model = Model.Ref.parse(resolved.ref);
+          if (!primary || !resolved.fallback || !options.onSameProviderFallback) return;
+          const primaryKey = modelKey(requested.providerID, requested.id);
+          const cooling = options.cooldowns.snapshot().find((item) => item.model === primaryKey);
+          if (!cooling || !firstReport(event.sessionID, primaryKey)) return;
+          options.onSameProviderFallback({
+            sessionID: event.sessionID,
+            agent: event.agent,
+            primaryRef: formatModelRef(requested.providerID, requested.id, requested.variant),
+            fallbackRef: resolved.ref,
+            switchedAt: Date.now(),
+            reason: cooling.reason ?? "transient",
+          });
         } catch {
           // Never fail a request over model shaping.
         }

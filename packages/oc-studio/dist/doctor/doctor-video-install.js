@@ -288,7 +288,7 @@ export function linkManagedMakeMyClip(deps) {
     }
     catch { /* Symlink creation is best effort; the managed CLI remains usable directly. */ }
 }
-function replaceDirAtomically(stageDir, destDir, backupPrefix) {
+export function replaceDirAtomically(stageDir, destDir, backupPrefix) {
     const resolvedDest = resolve(destDir);
     let replacesExisting = false;
     try {

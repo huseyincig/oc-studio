@@ -18,6 +18,7 @@ const OCR_PACKS = [
     ["tr", "tur"],
     ["de", "deu"],
     ["en", "eng"],
+    ["fr", "fra"],
 ];
 function normalizeCode(value) {
     if (typeof value !== "string")

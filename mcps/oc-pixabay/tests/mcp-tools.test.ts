@@ -287,6 +287,36 @@ describe("MCP tools", () => {
     expect(assetCalls).toBe(callsBefore);
   });
 
+  it.each([
+    ["image", 101, "/api/", "https://cdn.pixabay.com/photo/101-web.jpg", "image-101-web"],
+    ["video", 202, "/api/videos/", "https://cdn.pixabay.com/video/202-medium.mp4", "video-202-medium"],
+  ] as const)("downloads a %s directly by ID without a prior search", async (kind, id, endpoint, assetUrl, entryId) => {
+    const calls: URL[] = [];
+    const ctx = makeToolServer(async (input) => {
+      const url = new URL(String(input));
+      calls.push(url);
+      if (url.hostname === "pixabay.com") {
+        const hit = kind === "image" ? imageHit(id) : videoHit(id);
+        return jsonResponse({ total: 1, totalHits: 1, hits: [hit] });
+      }
+      const type = kind === "image" ? "image/jpeg" : "video/mp4";
+      return new Response(new Uint8Array([1, 2]), { status: 200, headers: { "content-type": type } });
+    });
+    const downloaded = toolJson(
+      await ctx.call("pixabay_download_asset", { kind, hit_id: id, save_to_workspace: false }),
+    );
+    expect(downloaded).toMatchObject({ entry_id: entryId, kind });
+    expect(calls.map((url) => url.pathname)).toEqual([endpoint, new URL(assetUrl).pathname]);
+    expect(calls[0]!.searchParams.get("id")).toBe(String(id));
+    expect(calls[0]!.searchParams.has("q")).toBe(false);
+
+    const detail = toolJson(await ctx.call("pixabay_get_detail", { kind, hit_id: String(id) }));
+    expect(detail).toMatchObject({ id, kind });
+    const cached = toolJson(await ctx.call("pixabay_get_detail", { result_id: detail.result_id, hit_id: id }));
+    expect(cached).toEqual(detail);
+    expect(calls).toHaveLength(2);
+  });
+
   it("downloads videos at their default medium rendition and reports masked status", async () => {
     const assetUrl = "https://cdn.pixabay.com/video/202-medium.mp4";
     const ctx = makeToolServer(async (input) => {

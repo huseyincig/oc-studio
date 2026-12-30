@@ -191,6 +191,11 @@ human specificity, mobile legibility, and batch originality, then ask:
    pile-on? Report monotony/gratuitous-effects findings as Improvement, naming the repeating
    element or the unmotivated effect and the beat where it lands.
 
+- **Retouched photos (G'MIC or other inpaint/color match):** compare before and after at 100%; real
+  product details, labels, logo, faces and contact shadows must be intact and brand colors unshifted.
+- **Paginated documents (Typst):** check every page for overflow, clipped or orphaned text, unexpected
+  page count and missing glyphs in each language. PDF/A or PDF/UA is not a CMYK or PDF/X press proof.
+
 ### QR and barcode checks
 
 When a poster, brochure, business card, carousel, video end-card or other deliverable carries a QR
@@ -292,6 +297,8 @@ Treat a broken codec, `pix_fmt`, aspect ratio, audio track, or clipped caption a
 - If the reviewing session cannot ingest images, record `Visual check: NOT_RUN (model lacks image
   input)` and never claim visual inspection from metadata, OCR, `ffprobe`, or ASR output.
 - If nobody listened to the audio, record `Listening check: NOT_RUN (not human-listened)`.
+- When the user set an explicit listening or voice-quality condition, `Listening check: NOT_RUN` means
+  `status: "incomplete"`, not `pass`, for audio-only and spoken video alike.
 - An ASR transcript match verifies words and timing only; it never verifies accent, prosody,
   pronunciation quality, or delivery. Claiming otherwise is a reporting defect, not a pass.
 
@@ -310,8 +317,8 @@ as a waived timecode with the brief reason recorded. A documented creative treat
 - **Tesseract OCR (optional, doctor target `"tesseract"`):** an **advisory** deterministic check on
   extracted frames or stills for prices, phone numbers, URLs, and `İ/ı/ğ/ş/ß` glyphs:
   `tesseract <image> stdout -l <packs> --oem 1 --psm 3`, where `<packs>` joins with `+` only the
-  copy's language pack(s) that `oc_doctor` reports installed — never assume all three packs
-  (`tur`/`deu`/`eng`) are present when the user selected a subset. If the required language pack is missing, report it to the coordinator (or in direct/solo mode follow the Doctor permission flow); request one approval if needed to extend saved `productionLanguages` alongside `targets: ["tesseract"]` via coordinator-only `oc_doctor_apply`.
+  copy's language pack(s) that `oc_doctor` reports installed — never assume all four packs
+  (`tur`/`deu`/`eng`/`fra`) are present when the user selected a subset. If the required language pack is missing, report it to the coordinator (or in direct/solo mode follow the Doctor permission flow); request one approval if needed to extend saved `productionLanguages` alongside `targets: ["tesseract"]` via coordinator-only `oc_doctor_apply`.
   Check the `oc_doctor` report first (or request it) and call the reported `tesseract` executable
   path; on Windows it may be `%ProgramFiles%\Tesseract-OCR\tesseract.exe`, outside `PATH`. When the
   report names a managed tessdata directory, add `--tessdata-dir <dir>`.

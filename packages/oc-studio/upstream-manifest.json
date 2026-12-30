@@ -279,6 +279,98 @@
         "eng": {
           "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/{version}/eng.traineddata",
           "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
+        },
+        "fra": {
+          "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/{version}/fra.traineddata",
+          "sha256": "ced037562e8c80c13122dece28dd477d399af80911a28791a66a63ac1e3445ca",
+          "bytes": 1130365
+        }
+      }
+    },
+    "typst": {
+      "policy": "artifact",
+      "source": { "type": "github", "repo": "typst/typst" },
+      "version": "0.15.1",
+      "releasePage": "https://github.com/typst/typst/releases/tag/v{version}",
+      "assets": {
+        "linux-x64": {
+          "url": "https://github.com/typst/typst/releases/download/v{version}/typst-x86_64-unknown-linux-musl.tar.xz",
+          "sha256": "a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c",
+          "bytes": 17462992
+        },
+        "linux-arm64": {
+          "url": "https://github.com/typst/typst/releases/download/v{version}/typst-aarch64-unknown-linux-musl.tar.xz",
+          "sha256": "5aa8d74a3d906e60ea12a66ac2f37f8eef1b14cbad7182a745e393a10c23dcee",
+          "bytes": 16216812
+        },
+        "darwin-x64": {
+          "url": "https://github.com/typst/typst/releases/download/v{version}/typst-x86_64-apple-darwin.tar.xz",
+          "sha256": "7f9fdd9584866245de9a79e0add8f9236fae6f40a8a45e2c4771ccc14db4e0fa",
+          "bytes": 15635600
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/typst/typst/releases/download/v{version}/typst-aarch64-apple-darwin.tar.xz",
+          "sha256": "48f62ed034aa3a7978309579ac6ca00045e2ef0da73114e8af27cfd8e74dc05a",
+          "bytes": 14438168
+        },
+        "win32-x64": {
+          "url": "https://github.com/typst/typst/releases/download/v{version}/typst-x86_64-pc-windows-msvc.zip",
+          "sha256": "19ce3551153c2fe7ee9fa2f95208310c8f4d3209fedb699e0333faf8913f6736",
+          "bytes": 22463684
+        },
+        "win32-arm64": {
+          "url": "https://github.com/typst/typst/releases/download/v{version}/typst-aarch64-pc-windows-msvc.zip",
+          "sha256": "4ab28e1b71ec3184d38d580ab797f499b6770d952b6b19167be5cea5c2662e14",
+          "bytes": 21246627
+        }
+      }
+    },
+    "gmic": {
+      "policy": "rolling",
+      "source": { "type": "github", "repo": "GreycLab/gmic" },
+      "version": "4.1.1",
+      "releasePage": "https://github.com/GreycLab/gmic/releases/tag/v.{version}",
+      "assets": {
+        "win32-x64": {
+          "url": "https://gmic.eu/get_file.php?file=windows/gmic_{version}_cli_win64.zip",
+          "sha256": "f996f5d7b99cd622cfe85cdc063051a9cc226b9e5cf27f78194ed4793f19674c",
+          "bytes": 14714652
+        }
+      }
+    },
+    "openpencil-skills": {
+      "policy": "exact",
+      "version": "0.19.0",
+      "assets": {
+        "LICENSE.txt": {
+          "url": "https://raw.githubusercontent.com/open-pencil/open-pencil/v{version}/skills/open-pencil/LICENSE.txt",
+          "sha256": "144ecf9417a43cca1cc2096acbac8b00beff9210191504709d586bf7552dcfa2",
+          "bytes": 1072
+        },
+        "SKILL.md": {
+          "url": "https://raw.githubusercontent.com/open-pencil/open-pencil/v{version}/skills/open-pencil/SKILL.md",
+          "sha256": "0f225e93305915afc33b44d3050f8e21eb69036f80c23d3a07059ebec3d10e29",
+          "bytes": 7662
+        },
+        "references/cli.md": {
+          "url": "https://raw.githubusercontent.com/open-pencil/open-pencil/v{version}/skills/open-pencil/references/cli.md",
+          "sha256": "9034077db6d67dd8d14624c89d0f3a7ae6485efa5d1298ca28f2823d8d156bf1",
+          "bytes": 6100
+        },
+        "references/design-authoring.md": {
+          "url": "https://raw.githubusercontent.com/open-pencil/open-pencil/v{version}/skills/open-pencil/references/design-authoring.md",
+          "sha256": "5c880cab1163a46662d36686f6f6d35dd0a8b200765ebee46495d98e3afbe18e",
+          "bytes": 36880
+        },
+        "references/mcp-setup.md": {
+          "url": "https://raw.githubusercontent.com/open-pencil/open-pencil/v{version}/skills/open-pencil/references/mcp-setup.md",
+          "sha256": "8a0aa5e8de837541fc0ccfbd8004dd378144e4753261bec245e6b6a28e41f431",
+          "bytes": 4121
+        },
+        "references/scripting.md": {
+          "url": "https://raw.githubusercontent.com/open-pencil/open-pencil/v{version}/skills/open-pencil/references/scripting.md",
+          "sha256": "50976e12ab39f1246be1cec40db2ad8a1e14b3f7282ce313853e3dc15e0a824e",
+          "bytes": 7683
         }
       }
     },

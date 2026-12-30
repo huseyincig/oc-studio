@@ -37,13 +37,20 @@ export declare function cooldownDurationFor(failureClass: FailureClass, { attemp
     config?: FallbackConfig | undefined;
 }): number | undefined;
 /**
+ * True only when the host tagged the error as coming from the provider layer. The `transient`
+ * class also matches local timeouts, refused connections and 5xx text from tools or MCP servers.
+ */
+export declare function isProviderTransportError(error: unknown, depth?: number): boolean;
+/**
  * Cools a role's primary after a failed delegated run, so the next one takes the fallback.
  * Does nothing unless `ran` is that primary: a failing fallback must not count against it.
  */
-export declare function coolRolePrimary(config: OcStudioConfig | undefined, cooldowns: ModelCooldownStore | undefined, { agent, ran, failureClass }: {
+export declare function coolRolePrimary(config: OcStudioConfig | undefined, cooldowns: ModelCooldownStore | undefined, { agent, ran, failureClass, providerExhausted }: {
     agent: string;
     ran: string | undefined;
     failureClass: FailureClass;
+    /** A provider error that outlived the host's own retries. */
+    providerExhausted?: boolean;
 }): void;
 /** Exact provider and model id match; an id offered by another provider does not count. */
 export declare function hasExactCatalogModel(catalog: readonly ModelInfoLike[], providerID: string, modelID: string): boolean;

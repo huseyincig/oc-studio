@@ -40,6 +40,8 @@ type PiperVoiceAsset = `${typeof PIPER_VOICES[number]}.${typeof PIPER_VOICE_FILE
 declare const CLIP_MODEL_FILES: readonly ["config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "onnx/model_quantized.onnx"];
 declare const DEEPFILTERNET_PLATFORMS: readonly ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64"];
 declare const RHUBARB_PLATFORMS: readonly ["linux-x64", "darwin-x64", "win32-x64"];
+declare const TYPST_PLATFORMS: readonly ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64", "win32-arm64"];
+declare const OPENPENCIL_SKILL_FILES: readonly ["LICENSE.txt", "SKILL.md", "references/cli.md", "references/design-authoring.md", "references/mcp-setup.md", "references/scripting.md"];
 type ReleaseBinaries<Keys extends string> = ArtifactComponent<Keys> & {
     releasePage: string;
     assets: Record<Keys, Required<UpstreamAsset>>;
@@ -82,13 +84,27 @@ export interface UpstreamComponents {
     deepfilternet: ReleaseBinaries<typeof DEEPFILTERNET_PLATFORMS[number]>;
     rhubarb: ReleaseBinaries<typeof RHUBARB_PLATFORMS[number]>;
     zxing: PinnedComponent;
+    "openpencil-skills": {
+        policy: "exact";
+        version: string;
+        assets: Record<typeof OPENPENCIL_SKILL_FILES[number], Required<UpstreamAsset>>;
+    };
+    typst: ReleaseBinaries<typeof TYPST_PLATFORMS[number]>;
+    /** Rolling through package managers; only the Windows archive is pinned. */
+    gmic: {
+        policy: "rolling";
+        source: UpstreamSource;
+        version: string;
+        releasePage: string;
+        assets: Record<"win32-x64", Required<UpstreamAsset>>;
+    };
     "whisper-cpp": ArtifactComponent<"linux-x64" | "linux-arm64" | "win32-x64" | "win32-arm64"> & {
         releasePage: string;
     };
     realesrgan: ArtifactComponent<"win32" | "darwin" | "linux"> & {
         releasePage: string;
     };
-    tessdata: ArtifactComponent<"tur" | "deu" | "eng"> & {
+    tessdata: ArtifactComponent<"tur" | "deu" | "eng" | "fra"> & {
         baseUrl: string;
     };
     "whisper-model": {

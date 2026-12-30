@@ -17,6 +17,7 @@ export declare function planMakeMyClipSkillsInstall(deps: DoctorDeps): Promise<{
 }>;
 /** Best-effort links the managed npm `clip` binary into `~/.local/bin` on POSIX. */
 export declare function linkManagedMakeMyClip(deps: DoctorDeps): void;
+export declare function replaceDirAtomically(stageDir: string, destDir: string, backupPrefix: string): void;
 /** Copies the installed package's `editor` skill into OpenCode's global skills root, without network access. */
 export declare function applyMakeMyClipSkillsInstall(deps: DoctorDeps, bundledDir: string, signal?: AbortSignal): Promise<DoctorApplyAction>;
 export declare function installWhisperTar(deps: DoctorDeps, archive: Buffer, destDir: string, manual: string, activeSignal: AbortSignal | undefined): DoctorApplyAction;

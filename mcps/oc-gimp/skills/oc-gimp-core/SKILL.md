@@ -73,11 +73,10 @@ every rendered PNG.
      asset/preset selection), while `doc_create`, `doc_open`, `doc_inspect`, `doc_edit_batch`,
      `doc_mask_ops`, `doc_selection_ops`, `doc_color_grade`, `doc_filter_ops`,
      `doc_render_preview`, `doc_export`, and `doc_open_in_gimp` require GIMP 3.x.
-   - **Offer to install GIMP 3 using `installGuidance.recommendedCommand` ONLY after explicit user
-     approval** (`winget install --id GIMP.GIMP.3 -e` on Windows). Never install silently and never
-     run the command unprompted; you may also share `installGuidance.downloadUrl` for manual install.
-     After the user confirms installation, call `gimp_status { refresh: true }` and re-check
-     `installed` and `supported` before continuing.
+   - **Installation belongs to the coordinator's doctor flow.** A delegated specialist never runs an
+     install; report the gap with `installGuidance.recommendedCommand` and `downloadUrl`. Only the
+     coordinator/primary session installs, after explicit user approval and never silently. Then call
+     `gimp_status { refresh: true }` and re-check `installed` and `supported` before continuing.
 3. Call `doc_create` with an exact preset or explicit `width`/`height`/DPI, or `doc_open` on a
    **copy** of a client master. `doc_create` defaults `semanticLayers: true` and already creates
    `01-background`, `02-artwork`, `03-typography`, and `04-accents`; confirm with `doc_inspect` and
@@ -175,6 +174,14 @@ server-driven edits.
   the image; check `snapshotCount` and `snapshots` in `doc_inspect`/session info.
 - Treat `doc_history` as the authoritative undo mechanism for every batch run.
 
+## Mid-job MCP disconnect
+
+If the transport drops, do not blindly repeat a mutating call. Try `gimp_status` and `doc_inspect`
+once; the working XCF, saved master and `doc_history` snapshots on disk may hold the last state. If the
+server stays unavailable, continue only with a local managed tool that keeps the requirement (for
+example Inkscape layout or FFmpeg conversion from exported copies), state the fallback and what was not
+verified, or report the blocker.
+
 ## Windows GIMP 3.x truth table
 
 | Tempting assumption | Actual behavior | Correct response |
@@ -198,8 +205,8 @@ server-driven edits.
 
 ## Non-negotiable rules
 
-1. `gimp_status` first; if `installed: false` or `supported: false`, inform the user and offer
-   `installGuidance.recommendedCommand` only after explicit approval, then `gimp_status { refresh: true }`.
+1. `gimp_status` first; if `installed: false` or `supported: false`, report it. Only the coordinator
+   installs (doctor flow, explicit approval), then `gimp_status { refresh: true }`.
 2. Four semantic layers, editable TextLayers, masks, and NDE filters in the XCF master.
 3. `doc_history` snapshots before destructive operations; no scriptable undo in GIMP 3.x batch.
 4. Never ship an unreviewed `doc_render_preview`; verify every export on disk.

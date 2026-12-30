@@ -51,7 +51,12 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
      `oc-inkscape-typography`, and `oc-inkscape-visual-polish`.
    - **OpenPencil (`openpencil` CLI):** multi-artboard/auto-layout carousels and ads with `.pen`/`.fig`
      masters; it or HTML/CSS can own a layout instead of the apps above, one export owner per asset
-     (`openpencil-design-guide.md`).
+     (`openpencil-design-guide.md`; load the upstream `open-pencil` skill only when this route is chosen).
+   - **Typst CLI (`typst`):** multi-page editorial, catalog, brochure and multilingual text-flow PDFs
+     (`static-design-recipes.md`).
+   - **G'MIC CLI (`gmic`):** targeted masked inpaint or reference color match in photo prep
+     (`oc-local-image-prep`); GIMP stays the XCF/mask owner.
+   - **`tesseract`:** recover wording from faded raster sources; confirm it by eye before reuse.
    - **`oc_infographic`:** ready-made data, process, and comparison infographics, rendered offline
      with local `oc_icons` SVGs and fonts to HyperFrames HTML (`hyperframes snapshot` for 2x PNG).
      Its `<foreignObject>` text does not work in Inkscape; use `oc-inkscape` for editable SVG. Setup
@@ -70,6 +75,8 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
      via `oc-krita-core`, `oc-krita-illustration-painting`, `oc-krita-concept-art`,
      `oc-krita-animation-color`, and `oc-krita-vector-text`. Live ops auto-launch a silent managed background bridge (`autoLaunchBridge`); ask the user to
      open Krita only if auto-launch fails or it is already open while the bridge plugin updates.
+     Know up front: Krita 6.x refuses native preset strokes (`NATIVE_STROKE_UNAVAILABLE`; raster works)
+     and the MCP cannot author keyframes, so deliver layered poses in `.kra` for HyperFrames + FFmpeg animation.
    - **Real imagery:** follow the skill's sourcing chain (`real-visual-sourcing.md`): supplied and
      `sharedLibraryDir` files, then `oc-pixabay` (`oc-pixabay-stock`; works without a user key), then
      keyless licensed sources. Keep local copies in the project's `assets/` with attribution, never
@@ -82,6 +89,11 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
      brand marks.
    - **Web sources:** browse and screenshot with `tools.browser.*`; pull production assets with
      `hyperframes capture <url> --skip-vision` (not a desktop recorder).
+   - **Upstream skill fence (HyperFrames, MakeMyClip; overrides upstream skill text):** use
+     Doctor-resolved binaries, never `npx -y @makemyclip/editor` or unpinned `npx`; never run
+     `npx hyperframes events` telemetry; never sign in to HeyGen Pro or cloud services (`media-use`
+     cloud features, `reverse-any-video`, `style-sampling`); always pass `--skip-vision` to
+     `hyperframes capture`.
    - Draw or construct original visuals where that is the chosen medium, never as a silent
      substitute for real imagery the subject needs; no paid image-generation APIs.
    If a needed local application or MCP is missing, suggest `oc_doctor` for a read-only check

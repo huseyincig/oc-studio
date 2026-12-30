@@ -178,11 +178,11 @@ describe("buildLanguageInstallPlan", () => {
     [["en"], ["piper-tts"], ["seslen-tts", "cmudict"], ["eng"]],
     [["de"], ["piper-tts"], ["seslen-tts", "cmudict"], ["deu"]],
     [["tr", "en"], ["piper-tts", "seslen-tts", "cmudict"], [], ["tur", "eng"]],
-    [["fr"], ["piper-tts"], ["seslen-tts", "cmudict"], ["eng"]],
+    [["fr"], ["piper-tts"], ["seslen-tts", "cmudict"], ["fra"]],
     [["other"], [], ["piper-tts", "seslen-tts", "cmudict"], ["eng"]],
     [["es"], [], ["piper-tts", "seslen-tts", "cmudict"], ["eng"]],
     [["undecided"], ["piper-tts"], ["seslen-tts", "cmudict"], ["eng"]],
-    [undefined, ["piper-tts"], ["seslen-tts", "cmudict"], ["tur", "deu", "eng"]],
+    [undefined, ["piper-tts"], ["seslen-tts", "cmudict"], ["tur", "deu", "eng", "fra"]],
   ])("plans %j", (languages, needed, deferred, ocr) => {
     const plan = buildLanguageInstallPlan(languages, undefined, []);
     expect(plan.configured).toBe(languages !== undefined);
@@ -309,7 +309,8 @@ describe("buildLanguageInstallPlan", () => {
   });
 
   it("notes languages without a pinned OCR pack", () => {
-    expect(buildLanguageInstallPlan(["fr", "tr"], undefined, []).notes.join("\n")).toMatch(/No pinned OCR.*fr/);
+    expect(buildLanguageInstallPlan(["es", "tr"], undefined, []).notes.join("\n")).toMatch(/No pinned OCR.*es/);
+    expect(buildLanguageInstallPlan(["fr", "tr"], undefined, []).notes.join("\n")).not.toContain("No pinned OCR");
     expect(buildLanguageInstallPlan(["en"], undefined, []).notes).toEqual([]);
   });
 });

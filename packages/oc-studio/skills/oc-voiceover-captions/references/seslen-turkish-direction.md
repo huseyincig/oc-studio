@@ -14,28 +14,29 @@ disclosure rules in [`../SKILL.md`](../SKILL.md) apply unchanged.
 
 ## Casting
 
-16 voices. The last column is only an audition starting point guessed from the voice name, not a
-verified trait. List the live voices with `--sesler` and each voice's tones with `s.tonlar(voice)`,
-then cast by ear on a real sample.
+16 voices. Both guidance columns are audition starting points guessed from the voice name, not
+verified traits. List the live voices with `--sesler` and each voice's tones with `s.tonlar(voice)`,
+then cast by ear on a real sample. When the brief requires a gender or age, state that it is unverified
+until someone has listened.
 
-| Voice | Audition first for |
-| --- | --- |
-| `nehir` (default) | General narration, explainers, brand reads |
-| `ege` | General narration, product walkthroughs |
-| `ayse` | Informative and service messages |
-| `serdar` | Corporate and news-like reads |
-| `zeynep` | Commercials, lifestyle |
-| `emre` | Commercials, tech intros |
-| `selin` | Conversational social shorts |
-| `fatma` | Stories, warm guidance |
-| `hasan` | Documentary, measured narration |
-| `elif` | Education, tutorials |
-| `can` | Casual dialogue |
-| `ece` | Light promotional reads |
-| `pitircik` | Children's content, small characters |
-| `koca` | Large or weighty characters |
-| `firfir` | Playful characters |
-| `kara` | Darker or dramatic characters |
+| Voice | Gender / register (by name) | Audition first for |
+| --- | --- | --- |
+| `nehir` (default) | female, neutral | General narration, explainers, brand reads |
+| `ege` | male, neutral (unisex name) | General narration, product walkthroughs |
+| `ayse` | female, informative | Informative and service messages |
+| `serdar` | male, formal | Corporate and news-like reads |
+| `zeynep` | female, lively | Commercials, lifestyle |
+| `emre` | male, lively | Commercials, tech intros |
+| `selin` | female, casual | Conversational social shorts |
+| `fatma` | female, warm | Stories, warm guidance |
+| `hasan` | male, measured | Documentary, measured narration |
+| `elif` | female, clear | Education, tutorials |
+| `can` | male, casual | Casual dialogue |
+| `ece` | female, light | Light promotional reads |
+| `pitircik` | character, small and high | Children's content, small characters |
+| `koca` | character, big and low | Large or weighty characters |
+| `firfir` | character, playful | Playful characters |
+| `kara` | character, dark | Darker or dramatic characters |
 
 For dialogue, give each speaker a distinct voice and keep it for the whole project.
 

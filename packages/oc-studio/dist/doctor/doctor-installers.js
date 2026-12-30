@@ -12,6 +12,8 @@ import { applyRealesrganInstall, planUvPipxToolInstall } from "./doctor-local-to
 import { installPiperTts } from "./doctor-piper-tts.js";
 import { applyEarshotInstall } from "./doctor-media-extensions.js";
 import { applyClipOnnxInstall, applyDeepFilterNetInstall, applyRhubarbInstall, } from "./doctor-audio-vision-tools.js";
+import { applyGmicInstall, applyTypstInstall } from "./doctor-gmic-typst.js";
+import { applyOpenPencilSkillsInstall } from "./doctor-openpencil-skills.js";
 import { pathApiFor } from "./doctor-path.js";
 import { scrubInstallerEnv } from "./doctor-proc.js";
 import { applyModelsWithReload } from "./doctor-models-apply.js";
@@ -252,6 +254,12 @@ async function applyInstallTarget(deps, target, before, scope, signal, executedO
         return applyDeepFilterNetInstall(deps, signal);
     if (target === "rhubarb")
         return applyRhubarbInstall(deps, signal);
+    if (target === "openpencil-skills")
+        return applyOpenPencilSkillsInstall(deps, signal);
+    if (target === "typst")
+        return applyTypstInstall(deps, signal);
+    if (target === "gmic" && deps.platform === "win32")
+        return applyGmicInstall(deps, signal);
     if (target === "tesseract" && deps.platform === "win32")
         return applyWindowsTesseract(deps, signal, executedOnce);
     if (target === "whisper-cpp")

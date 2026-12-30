@@ -103,6 +103,8 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
   const children = new Map<string, string>();
   const startedAt = new Map<string, number>();
   const brokenMcps = new Set<string>();
+  /** Same-provider swaps, kept apart from the controller's so they are never switched back. */
+  const swapped = new Map<string, { entry: ActiveFallback; root: string }>();
 
   const gate = createResourceGate({
     hardware: options.hardware,
@@ -162,11 +164,15 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
     const { sessionID, agent, primaryModel, activeModel, reason, switchedAt, untilMs } = saved;
     if (!fallbacks || !sessionID || !agent || !primaryModel || !activeModel) return;
     if (sessionID !== root) remember(children, sessionID, root);
-    fallbacks.hydrateActiveFallback({
+    const entry: ActiveFallback = {
       sessionID, agent, primaryRef: primaryModel, fallbackRef: activeModel,
       switchedAt: switchedAt ?? Date.now(), reason: (reason ?? "transient") as FailureClass,
-    });
+    };
     const primary = parseModelRef(primaryModel);
+    // Only a cross-provider fallback was switched by the plugin and may be switched back.
+    if (primary?.providerID.toLowerCase() === parseModelRef(activeModel)?.providerID.toLowerCase()) {
+      remember(swapped, sessionID, { entry, root });
+    } else fallbacks.hydrateActiveFallback(entry);
     const remaining = (untilMs ?? 0) - Date.now();
     // Without this the reload would send the session straight back to a cooling primary.
     if (primary && remaining > 0) cooldowns.mark(modelKey(primary.providerID, primary.modelID), remaining, reason as FailureClass | undefined);
@@ -222,7 +228,7 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
     // A review critiques a campaign's council; it must not replace it.
     if (detail.councilId && detail.seatRound !== "critique") void continuity.setCouncil(root, detail.councilId);
     // A reused child may still be on the switch that was retired when it last finished.
-    const switched = fallbacks?.getActiveFallbacks().find((item) => item.sessionID === childSessionID);
+    const switched = activeFallbacks().find((item) => item.sessionID === childSessionID);
     if (switched) persistFallback(root, switched, true);
   };
 
@@ -321,6 +327,7 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
     const root = children.get(sessionID);
     children.delete(sessionID);
     startedAt.delete(sessionID);
+    swapped.delete(sessionID);
     if (root !== undefined) {
       retireFallback(root, sessionID);
       void continuity.workerInterrupted(root, sessionID, "session deleted");
@@ -358,8 +365,44 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
     refresh(root);
   };
 
+  const onSameProviderFallback = (entry: ActiveFallback): void => {
+    remember(swapped, entry.sessionID, { entry, root: rootOf(entry.sessionID) });
+    onFallbackChange({ ...entry, active: true });
+  };
+
+  /** The session moved to another role or model, so its recorded swap no longer describes it. */
+  const onPrimaryRequest = (sessionID: string, agent: string, primaryKey: string): boolean => {
+    const tracked = swapped.get(sessionID);
+    if (!tracked) return false;
+    const primary = parseModelRef(tracked.entry.primaryRef);
+    if (tracked.entry.agent === agent && primary && modelKey(primary.providerID, primary.modelID) === primaryKey) {
+      return false;
+    }
+    swapped.delete(sessionID);
+    // The stored root, because a finished child is no longer filed under it.
+    persistFallback(tracked.root, tracked.entry, false);
+    refresh(tracked.root);
+    return true;
+  };
+
+  /** A same-provider swap ends by itself once its primary stops cooling. */
+  const activeFallbacks = (): ActiveFallback[] => {
+    const switched = fallbacks?.getActiveFallbacks() ?? [];
+    const all = [...switched];
+    for (const { entry, root } of [...swapped.values()]) {
+      if (untilOf(entry) !== undefined) {
+        if (!switched.some((item) => item.sessionID === entry.sessionID)) all.push(entry);
+        continue;
+      }
+      swapped.delete(entry.sessionID);
+      // A finished child's switch is already retired, and it is no longer filed under its root.
+      if (root === entry.sessionID || children.has(entry.sessionID)) onFallbackChange({ ...entry, active: false });
+    }
+    return all;
+  };
+
   const getFallbackStatus = (sessionID: string): FallbackStatus | undefined => {
-    const all = fallbacks?.getActiveFallbacks() ?? [];
+    const all = activeFallbacks();
     const entry =
       all.find((item) => item.sessionID === sessionID) ?? all.find((item) => rootOf(item.sessionID) === sessionID);
     const now = Date.now();
@@ -395,11 +438,14 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
     return { ...snapshot, ...lists, ...(councilId ? { councilId } : {}) };
   };
 
+  let mcpRead = 0;
   const refreshMcps = async (): Promise<void> => {
     const mcp = (ctx as unknown as { mcp?: { list?: () => unknown } }).mcp;
     if (typeof mcp?.list !== "function") return;
+    const read = ++mcpRead;
     try {
       const entries = normalizeMcpEntries(await mcp.list());
+      if (read !== mcpRead) return;
       brokenMcps.clear();
       for (const { name, status } of entries) {
         if (name.startsWith("oc-") && BROKEN_MCP.test(status.trim())) brokenMcps.add(name);
@@ -409,7 +455,7 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
     }
   };
 
-  /** Runs on a fresh delegation that is about to launch. */
+  /** Runs on a delegation that is about to launch, fresh or reusing a child. */
   const onDelegated = async (event: BeforeExecuteEventLike): Promise<void> => {
     if (event.tool !== "subagent" || !isRecord(event.input)) return;
     const input = event.input;
@@ -419,7 +465,7 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
       const project = campaignInPrompt(prompt, workspaceDir);
       if (project) void continuity.setActiveProject(event.sessionID, project);
     }
-    if (input.sessionID) return recordChild(event.sessionID, (d) => d.childSessionID === input.sessionID);
+    if (input.sessionID) recordChild(event.sessionID, (d) => d.childSessionID === input.sessionID);
     const missing = (REQUIRED_MCPS[text(input.agent)] ?? []).filter((name) => brokenMcps.has(name));
     if (missing.length === 0) return;
     input.prompt = `${text(input.prompt)}\n\n[oc-studio] Warning: MCP server not connected: ${missing.join(", ")}.`;
@@ -461,10 +507,21 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
         }
       })),
     async registerHooks(
-      delegation: Omit<Parameters<typeof registerModelFallbackHooks>[1], "onFallbackChange">,
+      delegation: Omit<
+        Parameters<typeof registerModelFallbackHooks>[1],
+        "onFallbackChange" | "onSameProviderFallback" | "onPrimaryRequest"
+      >,
       handles: RegistrationLike[],
     ): Promise<void> {
-      fallbacks = await registerModelFallbackHooks(ctx.session, { ...delegation, onFallbackChange }, handles);
+      fallbacks = await registerModelFallbackHooks(ctx.session, {
+        ...delegation,
+        onSameProviderFallback,
+        onPrimaryRequest,
+        onFallbackChange: (change) => {
+          if (change.active) swapped.delete(change.sessionID);
+          onFallbackChange(change);
+        },
+      }, handles);
       const shell = (ctx as unknown as { shell?: Plugin.Context["shell"] }).shell;
       if (shell?.hook) handles.push(await shell.hook("create.before", createShellEnvGuard()));
       try {
@@ -500,6 +557,8 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
       },
       onReconnect: (): void => {
         gate.onReconnect();
+        // Status changes sent while the stream was down are lost.
+        void refreshMcps();
         void reconcile().catch(() => undefined);
       },
       onChildBoundByCall,
@@ -514,6 +573,8 @@ export function createStudioRuntime(options: StudioRuntimeOptions) {
     /** Startup recovery; runs in the background so setup never waits on it. */
     start(supervisor: WorkerWatchdog): void {
       watchdog = supervisor;
+      // A server that failed before the subscription never sends a status change.
+      void refreshMcps();
       ready = hydrate().catch(() => undefined);
       void ready.then(reconcile).catch(() => undefined);
     },

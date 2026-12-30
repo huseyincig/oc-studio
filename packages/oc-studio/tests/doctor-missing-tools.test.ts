@@ -11,6 +11,7 @@ afterEach(cleanupTempDirs);
 const ADD_ONS: DoctorTargetId[] = [
   "uv", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic", "openpencil", "three",
   "gltf-transform", "earshot", "echarts", "katex", "viz", "clip-onnx", "deepfilternet", "rhubarb", "zxing",
+  "openpencil-skills", "typst", "gmic",
 ];
 
 /** Only fixture files exist, so host installs cannot leak into the probes. */

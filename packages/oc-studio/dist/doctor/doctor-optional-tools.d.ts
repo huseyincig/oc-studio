@@ -1,7 +1,7 @@
 import { posix, win32 } from "node:path";
 import type { DoctorInstallStep } from "./doctor-install-catalog.js";
 import type { DoctorApplyAction, DoctorDeps, DoctorExecResult, DoctorItem, DoctorStatus, DoctorTargetId } from "./doctor-types.js";
-export declare const TESSERACT_LANGS: readonly ["tur", "deu", "eng"];
+export declare const TESSERACT_LANGS: readonly ["tur", "deu", "eng", "fra"];
 export declare const TESSDATA_FAST_BASE_URL: string;
 export declare const TESSDATA_SHA256: Readonly<Record<(typeof TESSERACT_LANGS)[number], string>>;
 export declare const TESSDATA_HOST = "raw.githubusercontent.com";

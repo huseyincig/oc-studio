@@ -390,6 +390,9 @@ describe("delegation with a fallback", () => {
     ["model-deprecated", { status: 410, type: "provider.invalid-request", message: "ModelDeprecated" }, true],
     ["auth", { status: 401 }, false],
     ["transient", { status: 503 }, false],
+    ["local tool timeout", { message: "Krita bridge: connect ECONNREFUSED 127.0.0.1" }, false],
+    ["provider transport", { type: "provider.transport", message: "reset" }, true],
+    ["provider internal", { type: "provider.internal", message: "overloaded" }, true],
   ])("cools the primary after a failed delegation: %s", async (_name, error, expected) => {
     const env = delegation();
     const event = call();

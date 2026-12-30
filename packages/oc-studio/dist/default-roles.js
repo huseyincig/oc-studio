@@ -6,7 +6,7 @@ export const DEFAULT_ROLES = {
         description: "Primary coordinator of the AI creative agency: frames the brief, sets direction, delegates to specialists, and synthesizes the final package.",
         defaultEffort: "balanced",
         promptFile: "prompts/creative-director.md",
-        defaultSkills: ["oc-creative-direction", "oc-creative-lab"],
+        defaultSkills: ["oc-creative-direction"],
     },
     "brand-strategist": {
         name: "Brand Strategist",
@@ -14,7 +14,7 @@ export const DEFAULT_ROLES = {
         description: "Researches audiences, competitors, and positioning, then turns findings into a clear brand strategy brief.",
         defaultEffort: "balanced",
         promptFile: "prompts/brand-strategist.md",
-        defaultSkills: ["oc-brand-strategy-research", "oc-social-growth-research", "oc-scene-analysis"],
+        defaultSkills: ["oc-brand-strategy-research", "oc-social-growth-research"],
     },
     copywriter: {
         name: "Copywriter",

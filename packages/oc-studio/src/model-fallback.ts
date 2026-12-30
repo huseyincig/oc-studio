@@ -111,6 +111,23 @@ export function cooldownDurationFor(
   return undefined;
 }
 
+const PROVIDER_TRANSPORT_TAGS: ReadonlySet<string> = new Set([
+  "providertransport", "providerinternal", "providerinternalprovider",
+]);
+
+/**
+ * True only when the host tagged the error as coming from the provider layer. The `transient`
+ * class also matches local timeouts, refused connections and 5xx text from tools or MCP servers.
+ */
+export function isProviderTransportError(error: unknown, depth = 0): boolean {
+  if (typeof error !== "object" || error === null || depth > 3) return false;
+  const record = error as Record<string, unknown>;
+  const tagged = [record.type, record._tag].some(
+    (tag) => typeof tag === "string" && PROVIDER_TRANSPORT_TAGS.has(tag.toLowerCase().replace(/[._\s-]/g, "")),
+  );
+  return tagged || [record.error, record.cause, record.reason].some((nested) => isProviderTransportError(nested, depth + 1));
+}
+
 /**
  * Cools a role's primary after a failed delegated run, so the next one takes the fallback.
  * Does nothing unless `ran` is that primary: a failing fallback must not count against it.
@@ -118,15 +135,24 @@ export function cooldownDurationFor(
 export function coolRolePrimary(
   config: OcStudioConfig | undefined,
   cooldowns: ModelCooldownStore | undefined,
-  { agent, ran, failureClass }: { agent: string; ran: string | undefined; failureClass: FailureClass },
+  { agent, ran, failureClass, providerExhausted }: {
+    agent: string;
+    ran: string | undefined;
+    failureClass: FailureClass;
+    /** A provider error that outlived the host's own retries. */
+    providerExhausted?: boolean;
+  },
 ): void {
   const role = config?.roles?.[agent];
   const primary = parseModelRef(role?.model);
   const used = parseModelRef(ran);
   if (!primary || !used || !isFallbackEligibleForFailure(role, failureClass)) return;
   const key = modelKey(primary.providerID, primary.modelID);
-  // A single delegated attempt, so a transient failure never qualifies here.
-  const duration = cooldownDurationFor(failureClass, { attempt: 1, config: config?.global?.fallback });
+  // A transient failure counts only once it is known to be the provider's and already retried.
+  const duration = cooldownDurationFor(failureClass, {
+    attempt: providerExhausted ? 2 : 1,
+    config: config?.global?.fallback,
+  });
   if (duration && modelKey(used.providerID, used.modelID) === key) cooldowns?.mark(key, duration, failureClass);
 }
 

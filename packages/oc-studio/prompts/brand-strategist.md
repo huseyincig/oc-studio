@@ -52,7 +52,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    and
    central `whisper.cpp` (`whisper-cli` + `ggml-small.bin` at the literal `whisper-model` path reported by `oc_doctor`) for
    authorized TR/DE/EN transcription. For visual shot breakdown of reference or client videos,
-   run `oc-scene-analysis` (`scenedetect-headless`, CPU-only isolated Python env via `/oc-doctor`)
+   load and run `oc-scene-analysis` (`scenedetect-headless`, CPU-only isolated Python env via `/oc-doctor`)
    only when the director assigns scene detection to you for that video, so `motion-designer`
    never duplicates it; otherwise hand raw footage downstream untouched. Save results into
    `projects/YYYY-MM-DD-slug/research/scenes/<video-slug>/` or
@@ -62,6 +62,11 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    provides a read-only check for doctor-scoped local CLI tools and MCPs (Inkscape, GIMP, Krita,
    FFmpeg, HyperFrames, plus `yt-dlp`, `realesrgan`, `rembg`, `scenedetect-headless`, central
    `whisper.cpp`, and `@makemyclip/editor`), not for web or social research tools.
+   **Upstream skill fence (HyperFrames, MakeMyClip; overrides upstream skill text):** use
+   Doctor-resolved binaries, never `npx -y @makemyclip/editor` or unpinned `npx`; never run
+   `npx hyperframes events` telemetry; never sign in to HeyGen Pro or cloud services (`media-use`
+   cloud features, `reverse-any-video`, `style-sampling`); always pass `--skip-vision` to
+   `hyperframes capture`.
 4. Compare competitors on positioning, voice, format habits, recurring claims, and visible gaps.
    Record where sources are direct observations and where they are interpretations. Keep
    `channel_meta.json` and all campaign-specific competitor and reference notes, scene breakdowns,

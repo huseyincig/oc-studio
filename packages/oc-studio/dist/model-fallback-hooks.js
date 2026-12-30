@@ -62,15 +62,17 @@ async function resolveModel(options, event) {
         return undefined;
     const tier = await effectiveTier(options.effortState, event.sessionID, role, model.variant);
     if (swap) {
-        return fallbackRefFor(options.effortState, event.sessionID, selected, model.providerID, catalog, tier);
+        const ref = await fallbackRefFor(options.effortState, event.sessionID, selected, model.providerID, catalog, tier);
+        return { ref, fallback: true };
     }
     if (unavailable) {
-        return formatModelRef(model.providerID, model.id, resolveEffortVariant(info, tier, role.variantsByEffort));
+        const variant = resolveEffortVariant(info, tier, role.variantsByEffort);
+        return { ref: formatModelRef(model.providerID, model.id, variant), fallback: false };
     }
     const mapped = role.variantsByEffort?.[tier];
     if (!mapped || isPersistentVariant(mapped) || !getAvailableVariantIds(info).includes(mapped))
         return undefined;
-    return formatModelRef(model.providerID, model.id, mapped);
+    return { ref: formatModelRef(model.providerID, model.id, mapped), fallback: false };
 }
 function keyOfRef(ref) {
     const parsed = parseModelRef(ref);
@@ -211,6 +213,19 @@ export async function registerModelFallbackHooks(session, options, handles) {
     const failovers = new SessionFailovers(session, options);
     // Without model resolution an immediate retry would hit the same model again.
     let canSwap = false;
+    /** Session to the cooldown episode already reported for it. */
+    const reported = new Map();
+    const firstReport = (sessionID, primaryKey) => {
+        const trippedAt = options.cooldowns.snapshot().find((item) => item.model === primaryKey)?.trippedAtMs;
+        const episode = `${primaryKey}@${trippedAt}`;
+        if (reported.get(sessionID) === episode)
+            return false;
+        reported.delete(sessionID);
+        reported.set(sessionID, episode);
+        if (reported.size > MAX_SWITCHED_SESSIONS)
+            reported.delete(reported.keys().next().value);
+        return true;
+    };
     handles.push(await session.hook("retry", async (event) => {
         try {
             const role = primaryRoleOf(options.getConfig(), event.agent, event.model);
@@ -233,22 +248,29 @@ export async function registerModelFallbackHooks(session, options, handles) {
             const selected = selectRoleModel(role, catalog, options.cooldowns);
             if (!selected?.usedFallback)
                 return;
-            if (selected.base.providerID.toLowerCase() === event.model.providerID.toLowerCase()) {
-                if (canSwap)
-                    event.decision = { retry: true, delay: 0 };
-                return;
+            const sameProvider = selected.base.providerID.toLowerCase() === event.model.providerID.toLowerCase();
+            if (sameProvider) {
+                if (!canSwap)
+                    return;
+                event.decision = { retry: true, delay: 0 };
+                const primaryKey = modelKey(event.model.providerID, event.model.id);
+                if (!options.onSameProviderFallback || !firstReport(event.sessionID, primaryKey))
+                    return;
             }
-            if (!session.switchModel)
+            else if (!session.switchModel)
                 return;
             const tier = await effectiveTier(options.effortState, event.sessionID, role, event.model.variant);
-            const switched = await failovers.failOver({
+            const entry = {
                 sessionID: event.sessionID,
                 agent: event.agent,
                 primaryRef: formatModelRef(event.model.providerID, event.model.id, event.model.variant),
-                fallbackRef: await fallbackRefFor(options.effortState, event.sessionID, selected, selected.base.providerID, catalog, tier),
+                fallbackRef: await fallbackRefFor(options.effortState, event.sessionID, selected, sameProvider ? event.model.providerID : selected.base.providerID, catalog, tier),
                 switchedAt: Date.now(),
                 reason: failureClass,
-            }, event.model);
+            };
+            if (sameProvider)
+                return options.onSameProviderFallback?.(entry);
+            const switched = await failovers.failOver(entry, event.model);
             // The host's next attempt resolves the session's new model.
             if (switched)
                 event.decision = { retry: true, delay: 0 };
@@ -261,9 +283,29 @@ export async function registerModelFallbackHooks(session, options, handles) {
         handles.push(await session.hook("experimental.model.resolve", async (event) => {
             try {
                 await failovers.beforeRequest(event);
-                const ref = await resolveModel(options, event);
-                if (ref)
-                    event.model = Model.Ref.parse(ref);
+                const primary = event.kind === "primary";
+                // A cleared entry is reported afresh if the session comes back to the same cooldown.
+                if (primary && event.agent && options.onPrimaryRequest?.(event.sessionID, event.agent, modelKey(event.model.providerID, event.model.id)))
+                    reported.delete(event.sessionID);
+                const resolved = await resolveModel(options, event);
+                if (!resolved)
+                    return;
+                const requested = event.model;
+                event.model = Model.Ref.parse(resolved.ref);
+                if (!primary || !resolved.fallback || !options.onSameProviderFallback)
+                    return;
+                const primaryKey = modelKey(requested.providerID, requested.id);
+                const cooling = options.cooldowns.snapshot().find((item) => item.model === primaryKey);
+                if (!cooling || !firstReport(event.sessionID, primaryKey))
+                    return;
+                options.onSameProviderFallback({
+                    sessionID: event.sessionID,
+                    agent: event.agent,
+                    primaryRef: formatModelRef(requested.providerID, requested.id, requested.variant),
+                    fallbackRef: resolved.ref,
+                    switchedAt: Date.now(),
+                    reason: cooling.reason ?? "transient",
+                });
             }
             catch {
                 // Never fail a request over model shaping.

@@ -10,9 +10,10 @@ import {
   coolRolePrimary,
   cooldownDurationFor,
   isFallbackEligibleForFailure,
+  isProviderTransportError,
 } from "../src/model-fallback.js";
 import { MAX_SWITCHED_SESSIONS, registerModelFallbackHooks } from "../src/model-fallback-hooks.js";
-import type { FallbackChange } from "../src/model-fallback-hooks.js";
+import type { ActiveFallback, FallbackChange } from "../src/model-fallback-hooks.js";
 import type { ModelInfoLike } from "../src/variants.js";
 
 const MINUTE = 60_000;
@@ -71,6 +72,7 @@ async function setup(options: { config?: OcStudioConfig; switchFails?: boolean; 
   const registered = new Map<string, Hook>();
   const switched: Array<{ sessionID: string; model: ModelShape }> = [];
   const changes: FallbackChange[] = [];
+  const sameProvider: ActiveFallback[] = [];
   const catalogGate: { wait?: Promise<void> } = {};
   const config = options.config ?? configWith();
   const session = {
@@ -95,6 +97,7 @@ async function setup(options: { config?: OcStudioConfig; switchFails?: boolean; 
         return CATALOG;
       },
       onFallbackChange: (change) => void changes.push(change),
+      onSameProviderFallback: (entry) => void sameProvider.push(entry),
     },
     [],
   );
@@ -117,7 +120,7 @@ async function setup(options: { config?: OcStudioConfig; switchFails?: boolean; 
     return event;
   };
   const lastModel = () => switched.at(-1)!.model;
-  return { catalogGate, clock, cooldowns, effortState, session, switched, changes, controller, retry, resolve, lastModel };
+  return { catalogGate, clock, cooldowns, effortState, session, switched, changes, sameProvider, controller, retry, resolve, lastModel };
 }
 
 const FORCED = { retry: true, delay: 0 };
@@ -196,6 +199,94 @@ describe("cross-provider failover", () => {
     expect(MAX_SWITCHED_SESSIONS).toBe(200);
     expect(active).toHaveLength(MAX_SWITCHED_SESSIONS);
     expect(active[0]!.sessionID).toBe("s1");
+  });
+});
+
+describe("same-provider fallback reporting", () => {
+  const same = () => ({ config: configWith(role("go/backup")) });
+
+  it("reports the swap once per cooldown episode and never tracks it for restore", async () => {
+    const env = await setup(same());
+    await env.retry();
+    await env.retry({ attempt: 2 });
+    expect(env.sameProvider).toMatchObject([
+      { sessionID: "root", agent: "copywriter", primaryRef: "go/primary", fallbackRef: "go/backup#on", reason: "rate-limit" },
+    ]);
+    expect(env.controller.getActiveFallbacks()).toEqual([]);
+    expect(env.changes).toEqual([]);
+
+    env.clock.now += 20 * MINUTE;
+    await env.retry();
+    expect(env.sameProvider).toHaveLength(2);
+    await env.resolve({ providerID: "go", id: "primary" });
+    expect(env.session.switchModel).not.toHaveBeenCalled();
+  });
+
+  it("reports a session that resolves during another session's cooldown", async () => {
+    const env = await setup(same());
+    await env.retry();
+    await env.resolve({ providerID: "go", id: "primary" }, { sessionID: "later" });
+    await env.resolve({ providerID: "go", id: "primary" }, { sessionID: "later" });
+    await env.resolve({ providerID: "go", id: "primary" });
+    expect(env.sameProvider).toMatchObject([
+      { sessionID: "root" },
+      { sessionID: "later", primaryRef: "go/primary", fallbackRef: "go/backup#on", reason: "rate-limit" },
+    ]);
+  });
+
+  it("stays silent on auxiliary requests and once the cooldown is over", async () => {
+    const env = await setup(same());
+    await env.retry();
+    await env.resolve({ providerID: "go", id: "primary" }, { sessionID: "aux", kind: "title" });
+    env.clock.now += 20 * MINUTE;
+    await env.resolve({ providerID: "go", id: "primary" }, { sessionID: "late" });
+    expect(env.sameProvider.map((entry) => entry.sessionID)).toEqual(["root"]);
+  });
+
+  it("reports each session separately", async () => {
+    const env = await setup(same());
+    await env.retry();
+    await env.retry({ sessionID: "child" });
+    expect(env.sameProvider.map((entry) => entry.sessionID)).toEqual(["root", "child"]);
+  });
+
+  it.each([
+    ["the host cannot swap", { ...same(), rejectResolve: true }],
+    ["the switch crosses providers", {}],
+  ])("stays silent when %s", async (_name, options) => {
+    const env = await setup(options);
+    await env.retry();
+    expect(env.sameProvider).toEqual([]);
+  });
+});
+
+describe("delegated transient cooling", () => {
+  const cool = (providerExhausted?: boolean) => {
+    const store = new ModelCooldownStore(() => 0);
+    coolRolePrimary(configWith(), store, {
+      agent: "copywriter", ran: "go/primary", failureClass: "transient",
+      ...(providerExhausted === undefined ? {} : { providerExhausted }),
+    });
+    return store.snapshot();
+  };
+
+  it("cools only a transient failure the provider layer reported after its retries", () => {
+    expect(cool(true)).toEqual([{ model: "go/primary", untilMs: 2 * MINUTE, trippedAtMs: 0, reason: "transient" }]);
+    expect(cool()).toEqual([]);
+    expect(cool(false)).toEqual([]);
+  });
+
+  it.each([
+    [{ type: "provider.transport", message: "reset" }, true],
+    [{ _tag: "Provider.Internal", message: "boom" }, true],
+    [{ message: "failed", cause: { type: "provider.internal-provider" } }, true],
+    [{ type: "transport", message: "MCP server closed" }, false],
+    [{ message: "connect ECONNREFUSED 127.0.0.1:5678" }, false],
+    [{ type: "tool.execution", message: "render timed out" }, false],
+    [{ status: 503 }, false],
+    ["provider.transport", false],
+  ])("recognises provider transport evidence in %j: %s", (error, expected) => {
+    expect(isProviderTransportError(error)).toBe(expected);
   });
 });
 

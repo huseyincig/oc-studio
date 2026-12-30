@@ -44,6 +44,22 @@ rhubarb -r phonetic -f json input.wav -o visemes.json
 - Input is WAV (or Ogg Vorbis). Cue from the final voice track; re-run after any retiming.
 - `mouthCues` entries carry `start`, `end` and `value` (mouth shape). Map each value to the
   character's mouth art and convert seconds to frames at the composition fps.
+- Mouth art handoff: whoever draws the mouths delivers one asset per shape, same canvas and anchor,
+  named by letter, to whoever animates them (Preston Blair set; `G`, `H`, `X` are Rhubarb's optional
+  extended shapes):
+
+| Shape | Mouth | Typical sounds |
+| --- | --- | --- |
+| `A` | Closed, lips pressed | P, B, M |
+| `B` | Slightly open, teeth together | most consonants (K, S, T), "ee" |
+| `C` | Open | "eh", "ae" |
+| `D` | Wide open | "aa" |
+| `E` | Slightly rounded | "ao", "er" |
+| `F` | Puckered | "oo", "ow", W |
+| `G` | Upper teeth on lower lip | F, V |
+| `H` | Open, tongue raised | long L |
+| `X` | Relaxed rest | pauses |
+
 - `-r phonetic` is language-independent and **less precise than English recognition**. For Turkish,
   check key mouth cues (lip closures, open vowels, pauses) against rendered animation frames.
 - Not available on `linux-arm64` or `win32-arm64`. Report that; animate a few mouth poses by hand

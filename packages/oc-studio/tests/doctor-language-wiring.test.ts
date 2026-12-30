@@ -95,7 +95,7 @@ describe("oc_doctor report", () => {
     expect(ids.indexOf("piper-tts")).toBe(ids.indexOf("seslen-tts") + 1);
     expect(ids.indexOf("cmudict")).toBe(ids.indexOf("piper-tts") + 1);
     expect(ids).not.toContain("edge-tts");
-    expect(report.languagePlan).toMatchObject({ configured: false, ocrLanguages: ["tur", "deu", "eng"] });
+    expect(report.languagePlan).toMatchObject({ configured: false, ocrLanguages: ["tur", "deu", "eng", "fra"] });
     expect(OC_DOCTOR_OUTPUT_SCHEMA.properties).toHaveProperty("languagePlan");
     expect(OC_DOCTOR_OUTPUT_SCHEMA.required).not.toContain("languagePlan");
     expect((await runDoctor(deps, { section: "hardware" })).languagePlan).toBeUndefined();
@@ -149,10 +149,12 @@ describe("oc_doctor_apply productionLanguages", () => {
     expect(output.productionLanguages).toMatchObject({ status: "saved", languages: ["tr", "de"] });
   });
 
-  it("keeps all three Tesseract packs while the languages are unset", async () => {
+  it("keeps every pinned Tesseract pack while the languages are unset", async () => {
     const fx = host();
     const { output } = await fx.apply({ confirm: true, targets: ["tesseract"] });
-    expect(fx.installs).toEqual([["tesseract-ocr", "tesseract-ocr-tur", "tesseract-ocr-deu", "tesseract-ocr-eng"]]);
+    expect(fx.installs).toEqual([
+      ["tesseract-ocr", "tesseract-ocr-tur", "tesseract-ocr-deu", "tesseract-ocr-eng", "tesseract-ocr-fra"],
+    ]);
     expect(output.productionLanguages).toBeUndefined();
     expect(existsSync(fx.globalPath)).toBe(false);
   });

@@ -97,14 +97,19 @@ describe("productionLanguages config layering", () => {
 
 describe("tesseractLangsFor", () => {
   it("keeps all pinned packs for users who were never asked", () => {
-    expect(tesseractLangsFor(undefined)).toEqual(["tur", "deu", "eng"]);
+    expect(tesseractLangsFor(undefined)).toEqual(["tur", "deu", "eng", "fra"]);
+  });
+
+  it("selects the French pack for French production", () => {
+    expect(tesseractLangsFor(["fr"])).toEqual(["fra"]);
+    expect(tesseractLangsFor(["fr", "tr"])).toEqual(["tur", "fra"]);
   });
 
   it("intersects with the pinned packs and falls back to eng", () => {
     expect(tesseractLangsFor(["tr"])).toEqual(["tur"]);
     expect(tesseractLangsFor(["en", "tr"])).toEqual(["tur", "eng"]);
-    expect(tesseractLangsFor(["de", "fr"])).toEqual(["deu"]);
-    for (const languages of [["undecided"], ["other"], ["fr"]]) {
+    expect(tesseractLangsFor(["de", "es"])).toEqual(["deu"]);
+    for (const languages of [["undecided"], ["other"], ["es"]]) {
       expect(tesseractLangsFor(languages)).toEqual(["eng"]);
     }
   });

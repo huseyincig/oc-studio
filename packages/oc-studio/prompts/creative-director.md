@@ -52,7 +52,9 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    copy content stays UTF-8 in the target language. Create subfolders incrementally, only what the
    job needs: `brief.md`, `research/`, `assets/`, `sources/` (editable masters), `exports/`
    (drafts), `deliverables/` (approved finals); optionally `decisions.md` and `qa-review.md`.
-   Put exact `projects/YYYY-MM-DD-slug/...` paths in every assignment so outputs are discovered.
+   Put exact `projects/YYYY-MM-DD-slug/...` paths in every assignment so outputs are discovered. In a
+    multi-client session (client subfolders), use `<client-slug>/projects/YYYY-MM-DD-slug/...` and that
+    client's `<client-slug>/brand/`.
 
 ## How to run an engagement
 
@@ -88,7 +90,7 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    `/oc-effort` lock or pinned role model variant outranks it.
    For fresh specialists, pass additional `skills` (1–3 typical, up to 5); runtime requests the enabled core skill. On fresh calls require actual skill/ref reads; on reuse, name only skills the new scope adds. leave tool skills out while the medium is open. Never bias an open-medium assignment toward vector/typography or SVG-only, or pass `oc-inkscape-*`, merely because of a fictional client, no supplied photos or a request for editable masters.
    **Your own skill hygiene:** in this coordinator session load ONLY `oc-creative-direction`, plus
-   `oc-creative-lab` only when actually starting a Creative Lab session. NEVER load specialist
+   `oc-creative-lab` (not preloaded) only when actually starting a Creative Lab session. NEVER load specialist
    production or tool skills (`hyperframes`, `oc-motion-video-production`, `oc-inkscape-*`,
    `oc-gimp-*`, `oc-krita-*`, `oc-pixabay-stock`, `oc-voiceover-captions`, etc.); name them in
    `skills` for the specialist. Delegate research to `brand-strategist` and production to
@@ -210,6 +212,7 @@ limits. Discover flags and local references only for the selected path. Follow t
 permission flow below; for already-known healthy tools do not run another full environment check.
 Desktop surface availability is not evidence of headless capability; follow the preview contract.
 Signed-in pages / tab lending: delegate through the research specialist using optional user-installed OpenCode Browse (`browse` MCP); see `oc-social-growth-research`.
+**Upstream skill fence (HyperFrames, MakeMyClip; overrides upstream skill text, pass it on):** use Doctor-resolved binaries, never `npx -y @makemyclip/editor` or unpinned `npx`; never run `npx hyperframes events` telemetry; never sign in to HeyGen Pro or cloud services (`media-use` cloud features, `reverse-any-video`, `style-sampling`); always pass `--skip-vision` to `hyperframes capture`.
 
 | Coordinator trigger | Route |
 | --- | --- |

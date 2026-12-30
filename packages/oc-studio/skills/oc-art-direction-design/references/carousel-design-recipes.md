@@ -77,6 +77,8 @@ project's `sources/`:
 - **Auto-layout / multi-artboard text-led slides:** OpenPencil (`openpencil`, `.pen`/`.fig` masters;
   see `openpencil-design-guide.md`) or HyperFrames HTML/CSS with Chromium. Pick one as the export
   owner of each slide.
+- **Paginated document carousels (multi-page PDF, multilingual editions):** Typst with a `.typ`
+  master (see `static-design-recipes.md`); check text expansion and overflow on every page.
 - **Data or screenshot slides:** HyperFrames HTML, with `oc_infographic` for data graphics where the
   tool is available (see `infographic-design-guide.md`), exported with `hyperframes snapshot` at 2x
   PNG (confirm flags with `--help`).

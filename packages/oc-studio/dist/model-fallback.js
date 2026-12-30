@@ -84,19 +84,36 @@ export function cooldownDurationFor(failureClass, { attempt, retryAfterMs, confi
         return config?.quotaCooldownMs ?? 30 * MINUTE_MS;
     return undefined;
 }
+const PROVIDER_TRANSPORT_TAGS = new Set([
+    "providertransport", "providerinternal", "providerinternalprovider",
+]);
+/**
+ * True only when the host tagged the error as coming from the provider layer. The `transient`
+ * class also matches local timeouts, refused connections and 5xx text from tools or MCP servers.
+ */
+export function isProviderTransportError(error, depth = 0) {
+    if (typeof error !== "object" || error === null || depth > 3)
+        return false;
+    const record = error;
+    const tagged = [record.type, record._tag].some((tag) => typeof tag === "string" && PROVIDER_TRANSPORT_TAGS.has(tag.toLowerCase().replace(/[._\s-]/g, "")));
+    return tagged || [record.error, record.cause, record.reason].some((nested) => isProviderTransportError(nested, depth + 1));
+}
 /**
  * Cools a role's primary after a failed delegated run, so the next one takes the fallback.
  * Does nothing unless `ran` is that primary: a failing fallback must not count against it.
  */
-export function coolRolePrimary(config, cooldowns, { agent, ran, failureClass }) {
+export function coolRolePrimary(config, cooldowns, { agent, ran, failureClass, providerExhausted }) {
     const role = config?.roles?.[agent];
     const primary = parseModelRef(role?.model);
     const used = parseModelRef(ran);
     if (!primary || !used || !isFallbackEligibleForFailure(role, failureClass))
         return;
     const key = modelKey(primary.providerID, primary.modelID);
-    // A single delegated attempt, so a transient failure never qualifies here.
-    const duration = cooldownDurationFor(failureClass, { attempt: 1, config: config?.global?.fallback });
+    // A transient failure counts only once it is known to be the provider's and already retried.
+    const duration = cooldownDurationFor(failureClass, {
+        attempt: providerExhausted ? 2 : 1,
+        config: config?.global?.fallback,
+    });
     if (duration && modelKey(used.providerID, used.modelID) === key)
         cooldowns?.mark(key, duration, failureClass);
 }

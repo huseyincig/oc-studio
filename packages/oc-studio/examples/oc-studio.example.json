@@ -17,7 +17,7 @@
         "deep": "high"
       },
       "promptFile": "prompts/creative-director.md",
-      "defaultSkills": ["oc-creative-direction", "oc-creative-lab"],
+      "defaultSkills": ["oc-creative-direction"],
       "disabled": false,
       "permissions": {}
     },
@@ -32,7 +32,7 @@
         "deep": "high"
       },
       "promptFile": "prompts/brand-strategist.md",
-      "defaultSkills": ["oc-brand-strategy-research", "oc-social-growth-research", "oc-scene-analysis"],
+      "defaultSkills": ["oc-brand-strategy-research", "oc-social-growth-research"],
       "disabled": false,
       "permissions": {}
     },

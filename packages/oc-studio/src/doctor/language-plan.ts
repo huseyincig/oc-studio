@@ -9,7 +9,7 @@ import type {
 import type { HardwareReport } from "./hardware-profile.js";
 import { upstream } from "./upstream-manifest.js";
 
-const OCR_LANGUAGES: readonly string[] = ["tr", "en", "de"];
+const OCR_LANGUAGES: readonly string[] = ["tr", "en", "de", "fr"];
 const CACHED = "unless already cached";
 
 /** Production languages with a pinned Piper voice; Turkish is covered by Seslen. */

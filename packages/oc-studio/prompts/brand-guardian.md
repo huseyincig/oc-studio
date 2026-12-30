@@ -64,7 +64,7 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
    `zxing` (`oc-brand-guardian-qa` **QR and barcode checks**).
 5. For video, apply `oc-ffmpeg-production` and `oc-brand-guardian-qa`: verify target
    codec, pixel format, ratio, fps, duration, applicable audio, actual rendered frames and cues. For HyperFrames,
-   run `hyperframes check` only when no passing check exists on current source or a defect suggests broken composition (`hyperframes compare` for variants, `grade-compare --for` for grade choices).
+   run `hyperframes check` only when no passing check exists on current source or a defect suggests broken composition (`hyperframes compare` for variants, `grade-compare --for` for grade choices). Use the Doctor-resolved `hyperframes`, never unpinned `npx`, telemetry or cloud sign-in.
    No paid cloud generation without explicit user approval. Keep to one bounded video pass: no
    redundant probes or source sweeps. `earshot` synthesis is not listening; CLIP scores never
    replace visual QA; DeepFilterNet denoising never replaces listening QA.

@@ -66,6 +66,40 @@ function makeServer(
 }
 
 describe("review hardening regressions", () => {
+  it("reports an unknown or removed asset ID clearly and does not cache the miss", async () => {
+    const { fetchImpl, calls } = mockFetch(() => jsonResponse({ total: 0, totalHits: 0, hits: [] }));
+    const ctx = makeServer(fetchImpl);
+    for (const tool of ["pixabay_download_asset", "pixabay_get_detail"]) {
+      await expect(ctx.call(tool, { kind: "image", hit_id: 999 })).rejects.toMatchObject({
+        name: "HitNotFoundError",
+        message: expect.stringContaining('image with ID "999"'),
+      });
+    }
+    expect(calls).toHaveLength(2);
+    expect(ctx.server.runtime.cache.keys()).toHaveLength(0);
+  });
+
+  it("rejects invalid direct lookups before any API call", async () => {
+    const { fetchImpl, calls } = mockFetch(() => jsonResponse({ total: 0, totalHits: 0, hits: [] }));
+    const ctx = makeServer(fetchImpl);
+    for (const hit_id of ["abc", "12abc", "-4", "0", 0, -1, 1.5, "1e3", "9".repeat(30)]) {
+      await expect(ctx.call("pixabay_download_asset", { kind: "video", hit_id })).rejects.toThrow(/positive numeric/);
+    }
+    await expect(ctx.call("pixabay_download_asset", { kind: "video", hit_id: "" })).rejects.toThrow(/hit_id/);
+    await expect(ctx.call("pixabay_download_asset", { kind: "video" })).rejects.toThrow(/hit_id/);
+    await expect(ctx.call("pixabay_download_asset", { hit_id: 5 })).rejects.toThrow(/"kind" is required/);
+    await expect(ctx.call("pixabay_download_asset", { kind: "audio", hit_id: 5 })).rejects.toThrow(/one of/);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("rejects a kind that contradicts the cached result", async () => {
+    const { fetchImpl } = mockFetch(() => jsonResponse({ total: 1, totalHits: 1, hits: [imageHit(7)] }));
+    const ctx = makeServer(fetchImpl);
+    const search = toolJson(await ctx.call("pixabay_search_images", { query: "x" }));
+    await expect(
+      ctx.call("pixabay_download_asset", { result_id: search.result_id, hit_id: 7, kind: "video" }),
+    ).rejects.toThrow(/image result/);
+  });
   it("keeps image and video entries with the same hit id and size distinct", async () => {
     const fetchImpl: FetchLike = async (input) => {
       const url = String(input);

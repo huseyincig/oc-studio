@@ -14,8 +14,8 @@ export class ResultExpiredError extends Error {
 export class HitNotFoundError extends Error {
     resultId;
     hitId;
-    constructor(resultId, hitId) {
-        super(`Hit "${hitId}" was not found in cached result "${resultId}".`);
+    constructor(resultId, hitId, message = `Hit "${hitId}" was not found in cached result "${resultId}".`) {
+        super(message);
         this.resultId = resultId;
         this.hitId = hitId;
         this.name = "HitNotFoundError";
@@ -182,6 +182,42 @@ export class SearchService {
         if (isSearchCacheEntry(stored))
             entry = stored;
         return this.buildResult(entry, offset, fullTags);
+    }
+    /** Fetches one asset by its Pixabay ID and caches it like a one-hit search. */
+    async lookupById(kind, hitId, signal) {
+        const id = String(hitId);
+        if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) {
+            throw new Error(`Argument "hit_id" must be a positive numeric Pixabay ID, got "${id}".`);
+        }
+        const endpoint = endpointFor(kind);
+        const params = { id };
+        const resultId = computeResultId(endpoint, params);
+        let entry = this.readEntry(resultId);
+        if (!entry) {
+            const response = kind === "image"
+                ? await this.client.searchImages(params, signal)
+                : await this.client.searchVideos(params, signal);
+            const hits = (Array.isArray(response.hits) ? response.hits : []).filter((hit) => String(hit.id) === id);
+            if (hits.length === 0) {
+                throw new HitNotFoundError(resultId, id, `No Pixabay ${kind} with ID "${id}" was found; it may not exist or has been removed.`);
+            }
+            const stored = this.cache.set(resultId, {
+                result_id: resultId,
+                kind,
+                endpoint,
+                params,
+                hits,
+                total_hits: hits.length,
+                total: hits.length,
+                pages_fetched: 1,
+                page_size: API_PAGE_SIZE,
+                cursor: 0,
+            });
+            if (!isSearchCacheEntry(stored))
+                throw new Error("Failed to store asset lookup in cache.");
+            entry = stored;
+        }
+        return this.lookup(entry.result_id, id);
     }
     lookup(resultId, hitId) {
         const entry = this.requireEntry(resultId);

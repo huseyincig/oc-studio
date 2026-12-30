@@ -31,6 +31,7 @@ export const STUDIO_SKILL_PATTERNS = [
     "editor",
     "browser",
     "browse",
+    "open-pencil",
 ];
 export const STUDIO_MCP_PATTERNS = ["oc-*", "makemyclip*", "browse"];
 /** Exact ids, or a prefix when the pattern ends in `*`. */

@@ -113,6 +113,9 @@ Natural user prompts are routed by a compact Natural Intent -> Role + `skills[]`
 the 4 MCP core skills, plus single-pass Whisper alignment guardrails in
 `oc-motion-video-production` and `oc-voiceover-captions`.
 
+`oc-creative-lab` is not preloaded; the director loads it when a Lab starts. `oc-scene-analysis` is a
+default skill of `motion-designer` and is loaded on demand by `brand-strategist`.
+
 ## 3-Layer agency workspace
 
 The prompts and methodology skills standardize a three-layer layout for multi-client, multi-campaign
@@ -267,7 +270,7 @@ capabilities:
 - `oc_doctor` / `oc_doctor_apply`: read-only environment check and batch installs/fixes.
   `oc_doctor_apply` is available in primary sessions (including `build` and `creative-director`)
   and blocked only for delegated non-director studio subagents (both context-hook hiding and
-  execution-time refusal). `"all"` covers all 33 environment targets; only `oc-studio-models`,
+  execution-time refusal). `"all"` covers all 36 environment tools (plus `retired-tools` cleanup); only `oc-studio-models`,
   `studio-isolation`, and `repo-update` are explicit-only.
 - `tools.browser.*`: the built-in side Browser for client and competitor websites, public social
   research, and live HTML, SVG, or HyperFrames previews.
@@ -303,6 +306,8 @@ capabilities:
 | Talking-head / multi-source video editing, transcript edits, silence/retake removal, J/L-cuts, word-highlighted captions, NLE XML | MakeMyClip Editor (`@makemyclip/editor`, upstream `editor` skill / `makemyclip-editor` MCP, Node >= 24) with `clip ui` browser timeline; system FFmpeg and central `whisper.cpp` reuse |
 | Programmatic motion graphics, kinetic typography, Reels scenes | Upstream HyperFrames CLI + upstream skills |
 | Multi-artboard carousels and multi-ratio ads, `.pen`/`.fig` masters | OpenPencil CLI (doctor target `"openpencil"`) |
+| Targeted photo inpaint and reference color match (GIMP keeps the XCF) | G'MIC CLI (doctor target `"gmic"`) |
+| Multi-page editorial, catalog and multilingual PDF layout | Typst CLI (doctor target `"typst"`) |
 | Offline 3D product, science and spatial motion | Three.js + glTF Transform inside HyperFrames (doctor targets `"three"`, `"gltf-transform"`) |
 | Custom procedural sound effects (CPU, offline) | `earshot` base synthesis (doctor target `"earshot"`); it does not replace human listening |
 | Voiceover, narration, spoken Reels, synced captions, multilingual transcription (TR/EN/DE/FR) | Turkish `seslen-tts` (doctor target `"seslen-tts"`); English/German/French `piper-tts` (doctor target `"piper-tts"`, pinned voices); both offline; other languages are a reported blocker with no silent fallback; paid cloud TTS strictly opt-in; central `whisper.cpp` (`whisper-cli` + `ggml-small.bin`) via bundled `oc-voiceover-captions` |
@@ -346,7 +351,7 @@ zero GPU/API/LLM requirement). Auto-Editor is intentionally excluded: licensing 
 ### Environment check and batch fixes
 
 Running `/oc-doctor` checks local applications and MCPs, then installs or fixes every pending,
-missing, or outdated tool among all 33 environment targets directly, without asking. Nothing is
+missing, or outdated tool among all 36 environment tools directly, without asking. Nothing is
 installed without a doctor setup you start or an explicit request. A direct
 `oc_doctor` call is read-only by itself: the agent applies the pending tools when you asked to set
 up, fix, or update, and only reports findings for a read-only inquiry or an internal re-check.
@@ -399,7 +404,9 @@ manager), `tesseract` (OCR), `seslen-tts` (Turkish TTS), `piper-tts` (English/Ge
 `earshot` (base procedural SFX only; never its listening models), `echarts`, `katex` and `viz`
 (offline charts, formulas and graph diagrams), `clip-onnx` (CPU media pre-filtering),
 `deepfilternet` (raw-speech denoising), `rhubarb` (2D lip sync), and `zxing` (QR/barcode
-generation and scan verification).
+generation and scan verification), `gmic` (targeted photo repair and color match), `typst`
+(multi-page PDF layout), and `openpencil-skills` (upstream `open-pencil` skill). Tesseract OCR
+language packs cover `tur`, `eng`, `deu`, and `fra`.
 Tools are reported with their actual state, never as installed while pending. When `uv` is missing, `oc_doctor_apply` automatically
 installs it first in the same batch as a prerequisite for Python-backed targets (`seslen-tts`,
 `piper-tts`, `earshot`, `rembg`, `scenedetect`, and Linux `yt-dlp`), falling back to `pipx` / system Python
@@ -512,8 +519,9 @@ bundled default. All six bundled roles default to `"balanced"`.
 
 `roles.<id>.fallback` is `{ "model": "provider/model[#variant]", "variantsByEffort": { ... } }`, or
 `null` to disable it. It is a single hop, used when the role's `model` is missing from the catalog or
-cooling down after a rate limit, a repeated transient error, or a deprecated model (never after quota,
-payment, account, or authentication errors). The fallback uses only its own variant map. Switching a
+cooling down after a rate limit, a repeated transient error, a deprecated model, or an exhausted quota
+(quota only when the fallback is a different model; never after payment, account, authentication, or
+bad-request errors). The fallback uses only its own variant map. Switching a
 running session requires the same provider as `model`; a cross-provider fallback applies to delegations,
 and the Director additionally fails over cross-provider under the same single-hop
 primary+fallback discipline with cooldown recovery. Orchestration resilience also covers restart
@@ -595,7 +603,7 @@ profile reference in [English](examples/role-model-profiles.md) or
         "deep": "high"
       },
       "promptFile": "prompts/creative-director.md",
-      "defaultSkills": ["oc-creative-direction", "oc-creative-lab"],
+      "defaultSkills": ["oc-creative-direction"],
       "disabled": false,
       "permissions": {}
     },
@@ -609,7 +617,7 @@ profile reference in [English](examples/role-model-profiles.md) or
         "deep": "high"
       },
       "promptFile": "prompts/brand-strategist.md",
-      "defaultSkills": ["oc-brand-strategy-research", "oc-social-growth-research", "oc-scene-analysis"],
+      "defaultSkills": ["oc-brand-strategy-research", "oc-social-growth-research"],
       "disabled": false,
       "permissions": {}
     }

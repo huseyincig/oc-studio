@@ -39,7 +39,7 @@ export declare class ResultExpiredError extends Error {
 export declare class HitNotFoundError extends Error {
     readonly resultId: string;
     readonly hitId: number | string;
-    constructor(resultId: string, hitId: number | string);
+    constructor(resultId: string, hitId: number | string, message?: string);
 }
 export declare class SearchService {
     readonly client: PixabayClient;
@@ -51,6 +51,11 @@ export declare class SearchService {
     private buildResult;
     search(kindInput: SearchKindInput, params: Record<string, unknown>, fullTags?: boolean, signal?: AbortSignal): Promise<SearchResult>;
     paginate(resultId: string, fullTags?: boolean, signal?: AbortSignal): Promise<SearchResult>;
+    /** Fetches one asset by its Pixabay ID and caches it like a one-hit search. */
+    lookupById(kind: SearchKind, hitId: number | string, signal?: AbortSignal): Promise<{
+        entry: SearchCacheEntry;
+        hit: PixabayHit;
+    }>;
     lookup(resultId: string, hitId: number | string): {
         entry: SearchCacheEntry;
         hit: PixabayHit;

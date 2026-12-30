@@ -1,5 +1,5 @@
 import { isEffortTier } from "./config.js";
-import { coolRolePrimary, selectRoleModel } from "./model-fallback.js";
+import { coolRolePrimary, isProviderTransportError, selectRoleModel } from "./model-fallback.js";
 import { assertIdeationModelFree, assertNotDirectSeatCall, assertSeatTool, attachCouncilIdNotice, councilIdOfCall, filterSeatTools, isSeatCaller, readSeatRequest, resolveSeatTarget, seatPrompt, seatTracking, } from "./creative-lab-seat.js";
 import { formatModelRef } from "./variants.js";
 import { activeWorkerCount, attachDelegatedChild, callerRoleOf, isChildTracked, releaseDelegatedWorker, trackDelegatedWorker, } from "./delegation-workers.js";
@@ -426,7 +426,8 @@ function coolFailedPrimary(options, event, failureClass) {
     const ran = input.model === undefined
         ? (config?.roles?.[agent]?.model ?? undefined)
         : explicit && formatModelRef(explicit.providerID, explicit.modelID);
-    coolRolePrimary(config, options.cooldowns, { agent, ran, failureClass });
+    const providerExhausted = isProviderTransportError(event.error ?? event.result);
+    coolRolePrimary(config, options.cooldowns, { agent, ran, failureClass, providerExhausted });
 }
 /**
  * Creates the tool `execute.after` hook that removes the active worker

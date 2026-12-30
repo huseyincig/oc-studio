@@ -63,7 +63,9 @@ const tesseractExec = (langs: string[]): DoctorExec => async (file, args) => {
 };
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
-const MOCK_HASHES = { tur: sha256("model-bytes"), deu: sha256("model-bytes"), eng: sha256("model-bytes") };
+const MOCK_HASHES = {
+  tur: sha256("model-bytes"), deu: sha256("model-bytes"), eng: sha256("model-bytes"), fra: sha256("model-bytes"),
+};
 
 const hasIsolatedPython = (() => {
   try {
@@ -75,8 +77,8 @@ const hasIsolatedPython = (() => {
 })();
 
 describe("optional doctor targets", () => {
-  it("covers all 33 environment tools and retired cleanup with all, leaving only the explicit-only targets out", () => {
-    expect(DOCTOR_ALL_TARGETS).toHaveLength(34);
+  it("covers all 36 environment tools and retired cleanup with all, leaving only the explicit-only targets out", () => {
+    expect(DOCTOR_ALL_TARGETS).toHaveLength(37);
     expect(DOCTOR_TARGET_IDS.filter((target) => !DOCTOR_ALL_TARGETS.includes(target)))
       .toEqual(["oc-studio-models", "studio-isolation", "repo-update"]);
     expect(DOCTOR_ALL_TARGETS).toEqual(expect.arrayContaining([...DOCTOR_OPTIONAL_TARGETS]));
@@ -86,7 +88,7 @@ describe("optional doctor targets", () => {
     expect(DOCTOR_TARGET_IDS).not.toContain("ema-lightning");
     expect(DOCTOR_OPTIONAL_TARGETS).toEqual(["uv", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic",
       "openpencil", "three", "gltf-transform", "earshot",
-      "echarts", "katex", "viz", "clip-onnx", "deepfilternet", "rhubarb", "zxing",
+      "echarts", "katex", "viz", "clip-onnx", "deepfilternet", "rhubarb", "zxing", "openpencil-skills", "typst", "gmic",
     ]);
     for (const name of ["EMA_TORCH_SPEC", "emaLightningVenvDir", "planEmaLightningInstall", "probeEmaLightning"]) {
       expect(publicApi).not.toHaveProperty(name);
@@ -112,7 +114,7 @@ describe("optional doctor targets", () => {
 
   it("checks tesseract languages", async () => {
     const files = ["/usr/bin/tesseract"];
-    const complete = await probeTesseract(fakeDeps("linux", files, tesseractExec(["deu", "eng", "osd", "tur"])));
+    const complete = await probeTesseract(fakeDeps("linux", files, tesseractExec(["deu", "eng", "fra", "osd", "tur"])));
     expect(complete).toMatchObject({ status: "ok", fixable: false, version: "5.3.4" });
     const partialDeps = fakeDeps("linux", files, tesseractExec(["eng", "osd"]));
     const partial = await probeTesseract(partialDeps);
@@ -120,7 +122,7 @@ describe("optional doctor targets", () => {
     expect(partial.summary).toContain("tur, deu");
     const userDir = await probeTesseract({
       ...partialDeps,
-      readDir: () => ["tur.traineddata", "deu.traineddata", "eng.traineddata"],
+      readDir: () => ["tur.traineddata", "deu.traineddata", "eng.traineddata", "fra.traineddata"],
     });
     expect(userDir).toMatchObject({ fixable: false, detail: `Pass --tessdata-dir ${tessdataUserDir(partialDeps)}` });
   });
@@ -135,7 +137,7 @@ describe("optional doctor targets", () => {
     const linux = await planInstallTarget("tesseract", fakeDeps("linux", ["/usr/bin/apt-get", "/usr/bin/sudo"]));
     expect(linux.steps.at(-1)?.args).toEqual([
       "-n", "/usr/bin/apt-get", "install", "-y",
-      "tesseract-ocr", "tesseract-ocr-tur", "tesseract-ocr-deu", "tesseract-ocr-eng",
+      "tesseract-ocr", "tesseract-ocr-tur", "tesseract-ocr-deu", "tesseract-ocr-eng", "tesseract-ocr-fra",
     ]);
     const mac = await planInstallTarget("tesseract", fakeDeps("darwin", ["/opt/homebrew/bin/brew"]));
     expect(mac.steps[0]?.args).toEqual(["install", "tesseract", "tesseract-lang"]);
@@ -151,9 +153,10 @@ describe("optional doctor targets", () => {
         return new Response("model-bytes");
       }) as typeof fetch,
     });
-    expect(await downloadTessdata(fx.deps, undefined, MOCK_HASHES)).toEqual(["tur", "deu", "eng"]);
+    expect(await downloadTessdata(fx.deps, undefined, MOCK_HASHES)).toEqual(["tur", "deu", "eng", "fra"]);
     const dir = tessdataUserDir(fx.deps);
-    expect(readdirSync(dir).sort()).toEqual(["deu.traineddata", "eng.traineddata", "tur.traineddata"]);
+    expect(readdirSync(dir).sort())
+      .toEqual(["deu.traineddata", "eng.traineddata", "fra.traineddata", "tur.traineddata"]);
     expect(readFileSync(join(dir, "tur.traineddata"), "utf8")).toBe("model-bytes");
     expect(urls[0]).toBe("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/tur.traineddata");
     expect(await downloadTessdata(fx.deps)).toEqual([]);
@@ -164,6 +167,7 @@ describe("optional doctor targets", () => {
       tur: "7393381111e1152420fc4092cb44eef4237580d21b92bf30d7d221aad192c6b7",
       deu: "19d219bbb6672c869d20a9636c6816a81eb9a71796cb93ebe0cb1530e2cdb22d",
       eng: "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+      fra: "ced037562e8c80c13122dece28dd477d399af80911a28791a66a63ac1e3445ca",
     });
     const fx = makeRepoFixture({ fetchImpl: (async () => new Response("tampered")) as typeof fetch });
     await expect(downloadTessdata(fx.deps)).rejects.toThrow(/SHA-256 mismatch/);
@@ -182,7 +186,7 @@ describe("optional doctor targets", () => {
 
   it("completes Windows languages and reports download failures", async () => {
     const exe = "C:\\Program Files\\Tesseract-OCR\\tesseract.exe";
-    const deps = fakeDeps("win32", [exe], tesseractExec(["deu", "eng", "tur"]));
+    const deps = fakeDeps("win32", [exe], tesseractExec(["deu", "eng", "fra", "tur"]));
     expect(await completeWindowsTesseract(deps)).toMatchObject({ status: "installed" });
     const fx = makeRepoFixture({ exec: tesseractExec(["eng"]) });
     const failed = await completeWindowsTesseract({
@@ -252,7 +256,7 @@ describe("optional doctor targets", () => {
           commands.push(args);
           return execResult(file, args);
         }
-        return tesseractExec(["deu", "eng", "tur"])(file, args);
+        return tesseractExec(["deu", "eng", "fra", "tur"])(file, args);
       },
     };
     const all = await applyDoctor(deps, { confirm: true, targets: ["all"] });

@@ -81,6 +81,7 @@ const IMAGE_TYPES = ["all", "photo", "illustration", "vector"] as const;
 const ORIENTATIONS = ["all", "horizontal", "vertical"] as const;
 const VIDEO_TYPES = ["all", "film", "animation"] as const;
 const ORDERS = ["popular", "latest"] as const;
+const KINDS = ["image", "video"] as const;
 const DOWNLOAD_SIZES = ["preview", "web", "large", "fullhd", "original", "vector", "medium", "small", "tiny"] as const;
 
 function textResult(value: unknown): ToolResult {
@@ -175,6 +176,22 @@ const enumProp = (values: readonly string[], description: string): Record<string
   enum: [...values],
   description,
 });
+
+/** A hit from a cached result, or fetched by ID when no `result_id` is given. */
+async function resolveHit(runtime: PixabayRuntime, args: Record<string, unknown>, signal?: AbortSignal) {
+  const resultId = optionalString(args, "result_id");
+  const kind = optionalEnum(args, "kind", KINDS);
+  const hitId = requiredHitId(args, "hit_id");
+  if (resultId === undefined) {
+    if (!kind) throw new Error('Argument "kind" is required when "result_id" is omitted.');
+    return runtime.search.lookupById(kind, hitId, signal);
+  }
+  const found = runtime.search.lookup(resultId, hitId);
+  if (kind && kind !== found.entry.kind) {
+    throw new Error(`Argument "kind" does not match: "${resultId}" is an ${found.entry.kind} result.`);
+  }
+  return found;
+}
 
 export function createPixabayTools(runtime: PixabayRuntime): ToolDefinition[] {
   return [
@@ -304,46 +321,48 @@ export function createPixabayTools(runtime: PixabayRuntime): ToolDefinition[] {
     },
     {
       name: "pixabay_get_detail",
-      description: "Return full cached metadata and attribution for one hit from a cached search result, without API calls.",
+      description:
+        "Return full metadata and attribution for one hit: from a cached search result (no API call), or by kind and Pixabay ID.",
       inputSchema: {
         type: "object",
         properties: {
           result_id: {
             type: "string",
             pattern: "^[a-f0-9]{16}$",
-            description: "Result ID returned by a search tool.",
+            description: "Result ID returned by a search tool. Omit to look up by kind and hit_id.",
           },
           hit_id: {
             type: ["integer", "string"],
-            description: "Hit ID from the cached search result.",
+            description: "Hit ID from the cached search result, or a numeric Pixabay asset ID.",
           },
+          kind: enumProp(KINDS, "Asset kind; required without result_id."),
         },
-        required: ["result_id", "hit_id"],
+        required: ["hit_id"],
         additionalProperties: false,
       },
-      handler(args) {
-        assertAllowed(args, ["result_id", "hit_id"]);
-        const resultId = requiredString(args, "result_id");
-        const hitId = requiredHitId(args, "hit_id");
-        return textResult(runtime.search.detail(resultId, hitId));
+      async handler(args, context) {
+        assertAllowed(args, ["result_id", "hit_id", "kind"]);
+        const { entry, hit } = await resolveHit(runtime, args, context.signal);
+        return textResult(runtime.search.detail(entry.result_id, hit.id));
       },
     },
     {
       name: "pixabay_download_asset",
       description:
-        "Download a cached hit to the local library, optionally exporting it into the workspace with attribution. Defaults to the web image size or medium video rendition.",
+        "Download a cached hit, or an asset by kind and Pixabay ID, to the local library, optionally exporting it into the workspace with attribution. Defaults to the web image size or medium video rendition.",
       inputSchema: {
         type: "object",
         properties: {
           result_id: {
             type: "string",
             pattern: "^[a-f0-9]{16}$",
-            description: "Result ID returned by a search tool.",
+            description: "Result ID returned by a search tool. Omit to download by kind and hit_id.",
           },
           hit_id: {
             type: ["integer", "string"],
-            description: "Hit ID from the cached search result.",
+            description: "Hit ID from the cached search result, or a numeric Pixabay asset ID.",
           },
+          kind: enumProp(KINDS, "Asset kind; required without result_id."),
           size: enumProp(
             DOWNLOAD_SIZES,
             `Rendition size; defaults to web for images or medium for videos. Images support ${Object.keys(IMAGE_SIZE_FIELDS).join(", ")} (image hits only); videos support ${VIDEO_SIZES.join(", ")} (video hits only). "large" exists for both kinds; any other value from the other kind is rejected. Downloads are capped at ${MAX_IMAGE_BYTES / (1024 * 1024)} MiB for images and ${MAX_VIDEO_BYTES / (1024 * 1024)} MiB for videos.`,
@@ -353,17 +372,15 @@ export function createPixabayTools(runtime: PixabayRuntime): ToolDefinition[] {
             "Optional workspace-relative destination confined under assets/ or projects/<slug>/assets/ (updates that assets root's stock/ATTRIBUTION.md).",
           ),
         },
-        required: ["result_id", "hit_id"],
+        required: ["hit_id"],
         additionalProperties: false,
       },
       async handler(args, context) {
-        assertAllowed(args, ["result_id", "hit_id", "size", "save_to_workspace", "workspace_path"]);
-        const resultId = requiredString(args, "result_id");
-        const hitId = requiredHitId(args, "hit_id");
+        assertAllowed(args, ["result_id", "hit_id", "kind", "size", "save_to_workspace", "workspace_path"]);
         const requestedSize = optionalString(args, "size");
         const saveToWorkspace = optionalBoolean(args, "save_to_workspace") ?? true;
         const workspacePath = optionalString(args, "workspace_path");
-        const { entry, hit } = runtime.search.lookup(resultId, hitId);
+        const { entry, hit } = await resolveHit(runtime, args, context.signal);
         const kind = entry.kind;
         const size = requestedSize ?? (kind === "image" ? "web" : "medium");
         let url: unknown;

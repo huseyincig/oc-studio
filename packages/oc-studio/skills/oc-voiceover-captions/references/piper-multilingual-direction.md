@@ -79,7 +79,7 @@ change `--length-scale` to fake energy.
 | `--sentence-silence` | Seconds of silence between sentences |
 
 Omit `--length-scale` so the model's `.onnx.json` defaults apply; pass it only when the user
-explicitly asks for faster or slower speech.
+explicitly asks for faster or slower speech. It scales duration: `> 1.0` is slower, `< 1.0` is faster.
 
 Keep the 22.05 kHz raw WAV. Resample to 48 kHz during the final mux without any tempo change:
 

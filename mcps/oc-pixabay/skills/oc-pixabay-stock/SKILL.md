@@ -85,6 +85,11 @@ Start narrow, shortlist from slim hits, and spend detail calls only on candidate
 5. Call `pixabay_get_detail` only for the shortlisted few. Confirm dimensions, license/attribution
    fields, and suitability before any download.
 
+**Known hit ID:** to reuse a specific asset (for example from attribution notes or the user), call
+`pixabay_get_detail { kind: "image" | "video", hit_id }` or
+`pixabay_download_asset { kind, hit_id, ... }` directly, without a prior search or `result_id`. It looks
+the ID up through the API, so it can still fail on rate limits or a removed asset; report that.
+
 ## Stage 3 — Workspace download (never hotlink)
 
 1. Download with `pixabay_download_asset` and `save_to_workspace: true`. Without `workspace_path`,

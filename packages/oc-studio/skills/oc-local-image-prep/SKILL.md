@@ -178,6 +178,30 @@ If `realesrgan-ncnn-vulkan` or `rembg` is missing or fails:
 3. State clearly which fallback was used and that edge quality may be lower than the preferred
    pipeline; never claim the neural upscaler or segmentation model ran.
 
+## 4. Targeted repair and color match with G'MIC
+
+Use the `gmic` CLI path reported by `oc_doctor` only for a specific defect: removing a small
+distraction by masked inpaint, or matching one photo's color to a reference. It is not a default
+pipeline stage, and GIMP (`oc-gimp`) stays the owner of the XCF master and the masks: paint and export
+the mask there, then bring the result back as a new layer.
+
+```bash
+# Non-zero mask pixels are filled; input and mask share the same dimensions
+gmic input.png mask.png channels[1] 0 inpaint[0] [1],9 output[0] repaired.png
+# Transfer the reference's color statistics to the source
+gmic source.png reference.png match_rgb[0] [1] output[0] matched.png
+```
+
+- Confirm syntax with `gmic help inpaint` / `gmic help match_rgb`. Work on copies in `assets/work/`
+  and keep alpha aside: process RGB, then reapply the matte in GIMP.
+- Keep real product details, labels, logo, faces and contact shadows: mask tightly, never inpaint over
+  them, and do not let a color match shift a brand or product color.
+- Compare before and after at 100% zoom; discard a result with smeared texture or altered details.
+
+**Faded text:** when source wording is hard to read, `tesseract <image> stdout -l <packs>` (packs that
+`oc_doctor` reports, a contrast-boosted copy if needed) gives a draft. Confirm it by eye; never guess
+unreadable prices, names or contacts.
+
 ## Quality checklist
 
 - Source inspected for dimensions, compression artifacts, and target canvas before processing.

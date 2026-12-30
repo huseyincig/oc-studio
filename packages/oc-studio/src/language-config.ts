@@ -19,6 +19,7 @@ const OCR_PACKS: ReadonlyArray<readonly [language: string, pack: string]> = [
   ["tr", "tur"],
   ["de", "deu"],
   ["en", "eng"],
+  ["fr", "fra"],
 ];
 
 function normalizeCode(value: unknown): string | undefined {

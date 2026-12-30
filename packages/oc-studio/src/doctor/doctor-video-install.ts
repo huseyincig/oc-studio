@@ -239,7 +239,7 @@ export function linkManagedMakeMyClip(deps: DoctorDeps): void {
   } catch { /* Symlink creation is best effort; the managed CLI remains usable directly. */ }
 }
 
-function replaceDirAtomically(stageDir: string, destDir: string, backupPrefix: string): void {
+export function replaceDirAtomically(stageDir: string, destDir: string, backupPrefix: string): void {
   const resolvedDest = resolve(destDir);
   let replacesExisting = false;
   try {

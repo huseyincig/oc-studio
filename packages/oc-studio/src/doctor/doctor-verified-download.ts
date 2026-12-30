@@ -10,16 +10,18 @@ import type { UpstreamAsset } from "./upstream-manifest.js";
 export function downloadFailure(target: DoctorTargetId, error: unknown, manual: string): DoctorApplyAction {
   const code = error instanceof VideoDownloadError && error.code === "timeout" ? "timeout" : "command-failed";
   // The shared ZIP extractor names its first consumer in its messages.
-  const detail = (error instanceof Error ? error.message : String(error)).replaceAll("Real-ESRGAN", "Rhubarb");
+  const consumer = target === "typst" ? "Typst" : target === "gmic" ? "G'MIC" : "Rhubarb";
+  const detail = (error instanceof Error ? error.message : String(error)).replaceAll("Real-ESRGAN", consumer);
   return failedAction(target, `Installation failed: ${detail} Manual action: ${manual}`, code);
 }
 
 /** Size and digest are checked before the bytes reach disk or the extractor. */
 export async function downloadVerified(
   deps: DoctorDeps, asset: Required<UpstreamAsset>, maxBytes: number, signal?: AbortSignal,
+  allowedHost: (host: string) => boolean = isAllowedGithubReleaseHost,
 ): Promise<Buffer> {
   const data = await downloadBufferWithPolicy(deps.fetchImpl, asset.url, {
-    allowedHost: isAllowedGithubReleaseHost, maxBytes, maxRedirects: 5, timeoutMs: 900_000,
+    allowedHost, maxBytes, maxRedirects: 5, timeoutMs: 900_000,
     ...(signal ? { signal } : {}),
   });
   if (data.byteLength !== asset.bytes) {

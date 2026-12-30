@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { continuityStorageKey } from "../src/campaign-continuity.js";
 import plugin from "../src/index.js";
 import { OcStudioRpc } from "../src/rpc.js";
 import type { ModelInfoLike } from "../src/variants.js";
@@ -507,6 +508,215 @@ describe("runtime resilience wiring", () => {
     await env.emit("mcp.status.changed", { server: "oc-gimp" });
     expect((await env.before("c1", "art-director")).input.prompt).toContain("MCP server not connected: oc-gimp.");
     expect((await env.before("c2", "copywriter")).input.prompt).not.toContain("MCP server");
+  });
+
+  it("warns a reused specialist session about a disconnected MCP server", async () => {
+    const env = createHost();
+    env.ctx.mcp.list = async () => ({ data: [{ name: "oc-gimp", status: { status: "failed" } }] });
+    await env.setup();
+    await env.background(await env.before("c1", "art-director"), "ses_child");
+    await startChild(env, "ses_child", "art-director");
+    await env.emit("session.execution.succeeded", { sessionID: "ses_child" });
+    await env.emit("mcp.status.changed", { server: "oc-gimp" });
+
+    const reused = await env.before("c2", "art-director", { sessionID: "ses_child" });
+    expect(reused.tool).toBe("subagent");
+    expect(reused.input.sessionID).toBe("ses_child");
+    expect(reused.input.prompt).toContain("MCP server not connected: oc-gimp.");
+  });
+
+  const failedGimp = async () => ({ data: [{ name: "oc-gimp", status: { status: "failed" } }] });
+  const MCP_WARNING = "MCP server not connected: oc-gimp.";
+
+  it("warns about a server that had already failed before the plugin subscribed", async () => {
+    const env = createHost();
+    env.ctx.mcp.list = failedGimp;
+    await env.setup();
+    await env.background(await env.before("c1", "art-director"), "ses_child");
+    await startChild(env, "ses_child", "art-director");
+    await env.emit("session.execution.succeeded", { sessionID: "ses_child" });
+
+    expect((await env.before("c2", "art-director", { sessionID: "ses_child" })).input.prompt).toContain(MCP_WARNING);
+    expect((await env.before("c3", "art-director")).input.prompt).toContain(MCP_WARNING);
+  });
+
+  it("refreshes MCP status that changed while the event stream was down", async () => {
+    const env = createHost();
+    let status = "connected";
+    env.ctx.mcp.list = async () => ({ data: [{ name: "oc-gimp", status: { status } }] });
+    await env.setup();
+    expect((await env.before("c1", "art-director")).input.prompt).not.toContain(MCP_WARNING);
+
+    await env.drop();
+    status = "failed";
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await env.emit("session.text.started", { sessionID: "root" });
+    expect((await env.before("c2", "art-director")).input.prompt).toContain(MCP_WARNING);
+  });
+
+  it("ignores an MCP status read that a newer one has overtaken", async () => {
+    const env = createHost();
+    let release!: (value: unknown) => void;
+    const stale = new Promise((resolve) => { release = resolve; });
+    let reads = 0;
+    env.ctx.mcp.list = async () => (++reads === 1 ? stale : failedGimp()) as never;
+    await env.setup();
+    await env.emit("mcp.status.changed", { server: "oc-gimp" });
+    release({ data: [{ name: "oc-gimp", status: { status: "connected" } }] });
+    await settle();
+    expect((await env.before("c1", "art-director")).input.prompt).toContain(MCP_WARNING);
+  });
+
+  describe("same-provider fallback for a session that starts during the cooldown", () => {
+    const setupTwo = async () => {
+      const env = createHost({
+        copywriter: { model: "go/primary", fallback: { model: "go/backup" } },
+        "art-director": { model: "go/other" },
+      });
+      env.ctx.model.list = async () => [model("go", "primary"), model("go", "backup"), model("go", "other")];
+      await env.setup();
+      await env.background(await env.before("c1", "copywriter"), "ses_a");
+      await startChild(env, "ses_a", "copywriter");
+      const resolveRequest = async (sessionID: string, extra: State = {}) => {
+        const event = {
+          sessionID, agent: "copywriter", kind: "primary", model: { providerID: "go", id: "primary" } as State, ...extra,
+        };
+        await env.sessionHooks.get("experimental.model.resolve")!(event);
+        await settle();
+        return event;
+      };
+      const trip = async () => {
+        await env.sessionHooks.get("retry")!({
+          sessionID: "ses_a", agent: "copywriter", model: { providerID: "go", id: "primary" },
+          error: { status: 429, message: "Too Many Requests" }, attempt: 1, decision: { retry: false },
+        });
+        await settle();
+      };
+      const startB = async (bound: boolean) => {
+        const event = await env.before("c2", "copywriter");
+        env.sessions.set("ses_b", { id: "ses_b", parentID: "root", time: { busy: 2 } });
+        if (bound) await env.background(event, "ses_b");
+        await startChild(env, "ses_b", "copywriter");
+      };
+      const fallbacksOf = async (sessionID: string) =>
+        ((await env.state(sessionID)).fallback?.fallbacks ?? []) as State[];
+      const activity = async () =>
+        ((await env.state()).activity as State[]).filter((item) => item.kind === "fallback");
+      const stored = async (rootSessionID: string) => {
+        const { storage } = env.ctx as unknown as { storage: { get: (key: string) => Promise<any> } };
+        return storage.get(continuityStorageKey(rootSessionID));
+      };
+      return { env, resolveRequest, trip, startB, fallbacksOf, activity, stored };
+    };
+
+    it.each([["bound", true], ["not yet bound", false]])("records it once for a %s child", async (_name, bound) => {
+      const t = await setupTwo();
+      await t.trip();
+      await t.startB(bound);
+      expect((await t.resolveRequest("ses_b")).model).toMatchObject({ id: "backup" });
+      await t.resolveRequest("ses_b");
+
+      expect((await t.env.state("ses_b")).fallback).toMatchObject({ active: true, reason: "rate-limit" });
+      expect((await t.fallbacksOf("root")).map((item) => item.sessionID).sort()).toEqual(["ses_a", "ses_b"]);
+      expect(await t.activity()).toHaveLength(2);
+      expect((await t.stored("root")).fallbacks.map((item: State) => item.sessionID).sort()).toEqual(["ses_a", "ses_b"]);
+      expect(await t.stored("ses_b")).toBeUndefined();
+    });
+
+    it("reports nothing for a swap made without a cooldown", async () => {
+      const t = await setupTwo();
+      t.env.ctx.model.list = async () => [model("go", "backup")];
+      await t.env.emit("model.updated", {});
+      await t.startB(true);
+      await t.resolveRequest("ses_b");
+      expect((await t.env.state("ses_b")).fallback).toBeUndefined();
+      expect(await t.activity()).toEqual([]);
+    });
+
+    it.each([
+      ["model", { model: { providerID: "go", id: "other" } }],
+      ["agent", { agent: "art-director", model: { providerID: "go", id: "other" } }],
+    ])("clears the entry once the session's %s changes, and reports it again on return", async (_name, change) => {
+      const t = await setupTwo();
+      await t.trip();
+      await t.startB(true);
+      await t.resolveRequest("ses_b");
+      await t.resolveRequest("ses_b", { kind: "title", model: { providerID: "go", id: "other" } });
+      const sessions = async () => (await t.fallbacksOf("root")).map((item) => item.sessionID).sort();
+      expect(await sessions()).toEqual(["ses_a", "ses_b"]);
+
+      await t.resolveRequest("ses_b", change);
+      expect(await sessions()).toEqual(["ses_a"]);
+      const saved = ((await t.stored("root")).fallbacks as State[]).filter((item) => item.sessionID === "ses_b");
+      expect(saved.filter((item) => item.active)).toEqual([]);
+
+      await t.resolveRequest("ses_b");
+      expect(await sessions()).toEqual(["ses_a", "ses_b"]);
+    });
+  });
+
+  it("reports a same-provider fallback until the primary has cooled down", async () => {
+    const env = createHost({ copywriter: { model: "go/primary", fallback: { model: "go/backup" } } });
+    env.ctx.model.list = async () => [model("go", "primary"), model("go", "backup")];
+    const realNow = Date.now.bind(Date);
+    let offset = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => realNow() + offset);
+    const first = await env.setup();
+    await env.background(await env.before("c1", "copywriter"), "ses_child");
+    await startChild(env, "ses_child", "copywriter");
+    for (const attempt of [1, 2]) {
+      await env.sessionHooks.get("retry")!({
+        sessionID: "ses_child", agent: "copywriter", model: { providerID: "go", id: "primary" },
+        error: { status: 429, message: "Too Many Requests" }, attempt, decision: { retry: false },
+      });
+    }
+    await settle();
+    const expected = [{ sessionID: "ses_child", primaryModel: "go/primary", activeModel: expect.stringContaining("go/backup") }];
+    const state = await env.state();
+    expect(state.fallback).toMatchObject({ active: true, reason: "rate-limit", fallbacks: expected });
+    expect(state.continuity.fallbackState.active).toBe(true);
+    expect((state.activity as State[]).filter((item) => item.kind === "fallback")).toHaveLength(1);
+    expect(violations(stateSchema, state)).toEqual([]);
+
+    cleanups.splice(0);
+    await first();
+    env.clearQueue();
+    await env.setup();
+    expect((await env.state()).fallback).toMatchObject({ active: true, fallbacks: expected });
+
+    offset = 60 * 60_000;
+    await env.sessionHooks.get("experimental.model.resolve")!({
+      sessionID: "ses_child", agent: "copywriter", kind: "primary", model: { providerID: "go", id: "primary" },
+    });
+    await env.state();
+    await settle();
+    const restored = await env.state();
+    expect(restored.fallback).toBeUndefined();
+    expect(restored.continuity.fallbackState.active).toBe(false);
+    expect(env.host.switchCalls).toEqual([]);
+  });
+
+  it("drops a finished child's same-provider fallback without opening a record under the child", async () => {
+    const env = createHost({ copywriter: { model: "go/primary", fallback: { model: "go/backup" } } });
+    env.ctx.model.list = async () => [model("go", "primary"), model("go", "backup")];
+    const realNow = Date.now.bind(Date);
+    let offset = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => realNow() + offset);
+    await env.setup();
+    await env.background(await env.before("c1", "copywriter"), "ses_child");
+    await startChild(env, "ses_child", "copywriter");
+    await env.sessionHooks.get("retry")!({
+      sessionID: "ses_child", agent: "copywriter", model: { providerID: "go", id: "primary" },
+      error: { status: 429, message: "Too Many Requests" }, attempt: 1, decision: { retry: false },
+    });
+    await env.emit("session.execution.succeeded", { sessionID: "ses_child" });
+    await settle();
+    offset = 60 * 60_000;
+    await env.state();
+    await settle();
+    const { storage } = env.ctx as unknown as { storage: { get: (key: string) => Promise<unknown> } };
+    expect(await storage.get(continuityStorageKey("root"))).toBeDefined();
+    expect(await storage.get(continuityStorageKey("ses_child"))).toBeUndefined();
   });
 });
 

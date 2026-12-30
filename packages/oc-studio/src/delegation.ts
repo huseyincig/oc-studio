@@ -5,7 +5,7 @@ import type {
   BeforeExecuteHookOptions, ContextHook, ContextHookEventLike, DelegatedToolResult, DelegationToolOptions,
   ToolEditorLike,
 } from "./delegation-types.js";
-import { coolRolePrimary, selectRoleModel } from "./model-fallback.js";
+import { coolRolePrimary, isProviderTransportError, selectRoleModel } from "./model-fallback.js";
 import {
   assertIdeationModelFree,
   assertNotDirectSeatCall,
@@ -501,7 +501,8 @@ function coolFailedPrimary(
     input.model === undefined
       ? (config?.roles?.[agent]?.model ?? undefined)
       : explicit && formatModelRef(explicit.providerID, explicit.modelID);
-  coolRolePrimary(config, options.cooldowns, { agent, ran, failureClass });
+  const providerExhausted = isProviderTransportError(event.error ?? event.result);
+  coolRolePrimary(config, options.cooldowns, { agent, ran, failureClass, providerExhausted });
 }
 
 /**

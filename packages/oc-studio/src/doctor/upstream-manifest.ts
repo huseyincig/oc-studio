@@ -46,6 +46,13 @@ const CLIP_MODEL_FILES = [
 ] as const;
 const DEEPFILTERNET_PLATFORMS = ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64"] as const;
 const RHUBARB_PLATFORMS = ["linux-x64", "darwin-x64", "win32-x64"] as const;
+const TYPST_PLATFORMS = [
+  "linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64", "win32-arm64",
+] as const;
+const OPENPENCIL_SKILL_FILES = [
+  "LICENSE.txt", "SKILL.md", "references/cli.md", "references/design-authoring.md",
+  "references/mcp-setup.md", "references/scripting.md",
+] as const;
 type ReleaseBinaries<Keys extends string> = ArtifactComponent<Keys>
   & { releasePage: string; assets: Record<Keys, Required<UpstreamAsset>> };
 
@@ -72,9 +79,18 @@ export interface UpstreamComponents {
   deepfilternet: ReleaseBinaries<typeof DEEPFILTERNET_PLATFORMS[number]>;
   rhubarb: ReleaseBinaries<typeof RHUBARB_PLATFORMS[number]>;
   zxing: PinnedComponent;
+  "openpencil-skills": {
+    policy: "exact"; version: string; assets: Record<typeof OPENPENCIL_SKILL_FILES[number], Required<UpstreamAsset>>;
+  };
+  typst: ReleaseBinaries<typeof TYPST_PLATFORMS[number]>;
+  /** Rolling through package managers; only the Windows archive is pinned. */
+  gmic: {
+    policy: "rolling"; source: UpstreamSource; version: string; releasePage: string;
+    assets: Record<"win32-x64", Required<UpstreamAsset>>;
+  };
   "whisper-cpp": ArtifactComponent<"linux-x64" | "linux-arm64" | "win32-x64" | "win32-arm64"> & { releasePage: string };
   realesrgan: ArtifactComponent<"win32" | "darwin" | "linux"> & { releasePage: string };
-  tessdata: ArtifactComponent<"tur" | "deu" | "eng"> & { baseUrl: string };
+  tessdata: ArtifactComponent<"tur" | "deu" | "eng" | "fra"> & { baseUrl: string };
   "whisper-model": { policy: "artifact"; assets: { "ggml-small": Required<UpstreamAsset> } };
   cmudict: { policy: "artifact"; assets: Record<"dict" | "license", Required<UpstreamAsset>> };
   node: FloorComponent;
@@ -136,12 +152,15 @@ const REQUIRED: Record<keyof UpstreamComponents, Requirement> = {
   },
   rhubarb: { policy: "artifact", fields: ["version", "source", "releasePage"], assets: RHUBARB_PLATFORMS, bytes: true },
   zxing: { policy: "tested", fields: PINNED_FIELDS },
+  "openpencil-skills": { policy: "exact", fields: ["version"], assets: OPENPENCIL_SKILL_FILES, bytes: true },
+  typst: { policy: "artifact", fields: ["version", "source", "releasePage"], assets: TYPST_PLATFORMS, bytes: true },
+  gmic: { policy: "rolling", fields: ["version", "source", "releasePage"], assets: ["win32-x64"], bytes: true },
   "whisper-cpp": {
     policy: "artifact", fields: ["version", "source", "releasePage"],
     assets: ["linux-x64", "linux-arm64", "win32-x64", "win32-arm64"],
   },
   realesrgan: { policy: "artifact", fields: ["version", "source", "releasePage"], assets: ["win32", "darwin", "linux"] },
-  tessdata: { policy: "artifact", fields: ["version", "source", "baseUrl"], assets: ["tur", "deu", "eng"] },
+  tessdata: { policy: "artifact", fields: ["version", "source", "baseUrl"], assets: ["tur", "deu", "eng", "fra"] },
   "whisper-model": { policy: "artifact", assets: ["ggml-small"], bytes: true },
   cmudict: { policy: "artifact", assets: ["dict", "license"], bytes: true },
   node: FLOOR,

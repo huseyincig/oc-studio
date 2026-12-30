@@ -152,7 +152,7 @@ describe("media extension doctor targets", () => {
       expect(DOCTOR_OPTIONAL_TARGETS).toContain(target);
       expect(DOCTOR_ALL_TARGETS).toContain(target);
     }
-    expect(DOCTOR_ALL_TARGETS).toHaveLength(34);
+    expect(DOCTOR_ALL_TARGETS).toHaveLength(37);
     expect(TARGETS.map(doctorTargetTitle)).toEqual([
       "OpenPencil CLI (@open-pencil/cli)",
       "Three.js offline library (three)",
@@ -243,7 +243,7 @@ describe("zxing", () => {
       policy: "tested", source: { type: "npm", name: "zxing-wasm" }, version: "3.1.9", spec: "zxing-wasm@3.1.9",
     });
     expect(DOCTOR_TARGET_IDS[DOCTOR_TARGET_IDS.indexOf("rhubarb") + 1]).toBe("zxing");
-    expect(DOCTOR_TARGET_IDS).toHaveLength(37);
+    expect(DOCTOR_TARGET_IDS).toHaveLength(40);
     expect(DOCTOR_OPTIONAL_TARGETS).toContain("zxing");
     expect(DOCTOR_ALL_TARGETS).toContain("zxing");
     expect(doctorTargetTitle("zxing")).toBe("ZXing-C++ QR/barcode WASM (zxing-wasm)");

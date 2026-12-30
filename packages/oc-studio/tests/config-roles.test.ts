@@ -80,12 +80,12 @@ const EXPECTED_ROLES = {
   "creative-director": {
     mode: "primary",
     effort: "balanced",
-    skills: ["oc-creative-direction", "oc-creative-lab"],
+    skills: ["oc-creative-direction"],
   },
   "brand-strategist": {
     mode: "subagent",
     effort: "balanced",
-    skills: ["oc-brand-strategy-research", "oc-social-growth-research", "oc-scene-analysis"],
+    skills: ["oc-brand-strategy-research", "oc-social-growth-research"],
   },
   copywriter: {
     mode: "subagent",
@@ -547,7 +547,10 @@ describe("bundled skills", () => {
   it("loads all fourteen bundled skills with frontmatter name and description", () => {
     const skills = loadBundledSkills(packageRoot);
     expect(skills.map((skill) => skill.name).sort()).toEqual(
-      [...new Set([...Object.values(EXPECTED_ROLES).flatMap((role) => [...role.skills]), ...SEAT_SKILLS])].sort(),
+      // oc-creative-lab is the chair's on-demand skill, so no role loads it by default.
+      [...new Set([
+        ...Object.values(EXPECTED_ROLES).flatMap((role) => [...role.skills]), ...SEAT_SKILLS, "oc-creative-lab",
+      ])].sort(),
     );
     for (const skill of skills) {
       expect(skill.description?.length).toBeGreaterThan(10);

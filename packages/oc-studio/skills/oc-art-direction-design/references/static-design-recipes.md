@@ -100,7 +100,27 @@ A multi-panel print-and-screen piece built from the same poster system, not a se
   margins as in section 2; the digital PDF is a separate no-bleed screen export. Build the brochure
   with the layout owner chosen by the Art Direction Decision (GIMP, OpenPencil, or Inkscape),
   embedding prepared photos, and confirm that owner meets the bleed and PDF needs before building —
-  no separate DTP system.
+  no other DTP system (paginated flowing text uses Typst, below).
+
+### Multi-page editorial with Typst
+
+For catalogs, brochures, reports and multilingual editions where text must flow across pages
+(including a front/back A4 print PDF), use the `typst` path reported by `oc_doctor` and keep the `.typ`
+source, its images and fonts in `sources/` as the reproducible master.
+
+```bash
+typst compile --font-path sources/fonts --ignore-system-fonts sources/catalog_v01.typ exports/catalog_v01.pdf
+typst compile sources/catalog_v01.typ "exports/catalog_v01-p{p}.png" --format png --ppi 150
+```
+
+- Local files only: no remote `@preview` package imports. Confirm flags with `typst compile --help`.
+- Let text flow; avoid fixed-height boxes. Test the longest language (German and French often run
+  much longer than English), check page count, overflow, clipping, widows and missing glyphs on every
+  page, and fix the layout instead of shrinking text below legibility.
+- A4 print: add 3 mm bleed by enlarging the page and margins, or confirm with the printer that none is
+  needed.
+- `--pdf-standard` can target PDF/A or PDF/UA (archive and accessibility). Neither is a CMYK or PDF/X
+  press proof; if the printer requires PDF/X, say this route does not provide it.
 
 ### QR and barcodes
 
@@ -141,6 +161,10 @@ console.log(results.map(({ format, text }) => ({ format, text })));
   without redrawing it. Keep dark-on-light contrast and a clear quiet zone.
 - Verify the **final rendered export** (the PNG, a rendered page PNG, or an extracted video frame),
   not the source SVG. The decoded URL or payload must match the brief verbatim.
+- For a final PDF, rasterize each page that carries a code with the `oc_doctor` Inkscape path (same on
+  every OS), then decode the PNG with `zxing`:
+  `inkscape out.pdf --pages=1 --export-type=png --export-dpi=300 --export-filename=out-p1.png`
+  (older builds use `--pdf-page`; check `inkscape --help`).
 
 ## 3. Banner archetypes
 

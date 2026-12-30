@@ -4,7 +4,7 @@ import { isPiperVoicesOnlyPending, PIPER_VOICES_CACHED } from "./doctor-piper-tt
 import { isSeslenPrewarmPending, SESLEN_VOICE_CACHED } from "./doctor-seslen-cache.js";
 import { isPlatformUnsupported } from "./doctor-types.js";
 import { upstream } from "./upstream-manifest.js";
-const OCR_LANGUAGES = ["tr", "en", "de"];
+const OCR_LANGUAGES = ["tr", "en", "de", "fr"];
 const CACHED = "unless already cached";
 /** Production languages with a pinned Piper voice; Turkish is covered by Seslen. */
 const PIPER_LANGUAGES = ["en", "de", "fr"];

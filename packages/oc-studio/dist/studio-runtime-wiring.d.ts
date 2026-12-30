@@ -40,7 +40,7 @@ export declare function createStudioRuntime(options: StudioRuntimeOptions): {
     leaseTouches: (directory: string) => boolean;
     wrapBefore: (base: BeforeExecuteHook) => BeforeExecuteHook;
     wrapAfter: (base: AfterExecuteHook) => AfterExecuteHook;
-    registerHooks(delegation: Omit<Parameters<typeof registerModelFallbackHooks>[1], "onFallbackChange">, handles: RegistrationLike[]): Promise<void>;
+    registerHooks(delegation: Omit<Parameters<typeof registerModelFallbackHooks>[1], "onFallbackChange" | "onSameProviderFallback" | "onPrimaryRequest">, handles: RegistrationLike[]): Promise<void>;
     handlerOptions: {
         getResourceGateSnapshot: () => {
             heavy: {

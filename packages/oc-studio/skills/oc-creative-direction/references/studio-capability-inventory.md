@@ -71,17 +71,17 @@ Registered in memory from the loaded package (`ctx.mcp.transform`); user
 Doctor-managed (not bundled): the `makemyclip-editor` MCP from `@makemyclip/editor`
 (talking-head/multi-cut editing, transcript edits, captions, NLE XML).
 
-## Doctor targets (37) and pinned components
+## Doctor targets (40) and pinned components
 
 `DOCTOR_TARGET_IDS` in `src/doctor/doctor-types.ts`. `"all"` (and a `/oc-doctor` setup)
-expands to all **34** environment targets; only **3** targets remain explicit-only. Nothing
-installs without a user-started doctor/setup.
+expands to **37** targets (**36** environment tools plus `retired-tools` cleanup); only **3**
+targets remain explicit-only. Nothing installs without a user-started doctor/setup.
 
 - **Core apps/CLIs (in `"all"`):** `inkscape`, `gimp`, `krita`, `krita-bridge`, `ffmpeg`,
   `hyperframes`, `hyperframes-skills`, `yt-dlp`.
 - **Media/audio/video/voice/OCR/infographic tools (in `"all"`):** `uv`, `realesrgan`, `rembg`,
   `scenedetect`, `makemyclip`, `makemyclip-skills`, `whisper-cpp`, `whisper-model`,
-  `tesseract`, `seslen-tts` (pre-warms ~330 MB Turkish voice weights), `piper-tts`
+  `tesseract` (OCR, `tur`/`eng`/`deu`/`fra`), `seslen-tts` (pre-warms ~330 MB Turkish voice weights), `piper-tts`
   (English/German/French with pinned `piper-voices`), `cmudict`, `antv-infographic`.
 - **Design/3D/SFX tools (in `"all"`):** `openpencil` (headless `.pen`/`.fig` layout and export),
   `three` (offline 3D module for HyperFrames), `gltf-transform` (3D asset optimization), `earshot`
@@ -92,20 +92,24 @@ installs without a user-started doctor/setup.
   denoising), `rhubarb` (2D lip sync; unavailable on `linux-arm64`/`win32-arm64`).
 - **QR/barcode tool (in `"all"`):** `zxing` (`zxing-wasm`; Apache-2.0 ZXing-C++ WASM core, MIT
   wrapper; offline QR/barcode generation and scan verification).
+- **Photo repair, pagination and design-skill tools (in `"all"`):** `gmic` (G'MIC CLI `4.1.1`;
+  targeted inpaint and color match), `typst` (`0.15.1`; multi-page PDF layout), `openpencil-skills`
+  (`0.19.0`; upstream `open-pencil` skill with `cli.md`, `design-authoring.md`, `mcp-setup.md`,
+  `scripting.md`).
 - **OpenCode config & cleanup (in `"all"`):** `opencode-config`, `retired-tools` (removes retired
   OC-Studio-managed venvs/shims such as `edge-tts` and `ema-lightning`).
 - **Explicit-only (not in `"all"`):** `oc-studio-models`, `studio-isolation` (project-config
   only), `repo-update` (checkout update / status report).
 
 The pinned stack lives solely in `packages/oc-studio/upstream-manifest.json`
-(36 component keys; exact versions, download URLs, and SHA-256 pins are authoritative
+(39 component keys; exact versions, download URLs, and SHA-256 pins are authoritative
 there — never duplicate a second copy or a floating `@latest` in prose):
 `hyperframes`, `makemyclip`, `seslen-tts`, `piper-tts`, `piper-voices`, `uv`, `antv-infographic`,
 `whisper-cpp`, `realesrgan`, `tessdata`, `whisper-model`, `cmudict`, `node`,
 `node-makemyclip`, `inkscape`, `gimp`, `krita`, `yt-dlp`,
 `scenedetect`, `rembg`, `ffmpeg`, `tesseract`, `opencode`, `gui-contract`, `openpencil`, `three`,
 `gltf-transform`, `earshot`, `echarts`, `katex`, `viz`, `clip-onnx`, `clip-model`, `deepfilternet`,
-`rhubarb`, `zxing`.
+`rhubarb`, `zxing`, `gmic`, `typst`, `openpencil-skills`.
 
 Version floors/policy (host contract `@opencode/plugin >=2.6.0 <3`, Rune GUI contract
 `1.23`) and per-target readiness are reported live by `oc_doctor`, not frozen here.
@@ -129,7 +133,7 @@ Version floors/policy (host contract `@opencode/plugin >=2.6.0 <3`, Rune GUI con
 `hyperframes`, `hyperframes-cli`, `hyperframes-registry`, `media-use`,
 `reverse-any-video`, `style-sampling` (plus allowed optional `remotion-to-hyperframes`
 when present), and the MakeMyClip `editor` skill via `makemyclip-skills` /
-`makemyclip-editor` MCP. Keep upstream skills intact. Their free local grading/mixing references
+`makemyclip-editor` MCP, and the OpenPencil `open-pencil` skill via `openpencil-skills`. Keep upstream skills intact. Their free local grading/mixing references
 (`media-use`) and craft references are readable; `style-sampling` and `reverse-any-video` are
 HyperFrames Pro, and like all paid/cloud/telemetry workflows need explicit opt-in. Policy owner:
 `oc-motion-video-production`.

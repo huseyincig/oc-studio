@@ -18,6 +18,8 @@ import {
   probeZxing,
 } from "./doctor-media-extensions.js";
 import { probeClipOnnx, probeDeepFilterNet, probeRhubarb } from "./doctor-audio-vision-tools.js";
+import { probeGmic, probeTypst } from "./doctor-gmic-typst.js";
+import { probeOpenPencilSkills } from "./doctor-openpencil-skills.js";
 import { probePiperTts } from "./doctor-piper-tts.js";
 import { probeOcStudioModels } from "./doctor-models.js";
 import { probeAntvInfographic, probeTesseract } from "./doctor-optional-tools.js";
@@ -382,6 +384,9 @@ export async function runDoctor(
     await probeDeepFilterNet(deps),
     await probeRhubarb(deps),
     await probeZxing(deps),
+    await probeOpenPencilSkills(deps),
+    await probeTypst(deps),
+    await probeGmic(deps),
     ...(await probeEnvironment(deps, scope)),
     await probeWhisperCpp(deps),
     await probeWhisperModel(deps),

@@ -37,6 +37,9 @@ export const DOCTOR_TARGET_IDS = [
   "deepfilternet",
   "rhubarb",
   "zxing",
+  "openpencil-skills",
+  "typst",
+  "gmic",
   "scenedetect",
   "makemyclip",
   "makemyclip-skills",
@@ -55,6 +58,7 @@ export const DOCTOR_OPTIONAL_TARGETS: readonly DoctorTargetId[] = [
   "uv", "tesseract", "seslen-tts", "piper-tts", "cmudict", "antv-infographic",
   "openpencil", "three", "gltf-transform", "earshot",
   "echarts", "katex", "viz", "clip-onnx", "deepfilternet", "rhubarb", "zxing",
+  "openpencil-skills", "typst", "gmic",
 ];
 
 /** Targets expanded from `"all"`: every environment tool; the rest are explicit-only. */
@@ -368,6 +372,9 @@ export function doctorTargetTitle(target: DoctorTargetId): string {
     deepfilternet: "DeepFilterNet speech denoiser (deep-filter)",
     rhubarb: "Rhubarb Lip Sync (rhubarb)",
     zxing: "ZXing-C++ QR/barcode WASM (zxing-wasm)",
+    "openpencil-skills": "OpenPencil upstream skill",
+    typst: "Typst CLI (typst)",
+    gmic: "G'MIC CLI (gmic)",
     scenedetect: "PySceneDetect (scenedetect-headless)",
     makemyclip: "MakeMyClip Editor CLI & MCP",
     "makemyclip-skills": "MakeMyClip upstream skill",

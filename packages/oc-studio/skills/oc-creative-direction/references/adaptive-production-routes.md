@@ -34,7 +34,8 @@ The recipient loads the named skill and reads the file under that skill's base d
 | SCRIPT | — | oc-advertising-copywriting/references/video-and-animation-script-craft.md |
 | STATIC | — | oc-art-direction-design/references/static-design-recipes.md |
 | SERIES | — | oc-art-direction-design/references/carousel-design-recipes.md |
-| PENCIL | — | oc-art-direction-design/references/openpencil-design-guide.md |
+| PENCIL | open-pencil (upstream) | oc-art-direction-design/references/openpencil-design-guide.md |
+| TYPST | — | oc-art-direction-design/references/static-design-recipes.md, Typst section |
 | INFO | — | oc-art-direction-design/references/infographic-design-guide.md |
 | DATA | — | oc-art-direction-design/references/charts-formulas-diagrams-guide.md |
 | PHOTO | oc-local-image-prep; oc-gimp-core; oc-gimp-masks-compositing / oc-gimp-color-retouch / oc-gimp-typography-social / oc-gimp-export-critique (producer pre-export self-check, not independent QA) | selected photo/GIMP skills; not all at once |
@@ -64,7 +65,7 @@ Skill lists must respect actual role/seat visibility, configured skill scope and
 | Brand, business, product or service discovery | supplied brand/assets → website/browser research if needed → brand brief | R / RES | actual offerings, prices/specs only if verified; explicit assumptions |
 | Competitor, creator/channel, Instagram/Facebook/X/YouTube/TikTok/LinkedIn audit | authorized Desktop Browser/Browse when exposed, or a permitted research surface → platform observations → content intelligence → findings | R / SOCIAL | accessible posts, comparison population, dates and metric definitions; don't fabricate private analytics |
 | Authenticated platform, ad library or user-lent tab | authorized Browse if exposed or allowed Desktop Browser → observations → evidence; human handles login/2FA | R / SOCIAL | scope and access limits; no credentials or hidden scraping |
-| Long competitor video / permitted reference footage | authorized local file or permitted yt-dlp access → scene/keyframe map + Whisper if speech → study structure; optional CLIP for large archive | R / SOCIAL, CUT, MATCH if justified | timestamps and transferable principles; never claim protected media may be reused |
+| Long competitor video / permitted reference footage | third-party: Desktop Browser viewing + yt-dlp metadata/auto-captions with `--skip-download`; media download or scene/Whisper analysis of a file only for client-owned, user-supplied or explicitly licensed footage → study structure; optional CLIP for large archive | R / SOCIAL, CUT, MATCH if justified | timestamps and transferable principles; never claim protected media may be reused |
 | User asks for original content inspired by a reference | source analysis → identify abstract hooks, pacing, framing and content mechanism → original concept/copy → selected production family | R/W/A/M as needed / RES, SOCIAL, ED, appropriate production keys | distinct original execution; no protected asset or distinctive sequence reconstruction |
 | User owns/provides a source to edit/convert faithfully | inspect actual source and exact requested edits → in-place owner or appropriate conversion path → QA | A or M / matching keys | user-provided materials only; preserve unchanged portions, no unasked redesign |
 | Social topic/idea development or campaign strategy | evidence if needed → R positioning → D creative direction; Creative Lab only when open/contested | R/D / RES, SOCIAL, ED | actionable premise, audience, proof and deliverable direction, not generic brainstorm |
@@ -88,6 +89,8 @@ Skill lists must respect actual role/seat visibility, configured skill scope and
 
 For raster preparation, upscale only undersized/soft assets when it improves the deliverable. Use rembg only when a cutout is needed. GIMP is the compositing/retouch owner. Keep the original source unchanged. Fonts/icons from managed `oc_fonts`/`oc_icons` are support assets, not compulsory stages.
 
+Targeted conditions, never default stages: G'MIC CLI (PHOTO) only for a specific masked inpaint or reference color match, with GIMP keeping the XCF and masks; `tesseract` to help recover wording from a faded or low-contrast raster during intake/prep, confirmed by eye and, for prices, names and contacts, by the user; Typst CLI (TYPST) only when multi-page pagination or text flow is the problem.
+
 Single ad / poster: the tool follows the chosen approach (photo composite, original artwork, or type/shape-led and print work) per the Art Direction Decision in `oc-art-direction-design`; pick the matching row below.
 
 | Need / condition | Eligible chain | Owner / keys | Export owner / handoff |
@@ -102,6 +105,7 @@ Single ad / poster: the tool follows the chosen approach (photo composite, origi
 | Logo, monogram, vector mark, brand pattern | original vector concept → Inkscape | A / VECTOR | editable SVG and requested variants; check original shape at small sizes |
 | Corporate identity / brand kit, reusable multi-asset set | vector master/logo → color/type system → OpenPencil/Inkscape components → export agreed variants | A / VECTOR, PENCIL if multi-artboard | each asset has one master; avoid forcing OpenPencil for unrelated items |
 | Poster, flyer, menu, brochure, signage, printable PDF | supplied or STOCK licensed photo (`oc-pixabay` or keyless sources), or original art/type per the chosen approach → PHOTO if needed → GIMP, OpenPencil or Inkscape page composition, with prepared photos embedded in the .xcf, .pen or .svg master | A / STATIC; PHOTO (+ STOCK if used), PENCIL or VECTOR as applicable | chosen layout owner; sizes, bleed/print intent and PDF checked |
+| Multi-page editorial, catalog, brochure or multilingual text-flow layout, including a 2-page front/back A4 print PDF | prepared assets → Typst `.typ` pagination and PDF; PDF/A and PDF/UA are not CMYK or PDF/X press proofs | A / STATIC, TYPST | Typst; .typ + PDF; every page, overflow and final-PDF QR checked |
 | Editable multi-artboard brochure or design kit (digital) | OpenPencil, optionally embed independently made art/graph | A / STATIC, PENCIL | OpenPencil; verify every artboard and editability |
 | QR/contact/menu/event material (static or moving) | user-confirmed literal payload → zxing QR generation → chosen layout/video → Q decodes final output and matches payload | A or M / QR, STATIC or HF | layout/video owner; actual final QR, not just source |
 | Thumbnail, cover, profile banner, channel package | photo-led GIMP or structured OpenPencil or vector Inkscape; visual anchor before typography | A / STATIC, PHOTO/PENCIL/VECTOR as applicable | chosen owner; verify at small platform preview |
@@ -137,6 +141,8 @@ Social carousel: the tool follows the chosen approach (photo, illustration, vect
 ## 6. Original video, animation, demonstration and narrated explainers
 
 Script/meaning gate: if script not supplied, D routes W using SCRIPT before story-dependent renders. For promotional goals default to the persuasive promise/proof/action path; for editorial/humor/instruction/adventure choose genre and comprehension-based pacing without forced CTA. Record observed audio duration before picture timing, no unsolicited TTS speed changes. A silent deliverable needs no TTS, captions for nonexistent speech or compulsory music. Use authorized music from supplied/shared assets where intended; earshot creates effects/ambience, not a music model; no external media generation or protected track reconstruction.
+
+Krita limit, settle before assigning: on Krita 6.x native preset strokes are refused (`NATIVE_STROKE_UNAVAILABLE`; raster strokes work), and the MCP cannot author keyframes. Author layered poses in `.kra`, then animate and loop them in HyperFrames + FFmpeg; a user-authored Krita timeline can still be exported.
 
 | Need / condition | Eligible chain | Owner / keys | Export owner / main check |
 | --- | --- | --- | --- |

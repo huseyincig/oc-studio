@@ -23,13 +23,13 @@ describe("studio allowlist", () => {
   it("covers every skill and MCP server the studio uses", () => {
     const skills = [
       "oc-inkscape-core", "hyperframes", "hyperframes-cli", "media-use", "reverse-any-video",
-      "style-sampling", "remotion-to-hyperframes", "makemyclip", "editor", "browser", "browse",
+      "style-sampling", "remotion-to-hyperframes", "makemyclip", "editor", "browser", "browse", "open-pencil",
     ];
     for (const id of skills) expect(matchesStudioPattern(id, STUDIO_SKILL_PATTERNS)).toBe(true);
     for (const id of ["oc-gimp", "makemyclip-editor", "browse"]) {
       expect(matchesStudioPattern(id, STUDIO_MCP_PATTERNS)).toBe(true);
     }
-    for (const id of ["ae-sqlite-durability", "editor-pro", "xoc-gimp", "browser-use", "browse-extra"]) {
+    for (const id of ["ae-sqlite-durability", "editor-pro", "xoc-gimp", "browser-use", "browse-extra", "open-pencil-x"]) {
       expect(matchesStudioPattern(id, STUDIO_SKILL_PATTERNS)).toBe(false);
     }
   });

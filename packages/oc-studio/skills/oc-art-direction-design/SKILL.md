@@ -92,6 +92,10 @@ and task, never all of them:
   OpenPencil CLI (`openpencil`, see
   [`references/openpencil-design-guide.md`](references/openpencil-design-guide.md)) or HTML/CSS
   auto-layout through HyperFrames; one export owner per asset.
+- Multi-page editorial, catalog, brochure or multilingual text flow (also 2-page A4 front/back):
+  Typst CLI with a reproducible `.typ` master
+  ([`references/static-design-recipes.md`](references/static-design-recipes.md), Typst section).
+  PDF/A and PDF/UA are not CMYK or PDF/X press proofs.
 - Lit/layered motion or rich editorial frames: HyperFrames HTML/CSS + web fonts.
 
 Vector and deliberate minimalism are never banned. What is ruled out is a generic icon or crude
@@ -175,7 +179,8 @@ Inkscape; use `oc-inkscape` for custom or editable SVG infographics.
 **Tool ownership (one owner per asset):** Inkscape for vector/logo and vector-led print work;
 GIMP for photo retouch, packshots, masking, and color grading; Krita for original
 illustration, painting, and concept art; OpenPencil for multi-artboard component layouts
-and `.fig`/`.pen` handoff; `oc_infographic` for data infographics (discover
+and `.fig`/`.pen` handoff; Typst for paginated multi-page documents; G'MIC only for targeted
+photo repair before GIMP; `oc_infographic` for data infographics (discover
 templates live with `{ action: "templates" }`); `oc_fonts` / `oc_icons` for type and icon
 assets; `realesrgan` / `rembg` via `oc-local-image-prep` for upscale/cutout prep; Pixabay for
 stock. Never fall back to ad-hoc Python/PIL drawing for design work.

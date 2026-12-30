@@ -5,6 +5,14 @@ Local, headless layout and export with the OpenPencil CLI (`@open-pencil/cli`, M
 and confirm every command and flag with `openpencil --help` before use; versions are pinned in
 `upstream-manifest.json`. A missing CLI is reported, not installed by hand.
 
+## Upstream skill
+
+The doctor-managed `open-pencil` skill (target `openpencil-skills`) is the command and API reference:
+load it when this route is chosen, then read only what the step needs (`design-authoring.md`,
+`cli.md`, `scripting.md`). This guide's path and safety rules override it: run the `oc_doctor`-reported
+`openpencil` path, never install or run a global or unpinned Bun/npm package, and follow
+`mcp-setup.md` only if the user asks for that MCP setup.
+
 ## When to choose it
 
 - Multi-artboard carousels that share one grid and type system.

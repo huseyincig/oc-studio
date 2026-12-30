@@ -10,6 +10,13 @@ const CLIP_MODEL_FILES = [
 ];
 const DEEPFILTERNET_PLATFORMS = ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64"];
 const RHUBARB_PLATFORMS = ["linux-x64", "darwin-x64", "win32-x64"];
+const TYPST_PLATFORMS = [
+    "linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64", "win32-arm64",
+];
+const OPENPENCIL_SKILL_FILES = [
+    "LICENSE.txt", "SKILL.md", "references/cli.md", "references/design-authoring.md",
+    "references/mcp-setup.md", "references/scripting.md",
+];
 const PINNED_FIELDS = ["version", "spec", "source"];
 const FLOOR = { policy: "floor", fields: ["min"] };
 const ROLLING = { policy: "rolling" };
@@ -41,12 +48,15 @@ const REQUIRED = {
     },
     rhubarb: { policy: "artifact", fields: ["version", "source", "releasePage"], assets: RHUBARB_PLATFORMS, bytes: true },
     zxing: { policy: "tested", fields: PINNED_FIELDS },
+    "openpencil-skills": { policy: "exact", fields: ["version"], assets: OPENPENCIL_SKILL_FILES, bytes: true },
+    typst: { policy: "artifact", fields: ["version", "source", "releasePage"], assets: TYPST_PLATFORMS, bytes: true },
+    gmic: { policy: "rolling", fields: ["version", "source", "releasePage"], assets: ["win32-x64"], bytes: true },
     "whisper-cpp": {
         policy: "artifact", fields: ["version", "source", "releasePage"],
         assets: ["linux-x64", "linux-arm64", "win32-x64", "win32-arm64"],
     },
     realesrgan: { policy: "artifact", fields: ["version", "source", "releasePage"], assets: ["win32", "darwin", "linux"] },
-    tessdata: { policy: "artifact", fields: ["version", "source", "baseUrl"], assets: ["tur", "deu", "eng"] },
+    tessdata: { policy: "artifact", fields: ["version", "source", "baseUrl"], assets: ["tur", "deu", "eng", "fra"] },
     "whisper-model": { policy: "artifact", assets: ["ggml-small"], bytes: true },
     cmudict: { policy: "artifact", assets: ["dict", "license"], bytes: true },
     node: FLOOR,

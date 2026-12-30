@@ -17,6 +17,8 @@ import {
 } from "./doctor-media-extensions.js";
 import { binaryManualCommand, clipOnnxManualCommand } from "./doctor-audio-vision-tools.js";
 import { planAntvInfographicInstall } from "./doctor-optional-tools.js";
+import { gmicTypstManualCommand } from "./doctor-gmic-typst.js";
+import { openPencilSkillsManualCommand } from "./doctor-openpencil-skills.js";
 import { planPiperTtsInstall } from "./doctor-piper-tts.js";
 import { planSeslenTtsInstall } from "./doctor-seslen-tts.js";
 import {
@@ -301,6 +303,25 @@ export async function planInstallTarget(
   }
   if (target === "deepfilternet" || target === "rhubarb") {
     return { target, kind: "internal", steps: [], manualCommand: binaryManualCommand(target, deps) };
+  }
+  if (target === "openpencil-skills") {
+    return { target, kind: "internal", steps: [], manualCommand: openPencilSkillsManualCommand(deps) };
+  }
+  if (target === "typst" || target === "gmic") {
+    const internal = (): DoctorInstallPlan =>
+      ({ target, kind: "internal", steps: [], manualCommand: gmicTypstManualCommand(deps, target) });
+    if (target === "typst" || deps.platform === "win32") return internal();
+    if (deps.platform === "darwin") {
+      const brew = await resolveBrew(deps);
+      const command = `brew install ${target}`;
+      return brew
+        ? { target, kind: "command", steps: [commandStep(brew, ["install", target])], manualCommand: command }
+        : { target, kind: "command", steps: [], manualCommand: `Homebrew is not installed. Install Homebrew from https://brew.sh and run: ${command}` };
+    }
+    const native = await planLinuxNativeInstall(deps, target);
+    return native
+      ? { target, kind: "command", steps: native.steps, manualCommand: native.manualCommand }
+      : { target, kind: "command", steps: [], manualCommand: "Install the gmic package with your distribution package manager." };
   }
   if (target === "openpencil" || target === "three" || target === "gltf-transform" ||
       target === "echarts" || target === "katex" || target === "viz" || target === "zxing") {

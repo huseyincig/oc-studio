@@ -195,6 +195,8 @@ describe("manifest validation", () => {
       .toEqual(["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64"]);
     expect(upstream.rhubarb).toMatchObject({ version: "1.14.0", source: { repo: "DanielSWolf/rhubarb-lip-sync" } });
     expect(Object.keys(upstream.rhubarb.assets)).toEqual(["linux-x64", "darwin-x64", "win32-x64"]);
+    expect(Object.keys(upstream.typst.assets).sort())
+      .toEqual(["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-arm64", "win32-x64"]);
   });
 
   it.each<[string, (components: any) => void]>([
@@ -208,6 +210,7 @@ describe("manifest validation", () => {
     ["deepfilternet.releasePage", (c) => { delete c.deepfilternet.releasePage; }],
     ["rhubarb.assets.linux-x64.sha256", (c) => { c.rhubarb.assets["linux-x64"].sha256 = "abc"; }],
     ["rhubarb.assets.darwin-x64.bytes", (c) => { delete c.rhubarb.assets["darwin-x64"].bytes; }],
+    ["typst.assets.darwin-x64", (c) => { delete c.typst.assets["darwin-x64"]; }],
     ["zxing.policy", (c) => { c.zxing.policy = "exact"; }],
     ["zxing.spec", (c) => { delete c.zxing.spec; }],
   ])("rejects an invalid %s", (path, mutate) => {
@@ -309,6 +312,7 @@ describe("manifest validation", () => {
       upstream.earshot.assets.source.sha256,
       upstream.echarts.version, upstream.katex.version, upstream.viz.version, upstream["clip-onnx"].version,
       upstream["clip-model"].version, upstream.deepfilternet.version, upstream.rhubarb.version,
+      upstream.typst.version, upstream.gmic.version,
     ];
     for (const name of readdirSync(dir).filter((entry) => entry.endsWith(".ts"))) {
       const code = readFileSync(join(dir, name), "utf8")
@@ -596,6 +600,7 @@ describe("upstream drift script", () => {
       "api.github.com/repos/Rikorose/DeepFilterNet/releases": json([release(`v${upstream.deepfilternet.version}`, "x")]),
       "api.github.com/repos/DanielSWolf/rhubarb-lip-sync/releases": json([release(`v${upstream.rhubarb.version}`, "x")]),
       "registry.npmjs.org/zxing-wasm/latest": json({ version: upstream.zxing.version }),
+      "api.github.com/repos/typst/typst/releases": json([release(`v${upstream.typst.version}`, "x")]),
       ...overrides,
     };
     const seen: Array<{ url: string; authorization: string | null; signal: boolean }> = [];
@@ -627,7 +632,7 @@ describe("upstream drift script", () => {
     expect(results.map((entry: { id: string }) => entry.id).sort()).toEqual([
       "antv-infographic", "clip-onnx", "deepfilternet", "earshot", "echarts", "gltf-transform", "hyperframes",
       "katex", "makemyclip", "opencode", "openpencil", "piper-tts", "realesrgan", "rhubarb", "seslen-tts",
-      "tessdata", "three", "uv", "viz", "whisper-cpp", "zxing",
+      "tessdata", "three", "typst", "uv", "viz", "whisper-cpp", "zxing",
     ]);
     expect(results.every((entry: { status: string }) => entry.status === "current")).toBe(true);
     expect(byId("hyperframes").engines).toBe(">=22.19");
@@ -806,7 +811,7 @@ describe("upstream drift script", () => {
       active -= 1;
       return new Response("", { status: 503 });
     }) as typeof fetch;
-    expect(await script.checkDrift(many(12), { fetchImpl, env: {} })).toHaveLength(33);
+    expect(await script.checkDrift(many(12), { fetchImpl, env: {} })).toHaveLength(34);
     expect(peak).toBe(4);
     await expect(script.checkDrift(many(41), { fetchImpl, env: {} }))
       .rejects.toThrow("upstream-manifest-invalid: components");

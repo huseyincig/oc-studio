@@ -18,7 +18,7 @@ import type {
 import { downloadBufferWithPolicy } from "./doctor-video-download.js";
 import { installSpec, upstream } from "./upstream-manifest.js";
 
-export const TESSERACT_LANGS = ["tur", "deu", "eng"] as const;
+export const TESSERACT_LANGS = ["tur", "deu", "eng", "fra"] as const;
 type TesseractLang = (typeof TESSERACT_LANGS)[number];
 /** The pinned packs the saved production languages call for. */
 const requiredLangs = (deps: DoctorDeps): TesseractLang[] =>
@@ -28,6 +28,7 @@ export const TESSDATA_SHA256: Readonly<Record<(typeof TESSERACT_LANGS)[number], 
   tur: upstream.tessdata.assets.tur.sha256,
   deu: upstream.tessdata.assets.deu.sha256,
   eng: upstream.tessdata.assets.eng.sha256,
+  fra: upstream.tessdata.assets.fra.sha256,
 };
 export const TESSDATA_HOST = "raw.githubusercontent.com";
 export const MAX_TESSDATA_BYTES = 32 * 1024 * 1024;

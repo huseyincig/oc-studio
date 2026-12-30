@@ -11,7 +11,7 @@ import { findOnPath, getEnvValue } from "./doctor-proc.js";
 import { doctorTargetTitle } from "./doctor-types.js";
 import { downloadBufferWithPolicy } from "./doctor-video-download.js";
 import { installSpec, upstream } from "./upstream-manifest.js";
-export const TESSERACT_LANGS = ["tur", "deu", "eng"];
+export const TESSERACT_LANGS = ["tur", "deu", "eng", "fra"];
 /** The pinned packs the saved production languages call for. */
 const requiredLangs = (deps) => tesseractLangsFor(readProductionLanguages(deps));
 export const TESSDATA_FAST_BASE_URL = upstream.tessdata.baseUrl;
@@ -19,6 +19,7 @@ export const TESSDATA_SHA256 = {
     tur: upstream.tessdata.assets.tur.sha256,
     deu: upstream.tessdata.assets.deu.sha256,
     eng: upstream.tessdata.assets.eng.sha256,
+    fra: upstream.tessdata.assets.fra.sha256,
 };
 export const TESSDATA_HOST = "raw.githubusercontent.com";
 export const MAX_TESSDATA_BYTES = 32 * 1024 * 1024;

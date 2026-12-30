@@ -25,6 +25,7 @@ import { loadModelCatalog } from "./variants.js";
 import { registerDoctorCommand } from "./doctor/doctor-command.js";
 import { createDoctorDeps } from "./doctor/doctor-types.js";
 import { createHardwareBudget } from "./hardware-budget.js";
+import { withSharedLibraryHint } from "./shared-library-hint.js";
 import { activeWorkerCount, hasTrackedWorkers } from "./delegation-workers.js";
 import { createCleanupEngine } from "./cleanup/cleanup-engine.js";
 import { createProvenanceStore } from "./cleanup/cleanup-provenance.js";
@@ -283,7 +284,7 @@ export default Plugin.define({
                 getCouncilModels: seats.councilModels,
                 scratch,
             };
-            const contextHook = hardware.withDirectorHint(createContextHook(getConfig));
+            const contextHook = withSharedLibraryHint(hardware.withDirectorHint(createContextHook(getConfig)), getConfig);
             if (typeof ctx.websearch?.transform === "function") {
                 // Read-only: the user's provider choice is observed, never set.
                 handles.push(await ctx.websearch.transform((editor) => {

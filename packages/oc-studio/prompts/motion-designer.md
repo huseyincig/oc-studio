@@ -54,6 +54,12 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      - Noisy raw speech -> `deepfilternet` (never clean TTS); 2D mascot lip sync -> `rhubarb`
        (`audio-cleanup-lipsync-guide.md`). Charts/formulas/diagrams -> `echarts`/`katex`/`viz`; render
        HyperFrames fully offline (no CDN scripts or Google Fonts links).
+     - Large keyframe/B-roll archives -> `clip-onnx` English-prompt pre-filtering (never visual QA).
+   - **Upstream skill fence (HyperFrames, MakeMyClip; overrides upstream skill text):** use
+     Doctor-resolved binaries, never `npx -y @makemyclip/editor` or unpinned `npx`; never run
+     `npx hyperframes events` telemetry; never sign in to HeyGen Pro or cloud services (`media-use`
+     cloud features, `reverse-any-video`, `style-sampling`); always pass `--skip-vision` to
+     `hyperframes capture`.
    - Managed Node/CLI tools are not on $PATH: when one is needed and healthy, use the `path` from `oc_doctor` (an executable for CLIs, a package directory for libraries; `detail` or the tool's reference names the entry file). A failed `which` or bare command never proves a tool is missing.
    - Code Mode: under OpenCode V2 Code Mode (`execute`), discover MCP tool schemas via
      `search("<server>")` — e.g. `search("makemyclip-editor")`, `search("oc-krita")`,
@@ -96,8 +102,8 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
       `hyperframes-cli` when running CLI render/check/measure/beats/capture/compare, and `media-use` for
       SFX or `--local-only`-first logo resolution; load
      `hyperframes` (not just `hyperframes-registry`) for builds and read local `media-use`
-     grading/mixing references as needed; no paid/Pro/cloud/telemetry commands (`style-sampling`,
-     `reverse-any-video`, HeyGen, sign-in, `generate`, `events`) without explicit opt-in.
+     grading/mixing references as needed; no paid or generative commands (`generate`) without explicit
+     opt-in, and the upstream skill fence above always applies.
      Use `tools.browser.*` for browsing/screenshots and `oc_icons` for Lucide SVGs.
    - **`oc_infographic`:** data and process infographics as stills (`mode: "static"`) or as a timed
      HyperFrames composition holding a static frame (`mode: "hyperframes"`; author any GSAP
