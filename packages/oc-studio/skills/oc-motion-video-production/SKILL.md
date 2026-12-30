@@ -12,7 +12,7 @@ preferring already-installed local capabilities.
 ## Workspace layout and assets
 
 Read approved permanent brand memory from `brand/profile.md`, `brand/brand-kit.json`, and
-`brand/brand-voice.md` alongside `projects/YYYY-MM-DD-slug/brief.md` (or a top-level `brief.md` in
+`brand/brand-voice.md` when present, alongside `projects/YYYY-MM-DD-slug/brief.md` (or a top-level `brief.md` in
 simple workspaces); never write campaign-specific notes, drafts, or decisions into `brand/`. Work
 inside `projects/YYYY-MM-DD-slug/` (date-prefixed ASCII-safe slug for chronological, OS-safe names;
 UTF-8 copy in DE/TR/EN), creating only the folders the job needs: `brief.md`, `research/`, `assets/`
@@ -59,7 +59,7 @@ lively default. Record the treatment in the plan. For complex work check the pro
 for simple work use the existing preview. Choose cuts for meaning; beat sync when musically
 appropriate.
 
-**Medium and source per scene:** before choosing a renderer, apply the Art Direction Decision in
+**Medium and source per scene:** before choosing a renderer, apply the Art Direction Decision and its **Route discipline** in
 `oc-art-direction-design` to every hero subject and scene, and record the choice in the plan. Real
 material comes from its
 [sourcing chain](../oc-art-direction-design/references/real-visual-sourcing.md).
@@ -402,14 +402,14 @@ Check every rendered or live preview before delivery:
 - For HyperFrames outputs, `hyperframes check` (plus `compare` / `grade-compare` when there are
   variants or grades to choose between) backs up the visual and `ffprobe` review.
 - No frame ends mid-word, mid-motion, or on an unintended blank.
-- Temporary per-frame dumps, crop tests, and QC snapshots go to `.oc-work/` (or OS temp), which
-  managed cleanup owns; retain the compact contact sheet and referenced analysis metadata/frames.
+- Temporary per-frame dumps, crop tests, and QC snapshots go only to the exact `.oc-work/call-<id>/`
+  path in the current assignment's `[oc-studio]` line (the latest one), or OS temp when the current assignment gives none. Managed cleanup owns it; never invent or create `.oc-work/call-*` or placeholder folders; retain the compact contact sheet and referenced analysis metadata/frames.
 
 ### Stop discipline
 
 Once the required checks pass, another edit or re-render needs a named, concrete defect (frame or
 timecode, or a measured issue). Optional polish gets at most one focused pass. Overwrite trial files
-in `.oc-work/` instead of numbering new ones. If a defect or an unmet numeric target survives one
+in the path in the current assignment's `[oc-studio]` line (the latest one), or OS temp when the current assignment gives none, instead of numbering new ones. If a defect or an unmet numeric target survives one
 changed approach, stop iterating and report the trade-off. This never cuts short a healthy
 single-pass heavy render, long encode or deep reasoning turn, and never skips the required final
 render and verification.

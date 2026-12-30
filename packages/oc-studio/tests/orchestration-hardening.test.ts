@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
+import { planScratchRoot } from "../src/cleanup/cleanup-scratch-roots.js";
 import { DEFAULT_WATCHDOG_CONFIG, createDefaultConfig } from "../src/config.js";
 import type { OcStudioConfig } from "../src/config.js";
 import {
@@ -849,5 +850,163 @@ describe("adaptive creative briefing contract", () => {
     expect(mode).toContain("Missing facts alone do not make a brief creatively open");
     expect(mode).toMatch(/resolve blocking facts first.*non-blocking gaps as `Unknowns:`/);
     expect(mode).toContain("resolves creative openness, not missing factual truth");
+  });
+});
+
+describe("operational discipline in prompts and skills", () => {
+  const flat = (path: string) =>
+    readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\s+/g, " ");
+
+  it("keeps scratch files in the runtime-assigned path", () => {
+    const { line } = planScratchRoot({
+      projectId: "demo", relative: "projects/demo", root: "/ws/projects/demo",
+      dev: "0", ino: "0", workspaceRoot: "/ws",
+    });
+    expect.soft(line.startsWith("[oc-studio] "), line).toBe(true);
+    expect.soft(line).toContain("projects/demo/.oc-work/call-");
+
+    const director = flat("prompts/creative-director.md");
+    expect.soft(director).toContain("never write .oc-work/ paths in briefs");
+    expect.soft(director).toContain("when the brief names exactly one projects/<slug>/ folder; otherwise use OS temp");
+    for (const skill of ["oc-art-direction-design", "oc-motion-video-production", "oc-scene-analysis"]) {
+      const text = flat(`skills/${skill}/SKILL.md`);
+      expect.soft(text, skill).toMatch(
+        /only[^.;]{0,20} the exact `\.oc-work\/call-<id>\/` path in the current assignment's `\[oc-studio\]` line \(the latest one\)/,
+      );
+      expect.soft(text, skill).toContain("OS temp when the current assignment gives none");
+      expect.soft(text, skill).toContain("never invent or create `.oc-work/call-*` or placeholder folders");
+    }
+  });
+
+  it("resolves skill references under the skill's base directory", () => {
+    const routes = flat("skills/oc-creative-direction/references/adaptive-production-routes.md");
+    expect.soft(routes).not.toContain("relative to `packages/oc-studio/skills/`");
+    expect.soft(routes).toContain(
+      "The recipient loads the named skill and reads the file under that skill's base directory; it is not a workspace path. | Key |",
+    );
+    expect.soft(routes).toContain("| Reference (`<skill>/<file>`) |");
+    const motion = flat("prompts/motion-designer.md");
+    expect.soft(motion).not.toContain("oc-motion-video-production/references/");
+    expect.soft(motion).toContain("(read from that skill's base directory, never as a workspace path)");
+  });
+
+  it("reads brand memory only when it exists", () => {
+    expect.soft(flat("prompts/creative-director.md")).toContain(
+      "List the existing `brand/` file paths in the brief (or state `brand/: none`) so specialists do not probe absent files.",
+    );
+    for (const role of ["art-director", "motion-designer", "brand-guardian", "copywriter", "brand-strategist"]) {
+      expect.soft(flat(`prompts/${role}.md`), role).toMatch(
+        /`brand\/[^.]*?(\.(md|json)`[^.]*?)*when present \(check listing or brief first; skip missing files immediately\)/,
+      );
+    }
+    for (const [skill, clause] of [
+      ["oc-advertising-copywriting", "`disclosures` array) when present, alongside the campaign brief"],
+      ["oc-art-direction-design", "`brand/brand-voice.md` when present;"],
+      ["oc-brand-guardian-qa", "Approved permanent brand memory, when present: `brand/profile.md`"],
+      ["oc-brand-strategy-research", "approved permanent brand memory, when present, in `brand/profile.md`"],
+      ["oc-motion-video-production", "`brand/brand-voice.md` when present, alongside"],
+    ]) expect.soft(flat(`skills/${skill}/SKILL.md`), skill).toContain(clause);
+    expect.soft(flat("skills/oc-brand-guardian-qa/SKILL.md")).toContain(
+      "If no brand memory exists, judge against the brief and note that brand fidelity had no approved baseline.",
+    );
+  });
+
+  it("guards large image reads without touching the deliverable", () => {
+    expect.soft(flat("skills/oc-brand-guardian-qa/SKILL.md")).toContain("deliverable image exceeds 15 MB");
+    for (const path of [
+      "skills/oc-brand-guardian-qa/SKILL.md", "prompts/brand-guardian.md", "prompts/art-director.md",
+    ]) {
+      expect.soft(flat(path), path).toMatch(
+        /Check file size before `read`: .{0,40}\b15 MB\b.{0,20}\bTIFF\b.{0,20}inspect a downscaled scratch .{0,30}review copy .{0,30}plus 100% detail crops .{0,60}without (altering|modifying) the deliverable/,
+      );
+    }
+  });
+
+  it("starts every Creative Lab seat call without a sessionID", () => {
+    expect.soft(flat("skills/oc-creative-lab/SKILL.md")).toContain(
+      "Retry a failed or empty seat once as a fresh call (omit `sessionID`; every council seat starts a new session)",
+    );
+    expect.soft(flat("prompts/creative-director.md")).toContain(
+      "`seatRound`) (always omit `sessionID`, including retries)",
+    );
+  });
+
+  it("locates managed Node/CLI tools through oc_doctor without requiring their use", () => {
+    for (const role of ["art-director", "motion-designer"]) {
+      const rule = flat(`prompts/${role}.md`).split("Managed Node/CLI tools")[1]?.slice(0, 250) ?? "";
+      for (const fragment of [
+        "not on $PATH", "when one is needed and healthy", "`oc_doctor`",
+        "executable for CLIs", "package directory for libraries",
+      ]) expect.soft(rule, role).toContain(fragment);
+    }
+    expect.soft(flat("skills/oc-creative-direction/references/adaptive-production-routes.md")).toContain(
+      "Never force a minimum route count, artificial variation, all installed tools",
+    );
+  });
+});
+
+describe("route discipline", () => {
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const flat = (path: string) => read(path).replace(/\s+/g, " ");
+  const owner = "skills/oc-art-direction-design/SKILL.md";
+
+  it("re-routes each new need and leaves unlocked choices to the production owner", () => {
+    const routes = read("skills/oc-creative-direction/references/adaptive-production-routes.md");
+    const step = (n: number) => routes.match(new RegExp(`^${n}\\. .*$`, "m"))?.[0] ?? "";
+    expect.soft(step(3)).toContain("including on follow-up turns");
+    expect.soft(step(3)).toContain("previous turn's tool are not conditions");
+    expect.soft(step(5)).toContain("mark what the user locked");
+    expect.soft(step(5)).toContain("leave unlocked creative and technical choices to the production owner");
+    expect.soft(step(6)).toContain("never by `$PATH`");
+  });
+
+  it("keeps the director's route gate narrow and defers routing to the routes contract", () => {
+    const director = flat("prompts/creative-director.md");
+    const gate = director.match(/\*\*Route-read gate:\*\*.*?Call `oc_delegate/)?.[0] ?? "";
+    expect.soft(gate).toContain("a new deliverable or capability need is not one");
+    expect.soft(gate).toContain("a single cutout");
+    const intent = director.match(/## Natural Intent Routing.*?(?= ## )/)?.[0] ?? "";
+    expect.soft(intent).toContain("Its contract owns route choice, bypass reasons and handoff content.");
+    expect.soft(intent).not.toContain("matching managed path is bypassed");
+  });
+
+  it("has a single owner for the route discipline rule", () => {
+    const owners = ["prompts", "skills"].flatMap((dir) =>
+      readdirSync(new URL(`../${dir}/`, import.meta.url), { recursive: true, encoding: "utf8" })
+        .filter((file) => file.endsWith(".md"))
+        .map((file) => `${dir}/${file.replaceAll("\\", "/")}`)
+        .filter((path) => read(path).includes("**Route discipline (")),
+    );
+    expect(owners).toEqual([owner]);
+  });
+
+  it("limits route changes to concrete reasons and protects user locks", () => {
+    const rule = read(owner).match(/\*\*Route discipline \([\s\S]*?(?=\n\n|$)/)?.[0].replace(/\s+/g, " ") ?? "";
+    for (const clause of [
+      "output quality", "editability", "source compatibility", "tool capability or availability", "hardware limit",
+      "user requirement", "Equivalent or better-fitting unlocked routes need no approval",
+      "user-locked method or deliverable requirement changes only with the user's permission",
+      "One-step mechanical edits need no record",
+    ]) expect.soft(rule).toContain(clause);
+  });
+
+  it("reaches motion production and never treats PATH as proof", () => {
+    for (const path of ["skills/oc-motion-video-production/SKILL.md", "prompts/motion-designer.md"]) {
+      expect.soft(flat(path), path).toContain("Route discipline");
+      expect.soft(flat(path), path).toMatch(
+        /Route discipline\*{0,2}.{0,20}`oc-art-direction-design`|`oc-art-direction-design`.{0,80}Route discipline/,
+      );
+    }
+    for (const path of ["prompts/art-director.md", "prompts/motion-designer.md"]) {
+      expect.soft(flat(path), path).toContain("never proves a tool is missing");
+    }
+  });
+
+  it("judges a changed route by its effect in QA", () => {
+    const rule = read("skills/oc-brand-guardian-qa/SKILL.md")
+      .match(/\*\*Route changes:\*\*[\s\S]*?(?=\n\n|$)/)?.[0].replace(/\s+/g, " ") ?? "";
+    expect.soft(rule).toContain("tool choice alone is never a finding above Note");
+    expect.soft(rule).toContain("originality, visual quality, accuracy, required editability and deliverables");
+    expect.soft(rule).toContain("Breaking a user-locked method or a required editable master is a Blocker.");
   });
 });

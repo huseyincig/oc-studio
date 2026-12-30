@@ -31,7 +31,7 @@ healthy long download, transcription or reasoning turn.
 
 ## 2. Audit the client's own surfaces
 
-Start from approved permanent brand memory in `brand/profile.md` (company/channel profile,
+Start from approved permanent brand memory, when present, in `brand/profile.md` (company/channel profile,
 products/services, website, social handles, target audience), then inspect the client's website,
 product descriptions, identity elements, and existing communications:
 

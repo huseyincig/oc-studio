@@ -226,6 +226,13 @@ function renderBrandCard(host, sessionId, state, ops) {
     clip: true
   }, children);
 }
+/** A master is never rasterized (the host ignores maxSize for SVG), only its raster companion. @param {any} host @param {any} frame @param {any} ops @returns {string} */
+function frameSource(host, frame, ops) {
+  if (!ops.roleOf || ops.roleOf(frame.asset) !== "master") return frame.path;
+  var companion = ops.companionPathOf ? ops.companionPathOf(frame.asset) : "";
+  if (!companion) return "";
+  return ops.relativize ? ops.relativize(host && host.state, companion) : companion;
+}
 /** 2×2 collage card; pressing it previews the first frame, where the filmstrip lists the series. @param {any} host @param {string} sessionId @param {any} group @param {any} ops @returns {any} */
 function renderGroupCard(host, sessionId, group, ops) {
   var state = (host && host.state) || {};
@@ -235,9 +242,10 @@ function renderGroupCard(host, sessionId, group, ops) {
   async function open() { await ops.requestOpen(host, sessionId, group.path, "studio"); }
   var tiles = [0, 1, 2, 3].map(function (index) {
     var frame = group.frames[index];
-    var handle = frame ? ops.thumbHandle(host, frame.path) : null;
+    var source = frame ? frameSource(host, frame, ops) : "";
+    var handle = source ? ops.thumbHandle(host, source) : null;
     var children = !frame ? [] : [handle
-      ? ui.image({ key: key + "-image-" + index, image: handle, label: helpers.baseName(frame.path), fit: /\.svg$/i.test(frame.path) ? "contain" : "cover", w: "full", h: 64, radius: 4 },
+      ? ui.image({ key: key + "-image-" + index, image: handle, label: helpers.baseName(frame.path), fit: /\.svg$/i.test(source) ? "contain" : "cover", w: "full", h: 64, radius: 4 },
         ui.icon("photo", { key: key + "-fallback-" + index, size: 18 }))
       : ui.icon("photo", { key: key + "-icon-" + index, size: 18 })];
     if (index === 3 && count > 4) children.push(ui.box({ key: "asset-series-more-pin", pin: { bottom: 4, left: 4 } }, [ui.badge({ key: "asset-series-more", text: "+" + (count - 4), variant: "neutral" })]));

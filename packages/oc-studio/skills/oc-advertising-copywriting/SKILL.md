@@ -15,7 +15,7 @@ Use only relevant references, not all of them; for an exact supplied line or poi
 ## 1. Start from the brief, not from a blank page
 
 Read `brand/profile.md`, `brand/brand-voice.md`, and `brand/brand-kit.json` (especially its
-`disclosures` array) alongside the campaign brief before drafting. Extract the working constraints:
+`disclosures` array) when present, alongside the campaign brief before drafting. Extract the working constraints:
 
 - One central message and the proof behind it.
 - Audience trigger, barrier, and desired action.

@@ -30,7 +30,7 @@ the technical check; after revision, only changed files and affected regions. Th
 condition is settled applicable evidence, not a count of tools, diagnostics or minutes.
 
 1. Gather the permanent brand baseline (`brand/profile.md`, `brand/brand-kit.json`,
-   `brand/brand-voice.md`), the campaign brief (`projects/YYYY-MM-DD-slug/brief.md`, or a top-level
+   `brand/brand-voice.md`, when present (check listing or brief first; skip missing files immediately)), the campaign brief (`projects/YYYY-MM-DD-slug/brief.md`, or a top-level
    `brief.md` in simple workspaces), and the exact deliverables to be checked from
    `projects/YYYY-MM-DD-slug/deliverables/` or `exports/` (legacy top-level `exports/` and
    `deliverables/` remain accepted). When reviewing edited footage, also consult editable
@@ -50,7 +50,7 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
    Review each asset at its intended viewing size and aspect ratio. Verify WCAG AA contrast
    (`>= 4.5:1` for body/proof copy, `>= 3:1` for large display text and UI elements/icons) on
    rendered frames. Use a model-visible read or screenshot of each actual still/slide and representative final
-   video frames; record what was observed. Studio Preview/Split Compare is for presentation,
+   video frames; record what was observed. Check file size before `read`: for images > 15 MB or TIFF, inspect a downscaled scratch review copy (~2048 px) plus 100% detail crops without altering the deliverable. Studio Preview/Split Compare is for presentation,
    not proof that a model saw or heard the artifact. If actual visual inspection is unavailable,
    mark the visual review incomplete; after one preview catalog miss, tool error, or an unavailable-surface notice, stop preview discovery
    and use available artifact evidence. An audio-only job follows its listening-evidence rule.

@@ -28,6 +28,10 @@ var failed = new Set();
 // Bumped on release so a load queued before it can never re-allocate a handle.
 var epoch = 0;
 var FAILED_LIMIT = 256;
+/** Host budget evictions seen per tier|key since the last release. @type {Map<string, number>} */
+var evictions = new Map();
+// Bounds reloading when the host budget cannot hold what is on screen.
+var MAX_EVICTION_RETRIES = 1;
 /** Handles owned by host loaders that never entered the tier caches. @type {Map<string, any>} */
 var hosted = new Map();
 
@@ -267,6 +271,38 @@ function decodeFailed(host, handle) {
   return Boolean(state && state.status === "failed");
 }
 
+/** @param {any} status @returns {boolean} the host dropped the handle, which is not a decode failure */
+function isEvicted(status) {
+  return Boolean(status && status.status === "failed" && /no such image/i.test(String(status.error || "")));
+}
+
+/**
+ * Forget a handle the host evicted. It is already gone there, so nothing is released.
+ * @param {string} tier @param {string} key @param {string} mode @param {any} handle
+ */
+function dropEvicted(tier, key, mode, handle) {
+  Object.keys(caches).forEach(function (name) {
+    if (caches[name].get(key) === handle) caches[name].delete(key);
+  });
+  hosted.delete(mode + "|" + key);
+  var ticket = tier + "|" + key;
+  if (!evictions.has(ticket) && evictions.size >= FAILED_LIMIT) evictions.delete(String(evictions.keys().next().value));
+  evictions.set(ticket, (evictions.get(ticket) || 0) + 1);
+}
+
+/** @param {string} tier @param {string} key @returns {boolean} */
+function retriesSpent(tier, key) {
+  return (evictions.get(tier + "|" + key) || 0) > MAX_EVICTION_RETRIES;
+}
+
+/** Cached thumbnail the host still holds. @param {any} host @param {string} key @returns {any} */
+function liveThumb(host, key) {
+  var handle = peek("thumb", key);
+  if (handle === null || !isEvicted(peekState(host.svc, handle))) return handle;
+  dropEvicted("thumb", key, "thumb", handle);
+  return null;
+}
+
 /**
  * Render-safe image access: returns a cached handle and queues any missing load.
  * A host that cannot load workspace images stays the only source through its own loaders.
@@ -279,27 +315,38 @@ function viewImage(host, path, mode) {
   var src = String(path || "");
   if (!host || !src) return { handle: null, loading: false };
   var key = cacheKey(helpers.workspaceScopeKey(host.state), src);
+  var slot = mode === "thumb" ? "thumb" : "full";
   if (usesHostLoaders(host, src)) {
-    var cached = peek(mode === "thumb" ? "thumb" : "full", key);
+    var cached = peek(slot, key);
     if (cached === null && mode === "thumb") cached = peek("full", key);
     if (cached === null && hosted.has(mode + "|" + key)) cached = hosted.get(mode + "|" + key);
-    if (cached !== null) return { handle: decodeFailed(host, cached) ? null : cached, loading: false };
+    if (cached !== null) {
+      var held = peekState(host.svc, cached);
+      if (!isEvicted(held)) return { handle: held && held.status === "failed" ? null : cached, loading: false };
+      dropEvicted(slot, key, mode, cached);
+    }
+    if (retriesSpent(slot, key)) return { handle: null, loading: false };
     deferLoad(host, src, mode, key);
     return { handle: null, loading: !failed.has(mode + "|" + key) };
   }
-  var handle = peek(mode === "thumb" ? "thumb" : "full", key);
+  var handle = peek(slot, key);
   if (handle !== null) {
     var status = peekState(host.svc, handle);
-    if (status && status.status === "failed") return { handle: null, loading: false };
-    if (mode !== "progressive" || !status || status.status !== "loading") return { handle: handle, loading: false };
-    var small = peek("thumb", key);
-    if (small === null && !failed.has("thumb|" + key)) deferLoad(host, src, "thumb", key);
-    return { handle: small === null || decodeFailed(host, small) ? handle : small, loading: false };
+    if (isEvicted(status)) {
+      dropEvicted(slot, key, mode, handle);
+    } else {
+      if (status && status.status === "failed") return { handle: null, loading: false };
+      if (mode !== "progressive" || !status || status.status !== "loading") return { handle: handle, loading: false };
+      var small = liveThumb(host, key);
+      if (small === null && !failed.has("thumb|" + key) && !retriesSpent("thumb", key)) deferLoad(host, src, "thumb", key);
+      return { handle: small === null || decodeFailed(host, small) ? handle : small, loading: false };
+    }
   }
-  deferLoad(host, src, mode, key);
-  var standIn = mode === "progressive" ? peek("thumb", key) : null;
+  var spent = retriesSpent(slot, key);
+  if (!spent) deferLoad(host, src, mode, key);
+  var standIn = mode === "progressive" ? liveThumb(host, key) : null;
   if (standIn !== null && decodeFailed(host, standIn)) standIn = null;
-  return { handle: standIn, loading: standIn === null && !failed.has(mode + "|" + key) };
+  return { handle: standIn, loading: standIn === null && !spent && !failed.has(mode + "|" + key) };
 }
 
 /**
@@ -315,6 +362,7 @@ function release(svc, tier) {
   epoch += 1;
   pending.clear();
   failed.clear();
+  evictions.clear();
   hosted.clear();
   names.forEach(function (name) {
     var map = caches[name];

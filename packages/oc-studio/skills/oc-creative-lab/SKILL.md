@@ -131,7 +131,7 @@ A lens is a temporary prompt angle for one pass, never tied to a fixed model.
 - **Fresh critique context:** the critique seat is a new context that was not an ideation seat,
   preferring a distinct model from the ideation seats where one is available.
 - **Quorum:** Council and Enhance synthesis requires usable cards from at least 2 ideation seats.
-  Retry a failed or empty seat once; if still below 2, report that and offer the labelled
+  Retry a failed or empty seat once as a fresh call (omit `sessionID`; every council seat starts a new session); if still below 2, report that and offer the labelled
   single-model path. Never present 1 surviving seat as a council result, and never treat silence
   as agreement. A failed Review seat is also retried once, then reported.
 

@@ -39,6 +39,117 @@ function setup(workspace = true) {
 }
 const flush = () => new Promise((done) => setTimeout(done, 0));
 
+function budgetSetup() {
+  const status = new Map<string, { status: string; error?: string }>();
+  const loads: string[] = [];
+  const released: string[] = [];
+  const load = (_src: string, options: { maxSize: number }) => {
+    const handle = `h${loads.length + 1}:${options.maxSize}`;
+    loads.push(handle);
+    return handle;
+  };
+  const images = {
+    Load: load,
+    LoadWorkspace: load,
+    State: (handle: string) => status.get(handle) || { status: "loaded" },
+    Release: (handle: string) => { released.push(handle); }
+  };
+  let fired = 0;
+  const host: any = { state: { sessionId: "s1" }, svc: () => images, fire: () => { fired += 1; } };
+  const evict = (handle: string) => status.set(handle, { status: "failed", error: "no such image" });
+  return { cache: loadCache(), host, status, loads, released, evict, fired: () => fired };
+}
+
+describe("viewImage host budget eviction", () => {
+  it.each([["thumb", 256], ["full", 2048], ["progressive", 2048]] as const)("drops an evicted %s handle and recovers with one reload", async (mode, size) => {
+    const env = budgetSetup();
+    env.cache.viewImage(env.host, "exports/a.png", mode);
+    await flush();
+    env.evict(`h1:${size}`);
+    expect(env.cache.viewImage(env.host, "exports/a.png", mode)).toMatchObject({ handle: null, loading: true });
+    expect(env.cache.viewImage(env.host, "exports/a.png", mode)).toMatchObject({ handle: null, loading: true });
+    expect(env.loads).toHaveLength(1);
+    await flush();
+    expect(env.cache.viewImage(env.host, "exports/a.png", mode)).toMatchObject({ handle: `h2:${size}`, loading: false });
+    expect(env.loads).toHaveLength(2);
+    expect(env.released).toEqual([]);
+  });
+
+  it.each(["thumb", "full", "progressive"] as const)("never loops when a %s handle keeps being evicted, until release", async (mode) => {
+    const env = budgetSetup();
+    const draw = async () => {
+      const view = env.cache.viewImage(env.host, "exports/a.png", mode);
+      if (view.handle) env.evict(view.handle);
+      await flush();
+      return view;
+    };
+    for (let i = 0; i < 8; i += 1) await draw();
+    expect(env.loads).toHaveLength(2);
+    expect(env.fired()).toBe(2);
+    expect(await draw()).toMatchObject({ handle: null, loading: false });
+    env.cache.release(env.host.svc);
+    await draw();
+    expect(env.loads).toHaveLength(3);
+  });
+
+  it("reloads an evicted host-loader handle at most once", async () => {
+    const env = budgetSetup();
+    const own: string[] = [];
+    const images = { State: env.host.svc().State };
+    env.host.svc = () => images;
+    env.host.thumbFor = () => { own.push(`host${own.length + 1}`); return own[own.length - 1]; };
+    const view = () => env.cache.viewImage(env.host, "exports/a.png", "thumb");
+    view();
+    await flush();
+    expect(view()).toMatchObject({ handle: "host1", loading: false });
+    env.evict("host1");
+    expect(view()).toMatchObject({ handle: null, loading: true });
+    await flush();
+    expect(view()).toMatchObject({ handle: "host2", loading: false });
+    env.evict("host2");
+    for (let i = 0; i < 6; i += 1) {
+      expect(view()).toMatchObject({ handle: null, loading: false });
+      await flush();
+    }
+    expect(own).toEqual(["host1", "host2"]);
+    expect(env.fired()).toBe(2);
+    expect(env.loads).toEqual([]);
+  });
+
+  it("bounds reloading an evicted stand-in thumbnail while the full image loads", async () => {
+    const env = budgetSetup();
+    env.status.set("h1:2048", { status: "loading" });
+    const view = () => env.cache.viewImage(env.host, "exports/a.png", "progressive");
+    expect(view()).toMatchObject({ handle: null, loading: true });
+    await flush();
+    expect(view()).toMatchObject({ handle: "h2:256", loading: false });
+    env.evict("h2:256");
+    expect(view()).toMatchObject({ handle: "h1:2048", loading: false });
+    await flush();
+    expect(view()).toMatchObject({ handle: "h3:256", loading: false });
+    env.evict("h3:256");
+    for (let i = 0; i < 6; i += 1) {
+      expect(view()).toMatchObject({ handle: "h1:2048", loading: false });
+      await flush();
+    }
+    expect(env.loads).toEqual(["h1:2048", "h2:256", "h3:256"]);
+    expect(env.fired()).toBe(2);
+    expect(env.released).toEqual([]);
+  });
+
+  it("does not reload a real decode failure", async () => {
+    const env = budgetSetup();
+    env.cache.viewImage(env.host, "exports/a.png", "thumb");
+    await flush();
+    env.status.set("h1:256", { status: "failed", error: "decode failed" });
+    for (let i = 0; i < 3; i += 1) {
+      expect(env.cache.viewImage(env.host, "exports/a.png", "thumb")).toMatchObject({ handle: null, loading: false });
+      await flush();
+    }
+    expect(env.loads).toHaveLength(1);
+  });
+});
+
 describe("viewImage decode status", () => {
   it.each([
     ["thumb", true, "ws:256"], ["full", true, "ws:2048"], ["progressive", true, "ws:2048"], ["thumb", false, "host-thumb"]

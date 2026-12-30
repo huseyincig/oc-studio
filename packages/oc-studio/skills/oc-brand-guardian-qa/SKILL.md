@@ -14,10 +14,10 @@ Before inspecting individual assets, collect the standards to judge against:
 
 - The campaign brief at `projects/YYYY-MM-DD-slug/brief.md` (or a top-level `brief.md` in
   legacy/simple workspaces): objective, audience, message hierarchy, offer, and call to action.
-- Approved permanent brand memory: `brand/profile.md` (company/channel profile, audience),
+- Approved permanent brand memory, when present: `brand/profile.md` (company/channel profile, audience),
   `brand/brand-kit.json` (palette, typography, logo rules, visual constraints), and
   `brand/brand-voice.md` (tone, register, do/don't copy rules). Do not write campaign-specific
-  findings or decisions back into `brand/`.
+  findings or decisions back into `brand/`. If no brand memory exists, judge against the brief and note that brand fidelity had no approved baseline.
 - Technical targets: platform aspect ratios (9:16, 4:5, 1:1, 16:9), dimensions, duration, and
   mandatory disclosures.
 - Any approved reference or earlier version being revised, and the exact candidate files under
@@ -170,7 +170,7 @@ inspected, unless one named defect needs a single batched source comparison.
   and glyph or safe-zone crops; report any essential check that stays unresolved instead of approving
   it). Never loop over per-word or per-region micro-crop passes, and never re-render an SVG through a
   browser, `qlmanage`, or `rsvg` solely to diff an already-exported PNG. Keep re-checks focused on
-  changed regions and anything the fix could have shifted.
+  changed regions and anything the fix could have shifted. Check file size before `read`: if a deliverable image exceeds 15 MB (or is TIFF), inspect a downscaled scratch PNG/JPEG review copy (~2048 px long edge) plus 100% detail crops in your assigned scratch dir or OS temp without modifying the deliverable, and note proxy inspection honestly.
 
 **Visual craft & meaning check (Blocker gate for §3 Craft/Meaning Blockers; advisory only for polish/monotony).** Apply every applicable §3 **Craft/Meaning Blocker** trigger against the user's real-world request. §3 and [blocker examples](references/craft-blockers.md) are the canonical list. Any match MUST be recorded as severity `"blocker"` and **`status: "fail"`** — NEVER downgrade it to `Note` or `Advisory`. Always write the canonical verdict (`status`, `notes`, `checks`, `findings`) directly into `qa-report.json` (not only chat). A first-time viewer must be able to understand the essential subject, premise/action, relationship and payoff the brief requires, without internal notes. Observe actual deliverable frames/pages/sequence and listen where necessary; essential unknowns block approval (unavailable audio-only playback follows **Audio-only delivery checks**). Do not conflate optional polish, deliberately sparse or silent art, or lack of CTA/mood with a missing requirement.
 **Predicted performance is never a QA pass/fail criterion** — guessed CTR, thumbstop, hold rate,
@@ -388,6 +388,8 @@ when they are deliberate and polished. Per output type, see
 A producer label or a failed or skipped stock search never exempts crude clipart standing in for a
 tangible subject the brief needs shown credibly. Work the user explicitly asked for as typography,
 logo, icon, diagram or flat/cartoon illustration is judged on its craft.
+
+**Route changes:** tool choice alone is never a finding above Note. Judge a changed route by its effect on originality, visual quality, accuracy, required editability and deliverables. Breaking a user-locked method or a required editable master is a Blocker.
 
 State the standard applied for each judgment so the team can distinguish objective defects from
 preferences.

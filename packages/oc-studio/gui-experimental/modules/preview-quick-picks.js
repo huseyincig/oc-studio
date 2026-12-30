@@ -12,6 +12,7 @@ var mediaCache = require("../shell/media-cache.js");
 var assetsGroups = require("./assets-groups.js");
 var specSheet = require("./preview-spec-sheet.js");
 var media = require("./media-quick-actions.js");
+var filmstrip = require("./preview-filmstrip.js");
 
 var LIMITS = [5, 10, 15];
 /** @type {Record<string, number>} */
@@ -138,9 +139,8 @@ function limitSelect(host, state) {
 /** @param {any} host @param {any} asset @param {string} path @param {any} state @returns {any} */
 function quickThumbnail(host, asset, path, state) {
   var kind = String((asset && asset.kind) || helpers.classifyPath(path) || "");
-  var source = path;
-  if (kind === "master") source = companionPath(asset, state);
-  else if (kind !== "image") source = "";
+  var source = filmstrip.masterThumbSource(state, asset, path);
+  if (source === null) source = kind === "image" ? path : kind === "master" ? companionPath(asset, state) : "";
   return source ? mediaCache.viewImage(host, source, "thumb").handle : null;
 }
 

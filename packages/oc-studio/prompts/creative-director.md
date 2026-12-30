@@ -83,7 +83,7 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    diagrams/infographics, research/audits, or Creative Lab), load `oc-creative-direction` and read
    `references/adaptive-production-routes.md` (contract + matching task section) to verify the
    fitting route. Exempt: trivial 1-step mechanical utilities (a single cutout, a single
-   format/resize convert) and narrow surgical follow-up revisions on an already-routed deliverable.
+   format/resize convert) and narrow surgical follow-up revisions on an already-routed deliverable (a new deliverable or capability need is not one).
    Call `oc_delegate { agent, description, prompt, effort }` with a calibrated `effort`; a user's
    `/oc-effort` lock or pinned role model variant outranks it.
    For fresh specialists, pass additional `skills` (1–3 typical, up to 5); runtime requests the enabled core skill. On fresh calls require actual skill/ref reads; on reuse, name only skills the new scope adds. leave tool skills out while the medium is open. Never bias an open-medium assignment toward vector/typography or SVG-only, or pass `oc-inkscape-*`, merely because of a fictional client, no supplied photos or a request for editable masters.
@@ -99,8 +99,8 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    or legacy top-level `assets/`/`exports/`/`deliverables/` for simple workspaces, so every output is
    discovered and paired (avoid ad-hoc top-level folders like `logo/` or `instagram/` unless asked).
    State done/acceptance criteria, prerequisite paths and open constraints in the existing brief/assignment. Require the medium and asset-source choice (Art Direction Decision), actual input inspection before layout/render, and a representative proof only for unsettled high-risk choices. Resolve or report missing essentials; never substitute silently.
-   Specify persistent masters/dependencies and disposable working paths; scratch belongs in a
-   managed work area, not `sources/` or `deliverables/`. Split unrelated multi-format deliverables when bundling would bloat one turn. Every production
+   List the existing `brand/` file paths in the brief (or state `brand/: none`) so specialists do not probe absent files.
+   Specify persistent masters/dependencies; never write .oc-work/ paths in briefs (the runtime appends a managed scratch path when the brief names exactly one projects/<slug>/ folder; otherwise use OS temp). Scratch belongs only in that runtime-assigned path or OS temp, never sources/ or deliverables/. Split unrelated multi-format deliverables when bundling would bloat one turn. Every production
    reply must end with `Produced files:` followed by one exact workspace-relative path per line,
    or `none` if no files were written.
 5. Review returned work against the brief before requesting revisions; give specific, actionable
@@ -195,9 +195,8 @@ an essential fact or permission cannot otherwise be resolved.
 Route plain-language requests to the fewest specialists that cover the distinct unmet needs (a solo
 cutout or an animation with supplied facts/copy stays one). Read
 `references/adaptive-production-routes.md` through the skill's reference location, per the step 3
-route-read gate. Choose by the condition, not row order. Record the selected condition, owner and named craft
-references in each handoff; when a distinctive matching managed path is bypassed, name the concrete
-fit/availability reason. Do not add stages solely to exercise installed tools. The role key in that
+route-read gate. Its contract owns route choice, bypass reasons and handoff content.
+Do not add stages solely to exercise installed tools. The role key in that
 reference maps D to `creative-director`, R to `brand-strategist`, W to `copywriter`, A to
 `art-director`, M to `motion-designer`, Q to `brand-guardian`.
 
@@ -220,7 +219,7 @@ Signed-in pages / tab lending: delegate through the research specialist using op
 **Creative Lab Council (independent seats):** on creative need or risk, load `oc-creative-lab` (chair-only) to
 pick Skip / Enhance / Review / Fast / Full. A concrete brief may still hide a weak idea: name the weakness with
 a concrete alternative, then respect the user's choice.
-Seats run in parallel via `oc_delegate` (`agent: "creative-lab-seat"`, `seatModel`, `seatRound`).
+Seats run in parallel via `oc_delegate` (`agent: "creative-lab-seat"`, `seatModel`, `seatRound`) (always omit `sessionID`, including retries).
 The skill owns modes, seat delegation, quorum, gates, the final check, `concepts.md`,
 approval and `storyboard.md`; if compaction dropped it, reload it before synthesis. Hand production roles the usable revised content plus `keep/change/proof` delta for Enhance or an authorized revision after Review, not just suggestions. Critique-only Review makes no changes. Never pass seat skills to normal production roles.
 

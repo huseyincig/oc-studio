@@ -352,7 +352,11 @@ function renderAssets(view, host, sessionId, layout) {
   /** @type {any[]} */
   var controls = [];
   if (searchEditor) controls.push(ui.field({ key: "assets-search", editor: searchEditor, grow: 1, shrink: true, minW: 120, icon: "magnifying-glass", clearable: Boolean(query), placeholder: label(host, "assets.searchPlaceholder", "Filter by name or path…"), onSubmit: function () { safeFire(host); } }));
-  controls.push(btn("assets-refresh", label(host, "assets.refresh", "Refresh assets"), "refresh", async function () { await refreshAssets(host, sid); }, { loading: Boolean(state.assetsLoading) }));
+  controls.push(btn("assets-refresh", label(host, "assets.refresh", "Refresh assets"), "refresh", async function () {
+    if (host && typeof host.releaseImages === "function") host.releaseImages();
+    safeFire(host);
+    await refreshAssets(host, sid);
+  }, { loading: Boolean(state.assetsLoading) }));
   var viewProps = /** @type {any} */ ({
     key: "assets-view",
     value: viewMode,

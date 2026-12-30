@@ -420,7 +420,113 @@ describe("Series collage tiles", () => {
   });
 });
 
+describe("Series master frames", () => {
+  const names = ["page-1-cover", "page-2-restoration", "page-3-studio"];
+  const loadedBy = async (assets: any[]) => {
+    const loads: string[] = [];
+    const Images = { LoadWorkspace: (path: string) => { loads.push(path); return { path }; }, State: () => null, Release: () => undefined };
+    const env = makeEnv({ assets, assetView: "grid", assetSeriesView: "grouped" }, {}, { Images });
+    const draw = () => env.load("assets-module").renderAssets({}, env.host, "s1", { width: 440 });
+    draw();
+    await flush();
+    return { loads, tree: draw() };
+  };
+  const masters = (extra: (name: string) => Record<string, unknown>) =>
+    names.map((name) => asset(`sources/${name}.svg`, { assetRole: "master", ...extra(name) }));
+
+  it("never rasterizes an unpaired SVG master", async () => {
+    const { loads, tree } = await loadedBy(masters(() => ({})));
+    const key = "asset-series-sources/page-1-cover.svg";
+    expect(loads).toEqual([]);
+    expect(byKey(tree, key + "-icon-0").props.name).toBe("photo");
+    expect(byKey(tree, "asset-series-open")).toBeTruthy();
+  });
+
+  it("thumbnails the raster companion of a paired master", async () => {
+    const { loads, tree } = await loadedBy(masters((name) => ({ companionPreview: `exports/${name}.png` })));
+    const key = "asset-series-sources/page-1-cover.svg";
+    expect(loads).toEqual(names.map((name) => `exports/${name}.png`));
+    expect(byKey(tree, key + "-image-0").props).toMatchObject({ fit: "cover", label: "page-1-cover.svg" });
+    expect(byKey(tree, "asset-series-press").props.help).toBe("sources/page-1-cover.svg");
+  });
+});
+
+describe("Filmstrip and quick-pick master thumbnails", () => {
+  const rendered = async (assets: any[], draw: (env: ReturnType<typeof makeEnv>) => any) => {
+    const loads: string[] = [];
+    const Images = { LoadWorkspace: (path: string) => { loads.push(path); return { path }; }, State: () => null, Release: () => undefined };
+    const env = makeEnv({ assets }, {}, { Images });
+    env.host.thumbFor = env.host.progressiveImage = (path: string) => { loads.push(path); return { path }; };
+    draw(env);
+    await flush();
+    const tree = draw(env);
+    await flush();
+    return { loads: [...loads].sort(), tree };
+  };
+  const strip = (assets: any[]) =>
+    rendered(assets, (env) => env.load("preview-filmstrip").renderFilmstrip(env.host, "s1", assets[0].path, { width: 440 }));
+  const picks = (assets: any[]) =>
+    rendered(assets, (env) => env.load("preview-quick-picks").renderQuickPickGallery(env.host, "s1", env.host.state, { width: 700 }));
+  const shown = (tree: any) => findAll(tree, (n) => n.kind === "image").map((n) => n.props.image.path).sort();
+  const pages = ["page-1-cover", "page-2-restoration", "page-3-studio"];
+
+  it.each([
+    ["sources/ SVGs without a role", "sources", "svg", {}],
+    ["sources/ SVGs with the master role", "sources", "svg", { assetRole: "master" }],
+    ["master-role SVGs outside sources/", "exports", "svg", { assetRole: "master" }],
+    ["native masters", "sources", "kra", {}],
+  ])("filmstrip never loads unpaired %s", async (_name, folder, ext, extra) => {
+    const { loads, tree } = await strip(pages.map((name) => asset(`${folder}/${name}.${ext}`, extra)));
+    expect(loads).toEqual([]);
+    expect(findAll(tree, (n) => /^preview-film-tile-\d+-icon$/.test(String(n.props.key)))).toHaveLength(3);
+  });
+
+  it("filmstrip thumbnails only the raster companion of a paired master", async () => {
+    const { loads, tree } = await strip(pages.map((name) => asset(`sources/${name}.svg`, { companionPreview: `exports/${name}.png` })));
+    expect(loads).toEqual(pages.map((name) => `exports/${name}.png`));
+    expect(shown(tree)).toEqual(loads);
+  });
+
+  it("filmstrip refuses a vector companion and a source-master backlink", async () => {
+    const { loads } = await strip([
+      asset("sources/page-1-cover.svg", { companionPreview: "sources/page-1-cover-flat.svg" }),
+      asset("sources/page-2-restoration.svg", { sourceMaster: "sources/page-1-cover.svg" }),
+    ]);
+    expect(loads).toEqual([]);
+  });
+
+  it("filmstrip still loads non-master deliverable SVGs", async () => {
+    const paths = ["deliverables/north-label.svg", "deliverables/north-label-v2.svg"];
+    const { loads, tree } = await strip(paths.map((path) => asset(path)));
+    expect(loads).toEqual([...paths].sort());
+    expect(shown(tree)).toEqual(loads);
+  });
+
+  it("quick picks skip raw SVG masters but keep companions and ordinary SVG deliverables", async () => {
+    const { loads, tree } = await picks([
+      asset("sources/page-1-cover.svg"),
+      asset("deliverables/unpaired.svg", { assetRole: "master" }),
+      asset("deliverables/vector-pair.svg", { assetRole: "master", companionPreview: "sources/vector-pair.svg" }),
+      asset("deliverables/paired.svg", { assetRole: "master", companionPreview: "exports/paired.png" }),
+      asset("deliverables/north-label.svg"),
+    ]);
+    expect(loads).toEqual(["deliverables/north-label.svg", "exports/paired.png"]);
+    expect(shown(tree)).toEqual(loads);
+  });
+});
+
 describe("Assets", () => {
+  it("releases memoized images before a manual refresh", async () => {
+    const env = makeEnv({ assets: [video] });
+    const order: string[] = [];
+    env.host.releaseImages = () => { order.push("release"); };
+    env.host.refreshAssets = async () => { order.push("refresh"); };
+    const tree = env.load("assets-module").renderAssets({}, env.host, "s1", { width: 440 });
+    expect(order).toEqual([]);
+    await byKey(tree, "assets-refresh").props.onPress();
+    expect(order).toEqual(["release", "refresh"]);
+  });
+
   it("offers a visible menu button, duration badge and area subtitle", async () => {
     for (const view of ["list", "grid", "cards"]) {
       const env = makeEnv({ assets: [video], assetView: view });

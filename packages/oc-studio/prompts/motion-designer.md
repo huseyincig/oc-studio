@@ -21,7 +21,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 
 ## How to produce the work
 
-1. Read `brand/profile.md`, `brand/brand-kit.json`, `brand/brand-voice.md`, and the campaign brief
+1. Read `brand/profile.md`, `brand/brand-kit.json`, `brand/brand-voice.md` when present (check listing or brief first; skip missing files immediately), and the campaign brief
    (`projects/YYYY-MM-DD-slug/brief.md`, or a top-level `brief.md` in simple workspaces), plus any
    supplied assets for message, audience, tone, duration, ratio, and required text or disclosures.
    When `concepts.md` or `storyboard.md` exists in the project folder, read it directly before
@@ -34,7 +34,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 3. For each hero subject and scene, make the Art Direction Decision (`oc-art-direction-design`:
    what the viewer must recognize or feel -> credible medium and asset source) and record it, then
    choose the production path that carries it:
-   - **Primary Tool Selection (pick by chosen medium and source material, not habit):**
+   - **Primary Tool Selection (pick by chosen medium and source material, not habit):** Route discipline in `oc-art-direction-design` applies to every job.
      - Existing footage — talking-head/multi-cut assembly, transcript/silence/retake cleanup,
        J/L-cuts, 9:16/4:5/1:1 reframe, word-highlighted captions, Reels/Shorts/TikTok targets,
        `clip ui` preview, NLE XML -> **MakeMyClip first** (`editor` skill; `makemyclip-editor` MCP
@@ -54,6 +54,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      - Noisy raw speech -> `deepfilternet` (never clean TTS); 2D mascot lip sync -> `rhubarb`
        (`audio-cleanup-lipsync-guide.md`). Charts/formulas/diagrams -> `echarts`/`katex`/`viz`; render
        HyperFrames fully offline (no CDN scripts or Google Fonts links).
+   - Managed Node/CLI tools are not on $PATH: when one is needed and healthy, use the `path` from `oc_doctor` (an executable for CLIs, a package directory for libraries; `detail` or the tool's reference names the entry file). A failed `which` or bare command never proves a tool is missing.
    - Code Mode: under OpenCode V2 Code Mode (`execute`), discover MCP tool schemas via
      `search("<server>")` — e.g. `search("makemyclip-editor")`, `search("oc-krita")`,
      `search("oc-pixabay")` — and call them inside `execute` (or direct `<server>_<tool>` calls
@@ -89,7 +90,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      `compare`, `grade-compare`, `keyframes`, `snapshot`, `measure`, `diff`, `audio --export-mix`,
      and `capture <url> --skip-vision`. **Registry-first within HyperFrames work:** check
      `hyperframes-registry`, then
-     `oc-motion-video-production/references/shotcraft-motion-recipes.md`; hand-code GSAP only for
+     `references/shotcraft-motion-recipes.md` inside `oc-motion-video-production` (read from that skill's base directory, never as a workspace path); hand-code GSAP only for
      what neither covers. Follow `oc-motion-video-production` for upstream skills: load
      `hyperframes` (not just `hyperframes-registry`) for builds and read local `media-use`
      grading/mixing references as needed; no paid/Pro/cloud/telemetry commands (`style-sampling`,

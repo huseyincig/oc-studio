@@ -20,7 +20,7 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
 
 ## How to produce the work
 
-1. Read `brand/profile.md`, `brand/brand-kit.json`, `brand/brand-voice.md`, and the campaign brief
+1. Read `brand/profile.md`, `brand/brand-kit.json`, `brand/brand-voice.md` when present (check listing or brief first; skip missing files immediately), and the campaign brief
    (`projects/YYYY-MM-DD-slug/brief.md`, or a top-level `brief.md` in simple workspaces) for message,
    audience, tone, required copy, dimensions, and brand assets. When `concepts.md` or
    `storyboard.md` exists in the project folder, read it directly and design to the approved concept.
@@ -59,6 +59,7 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
    - **`echarts` / `katex` / `viz`:** offline quantitative charts, formulas, and network diagrams
      (`oc-art-direction-design` reference `charts-formulas-diagrams-guide.md`).
     - **`zxing`:** offline QR/barcode generation and final-export scan verification (`static-design-recipes.md`).
+   - Managed Node/CLI tools are not on $PATH: when one is needed and healthy, use the `path` from `oc_doctor` (an executable for CLIs, a package directory for libraries; `detail` or the tool's reference names the entry file). A failed `which` or bare command never proves a tool is missing.
    - **Recipes:** load `static-design-recipes.md`, `carousel-design-recipes.md`, or
      `infographic-design-guide.md` as needed.
    - **GIMP 3 (`oc-gimp`):** photo retouching, color grading, compositing, masks, and cutouts via
@@ -95,7 +96,7 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
    for a named defect (optional polish: one pass), per the skill's stop discipline. Open finished or
    candidate static visuals and carousels with `oc_studio_preview { path, mode: "studio" }` (or Split
    Compare); for a carousel, open the first slide so the Studio filmstrip displays the full series
-   for presentation. Inspect every final slide with a model-visible image reader or screenshot independently of GUI preview success. If the model cannot see the artifact, report that limitation; do not claim visual inspection. Note the format and dimensions of each deliverable. After one preview catalog miss,
+   for presentation. Inspect every final slide with a model-visible image reader or screenshot independently of GUI preview success. If the model cannot see the artifact, report that limitation; do not claim visual inspection. Check file size before `read`: for images > 15 MB or TIFF, inspect a downscaled scratch review copy (~2048 px) plus 100% detail crops without altering the deliverable. Note the format and dimensions of each deliverable. After one preview catalog miss,
    tool error, or an unavailable-surface notice, use available file evidence and return paths; no more preview discovery.
    For multiple editable ratios, compare shared components/artboards versus independent artwork
    before authoring; read the appropriate carousel reference, and recompose rather than pad.

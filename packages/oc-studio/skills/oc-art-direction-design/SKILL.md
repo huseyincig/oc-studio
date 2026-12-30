@@ -11,7 +11,7 @@ It is tool-independent: choose whatever design or image tooling is available in 
 ## Workspace layout and assets
 
 Read approved permanent brand memory from `brand/profile.md`, `brand/brand-kit.json`, and
-`brand/brand-voice.md`; never write campaign-specific briefs, research, drafts, or one-off creative
+`brand/brand-voice.md` when present; never write campaign-specific briefs, research, drafts, or one-off creative
 decisions into `brand/`. Keep campaign work inside `projects/YYYY-MM-DD-slug/` (date-prefixed
 ASCII-safe slug for chronological sorting and OS-safe names; UTF-8 content in DE/TR/EN), creating
 only the folders the job needs: `brief.md`, `research/`, `assets/` (campaign media, cutouts, copied
@@ -94,9 +94,11 @@ illustration stay fully valid when they are the intent.
 Vector and deliberate minimalism are never banned. What is ruled out is a generic icon or crude
 geometric shapes standing in for the hero subject the brief demands.
 
+**Route discipline (every production type, audio included):** read the references the assignment names before authoring. For each new deliverable or capability need, including on a follow-up turn, evaluate the fitting managed tool before writing custom code or reusing the last tool. Leaving the assigned route, or hand-building what a managed tool does, needs one concrete reason recorded with the decision and in the final reply: output quality, editability, source compatibility, tool capability or availability, hardware limit or user requirement. Equivalent or better-fitting unlocked routes need no approval; a user-locked method or deliverable requirement changes only with the user's permission. One-step mechanical edits need no record.
+
 **Stop discipline:** once the required checks pass, another edit or re-export needs a named,
 concrete defect (location plus visible or measured issue). Optional polish gets at most one focused
-pass. Overwrite trial files in `.oc-work/` instead of numbering new ones. If a defect survives one
+pass. Overwrite trial files instead of numbering new ones; keep them only in the exact `.oc-work/call-<id>/` path in the current assignment's `[oc-studio]` line (the latest one), or OS temp when the current assignment gives none, and never invent or create `.oc-work/call-*` or placeholder folders. If a defect survives one
 changed approach, stop and report the trade-off. This never cuts short a healthy heavy export or
 deep reasoning turn, and never skips the required final export and verification.
 

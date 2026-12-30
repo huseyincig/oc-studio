@@ -149,7 +149,7 @@ Use one numbering across the sheet, `shots.json`, and revision requests:
 
 Position in the grid carries the number, so no `drawtext` filter or system font is needed.
 
-Write temporary per-frame dumps, crop tests, and QC snapshots into `.oc-work/` (or OS temp);
+Write temporary per-frame dumps, crop tests, and QC snapshots only into the exact `.oc-work/call-<id>/` path in the current assignment's `[oc-studio]` line (the latest one), or OS temp when the current assignment gives none; never invent or create `.oc-work/call-*` or placeholder folders;
 delete disposable raw frame dumps after rendering the sheet. Retain the CSV, shots.json, any frames referenced by it, and compact reviewed contact sheet in the chosen analysis folder.
 
 **Handoff:** pass the cut-point timestamps and reviewed keyframes to the selected production path —

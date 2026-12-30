@@ -30,7 +30,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    research must inform, and follow the strategy skill's **Stop discipline** (open only what could
    change the recommendation). For unfamiliar factual subjects or requested research, apply editorial-and-reference-research.md in oc-brand-strategy-research. For channel/rival audits load oc-social-growth-research and read content-intelligence.md. Return traceable findings, not invented metrics.
 2. Inspect approved permanent brand memory (`brand/profile.md`, `brand/brand-kit.json`,
-   `brand/brand-voice.md`) and the client's own surfaces first: website, product copy, visual
+   `brand/brand-voice.md`, when present (check listing or brief first; skip missing files immediately)) and the client's own surfaces first: website, product copy, visual
    identity, and supplied assets. Note what is explicit versus implied. Before recording or reusing
    typography for any target language/script, confirm local glyph coverage with
    `oc_fonts { action: "list", checkText: "<real copy>" }` (search/install via `oc_fonts` if
