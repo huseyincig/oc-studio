@@ -3,8 +3,7 @@
 Starting points for display ads, social posts, posters, banners, mockups, and thumbnails. Adapt them
 to the brief and brand; they are recipes, not rules to satisfy.
 
-Attribution: concepts adapted from [`ArnavPuri/designskills`](https://github.com/ArnavPuri/designskills)
-(MIT). Local-first here: fonts come from `oc_fonts` as local files (no font CDN links), icons from
+Local-first here: fonts come from `oc_fonts` as local files (no font CDN links), icons from
 `oc_icons` Lucide SVGs (no emoji as icons), imagery by the Art Direction Decision in the parent
 skill (no paid image-generation APIs). Static output carries no hover states or infinite animations.
 

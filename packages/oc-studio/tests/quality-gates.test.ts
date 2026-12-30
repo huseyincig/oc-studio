@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -183,6 +183,62 @@ describe("package gate", () => {
     ["upstream-manifest.json", '{"schemaVersion":2}', /schemaVersion/],
   ])("rejects a bad %s", (path, text, expected) => {
     expect(errorsFor({ ...valid, [path]: text })).toMatch(expected);
+  });
+});
+
+describe("third-party notices", () => {
+  const readRepo = (path: string) => readFileSync(join(repoRoot, path));
+  const notices = () => readRepo("THIRD_PARTY_NOTICES.md").toString("utf8");
+
+  it("ships a byte-identical copy of the root notices in the package", () => {
+    expect(readRepo("packages/oc-studio/THIRD_PARTY_NOTICES.md").equals(readRepo("THIRD_PARTY_NOTICES.md"))).toBe(true);
+    expect(JSON.parse(readRepo("packages/oc-studio/package.json").toString("utf8")).files)
+      .toContain("THIRD_PARTY_NOTICES.md");
+  });
+
+  it("copies the root notices into the package during the bundle step", () => {
+    const files: Record<string, string> = {
+      "scripts/bundle-mcps.mjs": readRepo("scripts/bundle-mcps.mjs").toString("utf8"),
+      "THIRD_PARTY_NOTICES.md": "# Notices\n",
+      "packages/oc-studio/package.json": "{}",
+    };
+    for (const id of ["inkscape", "gimp", "krita", "pixabay"]) {
+      for (const path of ["src/index.ts", "dist/index.js", "skills/s.md", "pykrita/p.py"]) {
+        files[`mcps/oc-${id}/${path}`] = "";
+      }
+    }
+    const root = fixture(files);
+    execFileSync(process.execPath, [join(root, "scripts/bundle-mcps.mjs")], { stdio: "pipe" });
+    expect(readFileSync(join(root, "packages/oc-studio/THIRD_PARTY_NOTICES.md"), "utf8")).toBe("# Notices\n");
+  });
+
+  it("has a table row for every upstream manifest component", () => {
+    const { components } = JSON.parse(readRepo("packages/oc-studio/upstream-manifest.json").toString("utf8"));
+    const text = notices();
+    expect(Object.keys(components).filter((key) => !text.includes(`\n| \`${key}\` |`))).toEqual([]);
+  });
+
+  it("keeps third-party skill attribution out of the skill documents", () => {
+    const names = /ArnavPuri|moihars|mayorXBT|aosoficial|Vincentwei1021|davidpastorvicente|LevyBytes/i;
+    const roots = [
+      "packages/oc-studio/skills",
+      ...readdirSync(join(repoRoot, "mcps")).map((name) => `mcps/${name}/skills`),
+    ].filter((dir) => existsSync(join(repoRoot, dir)));
+    const leaks = roots.flatMap((dir) =>
+      readdirSync(join(repoRoot, dir), { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name))
+        .filter((path) => names.test(readFileSync(path, "utf8"))));
+    expect(roots.length).toBeGreaterThan(1);
+    expect(leaks).toEqual([]);
+  });
+
+  it.each([
+    ["a missing package copy", {}, /missing THIRD_PARTY_NOTICES\.md/],
+    ["a drifted package copy", { "packages/oc-studio/THIRD_PARTY_NOTICES.md": "old" }, /THIRD_PARTY_NOTICES\.md: differs/],
+  ])("makes the package gate reject %s", (_name, copy, expected) => {
+    const root = fixture({ "THIRD_PARTY_NOTICES.md": "new", "packages/oc-studio/package.json": "{}", ...copy });
+    expect(pack.checkPackage(join(root, "packages/oc-studio")).errors.join("\n")).toMatch(expected);
   });
 });
 

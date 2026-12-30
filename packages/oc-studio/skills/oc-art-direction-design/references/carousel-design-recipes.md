@@ -1,7 +1,5 @@
 # Carousel Design Recipes
 
-Attribution: concepts adapted from [`moihars/carousel-skill`](https://github.com/moihars/carousel-skill)
-and [`mayorXBT/carousel-claude-skill`](https://github.com/mayorXBT/carousel-claude-skill) (MIT).
 Production here uses native local tools only; there is no separate carousel runner. Treat text length
 as a legibility judgment on the rendered slide, not a character cap.
 

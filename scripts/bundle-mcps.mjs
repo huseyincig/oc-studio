@@ -97,9 +97,9 @@ for (const server of BUNDLED_MCPS) {
 }
 
 // npm only packs files inside the package directory.
-const changelog = join(repoRoot, "CHANGELOG.md");
-if (existsSync(changelog)) {
-  copyFileSync(changelog, join(repoRoot, "packages", "oc-studio", "CHANGELOG.md"));
+for (const name of ["CHANGELOG.md", "THIRD_PARTY_NOTICES.md"]) {
+  const source = join(repoRoot, name);
+  if (existsSync(source)) copyFileSync(source, join(repoRoot, "packages", "oc-studio", name));
 }
 
 console.log(

@@ -720,3 +720,8 @@ and `oc_studio_preview` tool become available in sessions.
 This `file:///` registration loads `packages/oc-studio` from the local git checkout. For the
 single-package npm distribution, use `"plugins": ["oc-studio"]` as in the Quick start. See the
 [root README](../../README.md) for installation steps.
+
+## License
+
+MIT. External tools, models, and adapted references keep their own licenses; see
+[Third-Party Notices](https://github.com/huseyincig/oc-studio/blob/main/THIRD_PARTY_NOTICES.md).

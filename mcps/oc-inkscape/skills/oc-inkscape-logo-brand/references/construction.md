@@ -2,11 +2,8 @@
 
 Load on demand when rebuilding a mark from a reference image or debugging its geometry.
 
-Attribution: a clean-room adaptation of ideas from
-[`davidpastorvicente/image-to-svg-skill`](https://github.com/davidpastorvicente/image-to-svg-skill)
-(commit `5832eaac5b0f3e7ae5dbb377041c4d4d6d34dae1`, MIT License), rewritten for the `oc-inkscape`
-tools. Tracing or redrawing a mark does not grant rights to it; rebuild only
-artwork the client owns or has licensed.
+Tracing or redrawing a mark does not grant rights to it; rebuild only artwork the client owns or has
+licensed.
 
 ## Measure, don't eyeball
 

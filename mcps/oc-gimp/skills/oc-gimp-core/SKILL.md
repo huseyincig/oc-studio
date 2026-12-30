@@ -26,8 +26,7 @@ Quickies) and the GIMP 3.x manual. Tool contracts are grounded in `mcps/oc-gimp/
 
 ## Task router
 
-Match the request to a skill before working (task-phrase routing pattern adapted from LevyBytes,
-Apache-2.0).
+Match the request to a skill before working:
 
 | When the task says… | Load |
 | --- | --- |

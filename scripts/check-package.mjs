@@ -85,6 +85,14 @@ export function checkPackage(packageDir = PACKAGE_DIR) {
     && !readFileSync(rootChangelog).equals(readFileSync(changelog))) {
     errors.push("CHANGELOG.md: differs from the repository root CHANGELOG.md; run the bundle step");
   }
+  const rootNotices = resolve(base, "../../THIRD_PARTY_NOTICES.md");
+  if (existsSync(rootNotices)) {
+    requireFile("THIRD_PARTY_NOTICES.md", "third-party notices");
+    const notices = join(base, "THIRD_PARTY_NOTICES.md");
+    if (existsSync(notices) && !readFileSync(rootNotices).equals(readFileSync(notices))) {
+      errors.push("THIRD_PARTY_NOTICES.md: differs from the repository root THIRD_PARTY_NOTICES.md; run the bundle step");
+    }
+  }
   for (const id of BUNDLED_MCPS) {
     const file = `../../mcps/oc-${id}/package.json`;
     if (!existsSync(resolve(base, file))) continue;

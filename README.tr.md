@@ -162,4 +162,4 @@ Ayrıca `npm run check:upstream` ile manifest sürüklenmesini, yayın öncesi `
 
 ## Lisans
 
-[MIT](LICENSE) — İngilizce kaynak belge: [README.md](README.md).
+[MIT](LICENSE) — İngilizce kaynak belge: [README.md](README.md). Harici araçlar, modeller ve uyarlanan kaynaklar kendi lisanslarına tabidir; ayrıntılar için [üçüncü taraf bildirimleri](THIRD_PARTY_NOTICES.md) belgesine bakın (İngilizce).

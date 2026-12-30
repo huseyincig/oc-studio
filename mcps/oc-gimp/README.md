@@ -175,7 +175,7 @@ preservation.
 All skills are strictly in English and role-agnostic; they instruct agents to write on-canvas copy
 in the client's target language. Start from the task router in
 [oc-gimp-core](./skills/oc-gimp-core/SKILL.md#task-router), which maps task phrases to the five
-skills (routing pattern adapted from LevyBytes, Apache-2.0).
+skills.
 
 | Skill | Focus |
 | --- | --- |

@@ -1,9 +1,5 @@
 # Infographic Design Guide
 
-Attribution: concepts adapted from
-[`aosoficial/agent-infographic-skill`](https://github.com/aosoficial/agent-infographic-skill) and
-[`antvis/Infographic`](https://github.com/antvis/Infographic) (MIT).
-
 ## 1. Evidence pack and takeaway
 
 Before layout, write the **5-second takeaway** in one sentence, then list each number, quote, and

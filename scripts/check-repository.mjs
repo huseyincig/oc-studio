@@ -23,6 +23,8 @@ const TERMINOLOGY_FILES = new Set([
   "CHANGELOG.md",
   "README.md",
   "README.tr.md",
+  "THIRD_PARTY_NOTICES.md",
+  "packages/oc-studio/THIRD_PARTY_NOTICES.md",
   "packages/oc-studio/CHANGELOG.md",
   "packages/oc-studio/README.md",
 ]);

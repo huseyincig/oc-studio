@@ -162,4 +162,4 @@ Also run `npm run check:upstream` for manifest drift, and release-gate with `npm
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). External tools, models, and adapted references keep their own licenses; see [Third-Party Notices](THIRD_PARTY_NOTICES.md).
