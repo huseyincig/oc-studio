@@ -264,7 +264,7 @@ function deferLoad(host, path, mode, key) {
  */
 function decodeFailed(host, handle) {
   var state = peekState(host.svc, handle);
-  return Boolean(state && state.status === "error");
+  return Boolean(state && state.status === "failed");
 }
 
 /**
@@ -290,7 +290,7 @@ function viewImage(host, path, mode) {
   var handle = peek(mode === "thumb" ? "thumb" : "full", key);
   if (handle !== null) {
     var status = peekState(host.svc, handle);
-    if (status && status.status === "error") return { handle: null, loading: false };
+    if (status && status.status === "failed") return { handle: null, loading: false };
     if (mode !== "progressive" || !status || status.status !== "loading") return { handle: handle, loading: false };
     var small = peek("thumb", key);
     if (small === null && !failed.has("thumb|" + key)) deferLoad(host, src, "thumb", key);

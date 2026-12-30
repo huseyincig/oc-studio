@@ -400,6 +400,24 @@ describe("Series collage tiles", () => {
     expect(byKey(card, key + "-icon-0").props.name).toBe("photo");
     expect(byKey(card, key + "-tile-0").props).toMatchObject({ align: "center", justify: "center" });
   });
+
+  it("swaps a failed decode for the photo icon and gives every image a fallback node", async () => {
+    let state: { status: string; error?: string } = { status: "loaded" };
+    const Images = { LoadWorkspace: (path: string) => ({ path }), State: () => state, Release: () => undefined };
+    const env = makeEnv({}, {}, { Images });
+    const cache = env.load("media-cache", "shell");
+    const thumb = (host: any, path: string) => cache.viewImage(host, path, "thumb").handle;
+    const card = () => seriesCard("exports/page/", env, thumb);
+    card();
+    await flush();
+    const image = byKey(card(), key + "-image-0");
+    expect(image.children).toMatchObject({ kind: "icon", props: { key: key + "-fallback-0", name: "photo", size: 18 } });
+    state = { status: "failed", error: "decode failed" };
+    const failed = card();
+    expect(byKey(failed, key + "-image-0")).toBeUndefined();
+    expect(byKey(failed, key + "-icon-0").props.name).toBe("photo");
+    expect(byKey(failed, key + "-tile-0").props).toMatchObject({ align: "center", justify: "center" });
+  });
 });
 
 describe("Assets", () => {

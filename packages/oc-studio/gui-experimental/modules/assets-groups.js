@@ -237,7 +237,8 @@ function renderGroupCard(host, sessionId, group, ops) {
     var frame = group.frames[index];
     var handle = frame ? ops.thumbHandle(host, frame.path) : null;
     var children = !frame ? [] : [handle
-      ? ui.image({ key: key + "-image-" + index, image: handle, label: helpers.baseName(frame.path), fit: /\.svg$/i.test(frame.path) ? "contain" : "cover", w: "full", h: 64, radius: 4 })
+      ? ui.image({ key: key + "-image-" + index, image: handle, label: helpers.baseName(frame.path), fit: /\.svg$/i.test(frame.path) ? "contain" : "cover", w: "full", h: 64, radius: 4 },
+        ui.icon("photo", { key: key + "-fallback-" + index, size: 18 }))
       : ui.icon("photo", { key: key + "-icon-" + index, size: 18 })];
     if (index === 3 && count > 4) children.push(ui.box({ key: "asset-series-more-pin", pin: { bottom: 4, left: 4 } }, [ui.badge({ key: "asset-series-more", text: "+" + (count - 4), variant: "neutral" })]));
     var props = /** @type {any} */ ({ key: key + "-tile-" + index, grow: 1, shrink: true, minW: 0, h: 64, fill: "surface-2", border: "border-weak", radius: 4, clip: true });

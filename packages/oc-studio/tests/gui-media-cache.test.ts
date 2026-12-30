@@ -50,7 +50,7 @@ describe("viewImage decode status", () => {
     env.calls.state.length = 0;
     expect(env.cache.viewImage(env.host, "exports/a.png", mode)).toMatchObject({ handle, loading: false });
     expect(env.calls.state).toContain(handle);
-    env.status[handle] = "error";
+    env.status[handle] = "failed";
     expect(env.cache.viewImage(env.host, "exports/a.png", mode)).toMatchObject({ handle: null, loading: false });
     await flush();
     expect(env.calls.loads).toBe(loads);
@@ -60,7 +60,7 @@ describe("viewImage decode status", () => {
     const env = setup();
     env.cache.viewImage(env.host, "a.png", "thumb");
     await flush();
-    env.status["ws:256"] = "error";
+    env.status["ws:256"] = "failed";
     expect(env.cache.viewImage(env.host, "a.png", "progressive")).toMatchObject({ handle: null, loading: true });
     await flush();
     env.status["ws:2048"] = "loading";

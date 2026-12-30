@@ -47,7 +47,7 @@ function makeEnv(state: Record<string, any> = {}, options: { omit?: string[]; re
   const calls = { open: [] as any[], images: [] as string[], fired: 0 };
   const images = {
     LoadWorkspace: (path: string) => { calls.images.push(path); return "img:" + path; },
-    State: () => ({ status: "ready" }),
+    State: () => ({ status: "loaded" }),
     Release: () => undefined
   };
   const app = { ReducedMotion: () => options.reducedMotion === true };
