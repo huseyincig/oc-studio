@@ -1,7 +1,8 @@
 /** Native OpenCode V2 `oc_qa_check` tool: technical media QA with SHA-256 proofs. */
 import { isChannelSegment, projectPrefixLength } from "../asset-priority.js";
-import { resolveSessionWorkspaceRoot } from "../session-workspace.js";
-import { isRecord, resolveQaReportPath, writeQaReport } from "./qa-report.js";
+import { referencesInScope, usableReferences } from "../delegation-references.js";
+import { resolveRootSessionId, resolveSessionWorkspaceRoot } from "../session-workspace.js";
+import { PROJECT_ROOT, isRecord, resolveQaReportPath, writeQaReport } from "./qa-report.js";
 import { runQaCheck, workspaceTarget } from "./qa-runner.js";
 import { seedHashCache } from "./qa-status.js";
 export const OC_QA_CHECK_TOOL_NAME = "oc_qa_check";
@@ -148,7 +149,16 @@ export function registerQaTool(editor, deps) {
                 ...(totalTimeoutMs !== undefined ? { totalTimeoutMs } : {}),
             });
             signal?.throwIfAborted();
-            const { demotedVerdict, reportStatus } = await writeQaReport(workspaceRoot, reportPath, result, new Date().toISOString());
+            let references = [];
+            if (deps.getSessionReferences && context?.sessionID) {
+                const own = context.sessionID;
+                const rootSession = ctx ? await resolveRootSessionId(ctx, own) : own;
+                const tracked = [rootSession, own].flatMap((id) => deps.getSessionReferences(id));
+                // The report's project decides; a report outside projects/ takes the checked files'.
+                const reviewed = PROJECT_ROOT.test(reportPath) ? [reportPath] : [reportPath, ...result.files.map((file) => file.path)];
+                references = referencesInScope(workspaceRoot, usableReferences(workspaceRoot, tracked), reviewed);
+            }
+            const { demotedVerdict, reportStatus } = await writeQaReport(workspaceRoot, reportPath, result, new Date().toISOString(), references);
             const content = [
                 `Technical QA: ${result.status}. ${result.files.length} file(s), report ${reportPath}.`,
                 ...warnings.map((warning) => `Warning: ${warning}.`),

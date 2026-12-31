@@ -50,7 +50,7 @@ import { resultExcerptOf } from "./result-excerpt.js";
 import { DEFAULT_ROLES } from "./default-roles.js";
 import { assertSkillScope } from "./skill-scope.js";
 import { readTaskSkills, taskSkillLine } from "./delegation-skills.js";
-import { prepareReferences } from "./delegation-references.js";
+import { prepareReferences, recordReferences, referencesOf } from "./delegation-references.js";
 
 export { findModelInfo, resolveModelRefParts } from "./delegation-models.js";
 export type { ModelRefParts } from "./delegation-models.js";
@@ -424,7 +424,7 @@ export function createBeforeExecuteHook(
       if (decision?.action === "steer") {
         const text = `${taskSkillLine({ ...skillRequest, session: "steer" })}${childPrompt}`;
         queueSteer(options, event, decision, { agent, sessionID, prompt, text });
-        prepared?.record?.();
+        prepared?.record?.(decision.childID);
         return;
       }
       if (seat) assertIdeationModelFree(seat, effortState, sessionID, resolvedModelRef);
@@ -456,7 +456,7 @@ export function createBeforeExecuteHook(
         ...modelMetadata(resolvedModelRef, base, pinWins ? undefined : tier, parentIdOf(input)),
         ...seatTracking(seat, effortState, sessionID, resolvedModelRef, prompt),
       });
-      const forget = prepared?.record?.();
+      const forget = prepared?.record?.(childSessionID);
       if (forget) onTrackedCallRollback(event, forget);
       if (childSessionID) await options.scratch?.sealChild(childSessionID);
       if (scratch) await options.scratch?.commit(scratch, sessionID, callIdOf(event), childSessionID);
@@ -565,6 +565,10 @@ export function createAfterExecuteHook(
     const input = isRecord(event.input) ? event.input : {};
     const reported = isRecord(event.result) && isRecord(event.result.metadata) ? event.result.metadata : {};
     const child = backgroundChild ?? stringValue(input.sessionID) ?? stringValue(reported.sessionID);
+    // A fresh Brand Guardian's session is only known once the host reports it.
+    if (child && input.agent === "brand-guardian") {
+      recordReferences(effortState, child, referencesOf(effortState, event.sessionID));
+    }
     await options.scratch?.settle(event.sessionID, callIdOf(event), {
       prompt: stringValue(input.prompt) ?? "",
       running: backgroundChild !== undefined,

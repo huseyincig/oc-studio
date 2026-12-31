@@ -1,5 +1,6 @@
 import { registerCleanupTool } from "./cleanup/cleanup-tool.js";
 import { registerClientWorkspaceTool } from "./client-workspace-tool.js";
+import { referencesOf } from "./delegation-references.js";
 import { registerDelegationTool } from "./delegation.js";
 import { registerDoctorTools } from "./doctor/doctor-tools.js";
 import { registerFontsTool } from "./fonts/fonts-tool.js";
@@ -43,7 +44,13 @@ export function registerStudioTools(editor, deps) {
         config,
         ctx: ctx,
     });
-    registerQaTool(editor, { workspaceDir, ctx, config, ...(deps.getConfig ? { getConfig: deps.getConfig } : {}) });
+    registerQaTool(editor, {
+        workspaceDir,
+        ctx,
+        config,
+        ...(deps.getConfig ? { getConfig: deps.getConfig } : {}),
+        ...(effortState ? { getSessionReferences: (sessionID) => referencesOf(effortState, sessionID) } : {}),
+    });
     registerQaProofTool(editor, { workspaceDir, ctx, config });
     if (deps.cleanup) {
         registerCleanupTool(editor, {

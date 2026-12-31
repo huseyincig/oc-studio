@@ -1,13 +1,14 @@
 /** The `compare_sheet` proofs a QA report records: what counts, and what a revision retires. */
 const MAX_PREVIOUS_PROOFS = 16;
+const MIN_REASON_LENGTH = 8;
 const PROOF_KEYS = ["proofs", "evidence"] as const;
 const SHEET_FILE = /(?:^|\/)compare_sheet-([0-9a-f]+)\.(?:png|json)$/i;
 
 export interface ReferenceReview {
   /** A current compare sheet is recorded. */
   proof: boolean;
-  /** The reviewer left a note, which a `not_applicable` comparison needs. */
-  note: boolean;
+  /** The reviewer gave the reason a `not_applicable` comparison needs. */
+  reason: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -22,15 +23,22 @@ function sheetIds(entry: unknown): string[] {
     typeof name === "string" ? (SHEET_FILE.exec(name.trim().replace(/\\/g, "/"))?.[1]?.toLowerCase() ?? []) : []);
 }
 
-/** Undefined when the report names no reference files. */
-export function referenceReviewOf(report: Record<string, unknown>): ReferenceReview | undefined {
+/**
+ * Undefined when the report names no reference files. `own` limits where a reason may come
+ * from besides the report itself, so one file cannot borrow another's.
+ */
+export function referenceReviewOf(
+  report: Record<string, unknown>,
+  own?: Array<Record<string, unknown>>,
+): ReferenceReview | undefined {
   if (!listOf(report.references).some(Boolean)) return undefined;
   const records = [report, ...listOf(report.files)].filter(isRecord);
   const retired = new Set(listOf(report.previousProofs).flatMap(sheetIds));
   return {
     proof: records.some((record) => PROOF_KEYS.some((key) =>
       listOf(record[key]).flatMap(sheetIds).some((id) => !retired.has(id)))),
-    note: records.some((record) => listOf(record.notes).some((note) => typeof note === "string" && note.trim() !== "")),
+    reason: (own ? [report, ...own] : records).some(({ referenceCompareReason: reason }) =>
+      typeof reason === "string" && reason.trim().length >= MIN_REASON_LENGTH),
   };
 }
 

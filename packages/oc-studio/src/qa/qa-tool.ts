@@ -1,9 +1,10 @@
 /** Native OpenCode V2 `oc_qa_check` tool: technical media QA with SHA-256 proofs. */
 import { isChannelSegment, projectPrefixLength } from "../asset-priority.js";
 import type { OcStudioConfig } from "../config.js";
-import { resolveSessionWorkspaceRoot } from "../session-workspace.js";
+import { referencesInScope, usableReferences } from "../delegation-references.js";
+import { resolveRootSessionId, resolveSessionWorkspaceRoot } from "../session-workspace.js";
 import type { SessionWorkspaceContextLike } from "../session-workspace.js";
-import { isRecord, resolveQaReportPath, writeQaReport } from "./qa-report.js";
+import { PROJECT_ROOT, isRecord, resolveQaReportPath, writeQaReport } from "./qa-report.js";
 import { runQaCheck, workspaceTarget } from "./qa-runner.js";
 import type { QaRunnerDeps } from "./qa-runner.js";
 import { seedHashCache } from "./qa-status.js";
@@ -82,6 +83,8 @@ export interface QaToolDeps {
   /** Current config, for settings read on every call. */
   getConfig?: () => OcStudioConfig;
   runner?: Pick<QaRunnerDeps, "exec" | "find">;
+  /** Reference images tracked for a session; recorded in the report's `references[]`. */
+  getSessionReferences?: (sessionID: string) => string[];
 }
 
 interface QaToolContext { signal?: AbortSignal; sessionID?: string; agent?: string; }
@@ -174,7 +177,18 @@ export function registerQaTool(editor: unknown, deps: QaToolDeps): void {
         ...(totalTimeoutMs !== undefined ? { totalTimeoutMs } : {}),
       });
       signal?.throwIfAborted();
-      const { demotedVerdict, reportStatus } = await writeQaReport(workspaceRoot, reportPath, result, new Date().toISOString());
+      let references: string[] = [];
+      if (deps.getSessionReferences && context?.sessionID) {
+        const own = context.sessionID;
+        const rootSession = ctx ? await resolveRootSessionId(ctx, own) : own;
+        const tracked = [rootSession, own].flatMap((id) => deps.getSessionReferences!(id));
+        // The report's project decides; a report outside projects/ takes the checked files'.
+        const reviewed = PROJECT_ROOT.test(reportPath) ? [reportPath] : [reportPath, ...result.files.map((file) => file.path)];
+        references = referencesInScope(workspaceRoot, usableReferences(workspaceRoot, tracked), reviewed);
+      }
+      const { demotedVerdict, reportStatus } = await writeQaReport(
+        workspaceRoot, reportPath, result, new Date().toISOString(), references,
+      );
       const content = [
         `Technical QA: ${result.status}. ${result.files.length} file(s), report ${reportPath}.`,
         ...warnings.map((warning) => `Warning: ${warning}.`),

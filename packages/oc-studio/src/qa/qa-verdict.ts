@@ -51,7 +51,7 @@ export function judge(
   if (others.length > 0 || (verdict === "pass" && context.technical === "fail")) return { verdictIssue: "conflict" };
   const compare = context.checks?.referenceCompare;
   const references = context.references;
-  const unproven = references && !(compare === "not_applicable" ? references.note : references.proof);
+  const unproven = references && !(compare === "not_applicable" ? references.reason : references.proof);
   const unseen = context.checks?.visual === "not_run" || compare === "not_run" || unproven;
   return { verdict: verdict === "pass" && context.visual && unseen ? "incomplete" : verdict };
 }

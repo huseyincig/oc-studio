@@ -1,5 +1,6 @@
 /** The `compare_sheet` proofs a QA report records: what counts, and what a revision retires. */
 const MAX_PREVIOUS_PROOFS = 16;
+const MIN_REASON_LENGTH = 8;
 const PROOF_KEYS = ["proofs", "evidence"];
 const SHEET_FILE = /(?:^|\/)compare_sheet-([0-9a-f]+)\.(?:png|json)$/i;
 const isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -9,15 +10,18 @@ function sheetIds(entry) {
     const names = isRecord(entry) ? [entry.image, entry.manifest, entry.path] : [entry];
     return names.flatMap((name) => typeof name === "string" ? (SHEET_FILE.exec(name.trim().replace(/\\/g, "/"))?.[1]?.toLowerCase() ?? []) : []);
 }
-/** Undefined when the report names no reference files. */
-export function referenceReviewOf(report) {
+/**
+ * Undefined when the report names no reference files. `own` limits where a reason may come
+ * from besides the report itself, so one file cannot borrow another's.
+ */
+export function referenceReviewOf(report, own) {
     if (!listOf(report.references).some(Boolean))
         return undefined;
     const records = [report, ...listOf(report.files)].filter(isRecord);
     const retired = new Set(listOf(report.previousProofs).flatMap(sheetIds));
     return {
         proof: records.some((record) => PROOF_KEYS.some((key) => listOf(record[key]).flatMap(sheetIds).some((id) => !retired.has(id)))),
-        note: records.some((record) => listOf(record.notes).some((note) => typeof note === "string" && note.trim() !== "")),
+        reason: (own ? [report, ...own] : records).some(({ referenceCompareReason: reason }) => typeof reason === "string" && reason.trim().length >= MIN_REASON_LENGTH),
     };
 }
 /** Moves every recorded compare sheet to `previousProofs`: it shows bytes that have since changed. */

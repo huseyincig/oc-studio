@@ -17,14 +17,21 @@ export declare function hashBaselineFile(workspaceRoot: string, path: string): s
 /** Merges a technical check into a report without ever writing a reviewer verdict. */
 export declare function mergeQaReport(existing: unknown, result: QaResult, now: string, 
 /** The documents as they are now; omit to leave the stored baseline alone. */
-baseline?: QaBaselineEntry[]): {
+baseline?: QaBaselineEntry[], 
+/** Reference images to list; a new one means earlier verdicts never compared it. */
+references?: {
+    reportPath: string;
+    paths: string[];
+}): {
     merged: Record<string, unknown>;
     demotedVerdict: boolean;
 };
 /** Returns the workspace-relative report path for the checked (workspace-relative) files. */
 export declare function resolveQaReportPath(workspaceRoot: string, files: string[], reportPath?: string): string;
 /** Read, merge and atomically replace a report, one writer per path in this process. */
-export declare function writeQaReport(workspaceRoot: string, reportPath: string, result: QaResult, now: string): Promise<{
+export declare function writeQaReport(workspaceRoot: string, reportPath: string, result: QaResult, now: string, 
+/** Workspace-relative reference images to list in `references[]`. */
+references?: string[]): Promise<{
     demotedVerdict: boolean;
     reportStatus: QaReportStatus;
 }>;

@@ -158,7 +158,7 @@ function reviewer(report: Record<string, unknown>, listed: (entry: string) => st
       return judged({
         ...judge(inherited ? signals : ownSignals, {
           technical: inherited && statusOf(technical.status) === "fail" ? "fail" : status,
-          checks: merged, visual: isVisualMedia(path), references,
+          checks: merged, visual: isVisualMedia(path), references: referenceReviewOf(report, own),
         }),
         checks: merged,
       });

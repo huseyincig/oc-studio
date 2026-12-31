@@ -20,7 +20,8 @@ const MAX_BASELINE_ENTRIES = 48;
 export const PROJECT_ROOT = /^(?:(?!\.\.?\/)[^/]+\/)*?projects\/(?!\.\.?\/)[^/]+\//;
 /** Any of these marks a report a reviewer has judged. */
 const REVIEWER_KEYS = ["pass", "status", "verdict", "checks"];
-const FILE_REVIEWER_KEYS = [...REVIEWER_KEYS, "notes"];
+/** Moved along with a demoted verdict. */
+const FILE_REVIEWER_KEYS = [...REVIEWER_KEYS, "notes", "referenceCompareReason"];
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -119,6 +120,8 @@ export function mergeQaReport(
   now: string,
   /** The documents as they are now; omit to leave the stored baseline alone. */
   baseline?: QaBaselineEntry[],
+  /** Reference images to list; a new one means earlier verdicts never compared it. */
+  references?: { reportPath: string; paths: string[] },
 ): { merged: Record<string, unknown>; demotedVerdict: boolean } {
   const merged: Record<string, unknown> = isRecord(existing) ? { ...existing } : {};
   const baselineChanged = baseline !== undefined && baselineOf(merged)
@@ -157,10 +160,12 @@ export function mergeQaReport(
 
   // A verdict given for other, unprovable or technically failing bytes must not look current.
   const invalidated = result.files.some((file) => !file.sha256 || (file.status ?? result.status) !== "pass");
-  const demotedReport = (proofChanged || invalidated || baselineChanged) && REVIEWER_KEYS.some((key) => key in merged);
+  const newReference = !!references && addReferences(merged, references.reportPath, references.paths);
+  const allStale = baselineChanged || newReference;
+  const demotedReport = (proofChanged || invalidated || allStale) && REVIEWER_KEYS.some((key) => key in merged);
   // Entries may be project- or folder-relative, so a suffix match errs towards demoting.
   const perFile = demoteFileVerdicts(merged.files, (path) =>
-    baselineChanged || staleFiles.some((checked) => checked === path || checked.endsWith(`/${path}`)));
+    allStale || staleFiles.some((checked) => checked === path || checked.endsWith(`/${path}`)));
   const demotedVerdict = demotedReport || perFile.demoted.length > 0;
   if (demotedVerdict) {
     const previous: Record<string, unknown> = {};
@@ -178,6 +183,22 @@ export function mergeQaReport(
   }
   if (revised) retireCompareProofs(merged);
   return { merged, demotedVerdict };
+}
+
+/** Appends tracked references the report does not list yet; checked files are not references. */
+function addReferences(report: Record<string, unknown>, reportPath: string, paths: string[]): boolean {
+  const listed = Array.isArray(report.references) ? report.references : report.references ? [report.references] : [];
+  const bases = entryBases(reportPath);
+  const known = new Set(checkedOf(report));
+  for (const entry of listed) {
+    const path = isRecord(entry) ? entry.path : entry;
+    if (typeof path !== "string") continue;
+    const posix = path.replace(/\\/g, "/").replace(/^\.\//, "");
+    for (const base of bases) known.add(base + posix);
+  }
+  const added = [...new Set(paths)].filter((path) => !known.has(path));
+  if (added.length > 0) report.references = [...listed, ...added];
+  return added.length > 0;
 }
 
 const spansIn = (finding: unknown): unknown[] =>
@@ -260,6 +281,8 @@ export function writeQaReport(
   reportPath: string,
   result: QaResult,
   now: string,
+  /** Workspace-relative reference images to list in `references[]`. */
+  references: string[] = [],
 ): Promise<{ demotedVerdict: boolean; reportStatus: QaReportStatus }> {
   const absPath = join(resolve(workspaceRoot), reportPath);
   const write = (): { demotedVerdict: boolean; reportStatus: QaReportStatus } => {
@@ -268,7 +291,7 @@ export function writeQaReport(
       reportPath, ...result.files.map((file) => file.path),
       ...(isRecord(existing) ? baselineOf(existing).map((entry) => entry.path) : []),
     ]);
-    const { merged, demotedVerdict } = mergeQaReport(existing, result, now, baseline);
+    const { merged, demotedVerdict } = mergeQaReport(existing, result, now, baseline, { reportPath, paths: references });
     const content = serializeWithinBudget(merged);
     if (Buffer.byteLength(content) > MAX_QA_REPORT_BYTES) {
       throw new Error(`${reportPath} would exceed 64 KB; it was not changed. Use another reportPath folder or trim it.`);

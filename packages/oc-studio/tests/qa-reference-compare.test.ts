@@ -41,6 +41,9 @@ describe("reference compare completeness", () => {
     ["a bare run state", { references: REFS, checks: { referenceCompare: "run" } }],
     ["a bare mode name", { references: REFS, checks: { referenceCompare: "run" }, proofs: ["compare_sheet"] }],
     ["an unexplained not_applicable", { references: REFS, checks: { referenceCompare: "not_applicable" } }],
+    ["not_applicable explained only in notes", {
+      references: REFS, checks: { referenceCompare: "not_applicable" }, notes: ["The photo is mood only."],
+    }],
     ["an archived proof listed again", { references: REFS, proofs: [SHEET], previousProofs: [SHEET] }],
   ])("downgrades a pass with %s", async (_name, body) => {
     expect(await verdicts(body)).toEqual(["incomplete", "incomplete"]);
@@ -52,7 +55,8 @@ describe("reference compare completeness", () => {
     ["a run state without references", { checks: { referenceCompare: "run" } }],
     ["not_applicable without references", { checks: { referenceCompare: "not_applicable" } }],
     ["an explained not_applicable", {
-      references: REFS, checks: { referenceCompare: "not_applicable" }, notes: ["The photo is mood only."],
+      references: REFS, checks: { referenceCompare: "not_applicable" },
+      referenceCompareReason: "The photo is mood only.",
     }],
     ["a proof path", { references: REFS, proofs: [SHEET] }],
     ["an evidence object", { references: REFS, evidence: [{ mode: "compare_sheet", image: SHEET }] }],

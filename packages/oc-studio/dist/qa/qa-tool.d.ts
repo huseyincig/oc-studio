@@ -10,6 +10,8 @@ export interface QaToolDeps {
     /** Current config, for settings read on every call. */
     getConfig?: () => OcStudioConfig;
     runner?: Pick<QaRunnerDeps, "exec" | "find">;
+    /** Reference images tracked for a session; recorded in the report's `references[]`. */
+    getSessionReferences?: (sessionID: string) => string[];
 }
 /** Matches the context hook's visibility: the director, Brand Guardian, or a direct host call. */
 export declare function assertQaCaller(config: OcStudioConfig, agent: string, toolName: string): void;

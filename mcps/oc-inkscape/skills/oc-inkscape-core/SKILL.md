@@ -155,8 +155,9 @@ A render is evidence, not decoration. Run this loop on every meaningful revision
    headline, focal element, and edge/safe-zone details. Use `safeZone` overlays where applicable.
    When redrawing from a visual reference, use
    `doc_render_preview({ docId, referencePath, referenceMode: "overlay" | "side_by_side" })` right
-   after the initial outer silhouette; the comparison is non-destructive and never embeds the
-   raster in the SVG master. On a poster or layout, pass `referenceRegion: { x, y, width, height }`
+   after the initial outer silhouette. These overlays and the `doc_trace_silhouette` guide below are
+   non-embedded proportion/silhouette guides, not photo pasting: use them for reference-led vector
+   illustration even when the brief forbids pasted photos or embedded rasters. On a poster or layout, pass `referenceRegion: { x, y, width, height }`
    (overlay only, user units) to place the reference on the subject area instead of the whole page,
    and `referenceCrop: { x, y, width, height }` (source image pixels) to isolate its subject.
    For a transparent or isolated PNG (opaque images fall back to corner-background removal),
@@ -244,6 +245,10 @@ A render is evidence, not decoration. Run this loop on every meaningful revision
 | Moving, restyling, or adding a few objects | Large structural rebuild that is cleaner to express as source |
 | `$0` intra-batch references between operations | Deterministic regeneration from a known template |
 | Safe incremental iteration with `doc_history` rollback | Only after saving a snapshot of the prior document |
+
+**Multi-panel series:** build one clean reusable SVG geometry/template with `doc_write_svg` and check
+it with `doc_render_preview`, not dozens of raw shell scripts or line-by-line file edits. Reserve
+`doc_export` for delivery candidates, not rough drafts.
 
 **`$0` / `$1` intra-batch references:** `$0`, `$1`, ... refer to element IDs created earlier in the
 same batch in creation order (`$0` = the first created element, `$1` = the second, and so on). Use

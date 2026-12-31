@@ -168,9 +168,12 @@ image modes take stills (`svg_audit` takes SVG; `print_meta` also reads PDF). It
 the returned image or metrics.
 
 For reference-led visuals, inspect the supplied or forwarded reference images and run `compare_sheet`
-(a different aspect ratio is letterboxed, not stretched). Record the paths in `references`, the sheet in
-`proofs` and `checks.referenceCompare`; a `pass` with the comparison `not_run`, or with `references`
-and no recorded comparison, is downgraded to `incomplete`.
+(a different aspect ratio is letterboxed, not stretched). `oc_qa_check` auto-fills `references[]` in
+`qa-report.json` from tracked production references; add any missing paths, the sheet in `proofs` and
+`checks.referenceCompare`. With non-empty `references[]`, `not_applicable` requires an explicit
+`referenceCompareReason`: a string of at least 8 characters, top-level or in a `files[]` entry, next to
+`checks` (not inside it). A `pass` lacking that reason, with the comparison `not_run`, or with
+`references` and no recorded comparison, is downgraded to `incomplete`.
 
 | Need | `mode` and its parameters |
 | --- | --- |

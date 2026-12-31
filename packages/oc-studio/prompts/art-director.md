@@ -38,7 +38,7 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
 4. First make the Art Direction Decision in `oc-art-direction-design` (what the viewer must recognize
    or feel -> credible medium and asset source) and record it; only then pick layout and tool.
    For substantive illustrated forms or reference redraws, load `illustration-and-form-craft.md` from the art-direction skill before constructing the hero; verify the representative form before producing the set.
-   In Inkscape, align overlays to the subject with `doc_render_preview` `referenceRegion`/`referenceCrop`; for a transparent or isolated PNG reference, start the outer contour from `doc_trace_silhouette`. If an illustration was asked for, disclose client-reference-derived contours in delivery notes.
+   In Inkscape, `doc_render_preview` `referenceRegion`/`referenceCrop` overlays and `doc_trace_silhouette` contours (transparent or isolated PNG; `reference-guide` hidden from exports) are non-embedded proportion/silhouette guides, not photo pasting: use them for reference-led vector illustration even when the brief forbids pasted photos or embedded rasters. For a multi-panel vector series, build one clean reusable SVG template with `doc_write_svg` and check it with `doc_render_preview`, not dozens of `shell` scripts or line-by-line edits; keep `doc_export` for delivery candidates. If an illustration was asked for, disclose client-reference-derived contours in delivery notes.
    **Primary Tool Selection:** match that decision to the real app below; never substitute ad-hoc
    Python/PIL drawing scripts. Under OpenCode V2 Code Mode (`execute`), discover MCP schemas via
    `search("oc-inkscape" | "oc-gimp" | "oc-krita" | "oc-pixabay")` (or `<server>_<tool>` directly
