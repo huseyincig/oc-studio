@@ -148,8 +148,13 @@ A render is evidence, not decoration. Run this loop on every meaningful revision
 1. `doc_inspect { docId, includeGeometry: true, checkFonts: true, glyphSet: "german" | "turkish" | "latin_ext" }`
    — confirm layer IDs, object bounds, live text nodes, and glyph coverage (`includeGeometry: true`
    triggers Inkscape `--query-all` internally; `--query-all` is not a `doc_inspect` argument).
+   Before final export, confirm zero `text_overlap` / `text_leader_overlap` findings.
 2. `doc_render_preview` — request a full-canvas PNG plus `grid: true` and region zoom crops for
    headline, focal element, and edge/safe-zone details. Use `safeZone` overlays where applicable.
+   When redrawing from a visual reference, use
+   `doc_render_preview({ docId, referencePath, referenceMode: "overlay" | "side_by_side" })` right
+   after the initial outer silhouette; the comparison is non-destructive and never embeds the
+   raster in the SVG master.
 3. **Visually inspect the returned PNG** (open the image with the session's image-reading or preview
    capability). Never declare a design correct from XML alone.
 4. Critique against the Elements of Design, the target format's safe zones, type legibility, and

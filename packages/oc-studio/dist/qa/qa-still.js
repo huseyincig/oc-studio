@@ -28,9 +28,30 @@ export function printFindings(path, absPath, expected = {}) {
     }
     if (colorProfile !== undefined) {
         const key = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
-        const names = [meta?.colorProfile, meta?.profileDescription].filter((name) => Boolean(name));
-        if (!names.some((name) => key(name).includes(key(colorProfile)))) {
-            const got = names.join(" / ") || "no embedded profile";
+        // Only genuine gamma-encoded sRGB counts. Standard sRGB is named many
+        // ways ("sRGB", "sRGB IEC61966-2.1", "sRGB-elle-V2-srgbtrc.icc",
+        // "GIMP built-in sRGB", "sRGB v2", ...); when both sides name it they
+        // match, even though neither string contains the other. Linear-gamma /
+        // scene-referred variants and other colour spaces are rejected even
+        // when the name happens to contain "srgb".
+        const nonStandardSrgb = ["linear", "g10", "scrgb", "rec709", "displayp3", "adobergb", "cmyk", "fogra", "prophoto"];
+        const isSrgb = (value) => {
+            const name = key(value);
+            return !nonStandardSrgb.some((token) => name.includes(token)) &&
+                (name.includes("srgb") || name.includes("iec6196621"));
+        };
+        const allNames = [meta?.colorProfile, meta?.profileDescription].filter((name) => Boolean(name));
+        // A PNG sRGB chunk wins over iCCP: proof-meta then reports the winning
+        // colorProfile "sRGB" and keeps a foreign ICC description only as a
+        // diagnostic. That description must not become an alternate passing
+        // name, so an sRGB win matches on colorProfile alone.
+        const srgbWins = meta?.colorProfile !== undefined && isSrgb(meta.colorProfile) &&
+            meta.profileDescription !== undefined && !isSrgb(meta.profileDescription);
+        const names = srgbWins && meta.colorProfile ? [meta.colorProfile] : allNames;
+        const expectedIsSrgb = isSrgb(colorProfile);
+        const matches = names.some((name) => expectedIsSrgb ? isSrgb(name) : key(name).includes(key(colorProfile)));
+        if (!matches) {
+            const got = names.join(" / ") || (meta?.iccProfile ? "embedded ICC profile (unnamed)" : "no embedded profile");
             findings.push(blocker(path, "color-profile", `Expected colour profile ${colorProfile}, got ${got}.`));
         }
     }

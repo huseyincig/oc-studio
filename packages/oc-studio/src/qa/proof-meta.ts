@@ -43,6 +43,7 @@ function iccDescription(profile: Buffer): string | undefined {
 function pngMeta(bytes: Buffer): PrintMeta {
   const meta: PrintMeta = { format: "png", iccProfile: false };
   let seenProfile = false;
+  let hasSrgbChunk = false;
   for (const { type, data } of pngChunks(bytes)) {
     if (type === "IHDR" && data.length >= 8) {
       meta.width = data.readUInt32BE(0);
@@ -51,16 +52,21 @@ function pngMeta(bytes: Buffer): PrintMeta {
       meta.dpiX = dpiOf(data.readUInt32BE(0) * 0.0254);
       meta.dpiY = dpiOf(data.readUInt32BE(4) * 0.0254);
     } else if (type === "sRGB") {
-      meta.colorProfile ??= "sRGB";
+      // Per the PNG spec the sRGB chunk takes precedence over an iCCP chunk,
+      // whichever order the chunks appear in.
+      hasSrgbChunk = true;
+      meta.colorProfile = "sRGB";
     } else if (type === "iCCP" && !seenProfile) {
       // A PNG holds one profile; repeats would each cost an inflate.
       seenProfile = true;
       const end = data.indexOf(0);
       if (end < 1) continue;
       meta.iccProfile = true;
-      meta.colorProfile = data.toString("latin1", 0, end);
+      if (!hasSrgbChunk) meta.colorProfile = data.toString("latin1", 0, end);
       try {
         const description = iccDescription(inflateSync(data.subarray(end + 2), { maxOutputLength: MAX_PROFILE_BYTES }));
+        // Retained as diagnostic metadata even when an sRGB chunk wins; the
+        // winning profile is colorProfile, not this raw ICC description.
         if (description) meta.profileDescription = description;
       } catch {
         // A damaged profile still has a name.

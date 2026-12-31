@@ -5,8 +5,8 @@ import { runInNewContext } from "node:vm";
 import { afterEach, describe, expect, it } from "vitest";
 import { extractClaimedPaths } from "../src/delegation-receipt.js";
 import { classifyShellCommand } from "../src/resource-gate-classify.js";
-import { isLineageMasterPath } from "../src/workspace-asset-lineage.js";
-import { listWorkspaceAssets } from "../src/workspace-assets.js";
+import { enrichAssets, isLineageMasterPath } from "../src/workspace-asset-lineage.js";
+import { listWorkspaceAssets, type WorkspaceAsset } from "../src/workspace-assets.js";
 
 const sandbox: { module: { exports: any } } = { module: { exports: {} } };
 runInNewContext(readFileSync(new URL("../gui-experimental/rpc-helpers.js", import.meta.url), "utf8"), sandbox);
@@ -39,6 +39,53 @@ describe("OpenPencil masters", () => {
     const master = `${base}/sources/deck.${extension}`;
     expect(byPath.get(master)).toMatchObject({ assetRole: "master", companionPreview: `${base}/exports/deck.png` });
     for (const name of ["deck.pdf", "deck.svg"]) expect(byPath.get(`${base}/exports/${name}`)?.sourceMaster).toBe(master);
+  });
+
+  it("links per-slide OpenPencil exports to the .fig master", async () => {
+    const base = "projects/2026-01-01-demo";
+    const root = workspace([
+      `${base}/sources/deck.fig`, `${base}/exports/deck-01.png`, `${base}/exports/deck-02.png`, `${base}/exports/deck-12.png`,
+    ]);
+    const assets = listWorkspaceAssets(root, ["projects"]);
+    const byPath = new Map(assets.map((asset) => [asset.path, asset]));
+    for (const name of ["deck-01.png", "deck-02.png", "deck-12.png"]) {
+      expect(byPath.get(`${base}/exports/${name}`)?.sourceMaster, name).toBe(`${base}/sources/deck.fig`);
+    }
+  });
+
+  it("prefers the .fig master when a same-stem .pen input also exists", async () => {
+    const base = "projects/2026-01-01-demo";
+    const root = workspace([
+      `${base}/sources/deck.fig`, `${base}/sources/deck.pen`, `${base}/exports/deck.png`, `${base}/exports/deck-01.png`,
+    ]);
+    const assets = listWorkspaceAssets(root, ["projects"]);
+    const byPath = new Map(assets.map((asset) => [asset.path, asset]));
+    expect(byPath.get(`${base}/exports/deck.png`)?.sourceMaster).toBe(`${base}/sources/deck.fig`);
+    expect(byPath.get(`${base}/exports/deck-01.png`)?.sourceMaster).toBe(`${base}/sources/deck.fig`);
+    expect(byPath.get(`${base}/sources/deck.fig`)?.companionPreview).toBe(`${base}/exports/deck.png`);
+  });
+
+  it("preserves lineage for component exports written into assets/", async () => {
+    const base = "projects/2026-01-01-demo";
+    const root = workspace([`${base}/sources/hero.kra`, `${base}/assets/hero.png`]);
+    const assets = listWorkspaceAssets(root, ["projects"]);
+    expect(assets.find((asset) => asset.path.endsWith("assets/hero.png"))?.sourceMaster)
+      .toBe(`${base}/sources/hero.kra`);
+  });
+
+  it("treats .typ as a lineage master and links per-page renders to it", () => {
+    expect(isLineageMasterPath("sources/catalog_v01.typ")).toBe(true);
+    const master = "projects/2026-01-01-demo/sources/catalog_v01.typ";
+    const derivative = (name: string): WorkspaceAsset => ({
+      path: `projects/2026-01-01-demo/exports/${name}`, absolutePath: name, kind: "image", sizeBytes: 1,
+    });
+    const assets: WorkspaceAsset[] = [
+      { path: master, absolutePath: master, kind: "document", sizeBytes: 1 },
+      derivative("catalog_v01-p1.png"), derivative("catalog_v01-p01.png"), derivative("catalog_v01-page-1.png"),
+      derivative("catalog_v01-100.png"), derivative("catalog_v01.svg"), derivative("catalog_v01-100.svg"),
+    ];
+    enrichAssets(assets);
+    for (const asset of assets.slice(1)) expect(asset.sourceMaster, asset.path).toBe(master);
   });
 
   it.each([["pdf"], ["svg"]])("uses a lone %s export as the preview", async (extension) => {

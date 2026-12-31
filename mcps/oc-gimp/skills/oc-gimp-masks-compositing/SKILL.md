@@ -118,8 +118,9 @@ For products on white or uniform studio backgrounds, prefer a mask over pixel er
    `gmic help inpaint_matchpatch`, else `inpaint`) on a PNG copy of the same size, and `import_layer`
    the result. `heal_spot` / `clone_stroke` handle small spots.
 7. Inspect at **100% region zoom** in `doc_render_preview` against both the final background and a
-   contrasting test backdrop (`backdrop`, `viewMode: "mask"`); check for white mattes, dark fringes,
-   and jagged stairs.
+   contrasting test backdrop; check for white mattes, dark fringes, and jagged stairs. A masked
+   cutout uses `viewMode: "mask"`; `knockout_color` edits layer alpha without creating a layer
+   mask, so inspect it with `viewMode: "alpha"` or `viewMode: "composite"` + `backdrop` instead.
 8. Export the cutout with `doc_export` and `flatten: false`: PNG, WebP, and TIFF preserve full
    alpha. `flatten: true` composites against white and discards transparency, so keep it off for
    transparent deliverables and never flatten the XCF master.

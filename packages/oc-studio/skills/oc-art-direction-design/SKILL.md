@@ -79,7 +79,8 @@ and task, never all of them:
   (`oc-gimp-core`; as needed `oc-gimp-color-retouch`, `oc-gimp-masks-compositing`,
   `oc-gimp-export-critique` for producer pre-export self-check, not independent QA).
 - Illustration, characters, expressive anatomy: Krita (`oc-krita-core`; as needed
-  `oc-krita-concept-art`, `oc-krita-illustration-painting`) or verified licensed artwork; never crude hand-coded SVG
+  `oc-krita-concept-art`, `oc-krita-illustration-painting`, `oc-krita-animation-color`,
+  `oc-krita-vector-text`) or verified licensed artwork; never crude hand-coded SVG
   primitives. Where expressive illustration is essential, check a representative sketch at intended size before investing in the full artwork; the available programmatic Krita strokes are not proof of illustration quality.
 - Deliberate vector illustration, faithful authorized redraw, product or technical illustration:
   Inkscape core and visual-polish for form construction; Krita for painted treatment or an existing

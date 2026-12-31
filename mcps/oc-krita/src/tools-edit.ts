@@ -336,6 +336,11 @@ export function createEditTools(runtime: OcKritaRuntime): ToolDefinition[] {
       let data: JsonObject, updated: DocumentSession, mutated = false;
       try {
         data = await callBridgeChecked(runtime, client, "doc_filter_color", { ...params, op, document: session.workingPath }, context?.signal);
+        if (op === "convert_color_space" && typeof data.colorProfile === "string") {
+          // Report the actual profile the bridge read back, never a silent fallback to the requested one.
+          if (typeof data.requestedColorProfile !== "string") data.requestedColorProfile = params.colorProfile;
+          if (typeof data.profileFallback !== "boolean") data.profileFallback = data.colorProfile !== data.requestedColorProfile;
+        }
         mutated = true;
         updated = await persistBridgeWorkingCopy(runtime, client, session, context?.signal);
       } catch (error) {

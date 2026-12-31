@@ -1,6 +1,8 @@
 import { isChannelSegment, isWorkPath, parseProjectId, parseProjectPath } from "./asset-priority.js";
 const OPENPENCIL_MASTER_EXTENSIONS = new Set(["fig", "pen"]);
-const IMAGE_MASTER_EXTENSIONS = new Set(["svg", "xcf", "kra", ...OPENPENCIL_MASTER_EXTENSIONS]);
+/** Masters whose renders carry slide/page numbers and may be exported as SVG pages. */
+const NUMBERED_RENDER_MASTER_EXTENSIONS = new Set([...OPENPENCIL_MASTER_EXTENSIONS, "typ"]);
+const IMAGE_MASTER_EXTENSIONS = new Set(["svg", "xcf", "kra", "typ", ...OPENPENCIL_MASTER_EXTENSIONS]);
 const TIMELINE_MASTER_EXTENSIONS = new Set([
     "fcpxml",
     "xml",
@@ -14,8 +16,8 @@ const TIMELINE_MASTER_EXTENSIONS = new Set([
     "otio",
 ]);
 const IMAGE_EXPORT_PRIORITY = { png: 0, webp: 1, pdf: 2, jpg: 3, jpeg: 3 };
-/** An SVG is normally a master itself; only OpenPencil also exports to it. */
-const OPENPENCIL_EXPORT_PRIORITY = { ...IMAGE_EXPORT_PRIORITY, svg: 4 };
+/** An SVG is normally a master itself; only numbered-render masters also export to it. */
+const SVG_EXPORT_PRIORITY = { ...IMAGE_EXPORT_PRIORITY, svg: 4 };
 const VIDEO_EXPORT_PRIORITY = { mp4: 0, webm: 1, mov: 2 };
 const IMAGE_DERIVATIVE_EXTENSIONS = new Set([
     "png",
@@ -28,7 +30,9 @@ const IMAGE_DERIVATIVE_EXTENSIONS = new Set([
     "tif",
     "tiff",
 ]);
-const VARIANT_SUFFIX = /(?:-\d+x\d+|@[23]x|-web|-print)$/;
+const VARIANT_SUFFIX = /(?:-\d+x\d+|@[23]x|-web|-print|-page-\d+|-p\d+|-\d{1,2})$/;
+/** Slide/page numbers may exceed two digits; longer suffixes are trusted only for numbered-render masters. */
+const SLIDE_SUFFIX = /-\d+$/;
 /** Exports written by the same save as their master are not stale. */
 const STALE_TOLERANCE_MS = 2000;
 function baseNameOf(relativePath) {
@@ -75,18 +79,18 @@ function exportSearchDirs(directory, project) {
         const slash = directory.lastIndexOf("/");
         const parent = slash >= 0 ? directory.slice(0, slash) : "";
         if (project === undefined) {
-            dirs.push(parent ? `${parent}/exports` : "exports", parent ? `${parent}/deliverables` : "deliverables");
+            dirs.push(parent ? `${parent}/exports` : "exports", parent ? `${parent}/deliverables` : "deliverables", parent ? `${parent}/assets` : "assets");
         }
         else if (parent) {
-            dirs.push(`${parent}/exports`, `${parent}/deliverables`);
+            dirs.push(`${parent}/exports`, `${parent}/deliverables`, `${parent}/assets`);
         }
     }
     if (project !== undefined) {
         const root = projectRootOf(project);
-        dirs.push(`${root}/exports`, `${root}/deliverables`);
+        dirs.push(`${root}/exports`, `${root}/deliverables`, `${root}/assets`);
     }
     else {
-        dirs.push("exports", "deliverables");
+        dirs.push("exports", "deliverables", "assets");
     }
     return [...new Set(dirs)];
 }
@@ -98,15 +102,48 @@ export function isLineageMasterPath(filePath) {
     const extension = extensionOf(filePath);
     return IMAGE_MASTER_EXTENSIONS.has(extension) || TIMELINE_MASTER_EXTENSIONS.has(extension);
 }
+/**
+ * `.pen` masters superseded by a same-project, same-stem `.fig` master. A final
+ * (non-work) `.pen` is only superseded by a final `.fig`, so a work copy of the
+ * `.fig` never displaces the final `.pen`.
+ */
+function supersededPenMasters(masters) {
+    const figByKey = new Map();
+    for (const master of masters) {
+        if (extensionOf(master.path) !== "fig")
+            continue;
+        const key = `${master.project ?? ""}\0${stemOf(master.path)}`;
+        const entry = figByKey.get(key) ?? { final: false, work: false };
+        if (isWorkPath(master.path))
+            entry.work = true;
+        else
+            entry.final = true;
+        figByKey.set(key, entry);
+    }
+    const superseded = new Set();
+    for (const master of masters) {
+        if (extensionOf(master.path) !== "pen")
+            continue;
+        const entry = figByKey.get(`${master.project ?? ""}\0${stemOf(master.path)}`);
+        if (!entry)
+            continue;
+        if (isWorkPath(master.path) ? entry.final || entry.work : entry.final)
+            superseded.add(master);
+    }
+    return superseded;
+}
 function pairMastersWithExports(assets, bySlot) {
     const masters = assets
         .filter((asset) => asset.assetRole === "master" && asset.kind !== "audio")
         .sort((a, b) => Number(isWorkPath(a.path)) - Number(isWorkPath(b.path)) || a.path.localeCompare(b.path));
     const claimed = new Set();
+    const supersededPens = supersededPenMasters(masters);
     for (const master of masters) {
+        if (supersededPens.has(master))
+            continue;
         const stem = stemOf(master.path);
         const exportPriority = isVideoMaster(master) ? VIDEO_EXPORT_PRIORITY
-            : OPENPENCIL_MASTER_EXTENSIONS.has(extensionOf(master.path)) ? OPENPENCIL_EXPORT_PRIORITY : IMAGE_EXPORT_PRIORITY;
+            : NUMBERED_RENDER_MASTER_EXTENSIONS.has(extensionOf(master.path)) ? SVG_EXPORT_PRIORITY : IMAGE_EXPORT_PRIORITY;
         const candidates = [];
         for (const dir of exportSearchDirs(master.directory ?? ".", master.project)) {
             for (const candidate of bySlot.get(`${dir}\0${stem}`) ?? []) {
@@ -175,8 +212,10 @@ function describeAsset(asset) {
  */
 function linkDerivatives(assets, masters) {
     const byStem = new Map();
-    for (const master of masters) {
-        if (master.assetRole !== "master" || !isLineageMasterPath(master.path))
+    const eligibleMasters = masters.filter((master) => master.assetRole === "master" && isLineageMasterPath(master.path));
+    const supersededPens = supersededPenMasters(eligibleMasters);
+    for (const master of eligibleMasters) {
+        if (supersededPens.has(master))
             continue;
         const key = `${master.project ?? ""}\0${stemOf(master.path)}`;
         const list = byStem.get(key) ?? [];
@@ -192,10 +231,19 @@ function linkDerivatives(assets, masters) {
         if (!video && !svg && !IMAGE_DERIVATIVE_EXTENSIONS.has(extension))
             continue;
         const stem = stemOf(asset.path);
-        const reachable = [...new Set([stem, stem.replace(VARIANT_SUFFIX, "")])]
-            .flatMap((candidate) => byStem.get(`${asset.project ?? ""}\0${candidate}`) ?? [])
-            .filter(({ master, dirs }) => isVideoMaster(master) === video && dirs.has(asset.directory ?? "."))
-            .filter(({ master }) => !svg || OPENPENCIL_MASTER_EXTENSIONS.has(extensionOf(master.path)));
+        const variantStem = stem.replace(VARIANT_SUFFIX, "");
+        const slideStem = stem.replace(SLIDE_SUFFIX, "");
+        const candidates = [{ stem, longNumericOnly: false }];
+        if (variantStem !== stem)
+            candidates.push({ stem: variantStem, longNumericOnly: false });
+        if (slideStem !== stem && slideStem !== variantStem)
+            candidates.push({ stem: slideStem, longNumericOnly: true });
+        const reachable = candidates
+            .flatMap(({ stem: candidate, longNumericOnly }) => (byStem.get(`${asset.project ?? ""}\0${candidate}`) ?? []).map((entry) => ({ ...entry, longNumericOnly })))
+            .filter(({ master, dirs, longNumericOnly }) => isVideoMaster(master) === video &&
+            dirs.has(asset.directory ?? ".") &&
+            (!longNumericOnly || NUMBERED_RENDER_MASTER_EXTENSIONS.has(extensionOf(master.path))))
+            .filter(({ master }) => !svg || NUMBERED_RENDER_MASTER_EXTENSIONS.has(extensionOf(master.path)));
         // A work copy of a master must not make the final one ambiguous.
         const final = reachable.filter(({ master }) => !isWorkPath(master.path));
         const matches = final.length > 0 ? final : reachable;

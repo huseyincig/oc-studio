@@ -54,6 +54,7 @@ export const ASSET_EXTENSIONS = {
     html: "web",
     htm: "web",
     pdf: "document",
+    typ: "document",
     txt: "document",
     md: "document",
     doc: "document",

@@ -7,6 +7,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDefaultConfig } from "../src/config.js";
 import { decodePng } from "../src/qa/proof-png.js";
+import { printFindings } from "../src/qa/qa-still.js";
 import { resize } from "../src/qa/proof-raster.js";
 import { registerQaProofTool } from "../src/qa/proof-tool.js";
 import type { QaRunnerDeps } from "../src/qa/qa-runner.js";
@@ -245,6 +246,56 @@ describe("print metadata limits", () => {
       chunk("iCCP", Buffer.concat([Buffer.from(`${name}\0\0`, "latin1"), deflateSync(Buffer.alloc(132))]));
     const file = put("a.png", png(2, 2, [0, 0, 0, 255], [profile("First"), profile("Second")]));
     expect((await run({ mode: "print_meta", files: [file] })).metrics.colorProfile).toBe("First");
+  });
+
+  /** Minimal ICC profile whose `desc` tag reads `description` (v2 text form). */
+  const describedIcc = (description: string): Buffer => {
+    const text = Buffer.from(description, "latin1");
+    const tag = Buffer.alloc(12 + text.length + 1);
+    tag.write("desc", 0, "latin1");
+    tag.writeUInt32BE(text.length + 1, 8);
+    text.copy(tag, 12);
+    const profile = Buffer.alloc(144 + tag.length);
+    profile.writeUInt32BE(1, 128);
+    profile.write("desc", 132, "latin1");
+    profile.writeUInt32BE(144, 136);
+    profile.writeUInt32BE(tag.length, 140);
+    tag.copy(profile, 144);
+    return profile;
+  };
+
+  it("gives the sRGB chunk precedence over iCCP but keeps the ICC description", async () => {
+    const srgbChunk = chunk("sRGB", Buffer.from([0]));
+    const iccpChunk = chunk("iCCP", Buffer.concat([
+      Buffer.from("Display P3\0\0", "latin1"), deflateSync(describedIcc("Display P3 profile")),
+    ]));
+    for (const extra of [[srgbChunk, iccpChunk], [iccpChunk, srgbChunk]]) {
+      const file = put("a.png", png(2, 2, [0, 0, 0, 255], extra));
+      const metrics = (await run({ mode: "print_meta", files: [file] })).metrics;
+      expect(metrics.colorProfile).toBe("sRGB");
+      expect(metrics.profileDescription).toBe("Display P3 profile");
+      expect(metrics.iccProfile).toBe(true);
+    }
+  });
+
+  it("rejects linear-gamma sRGB variants and a foreign iCCP description under an sRGB chunk", () => {
+    const undescribed = (name: string) =>
+      chunk("iCCP", Buffer.concat([Buffer.from(`${name}\0\0`, "latin1"), deflateSync(Buffer.alloc(132))]));
+    for (const name of ["sRGB-elle-V2-g10.icc", "Linear sRGB"]) {
+      const file = put("a.png", png(2, 2, [0, 0, 0, 255], [undescribed(name)]));
+      const { findings } = printFindings(file, join(root, file), { colorProfile: "sRGB" });
+      expect(findings.map((finding) => finding.code)).toEqual(["color-profile"]);
+    }
+    const srgbChunk = chunk("sRGB", Buffer.from([0]));
+    const iccpChunk = chunk("iCCP", Buffer.concat([
+      Buffer.from("Display P3\0\0", "latin1"), deflateSync(describedIcc("Display P3 profile")),
+    ]));
+    for (const extra of [[srgbChunk, iccpChunk], [iccpChunk, srgbChunk]]) {
+      const file = put("a.png", png(2, 2, [0, 0, 0, 255], extra));
+      expect(printFindings(file, join(root, file), { colorProfile: "sRGB" }).findings).toEqual([]);
+      const { findings } = printFindings(file, join(root, file), { colorProfile: "Display P3" });
+      expect(findings.map((finding) => finding.code)).toEqual(["color-profile"]);
+    }
   });
 });
 

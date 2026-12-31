@@ -360,6 +360,116 @@ for platform, expected in (("win32", [(socket.SOL_SOCKET, -5, 1), ("bind", False
     server.server_bind()
     assert calls == expected, (platform, calls)
 `],
+  ["exports PNG with Krita 5.3/6 sRGB config and scales 2x without resizing the master", String.raw`
+import tempfile
+root = os.path.realpath(tempfile.mkdtemp())
+doc, node = setup(16, 16)
+result = ops.dispatch_op("doc_render_export", {"outputPath": "out.png", "format": "png", "scale": 2, "quality": 80}, root)
+assert result["scale"] == 2 and result["format"] == "png", result
+assert image_header(os.path.join(root, "out.png"))[:2] == [32, 32], image_header(os.path.join(root, "out.png"))
+assert (doc.w, doc.h) == (16, 16)
+props = doc.exports_info[-1]["props"]
+assert props.get("storeColorSpaceInfo") is True and props.get("forceSRGB") is True and props.get("alpha") is True, props
+assert "quality" not in props and "saveSRGBProfile" not in props, props
+`],
+  ["exports JPEG with saveProfile/forceSRGB and quality", String.raw`
+import tempfile
+root = os.path.realpath(tempfile.mkdtemp())
+doc, node = setup(16, 16)
+result = ops.dispatch_op("doc_render_export", {"outputPath": "out.jpg", "format": "jpg", "quality": 80}, root)
+assert result["format"] == "jpg", result
+props = doc.exports_info[-1]["props"]
+assert props.get("saveProfile") is True and props.get("forceSRGB") is True and props.get("quality") == 80, props
+assert "storeColorSpaceInfo" not in props and "saveSRGBProfile" not in props, props
+`],
+  ["applies dpi only during TIFF export and restores the master resolution, even on failure", String.raw`
+import tempfile
+root = os.path.realpath(tempfile.mkdtemp())
+doc, node = setup(16, 16)
+assert doc.resolution() == 72.0
+result = ops.dispatch_op("doc_render_export", {"outputPath": "out.tiff", "format": "tiff", "dpi": 300}, root)
+assert result["dpi"] == 300, result
+assert doc.exports_info[-1]["dpi"] == 300 and doc.exports_info[-1]["props"].get("alpha") is True, doc.exports_info
+assert doc.resolution() == 72.0
+doc.fail_export = True
+try:
+    ops.dispatch_op("doc_render_export", {"outputPath": "fail.tiff", "format": "tiff", "dpi": 300}, root)
+    raise AssertionError("expected export failure")
+except RuntimeError:
+    pass
+assert doc.resolution() == 72.0
+`],
+  ["rejects region/maxDimension/scale on non-PNG exports and region/maxDimension on layers_png", String.raw`
+import tempfile
+root = os.path.realpath(tempfile.mkdtemp())
+doc, node = setup(16, 16)
+region = {"x": 0, "y": 0, "width": 4, "height": 4}
+expect_error("INVALID_ARGUMENT", lambda: ops.dispatch_op("doc_render_export", {"outputPath": "x.tiff", "format": "tiff", "region": region}, root))
+expect_error("INVALID_ARGUMENT", lambda: ops.dispatch_op("doc_render_export", {"outputPath": "x.jpg", "format": "jpg", "maxDimension": 100}, root))
+expect_error("INVALID_ARGUMENT", lambda: ops.dispatch_op("doc_render_export", {"outputPath": "x.jpg", "format": "jpg", "scale": 2}, root))
+expect_error("INVALID_ARGUMENT", lambda: ops.dispatch_op("doc_render_export", {"outputDir": "layers", "profile": "layers_png", "format": "png", "region": region}, root))
+expect_error("INVALID_ARGUMENT", lambda: ops.dispatch_op("doc_render_export", {"outputDir": "layers", "profile": "layers_png", "format": "png", "maxDimension": 100}, root))
+assert doc.exports_info == [], doc.exports_info
+`],
+  ["reports the actual color profile after conversion and fails when setColorSpace returns false", String.raw`
+doc, node = setup()
+doc.profile_fallback = "sRGB-elle-V2-srgbtrc.icc"
+result = filt(op="convert_color_space", colorModel="RGBA", colorDepth="U16", colorProfile="Custom.icc")
+assert result["colorProfile"] == "sRGB-elle-V2-srgbtrc.icc", result
+assert result["requestedColorProfile"] == "Custom.icc" and result["profileFallback"] is True, result
+assert result["colorModel"] == "RGBA" and result["colorDepth"] == "U16", result
+doc.profile_fallback = None
+result = filt(op="convert_color_space", colorModel="RGBA", colorDepth="U8", colorProfile="sRGB-elle-V2-srgbtrc.icc")
+assert result["colorProfile"] == "sRGB-elle-V2-srgbtrc.icc" and result["profileFallback"] is False, result
+doc.set_color_space_result = False
+expect_error("OP_FAILED", lambda: filt(op="convert_color_space", colorModel="RGBA", colorDepth="U8", colorProfile="Custom.icc"))
+`],
+  ["enforces canvas dimension/pixel limits on scaled targets before scaling", String.raw`
+import tempfile
+import ops_extra
+root = os.path.realpath(tempfile.mkdtemp())
+doc, node = setup(9000, 10)
+expect_error("INVALID_ARGUMENT", lambda: ops.dispatch_op("doc_render_export", {"outputPath": "big.png", "format": "png", "scale": 2}, root))
+assert (doc.w, doc.h) == (9000, 10)
+expect_error("INVALID_ARGUMENT", lambda: ops_extra._assert_scaled_within_limits(16385, 1))
+expect_error("INVALID_ARGUMENT", lambda: ops_extra._assert_scaled_within_limits(9000, 8000))
+ops_extra._assert_scaled_within_limits(8000, 8000)
+expect_error("INVALID_ARGUMENT", lambda: ops_extra._assert_scaled_within_limits(16384, 3907))
+`],
+  ["fails loudly when the exported image cannot be loaded for scaling", String.raw`
+import tempfile
+import ops_extra
+root = os.path.realpath(tempfile.mkdtemp())
+missing = os.path.join(root, "missing.png")
+expect_error("OP_FAILED", lambda: ops_extra._transform_exported_image(missing, None, None, 2))
+`],
+  ["does not let a DPI restore failure mask the primary export failure", String.raw`
+import tempfile
+root = os.path.realpath(tempfile.mkdtemp())
+doc, node = setup(16, 16)
+doc.fail_export = True
+doc.fail_resolution_restore = True
+try:
+    ops.dispatch_op("doc_render_export", {"outputPath": "fail.tiff", "format": "tiff", "dpi": 300}, root)
+    raise AssertionError("expected export failure")
+except RuntimeError as exc:
+    assert "export boom" in str(exc) and "restore boom" not in str(exc), exc
+doc, node = setup(16, 16)
+doc.fail_resolution_restore = True
+expect_error("OP_FAILED", lambda: ops.dispatch_op("doc_render_export", {"outputPath": "ok.tiff", "format": "tiff", "dpi": 300}, root))
+`],
+  ["reports unknown color readback as None instead of the requested profile", String.raw`
+doc, node = setup()
+def broken_profile(): raise RuntimeError("getter boom")
+doc.colorProfile = broken_profile
+result = filt(op="convert_color_space", colorModel="RGBA", colorDepth="U8", colorProfile="Custom.icc")
+assert result["colorProfile"] is None and result["profileFallback"] is None, result
+assert result["requestedColorProfile"] == "Custom.icc", result
+assert result["colorModel"] == "RGBA" and result["colorDepth"] == "U8", result
+doc.colorProfile = None
+result = filt(op="convert_color_space", colorModel="RGBA", colorDepth="U8", colorProfile="Custom.icc")
+assert result["colorProfile"] is None and result["profileFallback"] is None, result
+`],
 ];
 
 describe("painting ops (python)", () => {

@@ -95,6 +95,7 @@ export const ASSET_EXTENSIONS: Readonly<Record<string, AssetKind>> = {
   html: "web",
   htm: "web",
   pdf: "document",
+  typ: "document",
   txt: "document",
   md: "document",
   doc: "document",

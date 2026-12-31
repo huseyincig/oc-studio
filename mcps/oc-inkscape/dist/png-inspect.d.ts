@@ -10,6 +10,13 @@ export declare const NEAR_WHITE_RATIO_THRESHOLD = 0.95;
 export declare const PREVIEW_GUIDES_GROUP_ID = "__oc_preview_guides";
 /** Inspect an in-memory PNG buffer for dimensions, blankness and near-white ratio. */
 export declare function inspectPngBuffer(buffer: Buffer | Uint8Array): PngInspection;
+/**
+ * Return `buf` with a standard sRGB chunk inserted directly after IHDR when
+ * the PNG carries neither an `sRGB` nor an `iCCP` chunk. Pixel (IDAT) bytes
+ * are never altered; structurally invalid or truncated buffers (those without
+ * at least one IDAT chunk and a terminating IEND chunk) are returned unchanged.
+ */
+export declare function ensurePngSrgbChunk(buf: Buffer): Buffer;
 /** Inspect a PNG file on disk. */
 export declare function inspectPngFile(filePath: string): PngInspection;
 export interface PreviewOverlayOptions {

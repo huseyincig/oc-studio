@@ -62,7 +62,14 @@ class QImage:
     def sizeInBytes(self): return len(self.raw)
     def constBits(self): return Bits(self.raw)
     def isNull(self): return self.w <= 0
-    def copy(self): return QImage(bytes(self.raw), self.w, self.h, self.fmt)
+    def copy(self, rect=None):
+        if rect is None: return QImage(bytes(self.raw), self.w, self.h, self.fmt)
+        return QImage(rect.width(), rect.height(), self.fmt)
+
+    def scaled(self, w, h, *args): return QImage(int(w), int(h), self.fmt)
+
+    def save(self, path, *args):
+        write_image(path, self.w, self.h); return True
     def fill(self, value):
         self.raw[:] = value.bgra() * (self.w * self.h) if isinstance(value, QColor) and value.a else bytes(len(self.raw))
 
@@ -338,11 +345,29 @@ class Document:
     def __init__(self, width, height, depth="U8"):
         self.w, self.h, self.depth, self.sel = width, height, depth, None
         self.root = GroupNode(self, "root", "grouplayer"); self.active = None; self.exports = []
+        self.exports_info = []; self.fail_export = False; self.fail_resolution_restore = False
+        self._dpi = 72.0; self._model = "RGBA"; self._profile = "sRGB-elle-V2-srgbtrc.icc"
+        self.set_color_space_result = True; self.profile_fallback = None
 
     def width(self): return self.w
     def height(self): return self.h
-    def colorModel(self): return "RGBA"
+    def colorModel(self): return self._model
     def colorDepth(self): return self.depth
+    def colorProfile(self): return self._profile
+    def resolution(self): return self._dpi
+    def xRes(self): return self._dpi
+    def yRes(self): return self._dpi
+    def setResolution(self, dpi):
+        if self.fail_resolution_restore and float(dpi) == 72.0: raise RuntimeError("restore boom")
+        self._dpi = float(dpi); return True
+    def setColorSpace(self, model, depth, profile):
+        if not self.set_color_space_result: return False
+        self._model = model; self.depth = depth
+        self._profile = self.profile_fallback if self.profile_fallback is not None else profile
+        return True
+    def convertColorSpace(self, info):
+        props = info.properties() if hasattr(info, "properties") else dict(info)
+        return self.setColorSpace(props.get("colorModel", self._model), props.get("colorDepth", self.depth), props.get("colorProfile", self._profile))
     def rootNode(self): return self.root
     def activeNode(self): return self.active
     def setActiveNode(self, node): self.active = node
@@ -368,7 +393,10 @@ class Document:
                 if child.visible(): out += [child.name()] + visible(child)
             return out
         self.exports.append(visible(self.root))
-        with open(path, "wb") as handle: handle.write(b"PNG")
+        props = info.properties() if hasattr(info, "properties") else dict(info) if isinstance(info, dict) else {}
+        self.exports_info.append({"props": props, "dpi": self._dpi, "path": path})
+        if self.fail_export: raise RuntimeError("export boom")
+        write_image(path, self.w, self.h)
         return True
 
 

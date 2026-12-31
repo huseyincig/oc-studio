@@ -25,7 +25,8 @@ Concepts/Colors, Flat Coloring, Clipping/Alpha Inheritance, and Animation.
 - **Time-box each pass.** Keep speedpaint thumbnails small and fast so multiple directions can be
   compared in one session; avoid polish loops during exploration.
 - **Snapshot every branch.** Direct pixel writes bypass Krita native undo, so call `doc_history`
-  before each variation or lighting pass and use `doc_history` to compare alternatives side by side.
+  before each variation or lighting pass: `doc_history` manages `.kra` snapshots/undo/restore;
+  render previews to compare alternatives visually.
 - **Never close documents programmatically** (upstream Qt timer crash); avoid repeated destructive
   direct transforms in one Krita process.
 
@@ -75,8 +76,9 @@ tested without repainting the whole image:
    readable form; reserve **rim light** for a thin high-contrast edge that separates silhouette from
    background.
 3. Test mood variants with `doc_filter_color { op: "color_balance" }`, `hsv_adjustment`, `curves`,
-   or `levels` on `07-effects` filter layers or a duplicate; snapshot before each variant and compare
-   previews via `doc_history`.
+   or `levels` on `07-effects` filter layers or a duplicate; snapshot before each variant
+   (`doc_history` manages `.kra` snapshots/undo/restore) and render previews to compare
+   alternatives visually.
 4. Keep one light direction per study; check `clippedHighlightsRatio` and `clippedShadowsRatio` in
    preview diagnostics so mood grading does not crush blacks or blow out the focal light.
 5. **Contact shadow:** ground each form with a tight contact shadow on the `ambient-shadow` child

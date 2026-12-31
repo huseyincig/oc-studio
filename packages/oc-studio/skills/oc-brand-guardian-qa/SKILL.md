@@ -374,7 +374,10 @@ as a waived timecode with the brief reason recorded. A documented creative treat
 Save machine-readable results under `projects/YYYY-MM-DD-slug/qa/` so OC-Studio Preview can
 summarize them beside the project's work (keep each under 64 KB), recording only checks actually
 run. Where `oc_qa_check` is available, run it after the first-viewer judgment and before writing the
-final reviewer verdict (`status`) to the report. Technical status alone is not approval.
+final reviewer verdict (`status`) to the report. Technical status alone is not approval. A machine
+`technical: fail` blocker from `oc_qa_check` can never be silently downgraded to `status: pass` in
+review notes: either fix the artifact (in its master) and re-run `oc_qa_check` until the blocker
+clears, or keep the verdict `fail`/`incomplete` and record the blocker with its evidence.
 Preserve the generated `fileHashes`, `technical`, and `baseline` fields; keep `checked` as a list of
 path strings:
 

@@ -144,7 +144,7 @@ using LPEs, editing Bezier nodes, or drawing isometric or dimensioned work.
 
 ## Illustrated form before effects
 
-For a substantive vector hero or reference redraw, first establish recognition-bearing contours, proportions, part joins, openings and back-to-front order. Regular primitives are suitable only where geometry fits; build organic contours with meaningful Bezier anchors, smooth tangents or intentional corners. Render the silhouette and main values at intended size, compare to the actual source when fidelity is required, then refine clipped material/shading layers if the chosen treatment needs them. Fix deformation or broken joins before effects; a trace or gradient is not proof of form. Use the studio illustration/form guide when it is available; this check also works standalone.
+For a substantive vector hero or reference redraw, first establish recognition-bearing contours, proportions, part joins, openings and back-to-front order. Regular primitives are suitable only where geometry fits; build organic contours with meaningful Bezier anchors, smooth tangents or intentional corners. Render the silhouette and main values at intended size, compare to the actual source when fidelity is required, then refine clipped material/shading layers if the chosen treatment needs them. For a reference redraw, run `doc_render_preview({ docId, referencePath, referenceMode: "overlay" | "side_by_side" })` right after the initial outer silhouette (non-destructive; never embed the raster in the SVG master). Fix deformation or broken joins before effects; a trace or gradient is not proof of form. Use the studio illustration/form guide when it is available; this check also works standalone.
 
 ## Structured Visual Critique Checklist
 
@@ -165,6 +165,8 @@ Execute the applicable items on **every** `doc_render_preview` pass and record c
    `../oc-inkscape-social-ads/SKILL.md`). Confirm guide groups are set to `display: none` before export.
 5. **Clipping / overlap** — inspect filter regions, `<clipPath>` and `<mask>` edges, text overflow,
    off-canvas objects, and unintended overlaps between layers. Use region zoom on every edge.
+   Verify with `doc_inspect({ docId, includeGeometry: true })` that there are zero
+   text/leader overlaps before final export.
 6. **White-on-white visibility** — render light/white elements against an explicit contrasting test
    backdrop when the canvas is near-white; never assume a pale preview proves visibility.
 7. **Before/after snapshot review** — call `doc_history` to compare the previous and current

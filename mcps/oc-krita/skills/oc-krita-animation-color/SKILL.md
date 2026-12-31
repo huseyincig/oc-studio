@@ -87,7 +87,7 @@ color depth, and ICC profile — never rely on implicit defaults:
 
 | Delivery | Model | Depth | Profile guidance |
 | --- | --- | --- | --- |
-| Web / social / animation | `RGBA` | `U8` (U16 for heavy grading) | sRGB IEC61966-2.1 |
+| Web / social / animation | `RGBA` | `U8` (U16 for heavy grading) | `sRGB-elle-V2-srgbtrc.icc` (Krita stock; QA may report `colorProfile: "sRGB"`) |
 | Print illustration | `RGBA` or `CMYKA` | `U16` | Printer/FOGRA-coated profile as specified by the printer |
 | Linear compositing / wide-gamut work | `RGBA` | `F16` | Documented linear/scene-referred profile |
 
@@ -117,10 +117,10 @@ files. Therefore proofs must be checked manually before delivery:
 
 | Profile | Intended use | Selection rule |
 | --- | --- | --- |
-| `social_png_2x` | 2x social/illustration delivery | Preserves alpha and crisp type/lineart; sRGB web target |
+| `social_png_2x` | 2x social/illustration delivery | Preserves alpha and crisp type/lineart; sRGB web target; requires the live bridge (the offline CLI cannot scale) |
 | `web_jpg` | Compact web delivery | Use when transparency is not required; check artifacts at 100% |
-| `print_tiff_300dpi` | 300 DPI print handoff | Use for `print_a4_300dpi` (2480 x 3508, 300 DPI, RGBA U16, `safeMarginPx: 118`) |
-| `layers_png` | Layered PNG set for downstream compositing | Hide guides/scratch layers and verify alignment first |
+| `print_tiff_300dpi` | 300 DPI print handoff | Use for `print_a4_300dpi` (2480 x 3508, 300 DPI, RGBA U16, `safeMarginPx: 118`); requires the live bridge to apply 300 DPI |
+| `layers_png` | Layered PNG set for downstream compositing | `[guide]`/`[ref]` layers are auto-hidden — do not pass `hideLayers` with `layers_png`; hide other scratch layers in the document and verify alignment first |
 | `animation_frames_png` | Numbered frame sequence | Handoff to FFmpeg/HyperFrames at the configured FPS |
 
 Always `doc_save` the `.kra` master before `doc_render_export`, write exports to a distinct output

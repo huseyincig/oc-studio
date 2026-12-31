@@ -23,12 +23,12 @@ import {
 const ANIMATION_OP_KINDS: KritaAnimationOpKind[] = ["configure_timeline", "set_current_frame", "export_frame_sequence"];
 const MUTATING_ANIMATION_OPS = new Set<KritaAnimationOpKind>(["configure_timeline"]);
 const EXPORT_FORMATS: KritaExportFormat[] = ["png", "jpg", "jpeg", "webp", "tiff", "psd", "pdf", "kra"];
-const EXPORT_PROFILES: Record<KritaExportProfile, { format: KritaExportFormat; dpi?: number }> = {
-  social_png_2x: { format: "png" }, web_jpg: { format: "jpg" }, print_tiff_300dpi: { format: "tiff", dpi: 300 },
+const EXPORT_PROFILES: Record<KritaExportProfile, { format: KritaExportFormat; dpi?: number; scale?: number }> = {
+  social_png_2x: { format: "png", scale: 2 }, web_jpg: { format: "jpg" }, print_tiff_300dpi: { format: "tiff", dpi: 300 },
   layers_png: { format: "png" }, animation_frames_png: { format: "png" },
 };
 const CLI_EXPORT_FORMATS = new Set(["png", "jpg", "jpeg", "webp", "pdf", "tiff", "psd"]);
-const MAX_DIMENSION = 16384, MAX_FRAME = 10000, MAX_PREVIEW_FILES = 40;
+const MAX_DIMENSION = 16384, MAX_PIXELS = 64_000_000, MAX_FRAME = 10000, MAX_PREVIEW_FILES = 40;
 const IMAGE_EXT_RE = /^\.(?:png|jpe?g|webp|tiff?)$/i;
 interface SequenceFrame { outputPath: string; path: string; relativePath: string; sizeBytes: number; width?: number; height?: number }
 let previewSequence = 0, stageSequence = 0;
@@ -111,6 +111,71 @@ function planLayersOutput(runtime: OcKritaRuntime, args: JsonObject): SequencePl
 function materializePattern(directory: string, pattern: string): string {
   const name = pattern.replace(/\{frame(?::0?4d)?\}/gi, "0000").replace(/%0?4d/gi, "0000").replace(/%d/gi, "0000").replace(/[^A-Za-z0-9._-]/g, "_") || "frame-0000.png";
   return path.join(directory, name);
+}
+let pngCrcTable: Uint32Array | undefined;
+function pngCrc32(buf: Buffer): number {
+  if (!pngCrcTable) {
+    pngCrcTable = new Uint32Array(256);
+    for (let n = 0; n < 256; n += 1) {
+      let c = n;
+      for (let k = 0; k < 8; k += 1) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      pngCrcTable[n] = c >>> 0;
+    }
+  }
+  let crc = 0xffffffff;
+  for (let i = 0; i < buf.length; i += 1) crc = pngCrcTable[(crc ^ buf[i]) & 255] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function pngChunkBytes(type: string, data: Buffer): Buffer {
+  const out = Buffer.alloc(12 + data.length);
+  out.writeUInt32BE(data.length, 0);
+  out.write(type, 4, 4, "ascii");
+  data.copy(out, 8);
+  out.writeUInt32BE(pngCrc32(out.subarray(4, 8 + data.length)), 8 + data.length);
+  return out;
+}
+/** QImage.save after a bridge transform can drop ICC/sRGB chunks; restore a valid sRGB chunk so QA sees colorProfile "sRGB". */
+function ensurePngSrgbChunk(filePath: string): void {
+  const buffer = readFileSync(filePath);
+  if (buffer.length < 33 || !PNG_SIGNATURE.every((value, index) => buffer[index] === value)) return;
+  let offset = 8, insertAt = -1;
+  while (offset + 8 <= buffer.length) {
+    const length = buffer.readUInt32BE(offset), type = buffer.toString("ascii", offset + 4, offset + 8);
+    if (offset + 12 + length > buffer.length) return;
+    if (type === "sRGB" || type === "iCCP") return;
+    if (type === "IHDR") insertAt = offset + 12 + length;
+    if (type === "IDAT" || type === "IEND") break;
+    offset += 12 + length;
+  }
+  if (insertAt < 0) return;
+  const chunk = pngChunkBytes("sRGB", Buffer.from([0]));
+  writeFileSync(filePath, Buffer.concat([buffer.subarray(0, insertAt), chunk, buffer.subarray(insertAt)]));
+}
+function expectedExportDimensions(baseWidth: number, baseHeight: number, region: { x: number; y: number; width: number; height: number } | undefined, maxDimension: number | undefined, scale: number | undefined): { width: number; height: number } {
+  let width = baseWidth, height = baseHeight;
+  if (region) {
+    const x = Math.max(0, Math.min(baseWidth - 1, Math.round(region.x))), y = Math.max(0, Math.min(baseHeight - 1, Math.round(region.y)));
+    width = Math.max(1, Math.min(baseWidth - x, Math.round(region.width)));
+    height = Math.max(1, Math.min(baseHeight - y, Math.round(region.height)));
+  }
+  if (maxDimension !== undefined && Math.max(width, height) > maxDimension) {
+    const factor = maxDimension / Math.max(width, height);
+    width = Math.max(1, Math.round(width * factor));
+    height = Math.max(1, Math.round(height * factor));
+  }
+  if (scale !== undefined && scale !== 1) {
+    width = Math.max(1, Math.round(width * scale));
+    height = Math.max(1, Math.round(height * scale));
+  }
+  return { width, height };
+}
+function assertWithinCanvasLimits(width: number, height: number): void {
+  if (width > MAX_DIMENSION || height > MAX_DIMENSION || width * height > MAX_PIXELS) {
+    throw new Error(`Scaled export dimensions ${width}x${height} exceed the canvas limits (${MAX_DIMENSION}px per side, ${MAX_PIXELS} pixels).`);
+  }
+}
+function knownKraInfo(workingPath: string): ReturnType<typeof inspectKraFile> | undefined {
+  try { return inspectKraFile(workingPath); } catch { return undefined; }
 }
 function verifyOutput(filePath: string, format: string): { sizeBytes: number; width?: number; height?: number } {
   let stats; try { stats = statSync(filePath); } catch { throw new Error(`Export output was not created: ${filePath}`); }
@@ -251,7 +316,7 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
     } };
 
   const renderExport: ToolDefinition = { name: "doc_render_export", description: "Render a workspace PNG preview (live bridge, offline mergedimage.png extraction or headless Krita CLI fallback) with PngInspectionResult diagnostics and inline base64 image, or export verified png/jpg/webp/tiff/psd/pdf/kra deliverables confined inside the workspace.",
-    inputSchema: { type: "object", properties: { docId: { type: "string" }, mode: { type: "string", enum: ["preview", "export"] }, format: { type: "string", enum: EXPORT_FORMATS }, profile: { type: "string", enum: Object.keys(EXPORT_PROFILES) }, outputPath: { type: "string" }, path: { type: "string" }, outputDir: { type: "string" }, filename: { type: "string" }, pattern: { type: "string" }, overwrite: { type: "boolean" }, maxDimension: { type: "number" }, region: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" } } }, quality: { type: "number" }, inlineImage: { type: "boolean" }, previewMode: { type: "string", enum: PREVIEW_MODES, description: "Preview-only inspection view: grayscale value check, alpha silhouette, or mirrored." }, hideLayers: { type: "array", items: { type: "string" }, description: "Layer names hidden for this render only (live bridge)." }, includeReferences: { type: "boolean", description: "Preview only: show guide/reference layers." } }, required: ["docId"] },
+    inputSchema: { type: "object", properties: { docId: { type: "string" }, mode: { type: "string", enum: ["preview", "export"] }, format: { type: "string", enum: EXPORT_FORMATS }, profile: { type: "string", enum: Object.keys(EXPORT_PROFILES) }, outputPath: { type: "string" }, path: { type: "string" }, outputDir: { type: "string" }, filename: { type: "string" }, pattern: { type: "string" }, overwrite: { type: "boolean" }, maxDimension: { type: "number" }, region: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" } } }, quality: { type: "number" }, dpi: { type: "number", description: "Export DPI applied temporarily by the live bridge (for example 300 for print_tiff_300dpi)." }, scale: { type: "number", description: "PNG export scale factor applied by the live bridge after export (2 for social_png_2x)." }, inlineImage: { type: "boolean" }, previewMode: { type: "string", enum: PREVIEW_MODES, description: "Preview-only inspection view: grayscale value check, alpha silhouette, or mirrored." }, hideLayers: { type: "array", items: { type: "string" }, description: "Layer names hidden for this render only (live bridge)." }, includeReferences: { type: "boolean", description: "Preview only: show guide/reference layers." } }, required: ["docId"] },
     async handler(args, context) {
       const docId = reqString(args, "docId"), session = runtime.store.getSession(docId);
       const modeRaw = (argString(args, "mode") ?? "preview").trim().toLowerCase();
@@ -277,6 +342,20 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
       if (!Array.isArray(hideLayers) || !hideLayers.every((name) => typeof name === "string" && name.length > 0)) throw new Error("`hideLayers` must be an array of layer names.");
       const includeReferences = argBool(args, "includeReferences") === true;
       if (mode === "export" && (previewMode !== "normal" || includeReferences)) throw new Error("`previewMode` and `includeReferences` are preview-only; use mode \"preview\".");
+      const effectiveDpi = argNumber(args, "dpi") ?? profile?.dpi;
+      const effectiveScale = argNumber(args, "scale") ?? profile?.scale;
+      if (effectiveDpi !== undefined && (!Number.isFinite(effectiveDpi) || !(effectiveDpi > 0))) throw new Error("`dpi` must be a positive number.");
+      if (effectiveScale !== undefined && (!Number.isFinite(effectiveScale) || !(effectiveScale > 0) || effectiveScale > 8)) throw new Error("`scale` must be a number between 0 (exclusive) and 8.");
+      if (mode === "preview" && (effectiveDpi !== undefined || effectiveScale !== undefined)) throw new Error("`dpi` and `scale` are export-only; previews are capped by `maxDimension` instead.");
+      if (mode === "export" && profileArg === "layers_png" && (region || maxDimension !== undefined || effectiveScale !== undefined || effectiveDpi !== undefined)) throw new Error("`region`, `maxDimension`, `scale` and `dpi` are not supported with profile \"layers_png\".");
+      if (mode === "export" && profileArg === "animation_frames_png" && (region || maxDimension !== undefined || effectiveScale !== undefined || effectiveDpi !== undefined)) throw new Error("`region`, `maxDimension`, `scale` and `dpi` are not supported with profile \"animation_frames_png\".");
+      if (mode === "export" && format !== "png" && (region || maxDimension !== undefined)) throw new Error(`\`region\` and \`maxDimension\` are only supported for PNG exports; format "${format}" would silently ignore them.`);
+      if (mode === "export" && format !== "png" && effectiveScale !== undefined) throw new Error(`\`scale\` is only supported for PNG exports; format "${format}" would silently ignore it.`);
+      const knownInfo = mode === "export" ? knownKraInfo(session.workingPath) : undefined;
+      if (knownInfo && effectiveScale !== undefined) {
+        const expected = expectedExportDimensions(knownInfo.width, knownInfo.height, region, maxDimension, effectiveScale);
+        assertWithinCanvasLimits(expected.width, expected.height);
+      }
       if (hideLayers.length > 0 && (profileArg === "layers_png" || profileArg === "animation_frames_png")) throw new Error(`\`hideLayers\` is not supported with profile "${profileArg}".`);
       const visibility = { ...(hideLayers.length > 0 ? { hideLayers } : {}), ...(includeReferences ? { includeReferences } : {}) };
       // A bridge installed before this option would silently ignore it, so require its acknowledgement.
@@ -324,9 +403,13 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
           if (previewMode !== "normal") {
             const done = source === "bridge";
             const applied = transformPngPreview(staged, done ? undefined : region, done ? undefined : maxDimension, "normal");
-            if (!done) transformResult = applied;
+            if (!done) {
+              transformResult = applied;
+              if (applied.transformed) transformed = true;
+            }
             const viewed = transformPngPreview(staged, undefined, undefined, previewMode);
             if (!viewed.transformed) throw new Error(`previewMode "${previewMode}" could not be applied: ${viewed.reason}`);
+            transformed = true;
           }
           verifyOutput(staged, "png");
         });
@@ -362,7 +445,6 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
         const params: JsonObject = {
           document: session.workingPath, mode: "export", format: "png", profile: "layers_png",
           pattern: plan.pattern, ...(quality !== undefined ? { quality } : {}),
-          ...(maxDimension !== undefined ? { maxDimension } : {}), ...(region ? { region } : {}),
         };
         const data = await exportThroughStage(runtime, plan, (stageDir) => callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_render_export", { ...params, outputDir: stageDir }, context?.signal));
         const rawOutputs: unknown[] = Array.isArray(data.outputs) ? data.outputs : Array.isArray(data.files) ? data.files : [];
@@ -379,22 +461,36 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
           ok: true, docId, action: "doc_render_export", mode: "export", format: "png", profile: "layers_png",
           outputDir: plan.directory, pattern: plan.pattern, verified: true, outputs: entries,
           files: entries.map((entry) => entry.outputPath), relativePaths: entries.map((entry) => entry.relativePath),
-          count: entries.length, overwrite: plan.overwrite, ...(maxDimension !== undefined ? { maxDimension } : {}), region: region ?? null,
+          count: entries.length, overwrite: plan.overwrite, region: region ?? null,
           ...(quality !== undefined ? { quality } : {}), ...(data.layers !== undefined ? { layers: data.layers } : {}),
         });
       }
       const extension = format === "jpeg" ? "jpg" : format, defaultName = `${session.id}.${extension}`;
       const safe = resolveSingleOutput(runtime, rawTarget, outputDirArg, filenameArg, defaultName, overwrite), outPath = safe.absolutePath;
-      const params: JsonObject = { document: session.workingPath, mode: "export", format, ...(quality !== undefined ? { quality } : {}), ...(maxDimension !== undefined ? { maxDimension } : {}), ...(region ? { region } : {}), ...(profileArg ? { profile: profileArg } : {}), ...(profile?.dpi ? { dpi: profile.dpi } : {}), ...visibility };
+      const params: JsonObject = { document: session.workingPath, mode: "export", format, ...(quality !== undefined ? { quality } : {}), ...(maxDimension !== undefined ? { maxDimension } : {}), ...(region ? { region } : {}), ...(profileArg ? { profile: profileArg } : {}), ...(effectiveDpi !== undefined ? { dpi: effectiveDpi } : {}), ...(effectiveScale !== undefined ? { scale: effectiveScale } : {}), ...visibility };
       let source = "bridge", bridgeWarning: string | undefined, exported = false;
       const verified = await withStagedOutput(outPath, async (staged, discard) => {
         if (bridge?.running) {
-          try { assertHidden(await callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_render_export", { ...params, outputPath: staged }, context?.signal)); if (existsSync(staged)) exported = true; else bridgeWarning = "Krita bridge export did not create the output file."; }
+          try {
+            const data = await callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_render_export", { ...params, outputPath: staged }, context?.signal);
+            assertHidden(data);
+            if (effectiveScale !== undefined && data.scale !== effectiveScale) throw new Error(`The Krita bridge did not acknowledge scale ${effectiveScale} (got ${String(data.scale)}); reinstall the bridge plugin and restart Krita.`);
+            if (effectiveDpi !== undefined && data.dpi !== effectiveDpi) throw new Error(`The Krita bridge did not acknowledge dpi ${effectiveDpi} (got ${String(data.dpi)}); reinstall the bridge plugin and restart Krita.`);
+            if ((effectiveScale !== undefined || region || maxDimension !== undefined) && data.transformed === false) throw new Error("The Krita bridge reported transformed: false although a scale/region/maxDimension transform was requested; reinstall the bridge plugin and restart Krita.");
+            if (existsSync(staged)) exported = true; else bridgeWarning = "Krita bridge export did not create the output file.";
+          }
           catch (error) { if (context?.signal?.aborted || hideLayers.length > 0) throw error; bridgeWarning = errorMessage(error).split(staged).join(outPath); }
         }
         if (!exported) {
           discard();
           if (hideLayers.length > 0) throw new Error("The Krita bridge did not create the export, and hideLayers cannot be applied offline.");
+          const unappliedOptions = [
+            ...(effectiveDpi !== undefined ? ["dpi"] : []),
+            ...(region ? ["region"] : []),
+            ...(maxDimension !== undefined ? ["maxDimension"] : []),
+            ...(effectiveScale !== undefined ? ["scale"] : []),
+          ];
+          if (unappliedOptions.length > 0) throw new Error(`The offline Krita CLI/local export cannot apply ${unappliedOptions.join(", ")}; start the live Krita bridge instead of silently ignoring them.${bridgeWarning ? ` Bridge attempt: ${bridgeWarning}` : ""}`);
           if (format !== "kra") assertNoGuideLayers(session.workingPath);
           if (format === "kra") {
             const content = readFileSync(session.workingPath); if (content.length === 0) throw new Error("Working .kra is empty; cannot export KRA.");
@@ -405,9 +501,24 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
             source = "krita-cli";
           } else throw new Error(`${bridgeWarning ?? "Krita live bridge is not running"} Format "${format}" requires the live bridge or an available Krita 5/6 CLI export.`);
         }
-        return verifyOutput(staged, format);
+        const verifiedNow = verifyOutput(staged, format);
+        const transformRequested = effectiveScale !== undefined || region !== undefined || maxDimension !== undefined;
+        if (source === "bridge" && format === "png" && transformRequested) {
+          if (effectiveScale !== undefined && knownInfo && verifiedNow.width !== undefined && verifiedNow.height !== undefined) {
+            const expected = expectedExportDimensions(knownInfo.width, knownInfo.height, region, maxDimension, effectiveScale);
+            // Qt's KeepAspectRatio downscale can round a side by 1px; a pure crop+scale must match exactly.
+            const tolerance = maxDimension !== undefined ? 1 : 0;
+            if (Math.abs(verifiedNow.width - expected.width) > tolerance || Math.abs(verifiedNow.height - expected.height) > tolerance) {
+              throw new Error(`Krita bridge scaled PNG dimensions ${verifiedNow.width}x${verifiedNow.height} do not match expected ${expected.width}x${expected.height} for scale ${effectiveScale}; reinstall the bridge plugin and restart Krita.`);
+            }
+          }
+          const knownNonRgb = knownInfo?.colorModel ? !knownInfo.colorModel.toUpperCase().startsWith("RGB") : false;
+          if (!knownNonRgb) ensurePngSrgbChunk(staged);
+          return verifyOutput(staged, format);
+        }
+        return verifiedNow;
       }), entry = { outputPath: outPath, path: outPath, relativePath: toPosix(safe.relativePath), ...verified };
-      return jsonResult({ ok: true, docId, action: "doc_render_export", mode: "export", format, ...(profileArg ? { profile: profileArg } : {}), ...(profile?.dpi ? { dpi: profile.dpi } : {}), ...entry, source, verified: true, outputs: [entry], files: [outPath], relativePaths: [entry.relativePath], ...(quality !== undefined ? { quality } : {}), ...(maxDimension !== undefined ? { maxDimension } : {}), region: region ?? null, overwrite, ...(bridgeWarning ? { bridgeWarning } : {}) });
+      return jsonResult({ ok: true, docId, action: "doc_render_export", mode: "export", format, ...(profileArg ? { profile: profileArg } : {}), ...(effectiveDpi !== undefined ? { dpi: effectiveDpi } : {}), ...(effectiveScale !== undefined ? { scale: effectiveScale } : {}), ...entry, source, verified: true, outputs: [entry], files: [outPath], relativePaths: [entry.relativePath], ...(quality !== undefined ? { quality } : {}), ...(maxDimension !== undefined ? { maxDimension } : {}), region: region ?? null, overwrite, ...(bridgeWarning ? { bridgeWarning } : {}) });
     } };
 
   return [animationOps, renderExport];

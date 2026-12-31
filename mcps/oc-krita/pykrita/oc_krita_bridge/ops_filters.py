@@ -89,6 +89,18 @@ def _json_safe(value):
     return str(value)
 
 
+def _doc_color_value(doc, name):
+    """Actual document value, or None when the getter is missing/throws — never substitute the requested value."""
+    value = getattr(doc, name, None)
+    if callable(value):
+        try:
+            result = value()
+            return str(result) if result is not None else None
+        except Exception: return None
+    if isinstance(value, str) and value: return value
+    return None
+
+
 def _list_filters():
     aliases = {value: key for key, value in core.FILTER_IDS.items()}
     try: names = [str(name) for name in (core._call(core._krita(), "filters", default=None) or [])]
@@ -123,10 +135,17 @@ def _op_doc_filter(args, allowed_root=None):
     doc = core._active_document(args)
     if op == "convert_color_space":
         model = str(core._arg(args, "colorModel", "color_model", "model", default="RGBA")); depth = str(core._arg(args, "colorDepth", "color_depth", "depth", default="U8")); profile = str(core._arg(args, "colorProfile", "color_profile", "profile", default="sRGB-elle-V2-srgbtrc.icc"))
-        if hasattr(doc, "setColorSpace"): doc.setColorSpace(model, depth, profile)
-        elif hasattr(doc, "convertColorSpace"): doc.convertColorSpace(core._info_object({"colorModel": model, "colorDepth": depth, "colorProfile": profile}))
+        if hasattr(doc, "setColorSpace"):
+            try: converted = doc.setColorSpace(model, depth, profile)
+            except Exception as exc: raise core.OpError("Krita setColorSpace failed: %s" % exc, "OP_FAILED") from exc
+        elif hasattr(doc, "convertColorSpace"):
+            try: converted = doc.convertColorSpace(core._info_object({"colorModel": model, "colorDepth": depth, "colorProfile": profile}))
+            except Exception as exc: raise core.OpError("Krita convertColorSpace failed: %s" % exc, "OP_FAILED") from exc
         else: raise core.OpError("Krita color space conversion API is unavailable.", "FILTER_UNAVAILABLE")
-        core._refresh(doc); return {"op": op, "colorModel": model, "colorDepth": depth, "colorProfile": profile}
+        if converted is False: raise core.OpError("Krita color space conversion returned false for %s/%s/%s." % (model, depth, profile), "OP_FAILED")
+        core._refresh(doc)
+        actual_model = _doc_color_value(doc, "colorModel"); actual_depth = _doc_color_value(doc, "colorDepth"); actual_profile = _doc_color_value(doc, "colorProfile")
+        return {"op": op, "colorModel": actual_model, "colorDepth": actual_depth, "colorProfile": actual_profile, "requestedColorProfile": profile, "profileFallback": (actual_profile != profile) if actual_profile is not None else None}
     non_destructive = core._bool_arg(core._arg(args, "nonDestructive", "non_destructive"), True)
     layer_name = core._arg(args, "layer", "layerName", "node"); parent_name = core._arg(args, "parent", "parentName", "group")
     if parent_name and (layer_name or not non_destructive):

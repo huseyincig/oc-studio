@@ -76,7 +76,10 @@ Run from the project folder.
 5. **Export each slide:**
    `openpencil export sources/<name>.fig --node <id> --font-policy strict -o exports/<name>-01.png`
 6. **Verify:** `openpencil fonts`, `openpencil lint` and `openpencil analyze overlaps` on the master,
-   then look at every exported PNG.
+   then look at every exported PNG. When delivery expects sRGB, confirm each exported PNG actually
+   carries an sRGB chunk or embedded sRGB ICC profile with `oc_qa_proof` mode `print_meta`
+   (`colorProfile`/`profileDescription`) instead of assuming the export tagged it; an untagged PNG
+   fails an `oc_qa_check` `colorProfile: "sRGB"` expectation.
 
 A strict-font failure means a font is missing: install it with `oc_fonts` or change the type choice
 on purpose. Do not relax the policy to get an export.

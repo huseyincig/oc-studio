@@ -216,13 +216,15 @@ const HANDLERS: { [K in EditOpKind]: OpHandler<K> } = {
   project_isometric: (root, op, stage) => { projectIsometric(root, mustFind(root, op.targetId, op.op), op); stage.modified.push(op.targetId); },
   create_dimension: (root, op, stage) => {
     const id = ensureUniqueId(root, op.id, "dimension"), markerId = generateUniqueId(root, `${id}-arrow`);
-    const { group, marker, value } = createDimension(op, id, markerId);
+    const labelId = findById(root, `${id}-label`) ? generateUniqueId(root, `${id}-label`) : `${id}-label`;
+    const { group, marker, value } = createDimension(op, id, markerId, labelId);
     insertChild(ensureDefs(root), marker); insertChild(parentFor(root, op.parentId, "04-accents", op.op), group);
     stage.created.push(id, markerId); stage.data = { value };
   },
   create_callout: (root, op, stage) => {
     const id = ensureUniqueId(root, op.id, "callout");
-    insertChild(parentFor(root, op.parentId, "04-accents", op.op), createCallout(op, id)); stage.created.push(id);
+    const labelId = findById(root, `${id}-label`) ? generateUniqueId(root, `${id}-label`) : `${id}-label`;
+    insertChild(parentFor(root, op.parentId, "04-accents", op.op), createCallout(op, id, labelId)); stage.created.push(id);
   },
   create_guide: (root, op, stage) => { const id = ensureUniqueId(root, op.id, "guide"); addGuide(root, op, id); stage.created.push(id); },
   add_page: (root, op, stage) => { stage.created.push(...addPage(root, op)); },

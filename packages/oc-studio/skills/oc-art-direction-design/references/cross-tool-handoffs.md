@@ -26,6 +26,13 @@ re-export); fix the defect in its master.
   Never upscale a small export; keep the `.svg` as the component master.
 - **Raster to Inkscape:** place it with the `place_image` op of `doc_edit_batch` (workspace PNG, JPEG
   or WebP, within the size limit the tool states) instead of tracing or hand-written data URIs.
+- **Krita to GIMP:** a `.kra` file cannot be opened directly in GIMP. Export a flattened PNG from
+  Krita first and open that single file in GIMP; keep the `.kra` as the painting master. Krita's
+  `layers_png` profile (which requires the live Krita bridge) is not a single layered file: it
+  writes one PNG per visible layer into an output directory, and each PNG must be loaded and
+  stacked individually in GIMP to rebuild the layer stack.
+- **Into Krita (`doc_open`):** accepted inputs are `.kra`, `.png`, `.jpg`, `.jpeg`, `.psd` and `.ora`;
+  `.webp` and `.tiff` are not accepted — convert those to PNG/JPEG first.
 - **Typst:** compile with `--root .` from the project folder so `sources/*.typ` can read
   `../assets/*`.
 - **Masks:** `rembg i -om` writes only the mask. Load it in GIMP with `doc_mask_ops`

@@ -36,7 +36,7 @@ export function projectIsometric(root, target, op) {
     const prefix = formatTransform({ matrix: [local.a, local.b, local.c, local.d, local.e, local.f] });
     target.attrs.transform = target.attrs.transform?.trim() ? `${prefix} ${target.attrs.transform.trim()}` : prefix;
 }
-export function createDimension(op, id, markerId) {
+export function createDimension(op, id, markerId, labelId = `${id}-label`) {
     const from = point(op.from, "from"), to = point(op.to, "to"), length = Math.hypot(to.x - from.x, to.y - from.y);
     if (!(length > 1e-9))
         throw new Error("create_dimension needs two distinct points.");
@@ -57,14 +57,14 @@ export function createDimension(op, id, markerId) {
         angle -= 180;
     else if (angle <= -90)
         angle += 180;
-    const text = createText({ text: label, x: mid.x, y: mid.y - size * 0.35, fontSize: size, fill: color, textAnchor: "middle", ...(op.fontFamily ? { fontFamily: op.fontFamily } : {}) });
+    const text = createText({ id: labelId, text: label, x: mid.x, y: mid.y - size * 0.35, fontSize: size, fill: color, textAnchor: "middle", ...(op.fontFamily ? { fontFamily: op.fontFamily } : {}) });
     if (angle)
         text.attrs.transform = `rotate(${fmt(angle)} ${fmt(mid.x)} ${fmt(mid.y)})`;
     const group = createElement("g", { id, "inkscape:label": `dimension ${label}` });
     adopt(group, [extension(from), extension(to), main, text]);
     return { group, marker: createMarker({ id: markerId, kind: "arrow", color, size: op.arrowSize ?? 8, orient: "auto-start-reverse" }), value };
 }
-export function createCallout(op, id) {
+export function createCallout(op, id, labelId = `${id}-label`) {
     const anchor = point(op.anchor, "anchor"), label = point(op.label, "label");
     if (typeof op.text !== "string" || !op.text)
         throw new Error("create_callout requires `text`.");
@@ -74,7 +74,7 @@ export function createCallout(op, id) {
     setStyleProp(leader, "stroke", color);
     setStyleProp(leader, "stroke-width", op.strokeWidth ?? 1);
     const dot = createElement("circle", { cx: fmt(anchor.x), cy: fmt(anchor.y), r: fmt(op.dotRadius ?? 3), fill: color });
-    const text = createText({ text: op.text, x: label.x + (leftward ? -4 : 4), y: label.y + size * 0.35, fontSize: size, fill: color, textAnchor: leftward ? "end" : "start", ...(op.fontFamily ? { fontFamily: op.fontFamily } : {}) });
+    const text = createText({ id: labelId, text: op.text, x: label.x + (leftward ? -4 : 4), y: label.y + size * 0.35, fontSize: size, fill: color, textAnchor: leftward ? "end" : "start", ...(op.fontFamily ? { fontFamily: op.fontFamily } : {}) });
     const group = createElement("g", { id, "inkscape:label": "callout" });
     adopt(group, [leader, dot, text]);
     return group;

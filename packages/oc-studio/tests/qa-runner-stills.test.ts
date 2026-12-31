@@ -40,6 +40,33 @@ const phys = (perMeter: number): Buffer => {
   return chunk("pHYs", data);
 };
 const srgb = chunk("sRGB", Buffer.from([0]));
+/** iCCP chunk with the given profile name and a minimal (undescribed) ICC payload. */
+const iccp = (name: string): Buffer =>
+  chunk("iCCP", Buffer.concat([Buffer.from(`${name}\0\0`, "latin1"), deflateSync(Buffer.alloc(132))]));
+/** iCCP chunk whose ICC payload carries `description` in its `desc` tag. */
+const describedIccp = (name: string, description: string): Buffer => {
+  const text = Buffer.from(description, "latin1");
+  const tag = Buffer.alloc(12 + text.length + 1);
+  tag.write("desc", 0, "latin1");
+  tag.writeUInt32BE(text.length + 1, 8);
+  text.copy(tag, 12);
+  const profile = Buffer.alloc(144 + tag.length);
+  profile.writeUInt32BE(1, 128);
+  profile.write("desc", 132, "latin1");
+  profile.writeUInt32BE(144, 136);
+  profile.writeUInt32BE(tag.length, 140);
+  tag.copy(profile, 144);
+  return chunk("iCCP", Buffer.concat([Buffer.from(`${name}\0\0`, "latin1"), deflateSync(profile)]));
+};
+/** JPEG whose only ICC segment carries no parseable `desc` tag. */
+function jpegUnnamedIcc(): Buffer {
+  const profile = Buffer.alloc(132);
+  const data = Buffer.concat([Buffer.from("ICC_PROFILE\0", "latin1"), Buffer.from([1, 1]), profile]);
+  const segment = Buffer.alloc(4);
+  segment.set([0xff, 0xe2]);
+  segment.writeUInt16BE(data.length + 2, 2);
+  return Buffer.concat([Buffer.from([0xff, 0xd8]), segment, data, Buffer.from([0xff, 0xd9])]);
+}
 const put = (name: string, content: Buffer | string): string => {
   writeFileSync(join(root, name), content);
   return name;
@@ -99,6 +126,47 @@ describe("print expectations", () => {
     expect((await check(png(true, [srgb]), { colorProfile: "sRGB" })).status).toBe("pass");
     expect(codes(await check(png(true, [srgb]), { colorProfile: "FOGRA39" }))).toEqual(["color-profile"]);
     expect(codes(await check(png(true), { colorProfile: "sRGB" }))).toEqual(["color-profile"]);
+  });
+
+  it("treats every standard sRGB name as the same profile", async () => {
+    for (const expected of ["sRGB", "sRGB IEC61966-2.1"]) {
+      expect((await check(png(true, [srgb]), { colorProfile: expected })).status).toBe("pass");
+      for (const name of ["sRGB-elle-V2-srgbtrc.icc", "GIMP built-in sRGB", "sRGB built-in"]) {
+        expect((await check(png(true, [iccp(name)]), { colorProfile: expected })).status).toBe("pass");
+      }
+    }
+    // Genuinely non-sRGB profiles still block an sRGB expectation.
+    for (const name of ["Display P3", "AdobeRGB", "CMYK", "FOGRA39"]) {
+      expect(codes(await check(png(true, [iccp(name)]), { colorProfile: "sRGB" }))).toEqual(["color-profile"]);
+    }
+  });
+
+  it("gives a PNG sRGB chunk precedence over an iCCP chunk in either order", async () => {
+    const foreign = iccp("Display P3");
+    for (const extra of [[srgb, foreign], [foreign, srgb]]) {
+      expect((await check(png(true, extra), { colorProfile: "sRGB" })).status).toBe("pass");
+    }
+  });
+
+  it("rejects linear-gamma sRGB variants for an sRGB expectation", async () => {
+    for (const name of ["sRGB-elle-V2-g10.icc", "Linear sRGB"]) {
+      expect(codes(await check(png(true, [iccp(name)]), { colorProfile: "sRGB" }))).toEqual(["color-profile"]);
+    }
+  });
+
+  it("does not let a foreign iCCP description override a PNG sRGB chunk", async () => {
+    const foreign = describedIccp("Display P3", "Display P3 profile");
+    for (const extra of [[srgb, foreign], [foreign, srgb]]) {
+      expect((await check(png(true, extra), { colorProfile: "sRGB" })).status).toBe("pass");
+      expect(codes(await check(png(true, extra), { colorProfile: "Display P3" }))).toEqual(["color-profile"]);
+    }
+  });
+
+  it("reports a JPEG ICC profile without a description as embedded but unnamed", async () => {
+    const result = await check(jpegUnnamedIcc(), { colorProfile: "sRGB" }, "a.jpg");
+    expect(codes(result)).toEqual(["color-profile"]);
+    expect(result.findings[0]?.message).toContain("embedded ICC profile (unnamed)");
+    expect(result.findings[0]?.message).not.toContain("no embedded profile");
   });
 
   it("leaves formats without a metadata reader unverified", async () => {

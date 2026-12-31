@@ -34,8 +34,8 @@ Load only the companion skill(s) matching the current task and stage, never all 
 | "create / open / inspect / save / export", "bridge setup" | this skill (`oc-krita-core`) |
 | "concept", "thumbnails", "value study", "lighting study", "storyboard" | [`oc-krita-concept-art`](../oc-krita-concept-art/SKILL.md) |
 | "sketch", "inking", "flats", "shading", "painting" | [`oc-krita-illustration-painting`](../oc-krita-illustration-painting/SKILL.md) |
-| "text", "speech bubble", "callout", "vector shape" | [`oc-krita-vector-text`](../oc-krita-vector-text/SKILL.md) |
-| "animation", "frames", "color space", "soft proofing" | [`oc-krita-animation-color`](../oc-krita-animation-color/SKILL.md) |
+| "text", "typography", "speech bubble", "callout", "safe-zone", "9:16", "vector shape" | [`oc-krita-vector-text`](../oc-krita-vector-text/SKILL.md) |
+| "animation", "frames", "print", "DPI", "sRGB", "ICC", "color-profile", "color space", "soft proofing" | [`oc-krita-animation-color`](../oc-krita-animation-color/SKILL.md) |
 
 ## The 14 tools at a glance
 
@@ -132,7 +132,10 @@ and color-space conversion.
 
 **Export steps:**
 
-1. `doc_render_export { mode: "preview" }` full canvas plus detail crops; visually inspect balance,
+1. `doc_render_export { mode: "preview" }` full canvas plus detail crops (preview defaults to
+   `maxDimension: 1280`, which also caps a `region` larger than 1280px; pass `maxDimension` at
+   least the region size, or a higher `maxDimension`, for 100% detail checks);
+   visually inspect balance,
    silhouette, value separation, safe zones, and glyphs. Review `allBlank`, `clippedHighlightsRatio`,
    `clippedShadowsRatio`, `meanLuma`, `transparentRatio`, and `hasAlpha`.
 2. `doc_history` before/after comparison; restore a snapshot if a pass regressed the artwork.

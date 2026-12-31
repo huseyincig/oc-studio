@@ -1,5 +1,5 @@
 """Vector, animation and render/export ops split from ops.py to stay within module limits."""
-import math, os, time, unicodedata
+import math, os, sys, time, unicodedata
 
 try:
     from . import ops as core, guides
@@ -60,7 +60,7 @@ def _export_frame_sequence(doc, args, allowed_root):
     _validate_frame_value(start, "startFrame"); _validate_frame_value(end, "endFrame")
     if end < start: raise core.OpError("endFrame must be greater than or equal to startFrame.", "INVALID_ARGUMENT")
     if end - start + 1 > core.MAX_FRAME: raise core.OpError("Frame sequence exceeds the %d frame limit." % core.MAX_FRAME, "INVALID_ARGUMENT")
-    info = core._info_object({"alpha": True, "saveSRGBProfile": True}); written = []
+    info = core._info_object(_export_config(doc, args, "png")); written = []
     deadline_raw = core._arg(args, "_oc_deadline_monotonic")
     try: deadline = float(deadline_raw) if deadline_raw is not None else None
     except (TypeError, ValueError): deadline = None
@@ -151,10 +151,76 @@ def _parse_max_dimension(args):
     return min(core.MAX_CANVAS_DIMENSION, value)
 
 
-def _transform_exported_image(output, region, max_dimension):
-    if region is None and max_dimension is None: return
+def _parse_scale(args):
+    raw = core._arg(args, "scale")
+    if raw is None: return None
+    try: value = float(raw)
+    except (TypeError, ValueError) as exc: raise core.OpError("scale must be a number between 0 (exclusive) and 8.", "INVALID_ARGUMENT") from exc
+    if not math.isfinite(value) or value <= 0 or value > 8: raise core.OpError("scale must be a number between 0 (exclusive) and 8.", "INVALID_ARGUMENT")
+    return value
+
+
+def _parse_dpi(args):
+    raw = core._arg(args, "dpi")
+    if raw is None: return None
+    try: value = float(raw)
+    except (TypeError, ValueError) as exc: raise core.OpError("dpi must be a positive number.", "INVALID_ARGUMENT") from exc
+    if not math.isfinite(value) or value <= 0: raise core.OpError("dpi must be a positive number.", "INVALID_ARGUMENT")
+    return int(value) if float(value).is_integer() else value
+
+
+def _is_rgb_document(doc):
+    model = str(core._call(doc, "colorModel", default="RGBA") or "RGBA").upper()
+    return model.startswith("RGB")
+
+
+def _export_config(doc, args, fmt):
+    """Krita 5.3/6 InfoObject keys per format; JPEG-only `quality` never lands on PNG."""
+    normalized = str(fmt or "").lower().lstrip("."); normalized = "jpg" if normalized == "jpeg" else normalized
+    alpha = core._bool_arg(core._arg(args, "alpha", "transparency"), True)
+    quality = core._arg(args, "quality", "compression")
+    rgb = _is_rgb_document(doc)
+    if normalized == "png":
+        config = {"alpha": alpha, "storeColorSpaceInfo": True}
+        if rgb: config["forceSRGB"] = True
+        return config
+    if normalized == "jpg":
+        config = {"alpha": alpha, "saveProfile": True}
+        if rgb: config["forceSRGB"] = True
+        if quality is not None: config["quality"] = quality
+        return config
+    config = {"alpha": alpha}
+    if normalized == "webp" and quality is not None: config["quality"] = quality
+    return config
+
+
+def _document_resolution(doc):
+    for name in ("resolution", "xRes"):
+        fn = getattr(doc, name, None)
+        if not callable(fn): continue
+        try:
+            value = float(fn())
+            if math.isfinite(value) and value > 0: return int(value) if value.is_integer() else value
+        except Exception: continue
+    return None
+
+
+def _set_document_resolution(doc, dpi):
+    fn = getattr(doc, "setResolution", None)
+    if not callable(fn): raise core.OpError("Krita does not support setResolution; dpi cannot be applied to this export.", "UNSUPPORTED_OP")
+    try: fn(dpi)
+    except Exception as exc: raise core.OpError("Krita setResolution failed: %s" % exc, "OP_FAILED") from exc
+
+
+def _assert_scaled_within_limits(target_w, target_h):
+    if target_w > core.MAX_CANVAS_DIMENSION or target_h > core.MAX_CANVAS_DIMENSION or target_w * target_h > core.MAX_CANVAS_PIXELS:
+        raise core.OpError("Scaled dimensions %dx%d exceed the canvas limits (%dpx per side, %d pixels)." % (target_w, target_h, core.MAX_CANVAS_DIMENSION, core.MAX_CANVAS_PIXELS), "INVALID_ARGUMENT")
+
+
+def _transform_exported_image(output, region, max_dimension, scale=None):
+    if region is None and max_dimension is None and (scale is None or scale == 1): return False
     _core, gui = core._qt(); image = gui.QImage(output)
-    if image.isNull(): return
+    if image.isNull(): raise core.OpError("Krita could not load the exported image for transformation: " + str(output), "OP_FAILED")
     if region is not None:
         x = max(0, min(image.width() - 1, int(round(region[0])))); y = max(0, min(image.height() - 1, int(round(region[1]))))
         w = max(1, min(image.width() - x, int(round(region[2])))); h = max(1, min(image.height() - y, int(round(region[3]))))
@@ -164,10 +230,20 @@ def _transform_exported_image(output, region, max_dimension):
             image = image.scaled(max_dimension, max_dimension, core._qt_enum(_core.Qt, "AspectRatioMode", "KeepAspectRatio"), core._qt_enum(_core.Qt, "TransformationMode", "SmoothTransformation"))
         except Exception:
             image = image.scaled(max_dimension, max_dimension, core._qt_enum(_core.Qt, "AspectRatioMode", "KeepAspectRatio"))
+    if scale is not None and scale != 1:
+        target_w = max(1, int(round(image.width() * scale))); target_h = max(1, int(round(image.height() * scale)))
+        _assert_scaled_within_limits(target_w, target_h)
+        try:
+            image = image.scaled(target_w, target_h, core._qt_enum(_core.Qt, "AspectRatioMode", "KeepAspectRatio"), core._qt_enum(_core.Qt, "TransformationMode", "SmoothTransformation"))
+        except Exception:
+            image = image.scaled(target_w, target_h, core._qt_enum(_core.Qt, "AspectRatioMode", "KeepAspectRatio"))
     if not image.save(output): raise core.OpError("Krita could not save transformed preview: " + output, "EXPORT_FAILED")
+    return True
 
 
 def _export_layers_png(doc, args, allowed_root):
+    if _parse_region(args) is not None or _parse_max_dimension(args) is not None or _parse_scale(args) is not None or _parse_dpi(args) is not None:
+        raise core.OpError("`region`, `maxDimension`, `scale` and `dpi` are not supported with profile \"layers_png\".", "INVALID_ARGUMENT")
     raw = core._arg(args, "outputDir", "directory", "outputPath", "path", "output")
     if not isinstance(raw, str) or not raw.strip(): raise core.OpError("outputDir is required for layers_png export.", "INVALID_PATH")
     target = core.resolve_confined_path(raw, allowed_root); pattern = str(core._arg(args, "pattern", "fileName", default="{layer}.png"))
@@ -179,9 +255,7 @@ def _export_layers_png(doc, args, allowed_root):
     root = core._call(doc, "rootNode", default=None); layers = [layer for layer in (core._call(root, "childNodes", default=[]) or []) if layer is not None]
     visible_layers = [layer for layer in layers if bool(core._call(layer, "visible", default=True))]
     saved = [(layer, bool(core._call(layer, "visible", default=True))) for layer in layers]
-    quality = core._arg(args, "quality", "compression"); props = {"alpha": True, "saveSRGBProfile": True}
-    if quality is not None: props["quality"] = quality
-    info = core._info_object(props); written = []
+    info = core._info_object(_export_config(doc, args, "png")); written = []
     core._call(doc, "setBatchmode", True)
     try:
         for layer in visible_layers:
@@ -225,26 +299,45 @@ def _render(doc, args, mode, allowed_root):
     output = core.resolve_confined_path(raw_output, allowed_root); fmt = str(core._arg(args, "format", "type", default="")).lower().lstrip(".")
     fmt = fmt or os.path.splitext(output)[1].lower().lstrip(".") or "png"
     if mode == "preview": fmt = "png"
-    region = _parse_region(args); max_dimension = _parse_max_dimension(args); parent = os.path.dirname(output)
+    region = _parse_region(args); max_dimension = _parse_max_dimension(args); scale = _parse_scale(args); dpi = _parse_dpi(args); parent = os.path.dirname(output)
+    if fmt != "png" and (region is not None or max_dimension is not None):
+        raise core.OpError("`region` and `maxDimension` are only supported for PNG exports; format \"%s\" would silently ignore them." % fmt, "INVALID_ARGUMENT")
+    if fmt != "png" and scale is not None:
+        raise core.OpError("`scale` is only supported for PNG exports; format \"%s\" would silently ignore it." % fmt, "INVALID_ARGUMENT")
     if parent: os.makedirs(parent, exist_ok=True)
     core._call(doc, "setBatchmode", True)
+    transformed = False; previous_dpi = None
     try:
-        if fmt == "kra":
-            prev_name = core._call(doc, "fileName", default="")
-            try: result = doc.saveAs(output) if hasattr(doc, "saveAs") else True
-            finally:
-                # saveAs retargets the open document; a later manual Save must not hit the staged file.
-                if prev_name and hasattr(doc, "setFileName"): core._call(doc, "setFileName", prev_name)
-        else:
-            config = {"alpha": core._bool_arg(core._arg(args, "alpha", "transparency"), True), "saveSRGBProfile": True}; quality = core._arg(args, "quality", "compression")
-            if quality is not None: config["quality"] = quality
-            result = doc.exportImage(output, core._info_object(config)); core._call(doc, "waitForDone")
-        if result is False: raise core.OpError("Krita export returned false.", "EXPORT_FAILED")
-        if (mode == "preview" or fmt == "png") and (region is not None or max_dimension is not None):
-            _transform_exported_image(output, region, max_dimension)
+        try:
+            if dpi is not None:
+                previous_dpi = _document_resolution(doc)
+                if previous_dpi is None: raise core.OpError("Krita does not expose the document resolution; dpi cannot be applied and restored safely.", "UNSUPPORTED_OP")
+                _set_document_resolution(doc, dpi)
+            if fmt == "kra":
+                prev_name = core._call(doc, "fileName", default="")
+                try: result = doc.saveAs(output) if hasattr(doc, "saveAs") else True
+                finally:
+                    # saveAs retargets the open document; a later manual Save must not hit the staged file.
+                    if prev_name and hasattr(doc, "setFileName"): core._call(doc, "setFileName", prev_name)
+            else:
+                result = doc.exportImage(output, core._info_object(_export_config(doc, args, fmt))); core._call(doc, "waitForDone")
+            if result is False: raise core.OpError("Krita export returned false.", "EXPORT_FAILED")
+            if (mode == "preview" or fmt == "png") and (region is not None or max_dimension is not None or scale is not None):
+                transformed = bool(_transform_exported_image(output, region, max_dimension, scale))
+        finally:
+            # Never leave the open master's resolution mutated by an export-only dpi,
+            # but a restore failure must never mask an export exception already in flight.
+            if previous_dpi is not None:
+                active_exc = sys.exc_info()[0]
+                try: _set_document_resolution(doc, previous_dpi)
+                except Exception:
+                    if active_exc is None: raise
     finally:
         core._call(doc, "setBatchmode", False)
     result = {"mode": mode, "format": fmt, "outputPath": output, "sizeBytes": os.path.getsize(output) if os.path.isfile(output) else 0}
     if region is not None: result["region"] = list(region)
     if max_dimension is not None: result["maxDimension"] = max_dimension
+    if dpi is not None: result["dpi"] = dpi
+    if scale is not None: result["scale"] = scale
+    if region is not None or max_dimension is not None or scale is not None: result["transformed"] = transformed
     return result

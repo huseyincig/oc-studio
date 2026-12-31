@@ -1,9 +1,9 @@
 import { findById, getCanvasMetrics, getEffectiveStyle, isLayerNode, parseStyle, parseSvg, walkNodes } from "./svg-xml.js";
 import { getSafeZoneRect, resolveCanvasPreset } from "./svg-builders.js";
-import { computePathBounds, computePointsBounds } from "./svg-path-bounds.js";
+import { computePathBounds, computePointsBounds, tracePathSubpaths } from "./svg-path-bounds.js";
 import { computeContrastRatio, parseColor } from "./svg-color.js";
 export { computeContrastRatio } from "./svg-color.js";
-import { IDENTITY, multiplyMatrix, parseTransform, transformRect } from "./svg-matrix.js";
+import { IDENTITY, applyMatrix, invertMatrix, multiplyMatrix, parseTransform, transformRect } from "./svg-matrix.js";
 import { listPages } from "./svg-pages.js";
 export { multiplyMatrix, parseTransform, transformRect } from "./svg-matrix.js";
 const MAX_PAIR_CHECKS = 20_000;
@@ -123,6 +123,11 @@ function collectBoxRecords(root, boxMap) {
         const hidden = inherited.hidden || display === "none" || visibility === "hidden";
         const fillRaw = own("fill"), fill = fillRaw && fillRaw !== "inherit" ? fillRaw : inherited.fill ?? "#000000";
         const fillOpacity = parseOpacity(own("fill-opacity"), inherited.fillOpacity);
+        const strokeRaw = own("stroke"), stroke = strokeRaw && strokeRaw !== "inherit" ? strokeRaw : inherited.stroke;
+        const strokeWidthParsed = Number.parseFloat(own("stroke-width") ?? "");
+        const strokeWidth = Number.isFinite(strokeWidthParsed) ? strokeWidthParsed : inherited.strokeWidth;
+        const strokeOpacity = parseOpacity(own("stroke-opacity"), inherited.strokeOpacity);
+        const opacity = parseOpacity(own("opacity"), inherited.opacity);
         const familyRaw = own("font-family"), fontFamily = familyRaw && familyRaw !== "inherit" ? familyRaw : inherited.fontFamily;
         const weightRaw = own("font-weight"), fontWeight = weightRaw && weightRaw !== "inherit" ? weightRaw : inherited.fontWeight;
         const fontSize = Number.parseFloat(own("font-size") ?? "") || inherited.fontSize;
@@ -146,14 +151,14 @@ function collectBoxRecords(root, boxMap) {
             const transformed = base ? transformRect(base, matrix) : null, real = id ? boxMap.get(id) : undefined, box = real ? real.user : transformed;
             if (box) {
                 const lines = tag === "text" ? textLinesOf(node) : [];
-                records.push({ node, id, tag, box, fill, fillOpacity, fontFamily, fontSize, fontWeight, text: lines.join("\n"), lines, order, hidden, background: background || id === "background-rect" });
+                records.push({ node, id, tag, box, localBox: base ?? box, fill, fillOpacity, stroke, strokeWidth, strokeOpacity, opacity, matrix: { ...matrix }, fontFamily, fontSize, fontWeight, text: lines.join("\n"), lines, order, hidden, background: background || id === "background-rect" });
             }
         }
-        const next = { fill, fillOpacity, fontFamily, fontSize, fontWeight, textAnchor, hidden, background };
+        const next = { fill, fillOpacity, stroke, strokeWidth, strokeOpacity, opacity, fontFamily, fontSize, fontWeight, textAnchor, hidden, background };
         for (const child of node.children)
             visit(child, matrix, next);
     };
-    visit(root, { ...IDENTITY }, { fill: undefined, fillOpacity: 1, fontFamily: "sans-serif", fontSize: 16, fontWeight: "", textAnchor: "start", hidden: false, background: false });
+    visit(root, { ...IDENTITY }, { fill: undefined, fillOpacity: 1, stroke: "none", strokeWidth: 1, strokeOpacity: 1, opacity: 1, fontFamily: "sans-serif", fontSize: 16, fontWeight: "", textAnchor: "start", hidden: false, background: false });
     return records;
 }
 function outside(inner, outer, tolerance) {
@@ -169,6 +174,63 @@ function coversMost(shape, textBox) {
         return true;
     const overlap = intersection(shape, textBox);
     return !!overlap && overlap.width * overlap.height >= textBox.width * textBox.height * 0.5;
+}
+function isPaintNone(value) {
+    const normalized = value.trim().toLowerCase();
+    return normalized === "none" || normalized === "transparent";
+}
+function parsePointList(raw) {
+    const numbers = (raw?.match(/[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][+-]?\d+)?/g) ?? []).map(Number), points = [];
+    for (let index = 0; index + 1 < numbers.length; index += 2)
+        points.push({ x: numbers[index], y: numbers[index + 1] });
+    return points;
+}
+/** Root-space stroke segments for a line/polyline/path record (empty for other shapes). */
+function leaderSegments(record) {
+    const toSegment = (a, b) => ({
+        a: applyMatrix(record.matrix, a), b: applyMatrix(record.matrix, b),
+    });
+    if (record.tag === "line") {
+        const a = { x: numAttr(record.node, "x1"), y: numAttr(record.node, "y1") }, b = { x: numAttr(record.node, "x2"), y: numAttr(record.node, "y2") };
+        return { segments: [toSegment(a, b)], closedFilled: false };
+    }
+    if (record.tag === "polyline") {
+        const points = parsePointList(record.node.attrs.points), segments = [];
+        for (let index = 1; index < points.length; index += 1)
+            segments.push(toSegment(points[index - 1], points[index]));
+        return { segments, closedFilled: false };
+    }
+    if (record.tag === "path") {
+        const subpaths = tracePathSubpaths(record.node.attrs.d ?? ""), segments = [];
+        for (const subpath of subpaths) {
+            for (let index = 1; index < subpath.points.length; index += 1)
+                segments.push(toSegment(subpath.points[index - 1], subpath.points[index]));
+        }
+        const closedFilled = !isPaintNone(record.fill) && subpaths.length > 0 && subpaths.every((subpath) => subpath.closed);
+        return { segments, closedFilled };
+    }
+    return { segments: [], closedFilled: false };
+}
+/** Liang-Barsky segment/rect intersection, boundaries included. */
+function segmentIntersectsRect(a, b, rect) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    let t0 = 0, t1 = 1;
+    const clips = [[-dx, a.x - rect.x], [dx, rect.x + rect.width - a.x], [-dy, a.y - rect.y], [dy, rect.y + rect.height - a.y]];
+    for (const [p, q] of clips) {
+        if (p === 0) {
+            if (q < 0)
+                return false;
+            continue;
+        }
+        const t = q / p;
+        if (p < 0)
+            t0 = Math.max(t0, t);
+        else
+            t1 = Math.min(t1, t);
+        if (t0 > t1)
+            return false;
+    }
+    return true;
 }
 function cleanFamily(value) {
     if (!value)
@@ -384,6 +446,46 @@ export function auditSvgDocument(options) {
             if (overlapArea > Math.max(4, minArea * 0.02))
                 addIssue("text_overlap", "warning", `Text "${a.text.slice(0, 24)}" overlaps text "${b.text.slice(0, 24)}"`, a.id ?? b.id, { pair: [a.id ?? null, b.id ?? null], overlap: { x: overlapBox.x, y: overlapBox.y, width: overlapBox.width, height: overlapBox.height }, overlapArea });
         }
+    const leaderShapes = records.flatMap((record) => {
+        if (record.hidden || record.background || !(record.tag === "line" || record.tag === "polyline" || record.tag === "path"))
+            return [];
+        if (isPaintNone(record.stroke) || !(record.strokeWidth > 0) || record.opacity === 0 || record.strokeOpacity === 0)
+            return [];
+        const { segments, closedFilled } = leaderSegments(record);
+        return segments.length ? [{ record, segments, closedFilled }] : [];
+    });
+    leader: for (const text of textRecords) {
+        // Rotated/skewed text (e.g. a slanted dimension label) must be tested in text-local
+        // coordinates: its root-space AABB would falsely catch the very line the label sits beside.
+        const rotated = Math.abs(text.matrix.b) > 1e-9 || Math.abs(text.matrix.c) > 1e-9;
+        let inverse;
+        if (rotated) {
+            try {
+                inverse = invertMatrix(text.matrix);
+            }
+            catch {
+                inverse = undefined;
+            }
+        }
+        for (const shape of leaderShapes) {
+            if (!takePair())
+                break leader;
+            const textArea = text.box.width * text.box.height, shapeArea = shape.record.box.width * shape.record.box.height;
+            // Large filled card/background outlines are backdrops behind the text, not leaders crossing it.
+            if (shape.closedFilled && shapeArea > textArea * 3)
+                continue;
+            const grow = Math.max(0, shape.record.strokeWidth) / 2;
+            const target = { x: text.box.x - grow, y: text.box.y - grow, width: text.box.width + grow * 2, height: text.box.height + grow * 2 };
+            const localTarget = { x: text.localBox.x - grow, y: text.localBox.y - grow, width: text.localBox.width + grow * 2, height: text.localBox.height + grow * 2 };
+            const hit = shape.segments.some((segment) => inverse
+                ? segmentIntersectsRect(applyMatrix(inverse, segment.a), applyMatrix(inverse, segment.b), localTarget)
+                : segmentIntersectsRect(segment.a, segment.b, target));
+            if (!hit)
+                continue;
+            const textName = text.id ?? `text "${text.text.slice(0, 24)}"`, shapeName = shape.record.id ?? `<${shape.record.tag}>`;
+            addIssue("text_leader_overlap", "warning", `Leader/shape "${shapeName}" crosses text "${textName}" ("${text.text.slice(0, 24)}"); move the leader or the text so the stroke does not cross the text box`, text.id ?? shape.record.id, { pair: [text.id ?? null, shape.record.id ?? null], textId: text.id ?? null, leaderId: shape.record.id ?? null, shape: shape.record.tag, text: text.text.slice(0, 40) });
+        }
+    }
     const shapes = records.filter((record) => record.tag !== "text" && !record.hidden);
     contrast: for (const record of textRecords) {
         const fg = resolvePaintColor(root, record.fill);

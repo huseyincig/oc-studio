@@ -1,10 +1,11 @@
 /** Preview rendering and verified export MCP tools for oc-inkscape with safe output paths, overwrite guards and bounded preview/icon output. */
-import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, fchmodSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import path from "node:path";
 import process from "node:process";
 import { imageResult, textResult } from "./mcp-stdio.js";
 import { exportWithInkscape, PNG_COLOR_MODES } from "./inkscape-runner.js";
-import { NEAR_WHITE_RATIO_THRESHOLD, PNG_SIGNATURE, buildPreviewOverlaySvg, inspectPngFile } from "./png-inspect.js";
+import { NEAR_WHITE_RATIO_THRESHOLD, PNG_SIGNATURE, buildPreviewOverlaySvg, ensurePngSrgbChunk, inspectPngFile } from "./png-inspect.js";
 import { resolveSafeOutputPath, resolveWorkspacePath } from "./session-store.js";
 import { lstatConfined } from "./session-guard.js";
 import { cloneSvgNode, getCanvasMetrics, getEffectiveStyle, isLayerNode, parseSvg, pruneUnusedDefs, serializeSvg, walkNodes } from "./svg-xml.js";
@@ -156,6 +157,38 @@ function verifyOutput(filePath, format, expected = {}) {
         throw new Error(`Export PNG height ${height} does not match requested height ${expected.height}: ${filePath}`);
     return { sizeBytes: stats.size, width, height };
 }
+/** Embed an sRGB chunk in a freshly exported PNG via a same-directory temp file + rename (never follows a symlink target). */
+export function embedPngSrgbChunk(filePath) {
+    const bytes = readFileSync(filePath), tagged = ensurePngSrgbChunk(bytes);
+    if (tagged === bytes || tagged.equals(bytes))
+        return;
+    const directory = path.dirname(filePath), tempPath = path.join(directory, `.${path.basename(filePath)}.${process.pid}-${randomBytes(8).toString("hex")}.tmp`);
+    let createdTemp = false, fd;
+    try {
+        fd = openSync(tempPath, "wx", 0o600);
+        createdTemp = true;
+        writeFileSync(fd, tagged);
+        fchmodSync(fd, statSync(filePath).mode & 0o777);
+        closeSync(fd);
+        fd = undefined;
+        renameSync(tempPath, filePath);
+    }
+    catch (error) {
+        if (fd !== undefined) {
+            try {
+                closeSync(fd);
+            }
+            catch { /* fd may already be closed */ }
+        }
+        if (createdTemp === true) {
+            try {
+                unlinkSync(tempPath);
+            }
+            catch { /* temp may not exist */ }
+        }
+        throw error;
+    }
+}
 function resolveSafe(runtime, targetPath, overwrite) {
     return resolveSafeOutputPath(runtime.workspaceRoot, runtime.store.sessionsDir, targetPath, { overwrite });
 }
@@ -274,11 +307,14 @@ export function createExportTools(runtime) {
             if (reframed && (region || objectId))
                 throw new Error("`region`/`objectId` cannot be combined with logo_sheet or a side_by_side reference.");
             const majorStep = positiveStepArg(args, "majorStep"), minorStep = positiveStepArg(args, "minorStep"), safeMarginRatio = safeMarginRatioArg(args);
+            const grid = argBool(args, "grid") === true, safeRaw = args.safeZone, safeZone = typeof safeRaw === "string" || typeof safeRaw === "boolean" ? safeRaw : false;
+            if (objectId && (proofMode === "wireframe" || (referencePath !== undefined && referenceMode === "overlay") || grid || safeZone === true || (typeof safeZone === "string" && safeZone.length > 0))) {
+                throw new Error("`objectId` (`--export-id-only`) cannot be combined with a wireframe proof overlay, an overlay reference or root-level `grid`/`safeZone` overlays: Inkscape omits root-level overlays when exporting a single object, so they would be silently dropped. Use `region` or omit `objectId` instead.");
+            }
             const binary = await runtime.resolveBinary();
             if (!binary)
                 throw new Error("Inkscape binary not found. Run inkscape_status for platform install guidance and ask the user for approval before installing Inkscape.");
             assertNotAborted(context?.signal);
-            const grid = argBool(args, "grid") === true, safeRaw = args.safeZone, safeZone = typeof safeRaw === "string" || typeof safeRaw === "boolean" ? safeRaw : false;
             const preset = argString(args, "preset") ?? inferPreset(metrics.width, metrics.height), tempFiles = [];
             let renderSvgPath = session.workingPath;
             try {
@@ -417,6 +453,7 @@ export function createExportTools(runtime) {
                         const clone = isolateLayer(layerRoot, item.layerId);
                         const layerSvgPath = writeTempSvg(session.sessionDir, `layer-${item.layerId}`, serializeSvg(clone), tempFiles), outPath = item.safe.absolutePath;
                         await exportWithInkscape(binary, layerSvgPath, outPath, { ...baseSpec, area: "page", exportId: item.layerId, exportIdOnly: false, ...outputOptions });
+                        embedPngSrgbChunk(outPath);
                         const verified = verifyOutput(outPath, "png");
                         outputs.push({ layerId: item.layerId, label: item.layer.attrs["inkscape:label"] ?? item.layer.attrs.label ?? item.layerId, outputPath: outPath, relativePath: relativePathOf(runtime, outPath), ...verified });
                     }
@@ -440,6 +477,7 @@ export function createExportTools(runtime) {
                             ? { ...baseSpec, format: "png", width: item.size, height: item.size, ...outputOptions }
                             : { ...withoutHeight, format: "png", width: item.size, ...outputOptions };
                         await exportWithInkscape(binary, sourceSvgPath, outPath, spec);
+                        embedPngSrgbChunk(outPath);
                         const verified = verifyOutput(outPath, "png");
                         outputs.push({ size: item.size, outputPath: outPath, relativePath: relativePathOf(runtime, outPath), ...verified });
                     }
@@ -448,6 +486,8 @@ export function createExportTools(runtime) {
                 const safe = resolveSingleOutput(runtime, rawTarget, outputDir, filenameArg, `${session.id}.${format === "plain-svg" ? "svg" : format}`, overwrite), outPath = safe.absolutePath;
                 assertNotAborted(context?.signal);
                 await exportWithInkscape(binary, sourceSvgPath, outPath, { ...baseSpec, ...outputOptions });
+                if (format === "png")
+                    embedPngSrgbChunk(outPath);
                 const verified = verifyOutput(outPath, format, format === "png" ? expectedSingleDims(width, height) : {});
                 const entry = { outputPath: outPath, relativePath: relativePathOf(runtime, outPath), ...verified };
                 const warning = textToPath ? outlineWarning(outPath, format) : undefined;

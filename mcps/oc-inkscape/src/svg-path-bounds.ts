@@ -238,6 +238,131 @@ export function computePathBounds(d: string): BoxRect | null {
   return boundsBox(bounds);
 }
 
+export interface TracedPathSubpath { points: Point[]; closed: boolean; }
+
+/**
+ * Flatten path data into drawable subpath point lists for segment-level
+ * geometry checks. Curves are sampled; arcs are approximated by their chord.
+ * A closed (`Z`) subpath carries `closed: true` and already ends with its
+ * start point appended, so the closing segment is present in `points`.
+ */
+export function tracePathSubpaths(d: string): TracedPathSubpath[] {
+  if (typeof d !== "string" || d.trim() === "") return [];
+  const scanner = new PathScanner(d), subpaths: TracedPathSubpath[] = [];
+  let current: Point = { x: 0, y: 0 }, subpathStart: Point = { x: 0, y: 0 };
+  const activeRef: { value: TracedPathSubpath | null } = { value: null };
+  let lastCubicControl: Point | null = null, lastQuadControl: Point | null = null;
+  let previousCommand = "", command = "";
+  const startSubpath = (point: Point): void => {
+    const subpath: TracedPathSubpath = { points: [{ ...point }], closed: false };
+    activeRef.value = subpath;
+    subpaths.push(subpath);
+    current = { ...point }; subpathStart = { ...point };
+  };
+  const addPoint = (point: Point): void => {
+    const active = activeRef.value;
+    if (!active) startSubpath(point);
+    else { active.points.push({ ...point }); current = { ...point }; }
+  };
+  const addCurve = (points: Point[]): void => { for (const point of points) addPoint(point); };
+  const relativePoint = (x: number, y: number): Point => (command === command.toLowerCase() ? { x: current.x + x, y: current.y + y } : { x, y });
+  const sampleCubic = (p1: Point, p2: Point, end: Point): Point[] => {
+    const points: Point[] = [];
+    for (let step = 1; step <= 8; step += 1) points.push(cubicPoint(current, p1, p2, end, step / 8));
+    return points;
+  };
+  const sampleQuadratic = (p1: Point, end: Point): Point[] => {
+    const points: Point[] = [];
+    for (let step = 1; step <= 8; step += 1) points.push(quadraticPoint(current, p1, end, step / 8));
+    return points;
+  };
+  while (true) {
+    const ch = scanner.peek();
+    if (ch === undefined) break;
+    if (/[A-Za-z]/.test(ch)) {
+      command = scanner.next();
+      if (command === "Z" || command === "z") {
+        const active = activeRef.value;
+        if (active) {
+          const last = active.points[active.points.length - 1];
+          if (!last || last.x !== subpathStart.x || last.y !== subpathStart.y) active.points.push({ ...subpathStart });
+          active.closed = true;
+          activeRef.value = null;
+        }
+        current = { ...subpathStart };
+        lastCubicControl = null; lastQuadControl = null;
+        previousCommand = command; command = "";
+        continue;
+      }
+      if (!/[MmLlHhVvCcSsQqTtAa]/.test(command)) break;
+    } else if (!command) break;
+    const relative = command === command.toLowerCase(), code = command.toUpperCase();
+    const n = (): number | null => scanner.readNumber();
+    if (code === "M") {
+      const x = n(), y = n();
+      if (x === null || y === null) break;
+      startSubpath(relative ? { x: current.x + x, y: current.y + y } : { x, y });
+      lastCubicControl = null; lastQuadControl = null;
+      previousCommand = command;
+      command = relative ? "l" : "L";
+    } else if (code === "L") {
+      const x = n(), y = n();
+      if (x === null || y === null) break;
+      addPoint(relativePoint(x, y));
+      lastCubicControl = null; lastQuadControl = null; previousCommand = command;
+    } else if (code === "H") {
+      const x = n();
+      if (x === null) break;
+      addPoint({ x: relative ? current.x + x : x, y: current.y });
+      lastCubicControl = null; lastQuadControl = null; previousCommand = command;
+    } else if (code === "V") {
+      const y = n();
+      if (y === null) break;
+      addPoint({ x: current.x, y: relative ? current.y + y : y });
+      lastCubicControl = null; lastQuadControl = null; previousCommand = command;
+    } else if (code === "C") {
+      const vals = [n(), n(), n(), n(), n(), n()];
+      if (vals.some((value) => value === null)) break;
+      const [x1, y1, x2, y2, x, y] = vals.map((value) => value as number);
+      const p1 = relativePoint(x1, y1), p2 = relativePoint(x2, y2), end = relativePoint(x, y);
+      addCurve(sampleCubic(p1, p2, end));
+      current = end; lastCubicControl = p2; lastQuadControl = null; previousCommand = command;
+    } else if (code === "S") {
+      const vals = [n(), n(), n(), n()];
+      if (vals.some((value) => value === null)) break;
+      const [x2, y2, x, y] = vals.map((value) => value as number);
+      const reflected: Point = /[CcSs]/.test(previousCommand) && lastCubicControl
+        ? { x: 2 * current.x - lastCubicControl.x, y: 2 * current.y - lastCubicControl.y }
+        : { ...current };
+      const p2 = relativePoint(x2, y2), end = relativePoint(x, y);
+      addCurve(sampleCubic(reflected, p2, end));
+      current = end; lastCubicControl = p2; lastQuadControl = null; previousCommand = command;
+    } else if (code === "Q") {
+      const vals = [n(), n(), n(), n()];
+      if (vals.some((value) => value === null)) break;
+      const [x1, y1, x, y] = vals.map((value) => value as number);
+      const p1 = relativePoint(x1, y1), end = relativePoint(x, y);
+      addCurve(sampleQuadratic(p1, end));
+      current = end; lastQuadControl = p1; lastCubicControl = null; previousCommand = command;
+    } else if (code === "T") {
+      const x = n(), y = n();
+      if (x === null || y === null) break;
+      const reflected: Point = /[QqTt]/.test(previousCommand) && lastQuadControl
+        ? { x: 2 * current.x - lastQuadControl.x, y: 2 * current.y - lastQuadControl.y }
+        : { ...current };
+      const end = relativePoint(x, y);
+      addCurve(sampleQuadratic(reflected, end));
+      current = end; lastQuadControl = reflected; lastCubicControl = null; previousCommand = command;
+    } else if (code === "A") {
+      const rx = n(), ry = n(), rotation = n(), large = scanner.readFlag(), sweep = scanner.readFlag(), x = n(), y = n();
+      if (rx === null || ry === null || rotation === null || large === null || sweep === null || x === null || y === null) break;
+      addPoint(relativePoint(x, y));
+      lastCubicControl = null; lastQuadControl = null; previousCommand = command;
+    } else break;
+  }
+  return subpaths;
+}
+
 /** Compute the bounding box of a polyline/polygon `points` value or point array. */
 export function computePointsBounds(points: string | Point[] | undefined): BoxRect | null {
   if (!points) return null;

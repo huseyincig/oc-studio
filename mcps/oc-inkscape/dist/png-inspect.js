@@ -227,6 +227,64 @@ export function inspectPngBuffer(buffer) {
         sizeBytes: bytes.length,
     };
 }
+const CRC32_TABLE = Array.from({ length: 256 }, (_, index) => {
+    let value = index;
+    for (let bit = 0; bit < 8; bit += 1)
+        value = (value >>> 1) ^ ((value & 1) !== 0 ? 0xedb88320 : 0);
+    return value >>> 0;
+});
+function pngCrc32(bytes) {
+    let crc = 0xffffffff;
+    for (const byte of bytes)
+        crc = CRC32_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+    return (crc ^ 0xffffffff) >>> 0;
+}
+function srgbChunkBytes() {
+    const body = Buffer.from([0x73, 0x52, 0x47, 0x42, 0x00]); // "sRGB" + perceptual rendering intent (0)
+    const chunk = Buffer.alloc(13);
+    chunk.writeUInt32BE(1, 0);
+    body.copy(chunk, 4);
+    chunk.writeUInt32BE(pngCrc32(body), 9);
+    return chunk;
+}
+/**
+ * Return `buf` with a standard sRGB chunk inserted directly after IHDR when
+ * the PNG carries neither an `sRGB` nor an `iCCP` chunk. Pixel (IDAT) bytes
+ * are never altered; structurally invalid or truncated buffers (those without
+ * at least one IDAT chunk and a terminating IEND chunk) are returned unchanged.
+ */
+export function ensurePngSrgbChunk(buf) {
+    if (!Buffer.isBuffer(buf) || buf.length < PNG_SIGNATURE.length + 8)
+        return buf;
+    for (let index = 0; index < PNG_SIGNATURE.length; index += 1)
+        if (buf[index] !== PNG_SIGNATURE[index])
+            return buf;
+    let offset = PNG_SIGNATURE.length, ihdrEnd, seenIdat = false, seenIend = false;
+    while (offset + 8 <= buf.length) {
+        const length = readU32(buf, offset), type = readTag(buf, offset + 4), next = offset + 12 + length;
+        if (next > buf.length)
+            return buf;
+        if (type === "IHDR") {
+            if (offset !== PNG_SIGNATURE.length || length !== 13)
+                return buf;
+            ihdrEnd = next;
+        }
+        else if (type === "sRGB" || type === "iCCP") {
+            return buf;
+        }
+        else if (type === "IDAT") {
+            seenIdat = true;
+        }
+        else if (type === "IEND") {
+            seenIend = true;
+            break;
+        }
+        offset = next;
+    }
+    if (ihdrEnd === undefined || !seenIdat || !seenIend)
+        return buf;
+    return Buffer.concat([buf.subarray(0, ihdrEnd), srgbChunkBytes(), buf.subarray(ihdrEnd)]);
+}
 /** Inspect a PNG file on disk. */
 export function inspectPngFile(filePath) {
     try {
