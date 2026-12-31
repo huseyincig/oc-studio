@@ -42,7 +42,7 @@ function colorTypeBytesPerPixel(colorType) {
         return 4;
     throw new Error(`Unsupported PNG color type: ${colorType}`);
 }
-function pixelChannels(row, x, colorType) {
+export function pixelChannels(row, x, colorType) {
     if (colorType === 0) {
         const gray = row[x];
         return [gray, gray, gray, 255];
@@ -59,8 +59,8 @@ function pixelChannels(row, x, colorType) {
     const p = x * 4;
     return [row[p], row[p + 1], row[p + 2], row[p + 3]];
 }
-/** Inspect an in-memory PNG buffer for dimensions, blankness and near-white ratio. */
-export function inspectPngBuffer(buffer) {
+/** Decode an 8-bit non-interlaced PNG, passing each unfiltered scanline to `onRow`. */
+export function decodePngRows(buffer, onRow, maxPixels = MAX_PNG_PIXELS) {
     const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
     if (bytes.length < 8)
         throw new Error("Invalid PNG: buffer is too short.");
@@ -117,8 +117,8 @@ export function inspectPngBuffer(buffer) {
     if (width > MAX_PNG_DIMENSION || height > MAX_PNG_DIMENSION) {
         throw new Error(`Invalid PNG: dimensions ${width}x${height} exceed ${MAX_PNG_DIMENSION}px limit.`);
     }
-    if (width * height > MAX_PNG_PIXELS) {
-        throw new Error(`Invalid PNG: pixel count ${width * height} exceeds ${MAX_PNG_PIXELS} limit.`);
+    if (width * height > maxPixels) {
+        throw new Error(`Invalid PNG: pixel count ${width * height} exceeds ${maxPixels} limit.`);
     }
     if (bitDepth !== 8)
         throw new Error(`Unsupported PNG bit depth: ${bitDepth} (only 8-bit supported).`);
@@ -153,16 +153,6 @@ export function inspectPngBuffer(buffer) {
         throw new Error(`Invalid PNG: decompressed pixel data is truncated or has trailing data (expected ${expected}, got ${inflated.length}).`);
     }
     let previous = new Uint8Array(rowBytes);
-    let visiblePixels = 0;
-    let nearWhitePixels = 0;
-    let minR = 255;
-    let minG = 255;
-    let minB = 255;
-    let minA = 255;
-    let maxR = 0;
-    let maxG = 0;
-    let maxB = 0;
-    let maxA = 0;
     for (let y = 0; y < height; y += 1) {
         const rowStart = y * stride;
         const filter = inflated[rowStart];
@@ -187,6 +177,24 @@ export function inspectPngBuffer(buffer) {
                 value = (raw + paethPredictor(left, up, upLeft)) & 0xff;
             row[x] = value;
         }
+        onRow(row, y, colorType, width, height);
+        previous = row;
+    }
+    return { width, height, bitDepth, colorType, sizeBytes: bytes.length };
+}
+/** Inspect an in-memory PNG buffer for dimensions, blankness and near-white ratio. */
+export function inspectPngBuffer(buffer) {
+    let visiblePixels = 0;
+    let nearWhitePixels = 0;
+    let minR = 255;
+    let minG = 255;
+    let minB = 255;
+    let minA = 255;
+    let maxR = 0;
+    let maxG = 0;
+    let maxB = 0;
+    let maxA = 0;
+    const header = decodePngRows(buffer, (row, _y, colorType, width) => {
         for (let x = 0; x < width; x += 1) {
             const [r, g, b, a] = pixelChannels(row, x, colorType);
             if (r < minR)
@@ -212,19 +220,14 @@ export function inspectPngBuffer(buffer) {
                 }
             }
         }
-        previous = row;
-    }
+    });
     const uniform = maxR - minR <= BLANK_TOLERANCE && maxG - minG <= BLANK_TOLERANCE &&
         maxB - minB <= BLANK_TOLERANCE && maxA - minA <= BLANK_TOLERANCE;
     const allBlank = visiblePixels === 0 || uniform;
     return {
-        width,
-        height,
-        bitDepth,
-        colorType,
+        ...header,
         allBlank,
         nearWhiteRatio: visiblePixels === 0 ? 0 : nearWhitePixels / visiblePixels,
-        sizeBytes: bytes.length,
     };
 }
 const CRC32_TABLE = Array.from({ length: 256 }, (_, index) => {

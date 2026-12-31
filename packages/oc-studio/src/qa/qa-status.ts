@@ -9,6 +9,7 @@ import {
   proofsOf, statusOf,
 } from "./qa-report.js";
 import type { AssetQaStatus, QaChecks, QaFileHash, QaJudgement } from "./qa-types.js";
+import { referenceReviewOf } from "./qa-compare-proofs.js";
 import { checksOf, isVisualMedia, judge, signalsOf } from "./qa-verdict.js";
 
 const MAX_CACHE_ENTRIES = 128;
@@ -138,9 +139,12 @@ function reviewer(report: Record<string, unknown>, listed: (entry: string) => st
   const signals = signalsOf(report);
   const checks = checksOf(report.checks);
   const visual = [...paths, ...entries.keys()].some(isVisualMedia);
+  const references = referenceReviewOf(report);
   return {
     paths: [...entries.keys()],
-    report: () => judged({ ...judge(signals, { technical: statusOf(technical.status), checks, visual }), checks }),
+    report: () => judged({
+      ...judge(signals, { technical: statusOf(technical.status), checks, visual, references }), checks,
+    }),
     file: (path: string) => {
       // A legacy `checked` path may still be project-relative here.
       const key = listed(path);
@@ -154,7 +158,7 @@ function reviewer(report: Record<string, unknown>, listed: (entry: string) => st
       return judged({
         ...judge(inherited ? signals : ownSignals, {
           technical: inherited && statusOf(technical.status) === "fail" ? "fail" : status,
-          checks: merged, visual: isVisualMedia(path),
+          checks: merged, visual: isVisualMedia(path), references,
         }),
         checks: merged,
       });

@@ -201,6 +201,8 @@ export interface AuditIssue {
 
 export interface AuditReport {
   passed: boolean;
+  /** False when a check hit its work budget and skipped or approximated comparisons. */
+  complete: boolean;
   score?: number;
   filePath?: string;
   width?: number;

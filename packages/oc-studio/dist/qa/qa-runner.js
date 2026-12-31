@@ -7,6 +7,7 @@ import { resolveWorkspacePath } from "../path-containment.js";
 import { runBounded } from "./qa-exec.js";
 import { QaOversizeError, hashFile } from "./qa-hash.js";
 import { checkContainer, isContainer } from "./qa-container.js";
+import { readExportAudit } from "./qa-export-audit.js";
 import { ALPHA_PIX_FMT, PLAYLIST_PATTERN, alphaArgs, blocker, decodeArgs, detectionFindings, expectationFindings, hasTransparency, imageDecodeArgs, isAnimatedImage, mediaKindOf, parseProbe, probeArgs, warning, } from "./qa-media.js";
 import { canMeasureFlat, dimensionFindings, flatPngFindings, flatStatsArgs, flatStatsFindings, printFindings, } from "./qa-still.js";
 const PROBE_LIMITS = { timeoutMs: 30_000, maxBytes: 1024 * 1024 };
@@ -193,6 +194,10 @@ async function checkFile(target, expected, deps, deadline) {
     const after = decoded ? await hash() : before;
     if (after && !(after instanceof QaOversizeError) && after.sha256 === before.sha256 && after.sizeBytes === before.sizeBytes) {
         Object.assign(file, before);
+        const audit = readExportAudit(deps.workspaceRoot, file.path, before.sha256);
+        checked.findings.push(...audit.findings);
+        if (audit.incomplete)
+            checked.incomplete = true;
         const current = statSync(target.absPath, { throwIfNoEntry: false });
         if (settled && current && sameStat(settled, current))
             deps.onProof?.(target.absPath, current, before.sha256);

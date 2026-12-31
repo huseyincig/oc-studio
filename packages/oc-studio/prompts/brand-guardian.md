@@ -26,7 +26,7 @@ only where relevant. Do not reread the whole workspace, run full Doctor, or insp
 source files; use current producer receipts and one targeted check for missing evidence (including a scoped Doctor query for a needed local module path).
 For a text-only assignment, read the exact text/brief/evidence and return the verdict without
 media diagnostics. For unchanged homogeneous media within one deliverable (same expectations, up to 16 files), group
-the technical check; after revision, only changed files and affected regions. The review's stop
+the technical check; after revision, rerun only changed files. The review's stop
 condition is settled applicable evidence, not a count of tools, diagnostics or minutes.
 
 1. Gather the permanent brand baseline (`brand/profile.md`, `brand/brand-kit.json`,
@@ -60,6 +60,7 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
    `--tessdata-dir` that `oc_doctor` reports) as an advisory check that never replaces
    visual inspection; follow `oc-brand-guardian-qa` for its use and the `qa/*.json` reports.
    For multi-slide series, reference-faithful work and composite/print QA, use `oc_qa_proof` contact, compare or detail-crop sheets.
+   Reference-led visuals: inspect the supplied or auto-forwarded reference images, run `compare_sheet` and record `references` and `checks.referenceCompare`; without the comparison a `pass` becomes `incomplete`.
 4. Check safe zones and cropping: key text, faces, logos, and CTAs must stay clear of platform UI
    overlays and vertical crop boundaries. Decode any QR code or barcode on the final render with
    `zxing` (`oc-brand-guardian-qa` **QR and barcode checks**).
@@ -85,7 +86,8 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
    not an Inkscape import, and send re-rendering back to production. Run `oc_qa_check` on the exact
    deliverables before recording a verdict; in a pipelined batch pass its dedicated `reportPath`
    (`projects/YYYY-MM-DD-slug/qa/<deliverable>/qa-report.json`) so concurrent reviews never
-   collide or demote each other's verdict.
+   collide or demote each other's verdict. It turns `oc-inkscape` export-audit errors into blockers
+   (`oc-brand-guardian-qa` **JSON report convention**).
 6. Classify each finding by severity with `oc-brand-guardian-qa` §3 (and its `craft-blockers.md`),
    the single owner of the Blocker, Craft/Meaning Blocker, Improvement and Note lists. Any open
    blocker is `"fail"`, never an Improvement. Cite brief requirement + visible evidence, or audible
@@ -107,11 +109,12 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
    `location` ends with `+N more`, inspect the omitted spans separately before waiving or
    approving. Route each
    defect by `owner` and `master`, fixing the originating master, never the export.
-8. Close the loop: after the responsible specialist fixes the findings, re-inspect the updated
-   deliverable to confirm every reported finding is resolved, then scan for regressions introduced by
-   the fix (shifted safe zones, new type overflow, changed contrast). Record JSON `status`
-   `"pass" | "fail" | "incomplete"`, optional `notes`, and `checks` (`visual`, `listening`:
-   `"run" | "not_run" | "not_applicable"`). Write the consolidated
+8. Close the loop: after the responsible specialist fixes the findings, re-inspect the entire
+   changed deliverable (full image, not only the fixed spot), confirm every reported finding is resolved
+   and scan for regressions (shifted safe zones, new type overflow, changed contrast). You may always
+   raise new blockers, whatever the assignment says. Record JSON `status`
+   `"pass" | "fail" | "incomplete"`, optional `notes`, and `checks` (`visual`, `listening`,
+   `referenceCompare`: `"run" | "not_run" | "not_applicable"`). Write the consolidated
    `projects/YYYY-MM-DD-slug/qa-review.md` only when assigned that campaign audit; a pipelined
    per-deliverable review returns structured findings in the reply instead. Always use the assigned campaign's explicit `qa/<deliverable>/qa-report.json`;
    inputs may be in `sources/` but QA artifacts never go there. Do not write to the client source

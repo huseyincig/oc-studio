@@ -226,7 +226,7 @@ describe("live validation discoverability", () => {
     expect(section).toContain("per-word or per-region micro-crop");
     expect(section).toContain("`qlmanage`");
     expect(section).toContain("already-exported PNG");
-    expect(section).toContain("changed regions");
+    expect(section).toContain("re-inspect each changed still or page in full");
     expect(flat("prompts/brand-guardian.md")).toContain("one bounded pass");
   });
 

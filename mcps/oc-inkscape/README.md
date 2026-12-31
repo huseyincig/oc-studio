@@ -1,7 +1,7 @@
 # oc-inkscape
 
 `oc-inkscape` is an optional, zero-dependency module that connects OpenCode V2 to a local
-Inkscape installation through 14 MCP tools and 5 role-agnostic vector design skills. It is intended
+Inkscape installation through 17 MCP tools and 5 role-agnostic vector design skills. It is intended
 for any agent designing SVGs, social visuals, logos, multilingual typography, or polished vector
 artwork in Inkscape.
 
@@ -70,14 +70,14 @@ custom user keys/env/overrides. The manual registration snippets below use check
    standard MCP `initialize`), which connects cleanly with `oc-inkscape`. You may optionally add
    `"protocol": "legacy"` to skip the initial discovery probe. In OpenCode V2.6.7 Code Mode, MCP
    tools may be surfaced through `execute` and `search()` instead of direct tool names; set
-   `"codemode": false` on the server entry when you want the 14 tools listed directly as
+   `"codemode": false` on the server entry when you want the 17 tools listed directly as
    `oc-inkscape_<tool>`, or call them through `execute`/`search()` in Code Mode. If the package is
    installed from npm instead of a local checkout, there is no separate `oc-inkscape` npm package
    to fetch: run `/oc-doctor` (the server and bundled skills register in memory from the loaded
    package; `/oc-doctor` only removes stale `0.1.0` static entries, preserving custom user
    overrides), or register that bundled `dist/index.js` path manually as an explicit override.
 
-4. Reload OpenCode Desktop and confirm the 14 tools appear as `oc-inkscape_<tool>` in a session.
+4. Reload OpenCode Desktop and confirm the 17 tools appear as `oc-inkscape_<tool>` in a session.
 5. Run a non-destructive smoke check: call `oc-inkscape_inkscape_status`, then `oc-inkscape_doc_create`
    with a temporary canvas and `oc-inkscape_doc_render_preview`.
 
@@ -113,7 +113,7 @@ not disable approvals globally for tools that write files or launch external app
 copies of client masters, use `doc_save` and `doc_history` as rollback checkpoints, and verify
 every render and export before delivery.
 
-## 14-tool reference
+## 17-tool reference
 
 | Tool | What it does |
 | --- | --- |
@@ -129,6 +129,9 @@ every render and export before delivery.
 | `doc_align_distribute` | Aligns/distributes `targetIds` relative to `canvas`, `safe_zone`, `selection`, or `target` |
 | `doc_path_ops` | Booleans (`union`, `difference`, `intersection`, `division`, `exclusion`), `object_to_path`, `stroke_to_path`, `text_to_path`, inset/outset, simplify, `trace_bitmap` |
 | `doc_lpe` | Applies, updates, or removes DOM Live Path Effects on `<path>` targets (`action: "apply" | "update" | "remove"`) |
+| `doc_trace_silhouette` | Traces the single outer contour of a workspace PNG (opaque images fall back to the corner background colour) into a locked dashed guide layer, hidden from exports and proofs; no Inkscape needed |
+| `doc_path_inspect` | Reports a `<path>`'s subpaths, commands, anchors and handles, node count, open subpaths, winding, self-intersections, micro slivers and bbox |
+| `doc_path_edit` | Atomically edits `<path>` nodes in path-local coordinates (move, insert, delete, node type, reverse, close, join, offset; max 128 edits, optional `dryRun`) |
 | `doc_render_preview` | Renders PNG previews with grid, safe zones, region zoom, backdrop control |
 | `doc_export` | Exports SVG, PDF, and PNG via 5 named profiles, including layer exports and `textToPath: true` |
 
@@ -218,7 +221,7 @@ Conventions: source files are sized by cohesion, not a hard line cap (`<=300` li
 `301-500` watch, `501-1000` split candidate if responsibilities diverge, `1001+` priority split;
 never split a cohesive module mechanically). Skills follow Agent Skills Progressive Disclosure.
 Documentation is in English, strictly role-agnostic with no hardcoded role names in `skills/**/SKILL.md`, and all tool references
-grounded in the 14 MCP tools listed above.
+grounded in the 17 MCP tools listed above.
 
 ## Related documentation
 

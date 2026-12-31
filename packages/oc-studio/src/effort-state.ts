@@ -2,6 +2,7 @@ import { mergeActiveWorkers } from "./active-workers.js";
 import { isEffortMode, isEffortTier } from "./config.js";
 import type { EffortMode, EffortTier } from "./config.js";
 import { clearCouncils, councilStorageKey, noteSeatRow } from "./creative-lab-council.js";
+import { clearReferences } from "./delegation-references.js";
 import { clearDelegationWorkerTracking } from "./delegation-workers.js";
 import { ActivityStore, MAX_STATE_SESSIONS } from "./watchdog/activity-store.js";
 import { WorkerActivityTracker } from "./worker-activity.js";
@@ -431,6 +432,7 @@ export class EffortStateManager {
     this.previews.delete(sessionID);
     this.workerActivity.clearSession(sessionID);
     clearDelegationWorkerTracking(this, sessionID);
+    clearReferences(this, sessionID);
     this.childSessions.delete(sessionID);
     const forgotten = this.sessions.forget(sessionID);
     const pendingCouncils = clearCouncils(this, sessionID);

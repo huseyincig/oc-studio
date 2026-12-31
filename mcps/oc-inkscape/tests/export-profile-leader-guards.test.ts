@@ -172,7 +172,7 @@ describe("text vs leader collision audit", () => {
   ])("flags a %s crossing the text box, naming both ids", (_kind, shape, shapeId) => {
     const issues = leaderIssues(`${shape}${text}`);
     expect(issues).toHaveLength(1);
-    expect(issues[0].severity).toBe("warning");
+    expect(issues[0].severity).toBe("error");
     expect(issues[0].elementId).toBe("t1");
     expect(issues[0].details?.pair).toEqual(["t1", shapeId]);
     expect(issues[0].message).toContain("t1");

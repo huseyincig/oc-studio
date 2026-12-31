@@ -182,18 +182,21 @@ describe("raster limits", () => {
     expect(() => resize(flat, 9000, 1)).toThrow(/resample/);
     const reference = put("tall.png", png(1, 9000));
     const candidatePath = put("wide.png", png(9000, 1));
-    await expect(run({ mode: "compare_sheet", referencePath: reference, candidatePath })).rejects.toThrow(/resample/);
+    // Letterboxing never builds the stretched frame, so the sheet itself stays cheap.
+    const output = await run({ mode: "compare_sheet", referencePath: reference, candidatePath });
+    expect(output.metrics).toMatchObject({ letterboxed: true });
   });
 });
 
 describe("sheets and measurements", () => {
-  it("reports alpha differences and notes compositing and stretching", async () => {
+  it("reports alpha differences and notes compositing and letterboxing", async () => {
     const referencePath = put("ref.png", png(40, 40, [255, 255, 255, 255]));
     const candidatePath = put("cand.png", png(40, 20, [255, 255, 255, 0]));
     const output = await run({ mode: "compare_sheet", referencePath, candidatePath });
+    // Padding is not measured, so the transparent candidate differs everywhere it lies.
     expect(output.metrics).toMatchObject({ meanAbsoluteDifference: 0, meanAlphaDifference: 1, resized: true });
     expect(output.notes.join(" ")).toMatch(/white/);
-    expect(output.notes.join(" ")).toMatch(/stretched/);
+    expect(output.notes.join(" ")).toMatch(/letterboxed/);
   });
 
   it("swaps A4 bleed axes on a landscape canvas and reports the aspect", async () => {

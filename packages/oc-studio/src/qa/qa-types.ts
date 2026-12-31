@@ -22,7 +22,7 @@ export interface QaCheckInput {
 }
 
 export interface QaFinding {
-  source: "oc_qa_check";
+  source: "oc_qa_check" | "oc-inkscape-audit";
   severity: "blocker" | "warning";
   code: string;
   message: string;
@@ -85,6 +85,8 @@ export interface QaFileHash extends QaMediaMetadata {
 export interface QaChecks {
   visual?: "run" | "not_run" | "not_applicable";
   listening?: "run" | "not_run" | "not_applicable";
+  /** Whether the deliverable was compared with the supplied reference images. */
+  referenceCompare?: "run" | "not_run" | "not_applicable";
 }
 
 export interface QaJudgement {

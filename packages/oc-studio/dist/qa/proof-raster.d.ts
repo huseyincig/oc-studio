@@ -13,5 +13,15 @@ export declare function draw(target: Raster, source: Raster, x: number, y: numbe
 export declare function resize(source: Raster, width: number, height: number): Raster;
 /** Scales down to fit a box, keeping the aspect ratio; small images stay as they are. */
 export declare function fit(source: Raster, maxWidth: number, maxHeight: number): Raster;
+export interface Contained {
+    image: Raster;
+    /** Where the scaled source lies inside `image`. */
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+}
+/** Scales uniformly to fill one side of the frame and centres on `color`; source alpha is kept. */
+export declare function containOnto(source: Raster, width: number, height: number, color: Color): Contained;
 export declare function crop(source: Raster, x: number, y: number, width: number, height: number): Raster;
 //# sourceMappingURL=proof-raster.d.ts.map

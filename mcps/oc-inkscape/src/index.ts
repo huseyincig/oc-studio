@@ -24,7 +24,7 @@ export const SERVER_INSTRUCTIONS = [
   "Local Inkscape vector design server. Work the closed loop:",
   "1) Call inkscape_status first to confirm the binary, version and fonts (use glyphSet/checkText for German, Turkish or latin_ext coverage).",
   "2) Call doc_create with an exact canvas preset or width/height, or doc_open on a workspace copy of an existing SVG.",
-  "3) Edit with doc_edit_batch (atomic typed ops, $0/$1 intra-batch ids), doc_write_svg, doc_align_distribute, doc_path_ops, doc_path_inspect/doc_path_edit or doc_lpe. Every mutation snapshots the working copy first.",
+  "3) Edit with doc_edit_batch (atomic typed ops, $0/$1 intra-batch ids), doc_write_svg, doc_align_distribute, doc_path_ops, doc_path_inspect/doc_path_edit or doc_lpe; doc_trace_silhouette lays a tracing guide from a PNG cut-out. Every mutation snapshots the working copy first.",
   "4) Verify with doc_inspect (layers, text, audits, optional geometry/glyph checks) and doc_render_preview. Always inspect the returned PNG; request grid/safeZone overlays and region zoom crops for detail.",
   "5) Save and deliver with doc_save, doc_history (compare/restore snapshots), doc_export (formats, textToPath export copies, icon_pack, layers_png) and optionally doc_open_in_inkscape for human review.",
 ].join("\n");

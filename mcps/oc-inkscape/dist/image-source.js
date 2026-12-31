@@ -45,6 +45,11 @@ function sniff(bytes) {
 }
 /** Read a PNG/JPEG/WebP inside the workspace (symlinks checked, 4 MiB cap) as a data URI. */
 export function loadWorkspaceImage(workspaceRoot, filePath) {
+    const { bytes, info } = readWorkspaceImage(workspaceRoot, filePath);
+    return { ...info, sizeBytes: bytes.length, dataUri: `data:${info.mimeType};base64,${bytes.toString("base64")}` };
+}
+/** Same checks as `loadWorkspaceImage`, returning the raw bytes for pixel processing. */
+export function readWorkspaceImage(workspaceRoot, filePath) {
     if (typeof filePath !== "string" || !filePath.trim())
         throw new Error("A workspace image `filePath` is required.");
     const resolved = resolveWorkspacePath(workspaceRoot, filePath);
@@ -75,6 +80,6 @@ export function loadWorkspaceImage(workspaceRoot, filePath) {
     if (info.width > MAX_IMAGE_SIDE || info.height > MAX_IMAGE_SIDE || info.width * info.height > MAX_IMAGE_PIXELS) {
         throw new Error(`Image dimensions ${info.width}x${info.height} exceed the limit (${MAX_IMAGE_SIDE} px per side, ${MAX_IMAGE_PIXELS} pixels): ${resolved.relativePath}`);
     }
-    return { ...info, sizeBytes: bytes.length, dataUri: `data:${info.mimeType};base64,${bytes.toString("base64")}` };
+    return { bytes, info };
 }
 //# sourceMappingURL=image-source.js.map

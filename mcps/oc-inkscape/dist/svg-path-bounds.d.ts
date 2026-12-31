@@ -12,7 +12,7 @@ export interface TracedPathSubpath {
 }
 /**
  * Flatten path data into drawable subpath point lists for segment-level
- * geometry checks. Curves are sampled; arcs are approximated by their chord.
+ * geometry checks. Curves and elliptical arcs are sampled.
  * A closed (`Z`) subpath carries `closed: true` and already ends with its
  * start point appended, so the closing segment is present in `points`.
  */

@@ -1,6 +1,6 @@
 /** Editing, alignment, path operation and Live Path Effect MCP tools for oc-inkscape. */
 import { statSync } from "node:fs";
-import type { CanvasPresetName, EditOp, JsonObject, LpeKind, PathOpKind, ToolContext, ToolDefinition, ToolResult } from "./types.js";
+import type { BoxRect, CanvasPresetName, EditOp, JsonObject, LpeKind, PathOpKind, ToolContext, ToolDefinition, ToolResult } from "./types.js";
 import { textResult } from "./mcp-stdio.js";
 import { runPathOps } from "./inkscape-runner.js";
 import { findById, parseSvg, removeNode, serializeSvg, walkNodes, type SvgNode } from "./svg-xml.js";
@@ -8,7 +8,8 @@ import { applyAlignDistribute, applyEditBatch, type AlignDistributeMode } from "
 import { applyLpeToElement } from "./svg-builders.js";
 import { extractDocumentSummary } from "./svg-audit.js";
 import { loadBoxes } from "./svg-boxes.js";
-import { loadWorkspaceImage } from "./image-source.js";
+import { loadWorkspaceImage, readWorkspaceImage } from "./image-source.js";
+import { addSilhouetteGuide, traceSilhouette } from "./silhouette-trace.js";
 import { offsetPathElements } from "./svg-path-target.js";
 import { LPE_RECOMPUTE_NOTE, lpeEffectKey } from "./lpe-effects.js";
 import type { OcInkscapeRuntime } from "./tools-doc.js";
@@ -54,7 +55,7 @@ function inferPreset(width: number, height: number): CanvasPresetName | undefine
   const entries: Array<[CanvasPresetName, number, number]> = [["ig_post_4x5", 1080, 1350], ["ig_square_1x1", 1080, 1080], ["ig_story_9x16", 1080, 1920], ["facebook_feed_ad", 1200, 628], ["youtube_thumb", 1280, 720], ["a4_portrait", 794, 1123], ["a4_landscape", 1123, 794], ["hd_16x9", 1920, 1080]];
   return entries.find(([, w, h]) => w === width && h === height)?.[0];
 }
-/** Build the five editing, alignment, path-op and LPE tools bound to one runtime. */
+/** Build the editing, alignment, path-op, LPE and silhouette-guide tools bound to one runtime. */
 export function createEditTools(runtime: OcInkscapeRuntime): ToolDefinition[] {
   const editBatch: ToolDefinition = {
     name: "doc_edit_batch",
@@ -204,5 +205,30 @@ export function createEditTools(runtime: OcInkscapeRuntime): ToolDefinition[] {
       return jsonResult({ docId, action, changed, snapshotId, targetId, workingPath, ...(lpeKind ? { lpe: lpeKind } : {}), ...(effectId ? { effectId, pathEffectId: effectId, effect: effect!.attrs.effect, requiresLiveRecompute: true, note: LPE_RECOMPUTE_NOTE } : {}), ...(removedIds.length > 0 ? { removedEffectIds: removedIds } : {}) });
     },
   };
-  return [editBatch, writeSvg, alignDistribute, pathOps, lpe];
+  const traceTool: ToolDefinition = {
+    name: "doc_trace_silhouette",
+    description: "Trace the single outer contour of a workspace PNG (transparent cut-out; opaque images fall back to the corner background colour) into a locked dashed guide layer. No Inkscape needed. targetRegion (user units, default whole canvas) holds the image frame with meet scaling. The guide is ignored by audits and hidden from exports and proofs; delete the layer when done.",
+    inputSchema: { type: "object", properties: { docId: { type: "string" }, imagePath: { type: "string" }, targetRegion: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" } }, required: ["x", "y", "width", "height"] }, layerId: { type: "string", default: "reference-guide" }, alphaThreshold: { type: "integer", minimum: 1, maximum: 255, default: 128 }, simplifyTolerance: { type: "number", minimum: 0, default: 2, description: "image pixels" }, smooth: { type: "boolean", default: true }, label: { type: "string" } }, required: ["docId", "imagePath"] },
+    async handler(args) {
+      const docId = reqString(args, "docId"), imagePath = reqString(args, "imagePath"), layerId = argString(args, "layerId") ?? "reference-guide";
+      const alphaThreshold = args.alphaThreshold === undefined ? 128 : argNumber(args, "alphaThreshold");
+      const simplifyTolerance = args.simplifyTolerance === undefined ? 2 : argNumber(args, "simplifyTolerance");
+      if (alphaThreshold === undefined || !Number.isInteger(alphaThreshold) || alphaThreshold < 1 || alphaThreshold > 255) throw new Error("`alphaThreshold` must be an integer from 1 to 255.");
+      if (simplifyTolerance === undefined || simplifyTolerance < 0) throw new Error("`simplifyTolerance` must be a non-negative number.");
+      if (!/^[A-Za-z_][\w.-]*$/.test(layerId)) throw new Error("`layerId` must be a simple XML id.");
+      let targetRegion: BoxRect | undefined;
+      if (args.targetRegion !== undefined) {
+        const rect = isRecord(args.targetRegion) ? args.targetRegion : {};
+        targetRegion = { x: Number(rect.x), y: Number(rect.y), width: Number(rect.width), height: Number(rect.height) };
+        if (!Object.values(targetRegion).every(Number.isFinite) || targetRegion.width <= 0 || targetRegion.height <= 0) throw new Error("`targetRegion` requires finite x, y and positive width, height.");
+      }
+      const svg = runtime.store.readWorkingCopy(docId), { bytes, info } = readWorkspaceImage(runtime.workspaceRoot, imagePath);
+      if (info.mimeType !== "image/png") throw new Error("doc_trace_silhouette requires a PNG image.");
+      const silhouette = traceSilhouette(bytes, { alphaThreshold, simplifyTolerance });
+      const guide = addSilhouetteGuide(svg, silhouette, { layerId, smooth: argBool(args, "smooth") !== false, ...(targetRegion ? { targetRegion } : {}) });
+      const session = runtime.store.writeWorkingCopy(docId, guide.svg, { label: argString(args, "label") ?? "doc_trace_silhouette" });
+      return jsonResult({ docId, layerId, pathId: guide.pathId, pointCount: silhouette.points.length, sourceWidth: silhouette.width, sourceHeight: silhouette.height, bounds: guide.bounds, mode: silhouette.mode, fullFrameWarning: silhouette.fullFrame, ...(silhouette.fullFrame ? { warning: "No isolated silhouette was separated: the outline is essentially the whole image frame. Use a transparent cut-out or a plain background." } : {}), snapshotId: session.snapshots[session.snapshots.length - 1]?.id ?? null });
+    },
+  };
+  return [editBatch, writeSvg, alignDistribute, pathOps, lpe, traceTool];
 }

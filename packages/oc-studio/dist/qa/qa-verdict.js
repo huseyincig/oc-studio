@@ -13,7 +13,7 @@ export function checksOf(value) {
     if (typeof value !== "object" || value === null)
         return undefined;
     const out = {};
-    for (const key of ["visual", "listening"]) {
+    for (const key of ["visual", "listening", "referenceCompare"]) {
         const raw = value[key];
         const state = typeof raw === "string" ? CHECK_STATES.find((entry) => words(entry) === words(raw)) : undefined;
         if (state)
@@ -38,7 +38,10 @@ export function judge(signals, context) {
         return {};
     if (others.length > 0 || (verdict === "pass" && context.technical === "fail"))
         return { verdictIssue: "conflict" };
-    const unseen = verdict === "pass" && context.visual && context.checks?.visual === "not_run";
-    return { verdict: unseen ? "incomplete" : verdict };
+    const compare = context.checks?.referenceCompare;
+    const references = context.references;
+    const unproven = references && !(compare === "not_applicable" ? references.note : references.proof);
+    const unseen = context.checks?.visual === "not_run" || compare === "not_run" || unproven;
+    return { verdict: verdict === "pass" && context.visual && unseen ? "incomplete" : verdict };
 }
 //# sourceMappingURL=qa-verdict.js.map

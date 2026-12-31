@@ -44,7 +44,8 @@ export const MOCK_BINARY: InkscapeInfo = {
   actionListSupported: true, rawVersion: "Inkscape 1.4.2 (mock)",
 };
 
-export function createProHarness(binary: InkscapeInfo = MOCK_BINARY) {
+/** `query` stands in for `inkscape --query-all` stdout; empty output means no live geometry. */
+export function createProHarness(binary: InkscapeInfo = MOCK_BINARY, query: (svg: string) => string = () => "") {
   const workspaceRoot = makeTempDir();
   const calls: InkscapeCommandInvocation[] = [];
   const renderedSvgs: string[] = [];
@@ -52,7 +53,7 @@ export function createProHarness(binary: InkscapeInfo = MOCK_BINARY) {
     calls.push(invocation);
     const { args } = invocation;
     const output = args.find((arg) => arg.startsWith("--export-filename="))?.slice("--export-filename=".length);
-    if (args.includes("--query-all")) return { exitCode: 0, stdout: "", stderr: "" };
+    if (args.includes("--query-all")) return { exitCode: 0, stdout: query(readFileSync(args[args.length - 1], "utf8")), stderr: "" };
     if (output) {
       const source = readFileSync(args[args.length - 1], "utf8");
       renderedSvgs.push(source);

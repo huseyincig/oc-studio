@@ -39,11 +39,11 @@ describe("graphic craft discovery and ownership", () => {
     const tools = read(inventory);
     assert.match(tools, /Built-in plugin tools \(10\)/);
     assert.match(tools, /`oc_qa_proof`[^\n]*director and independent reviewer/i);
-    assert.match(tools, /\| `oc-inkscape` \| 16 \|/);
+    assert.match(tools, /\| `oc-inkscape` \| 17 \|/);
     const rootReadme = read("../../README.md");
     const rootReadmeTr = read("../../README.tr.md");
     for (const doc of [rootReadme, rootReadmeTr]) {
-      assert.match(doc, /\| `oc-inkscape` \| 16 \|/);
+      assert.match(doc, /\| `oc-inkscape` \| 17 \|/);
       assert.ok(doc.includes("`oc_qa_proof`"));
     }
   });

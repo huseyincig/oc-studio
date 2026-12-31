@@ -1,5 +1,6 @@
 /** Reads reviewer verdicts from untrusted report objects into the canonical vocabulary. */
 import { mediaKindOf } from "./qa-media.js";
+import type { ReferenceReview } from "./qa-compare-proofs.js";
 import type { QaChecks, QaJudgement, QaReportStatus } from "./qa-types.js";
 
 const SYNONYMS = new Map<string, QaReportStatus>([
@@ -18,7 +19,7 @@ export const normalizeVerdict = (value: unknown): QaReportStatus | undefined =>
 export function checksOf(value: unknown): QaChecks | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const out: QaChecks = {};
-  for (const key of ["visual", "listening"] as const) {
+  for (const key of ["visual", "listening", "referenceCompare"] as const) {
     const raw = (value as Record<string, unknown>)[key];
     const state = typeof raw === "string" ? CHECK_STATES.find((entry) => words(entry) === words(raw)) : undefined;
     if (state) out[key] = state;
@@ -39,12 +40,18 @@ export function signalsOf(record: Record<string, unknown>): Array<QaReportStatus
 
 export function judge(
   signals: Array<QaReportStatus | null>,
-  context: { technical: QaReportStatus | undefined; checks: QaChecks | undefined; visual: boolean },
+  context: {
+    technical: QaReportStatus | undefined; checks: QaChecks | undefined; visual: boolean;
+    references?: ReferenceReview | undefined;
+  },
 ): QaJudgement {
   if (signals.includes(null)) return { verdictIssue: "unrecognized" };
   const [verdict, ...others] = [...new Set(signals as QaReportStatus[])];
   if (!verdict) return {};
   if (others.length > 0 || (verdict === "pass" && context.technical === "fail")) return { verdictIssue: "conflict" };
-  const unseen = verdict === "pass" && context.visual && context.checks?.visual === "not_run";
-  return { verdict: unseen ? "incomplete" : verdict };
+  const compare = context.checks?.referenceCompare;
+  const references = context.references;
+  const unproven = references && !(compare === "not_applicable" ? references.note : references.proof);
+  const unseen = context.checks?.visual === "not_run" || compare === "not_run" || unproven;
+  return { verdict: verdict === "pass" && context.visual && unseen ? "incomplete" : verdict };
 }

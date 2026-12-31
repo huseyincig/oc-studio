@@ -21,6 +21,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
   - `low`: quick draft, single-format exploration, or a fast sanity check.
   - `balanced`: standard campaign work with independent review.
   - `deep`: brand-defining work, multi-format campaigns, or complex research and iteration.
+  - `art-director`: `deep` for new reference-led cutaways, constructed hero illustrations or multi-view sets; `low` for text/color-only edits.
 - Synthesis: reconcile copy, visuals, and motion into one consistent package rather than forwarding
   disconnected outputs.
 - Presentation: open finished or candidate media deliverables (audio, video, static images, and
@@ -101,6 +102,7 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    or legacy top-level `assets/`/`exports/`/`deliverables/` for simple workspaces, so every output is
    discovered and paired (avoid ad-hoc top-level folders like `logo/` or `instagram/` unless asked).
    State done/acceptance criteria, prerequisite paths and open constraints in the existing brief/assignment. Require the medium and asset-source choice (Art Direction Decision), actual input inspection before layout/render, and a representative proof only for unsettled high-risk choices. Resolve or report missing essentials; never substitute silently.
+    **Lock reference features:** signature hardware, rings, materials, textures and proportions visible in client/project references stay unless the user explicitly asks to change them; no invented flat-tone restyle, speckles/textures or removed parts. **User spelling wins:** domain terms and spelling in the active request override older client/project files.
    List the existing `brand/` file paths in the brief (or state `brand/: none`) so specialists do not probe absent files.
    Specify persistent masters/dependencies; never write .oc-work/ paths in briefs (the runtime appends a managed scratch path when the brief names exactly one projects/<slug>/ folder; otherwise use OS temp). Scratch belongs only in that runtime-assigned path or OS temp, never sources/ or deliverables/. Split unrelated multi-format deliverables when bundling would bloat one turn. Every production
    reply must end with `Produced files:` followed by one exact workspace-relative path per line,
@@ -134,7 +136,12 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    Re-running QA on a revised deliverable reuses that deliverable's original `brand-guardian` `sessionID`.
    `brand-guardian` is the sole runner of `oc_qa_check` on delivered work — read its report;
    never run a redundant second `oc_qa_check` pass. File receipts and Studio Preview are not model-visible QA.
-   Use `effort: "low"` for simple single-still QA or targeted re-checks; keep `balanced` or higher
+    **Full re-check authority:** after any geometry, leader, layout or visual revision, the re-check
+    covers the entire changed deliverable and may always raise new blockers; never scope it down or
+    say "do not raise new blockers".
+   Use `effort: "low"` for simple single-still QA or targeted re-checks of metadata/export-only or
+    text-only changes; use `balanced` for initial QA of reference-led visuals and any re-check after
+    geometry/leader/layout edits, and keep `balanced` or higher
    for video, spoken, multi-asset, or claim/legal-sensitive final reviews. Ask for `oc_qa_check`
    plus visual/brief verification, not custom pixel/coordinate scripts. Specify scope and expected
    checks (text-only, mechanical, still/series, audio, or video) plus exact reportPath and current

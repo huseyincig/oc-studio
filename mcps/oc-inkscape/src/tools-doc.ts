@@ -35,7 +35,7 @@ const MAX_OPEN_SVG_BYTES = 10 * 1024 * 1024;
 const INKSCAPE_DOWNLOAD_URL = "https://inkscape.org/release/";
 const CAPABILITIES_WITHOUT_INKSCAPE = [
   "doc_create", "doc_open", "doc_edit_batch", "doc_write_svg", "doc_align_distribute",
-  "doc_lpe", "doc_path_inspect", "doc_path_edit", "doc_save", "doc_history", "doc_inspect (DOM + cmap font audit)",
+  "doc_lpe", "doc_path_inspect", "doc_path_edit", "doc_save", "doc_history", "doc_inspect (DOM + cmap font audit)", "doc_trace_silhouette",
 ];
 const CAPABILITIES_REQUIRING_INKSCAPE = [
   "doc_render_preview", "doc_export", "doc_path_ops",

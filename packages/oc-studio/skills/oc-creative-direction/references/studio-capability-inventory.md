@@ -66,7 +66,7 @@ Registered in memory from the loaded package (`ctx.mcp.transform`); user
 
 | Server | Tools | Capability |
 | --- | --- | --- |
-| `oc-inkscape` | 16 | Local Inkscape: vector/SVG, logos, brand marks, print/PDF, multilingual typography |
+| `oc-inkscape` | 17 | Local Inkscape: vector/SVG, logos, brand marks, print/PDF, multilingual typography |
 | `oc-gimp` | 14 | Local GIMP 3: photo retouch, packshots, masks/cutouts, compositing, social/print raster |
 | `oc-krita` | 14 | Local Krita 5+: illustration, concept art, vector text, 2D frame animation; silent managed bridge for live ops |
 | `oc-pixabay` | 8 | Pixabay stock photos/illustrations/vectors/B-roll: slim search, cached pagination/detail, workspace download with attribution (no audio, never hotlink) |

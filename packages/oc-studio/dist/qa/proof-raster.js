@@ -90,6 +90,19 @@ export function fit(source, maxWidth, maxHeight) {
     const scale = Math.min(1, maxWidth / source.width, maxHeight / source.height);
     return resize(source, Math.max(1, Math.round(source.width * scale)), Math.max(1, Math.round(source.height * scale)));
 }
+/** Scales uniformly to fill one side of the frame and centres on `color`; source alpha is kept. */
+export function containOnto(source, width, height, color) {
+    const scale = Math.min(width / source.width, height / source.height);
+    const scaled = resize(source, Math.max(1, Math.round(source.width * scale)), Math.max(1, Math.round(source.height * scale)));
+    const out = createRaster(width, height, color);
+    const left = Math.floor((width - scaled.width) / 2);
+    const top = Math.floor((height - scaled.height) / 2);
+    for (let row = 0; row < scaled.height; row += 1) {
+        const from = row * scaled.width * 4;
+        scaled.data.copy(out.data, ((top + row) * width + left) * 4, from, from + scaled.width * 4);
+    }
+    return { image: out, left, top, width: scaled.width, height: scaled.height };
+}
 export function crop(source, x, y, width, height) {
     const data = Buffer.alloc(width * height * 4);
     for (let row = 0; row < height; row += 1) {

@@ -3,6 +3,8 @@ import { lstatSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { writeFileAtomicSync } from "../doctor/doctor-config-patch.js";
 import { resolveWorkspacePath } from "../path-containment.js";
+import { retireCompareProofs } from "./qa-compare-proofs.js";
+import { EXPORT_AUDIT_SOURCE } from "./qa-export-audit.js";
 import { workspaceTarget } from "./qa-runner.js";
 import type { QaBaselineEntry, QaFileHash, QaMediaMetadata, QaReportStatus, QaResult } from "./qa-types.js";
 
@@ -125,6 +127,10 @@ export function mergeQaReport(
   else if (baseline) delete merged.baseline;
   const proofs = new Map(proofsOf(merged).map((proof) => [proof.path, proof]));
   let proofChanged = false;
+  const revised = result.files.some((file) => {
+    const before = proofs.get(file.path);
+    return !!before && !!file.sha256 && before.sha256 !== file.sha256;
+  });
   const staleFiles: string[] = [];
   for (const file of result.files) {
     const changed = !file.sha256 || proofs.get(file.path)?.sha256 !== file.sha256;
@@ -144,7 +150,8 @@ export function mergeQaReport(
   merged.fileHashes = [...proofs.values()];
   merged.technical = mergeTechnical(merged.technical, result, now);
   merged.findings = [
-    ...prior.filter((entry) => !(isRecord(entry) && entry.source === "oc_qa_check" && rechecked.has(String(entry.asset)))),
+    ...prior.filter((entry) => !(isRecord(entry) && (entry.source === "oc_qa_check" || entry.source === EXPORT_AUDIT_SOURCE)
+      && rechecked.has(String(entry.asset)))),
     ...result.findings,
   ];
 
@@ -169,6 +176,7 @@ export function mergeQaReport(
     }
     merged.previousVerdict = { ...previous, demotedAt: now };
   }
+  if (revised) retireCompareProofs(merged);
   return { merged, demotedVerdict };
 }
 

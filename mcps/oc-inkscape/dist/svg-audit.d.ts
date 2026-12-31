@@ -1,7 +1,7 @@
 /** Automated Art Director and multilingual design audit: structure, glyph coverage, German Komposita, safe zones, overlap, WCAG 2.1 contrast and summary. */
 import type { AuditReport, BoundingBox, BoxRect, CanvasPresetName, GlyphCheckResult, NamedGlyphSet } from "./types.js";
-import { type SvgNode } from "./svg-xml.js";
 export { computeContrastRatio } from "./svg-color.js";
+export { fallbackShapeBox, fallbackTextBox } from "./svg-audit-records.js";
 export { multiplyMatrix, parseTransform, transformRect } from "./svg-matrix.js";
 export type AuditBoxesInput = Record<string, BoundingBox> | Map<string, BoundingBox> | Array<{
     id: string;
@@ -14,6 +14,13 @@ export interface AuditSvgOptions {
     checkGlyphs?: (family: string, text: string) => GlyphCheckResult | undefined;
     filePath?: string;
     safeMarginPx?: number;
+    /** Report blocking layout findings as warnings when the text has no live geometry in `boxes`. */
+    downgradeEstimated?: boolean;
+    /** Restrict element findings to one subtree and/or the elements intersecting an area (user units). */
+    scope?: {
+        subtreeId?: string;
+        area?: BoxRect;
+    };
 }
 export interface SummaryLayer {
     id: string;
@@ -47,8 +54,6 @@ export interface DocumentSummary {
     texts: SummaryText[];
     textEntries: SummaryText[];
 }
-export declare function fallbackTextBox(node: SvgNode, fontSize: number, anchor: string): BoxRect | null;
-export declare function fallbackShapeBox(tag: string, node: SvgNode): BoxRect | null;
 /** Audit an SVG document for structure, multilingual type, layout, contrast and missing fonts. */
 export declare function auditSvgDocument(options: AuditSvgOptions): AuditReport;
 /** Extract layers, counts, palette, declared fonts and text entries for `doc_inspect`. */

@@ -6,6 +6,14 @@ export function rollbackTrackedCall(event) {
     rollbacks.get(event)?.();
     rollbacks.delete(event);
 }
+/** Adds something to undo if a tracked call is refused; call it after tracking. */
+export function onTrackedCallRollback(event, undo) {
+    const prior = rollbacks.get(event);
+    rollbacks.set(event, () => {
+        prior?.();
+        undo();
+    });
+}
 /** Records an active delegated worker and remembers its call for `execute.after`. */
 export function trackDelegatedWorker(effortState, event, agent, childSessionID, optionsOrCallback) {
     const sessionID = typeof event.sessionID === "string" ? event.sessionID : "";

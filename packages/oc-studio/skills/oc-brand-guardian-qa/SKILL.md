@@ -81,6 +81,7 @@ recomposition is actionable Craft/Fidelity evidence, not an invitation to pixel-
 On rendered slides and stills, look beyond clipping, overflow and broken glyphs: check the on-canvas
 words for spelling and terminology accuracy, and look for subtle element collisions (such as angled
 badges, stamps or pills touching headline ascenders or capitals).
+On multi-slide sets, the progress-dot or page-indicator count must match the slide count.
 If visible intent is unclear, distinguish intentional contact/negative space from a real defect.
 After one preview catalog miss, tool error, or an unavailable-surface notice, inspect available files
 directly; no repeated preview discovery, and no placeholder or no-op delegation to simulate preview.
@@ -166,6 +167,11 @@ script. Every call takes `mode` and `deliverable` (`projectDir` only when inputs
 image modes take stills (`svg_audit` takes SVG; `print_meta` also reads PDF). It writes evidence, gives no verdict and does not change `qa-report.json`: read
 the returned image or metrics.
 
+For reference-led visuals, inspect the supplied or forwarded reference images and run `compare_sheet`
+(a different aspect ratio is letterboxed, not stretched). Record the paths in `references`, the sheet in
+`proofs` and `checks.referenceCompare`; a `pass` with the comparison `not_run`, or with `references`
+and no recorded comparison, is downgraded to `incomplete`.
+
 | Need | `mode` and its parameters |
 | --- | --- |
 | Series, carousel, multi-ratio set | `contact_sheet`: `files` (1-16, swipe order), optional `feedStrip` |
@@ -200,8 +206,8 @@ a `dimension-mismatch` warning marks the odd sizes. Confirm a `flat-image` warni
   command or script that writes at most one combined sheet (combining thumbnails, contrast samples,
   and glyph or safe-zone crops; report any essential check that stays unresolved instead of approving
   it). Never loop over per-word or per-region micro-crop passes, and never re-render an SVG through a
-  browser, `qlmanage`, or `rsvg` solely to diff an already-exported PNG. Keep re-checks focused on
-  changed regions and anything the fix could have shifted. Check file size before `read`: if a deliverable image exceeds 15 MB (or is TIFF), inspect a downscaled scratch PNG/JPEG review copy (~2048 px long edge) plus 100% detail crops in your assigned scratch dir or OS temp without modifying the deliverable, and note proxy inspection honestly.
+  browser, `qlmanage`, or `rsvg` solely to diff an already-exported PNG. After a revision, re-inspect
+  each changed still or page in full. Check file size before `read`: if a deliverable image exceeds 15 MB (or is TIFF), inspect a downscaled scratch PNG/JPEG review copy (~2048 px long edge) plus 100% detail crops in your assigned scratch dir or OS temp without modifying the deliverable, and note proxy inspection honestly.
 
 **Visual craft & meaning check (Blocker gate for §3 Craft/Meaning Blockers; advisory only for polish/monotony).** Apply every applicable §3 **Craft/Meaning Blocker** trigger against the user's real-world request. §3 and [blocker examples](references/craft-blockers.md) are the canonical list; read that reference before issuing any visual or media QA verdict. Any match MUST be recorded as severity `"blocker"` and **`status: "fail"`** — NEVER downgrade it to `Note` or `Advisory`. Always write the canonical verdict (`status`, `notes`, `checks`, `findings`) directly into `qa-report.json` (not only chat). A first-time viewer must be able to understand the essential subject, premise/action, relationship and payoff the brief requires, without internal notes. Observe actual deliverable frames/pages/sequence and listen where necessary; essential unknowns block approval (unavailable audio-only playback follows **Audio-only delivery checks**). Do not conflate optional polish, deliberately sparse or silent art, or lack of CTA/mood with a missing requirement.
 **Predicted performance is never a QA pass/fail criterion** — guessed CTR, thumbstop, hold rate,
@@ -378,6 +384,9 @@ final reviewer verdict (`status`) to the report. Technical status alone is not a
 `technical: fail` blocker from `oc_qa_check` can never be silently downgraded to `status: pass` in
 review notes: either fix the artifact (in its master) and re-run `oc_qa_check` until the blocker
 clears, or keep the verdict `fail`/`incomplete` and record the blocker with its evidence.
+`oc_qa_check` also reads the `oc-inkscape` export-audit receipt matching a file's SHA-256: audit errors
+(such as `text_leader_overlap`, `text_container_overflow`) become blockers, layout warnings stay
+warnings. No receipt is not proof of a clean layout.
 Preserve the generated `fileHashes`, `technical`, and `baseline` fields; keep `checked` as a list of
 path strings:
 
@@ -386,8 +395,8 @@ path strings:
   `owner` names who must fix the finding; `master` is the originating source master (design source,
   composition, timeline, script, or audio stem) the fix must change — never the final export.
 - Reviewer fields: `status` is `"pass" | "fail" | "incomplete"` (approval with remarks is `"pass"`
-  plus a `notes` string array; open blockers are `"fail"`). `checks` records `visual` and
-  `listening`, each `"run" | "not_run" | "not_applicable"`; images and video with `visual`
+  plus a `notes` string array; open blockers are `"fail"`). `checks` records `visual`,
+  `listening` and, for reference-led work, `referenceCompare`, each `"run" | "not_run" | "not_applicable"`; images and video with `visual`
   `"not_run"` cannot pass. `files[]` entries use the same fields.
 - `ocr-report.json`: `text` (detected), `expected`, and `verified` (visual confirmation).
 - `diff-report.json`: `pass` only when judged, compared files, timestamps, and `warnings`.
@@ -468,8 +477,9 @@ timeline, script, or audio stem) and the specialist who owns it. Never patch the
 Record `owner` and `master` on every structured finding so the routing survives handoff. After
 the fix, re-export and recheck only the derivatives that master feeds.
 
-When revisions return, re-check the reported findings first, then scan for regressions introduced by
-the fix (shifted safe zones, new type overflow, changed contrast). A later cross-deliverable pass in
+When revisions return, re-check the reported findings first, then re-inspect the entire changed
+deliverable and scan for regressions (shifted safe zones, new type overflow, changed contrast). New
+blockers may always be raised; no assignment wording narrows that. A later cross-deliverable pass in
 the same session inspects only what consistency requires. Record the final `status`
 (`"pass" | "fail" | "incomplete"`, optional `notes`). Continue while each re-check closes a blocker
 or materially changes the defect; if the same blocker returns without progress, change the approach

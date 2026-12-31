@@ -8,6 +8,9 @@ export declare const PNG_SIGNATURE: readonly [137, 80, 78, 71, 13, 10, 26, 10];
 export declare const NEAR_WHITE_THRESHOLD = 242;
 export declare const NEAR_WHITE_RATIO_THRESHOLD = 0.95;
 export declare const PREVIEW_GUIDES_GROUP_ID = "__oc_preview_guides";
+export declare function pixelChannels(row: Uint8Array, x: number, colorType: number): [number, number, number, number];
+/** Decode an 8-bit non-interlaced PNG, passing each unfiltered scanline to `onRow`. */
+export declare function decodePngRows(buffer: Buffer | Uint8Array, onRow: (row: Uint8Array, y: number, colorType: number, width: number, height: number) => void, maxPixels?: number): Pick<PngInspection, "width" | "height" | "bitDepth" | "colorType" | "sizeBytes">;
 /** Inspect an in-memory PNG buffer for dimensions, blankness and near-white ratio. */
 export declare function inspectPngBuffer(buffer: Buffer | Uint8Array): PngInspection;
 /**

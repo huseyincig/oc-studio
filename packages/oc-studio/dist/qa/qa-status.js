@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { resolveWorkspacePath } from "../path-containment.js";
 import { hashFile } from "./qa-hash.js";
 import { MAX_QA_REPORT_BYTES, QA_REPORT_NAME, baselineOf, checkedOf, entryBases, hashBaselineFile, isRecord, mediaMetadataOf, proofsOf, statusOf, } from "./qa-report.js";
+import { referenceReviewOf } from "./qa-compare-proofs.js";
 import { checksOf, isVisualMedia, judge, signalsOf } from "./qa-verdict.js";
 const MAX_CACHE_ENTRIES = 128;
 const MAX_LISTING_BYTES = 512 * 1024 * 1024;
@@ -104,9 +105,12 @@ function reviewer(report, listed, paths) {
     const signals = signalsOf(report);
     const checks = checksOf(report.checks);
     const visual = [...paths, ...entries.keys()].some(isVisualMedia);
+    const references = referenceReviewOf(report);
     return {
         paths: [...entries.keys()],
-        report: () => judged({ ...judge(signals, { technical: statusOf(technical.status), checks, visual }), checks }),
+        report: () => judged({
+            ...judge(signals, { technical: statusOf(technical.status), checks, visual, references }), checks,
+        }),
         file: (path) => {
             // A legacy `checked` path may still be project-relative here.
             const key = listed(path);
@@ -118,7 +122,7 @@ function reviewer(report, listed, paths) {
             return judged({
                 ...judge(inherited ? signals : ownSignals, {
                     technical: inherited && statusOf(technical.status) === "fail" ? "fail" : status,
-                    checks: merged, visual: isVisualMedia(path),
+                    checks: merged, visual: isVisualMedia(path), references,
                 }),
                 checks: merged,
             });

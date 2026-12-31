@@ -7,6 +7,8 @@ export interface WorkerReleaseOptions extends BaseReleaseOptions {
     resultExcerpt?: string;
 }
 export declare function rollbackTrackedCall(event: object): void;
+/** Adds something to undo if a tracked call is refused; call it after tracking. */
+export declare function onTrackedCallRollback(event: object, undo: () => void): void;
 /** Records an active delegated worker and remembers its call for `execute.after`. */
 export declare function trackDelegatedWorker(effortState: object, event: DelegationCallEventLike, agent: string, childSessionID?: string, optionsOrCallback?: WorkerTrackingOptions | WorkerChangeHandler): string | undefined;
 /** Models of this session's pending or running seats in one council round. */

@@ -2,7 +2,7 @@
 import { drawText, textWidth } from "./proof-font.js";
 import type { Raster } from "./proof-png.js";
 import {
-  BLACK, PANEL, WHITE, blendPixel,  checker, createRaster, crop, draw, fillRect, fit, resize,
+  BLACK, PANEL, WHITE, blendPixel, checker, containOnto, createRaster, crop, draw, fillRect, fit, resize,
 } from "./proof-raster.js";
 import type { Color } from "./proof-raster.js";
 import type { Crop, Insets, SafeZonePreset } from "./proof-types.js";
@@ -79,15 +79,24 @@ function flatten(data: Buffer, at: number): void {
 /** Takes ownership of both rasters: they are flattened in place so no full-size copy is made. */
 export function compareSheet(reference: Raster, source: Raster): Sheet {
   const resized = source.width !== reference.width || source.height !== reference.height;
-  const stretched = Math.abs((source.width / source.height) / (reference.width / reference.height) - 1) > 0.01;
-  const candidate = resize(source, reference.width, reference.height);
+  const mismatched = Math.abs((source.width / source.height) / (reference.width / reference.height) - 1) > 0.01;
+  const contained = mismatched ? containOnto(source, reference.width, reference.height, WHITE) : undefined;
+  const candidate = contained?.image ?? resize(source, reference.width, reference.height);
+  const { left, top, width: fittedWidth, height: fittedHeight } =
+    contained ?? { left: 0, top: 0, width: reference.width, height: reference.height };
   let total = 0;
   let alphaTotal = 0;
   let changed = 0;
   for (let at = 0; at < reference.data.length; at += 4) {
-    alphaTotal += Math.abs(reference.data[at + 3]! - candidate.data[at + 3]!);
+    const x = (at / 4) % reference.width;
+    const y = Math.floor(at / 4 / reference.width);
+    const measured = x >= left && x < left + fittedWidth && y >= top && y < top + fittedHeight;
+    const alphaDelta = Math.abs(reference.data[at + 3]! - candidate.data[at + 3]!);
     flatten(reference.data, at);
     flatten(candidate.data, at);
+    // Letterbox padding is drawn but never measured.
+    if (!measured) continue;
+    alphaTotal += alphaDelta;
     let peak = 0;
     for (let channel = at; channel < at + 3; channel += 1) {
       const delta = Math.abs(reference.data[channel]! - candidate.data[channel]!);
@@ -96,7 +105,7 @@ export function compareSheet(reference: Raster, source: Raster): Sheet {
     }
     if (peak > 8) changed += 1;
   }
-  const pixels = reference.width * reference.height;
+  const pixels = fittedWidth * fittedHeight;
   const a = fit(reference, PANEL_MAX, PANEL_MAX);
   const b = fit(candidate, PANEL_MAX, PANEL_MAX);
   const c = createRaster(a.width, a.height, BLACK);
@@ -108,8 +117,10 @@ export function compareSheet(reference: Raster, source: Raster): Sheet {
     }
   }
   const notes = ["Both images are composited onto white; meanAlphaDifference reports transparency changes separately."];
-  if (resized) notes.push("The candidate was resampled to the reference size before comparison.");
-  if (stretched) notes.push("The aspect ratios differ, so the candidate is stretched to fit.");
+  if (mismatched) {
+    notes.push("Aspect ratios differ; the candidate is letterboxed to preserve proportions rather than stretched.");
+    notes.push("Difference metrics cover only the fitted candidate rectangle; fittedCoverage is its share of the reference.");
+  } else if (resized) notes.push("The candidate was resampled to the reference size before comparison.");
   const width = Math.max(240, a.width);
   const sheet = createRaster(GAP + 3 * (width + GAP), GAP + 2 * (a.height + HEADER + GAP));
   const place = (image: Raster, label: string, column: number, row: number): void => {
@@ -130,6 +141,10 @@ export function compareSheet(reference: Raster, source: Raster): Sheet {
       meanAlphaDifference: round(alphaTotal / (pixels * 255)),
       changedPixelRatio: round(changed / pixels),
       resized,
+      ...(mismatched ? {
+        letterboxed: true, aspectRatioMismatch: true,
+        fittedCoverage: round(pixels / (reference.width * reference.height)),
+      } : {}),
     },
     notes,
   };

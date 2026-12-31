@@ -202,6 +202,49 @@ describe("sheet modes", () => {
     expect(image(output).width).toBeGreaterThan(120);
   });
 
+  it("letterboxes a 4:5 poster against a 16:9 reference instead of stretching it", async () => {
+    const reference = put("ref.png", solid(160, 90, BLACK));
+    const poster = put("poster.png", solid(80, 100, RED));
+    const output = await run({ mode: "compare_sheet", referencePath: reference, candidatePath: poster });
+    expect(output.metrics).toMatchObject({ resized: true, letterboxed: true, aspectRatioMismatch: true });
+    expect(output.notes).toContain(
+      "Aspect ratios differ; the candidate is letterboxed to preserve proportions rather than stretched.");
+    expect(output.notes.join(" ")).not.toMatch(/is stretched/);
+    const sheet = image(output);
+    // The CANDIDATE panel starts after the 240px REFERENCE cell; the poster scales to 72x90 at x=44.
+    const x = 12 + 240 + 12;
+    const y = 12 + 28 + 45;
+    expect(at(sheet, x + 10, y)).toEqual(WHITE);
+    expect(at(sheet, x + 43, y)).toEqual(WHITE);
+    expect(at(sheet, x + 44, y)).toEqual(RED);
+    expect(at(sheet, x + 115, y)).toEqual(RED);
+    expect(at(sheet, x + 116, y)).toEqual(WHITE);
+  });
+
+  it("measures a letterboxed candidate over its fitted rectangle only", async () => {
+    const reference = put("ref.png", solid(100, 100, BLACK));
+    const same = put("tall.png", solid(50, 100, BLACK));
+    const clear = put("clear.png", solid(50, 100, [0, 0, 0, 0]));
+    const identical = await run({ mode: "compare_sheet", referencePath: reference, candidatePath: same });
+    expect(identical.metrics).toMatchObject({
+      meanAbsoluteDifference: 0, meanAlphaDifference: 0, changedPixelRatio: 0, fittedCoverage: 0.5,
+    });
+    expect(identical.notes.join(" ")).toMatch(/fitted candidate rectangle/);
+    const transparent = await run({ mode: "compare_sheet", referencePath: reference, candidatePath: clear });
+    expect(transparent.metrics).toMatchObject({
+      meanAbsoluteDifference: 1, meanAlphaDifference: 1, changedPixelRatio: 1, fittedCoverage: 0.5,
+    });
+  });
+
+  it("resizes directly when aspect ratios match within 1%", async () => {
+    const reference = put("ref.png", solid(100, 100, BLACK));
+    const candidate = put("cand.png", solid(201, 200, BLACK));
+    const output = await run({ mode: "compare_sheet", referencePath: reference, candidatePath: candidate });
+    expect(output.metrics).toMatchObject({ meanAbsoluteDifference: 0, resized: true });
+    expect(output.metrics).not.toHaveProperty("letterboxed");
+    expect(output.metrics).not.toHaveProperty("aspectRatioMismatch");
+  });
+
   it("zooms crops and refuses crops outside the image", async () => {
     const file = put("a.png", png(20, 20, (x) => (x < 10 ? RED : BLUE)));
     const output = await run({ mode: "detail_crops", files: [file], crops: [{ x: 5, y: 0, width: 10, height: 10, label: "seam" }] });

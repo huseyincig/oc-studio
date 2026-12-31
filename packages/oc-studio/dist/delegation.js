@@ -2,7 +2,7 @@ import { isEffortTier } from "./config.js";
 import { coolRolePrimary, isProviderTransportError, selectRoleModel } from "./model-fallback.js";
 import { assertIdeationModelFree, assertNotDirectSeatCall, assertSeatTool, attachCouncilIdNotice, councilIdOfCall, filterSeatTools, isSeatCaller, readSeatRequest, resolveSeatTarget, seatPrompt, seatTracking, } from "./creative-lab-seat.js";
 import { formatModelRef } from "./variants.js";
-import { activeWorkerCount, attachDelegatedChild, callerRoleOf, isChildTracked, releaseDelegatedWorker, trackDelegatedWorker, } from "./delegation-workers.js";
+import { activeWorkerCount, attachDelegatedChild, callerRoleOf, isChildTracked, onTrackedCallRollback, releaseDelegatedWorker, trackDelegatedWorker, } from "./delegation-workers.js";
 import { classifyFailure } from "./failure-classifier.js";
 import { applyReuseDecision, consumeSteeredAfterCall, executePendingSteer, prepareReuseGate, queueSteer, sessionAgentOf } from "./session-reuse-gate.js";
 import { OC_DOCTOR_APPLY_TOOL_NAME } from "./doctor/doctor-tools.js";
@@ -18,6 +18,7 @@ import { resultExcerptOf } from "./result-excerpt.js";
 import { DEFAULT_ROLES } from "./default-roles.js";
 import { assertSkillScope } from "./skill-scope.js";
 import { readTaskSkills, taskSkillLine } from "./delegation-skills.js";
+import { prepareReferences } from "./delegation-references.js";
 export { findModelInfo, resolveModelRefParts } from "./delegation-models.js";
 /** Tool name registered by this module and hidden from non-director agents. */
 export const DELEGATE_TOOL_NAME = "oc_delegate";
@@ -328,19 +329,23 @@ export function createBeforeExecuteHook(options) {
                 await options.hardware?.limits().catch(() => undefined);
             }
             const scratchPlan = seat ? undefined : await options.scratch?.prepare(sessionID, stringValue(input.prompt) ?? "");
+            const prepared = seat ? undefined : await prepareReferences(options, sessionID, agent, input);
+            const references = prepared?.note ? `\n\n${prepared.note}` : "";
             const gate = await reuseGate(requestedChild, agent, sessionID);
             // No await from here to tracking: parallel calls must see each other.
             const decision = gate?.();
             const prompt = stringValue(input.prompt) ?? "";
-            const childPrompt = seat ? seatPrompt(seat, prompt) : prompt;
+            const childPrompt = seat ? seatPrompt(seat, prompt) : `${prompt}${references}`;
             const loaded = requestedChild ? options.getChildReuseState?.(requestedChild)?.loadedSkills : undefined;
             const skillRequest = { config, agent, explicit: skills, loaded };
             // A steer keeps `oc_delegate`: its execute delivers into the running child and no worker starts.
             if (decision?.action === "block")
                 throw new Error(decision.message);
             if (decision?.action === "steer") {
-                const text = `${taskSkillLine({ ...skillRequest, session: "steer" })}${prompt}`;
-                return queueSteer(options, event, decision, { agent, sessionID, prompt, text });
+                const text = `${taskSkillLine({ ...skillRequest, session: "steer" })}${childPrompt}`;
+                queueSteer(options, event, decision, { agent, sessionID, prompt, text });
+                prepared?.record?.();
+                return;
             }
             if (seat)
                 assertIdeationModelFree(seat, effortState, sessionID, resolvedModelRef);
@@ -375,6 +380,9 @@ export function createBeforeExecuteHook(options) {
                 ...modelMetadata(resolvedModelRef, base, pinWins ? undefined : tier, parentIdOf(input)),
                 ...seatTracking(seat, effortState, sessionID, resolvedModelRef, prompt),
             });
+            const forget = prepared?.record?.();
+            if (forget)
+                onTrackedCallRollback(event, forget);
             if (childSessionID)
                 await options.scratch?.sealChild(childSessionID);
             if (scratch)

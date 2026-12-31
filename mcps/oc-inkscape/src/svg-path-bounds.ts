@@ -96,8 +96,9 @@ function addQuadratic(bounds: Bounds, p0: Point, p1: Point, p2: Point): void {
   ]);
   for (const t of roots) { const pt = quadraticPoint(p0, p1, p2, t); addPoint(bounds, pt.x, pt.y); }
 }
-function addArc(bounds: Bounds, p0: Point, rxIn: number, ryIn: number, rotationDeg: number, largeArc: number, sweep: number, p1: Point): void {
-  if (rxIn === 0 || ryIn === 0 || (p0.x === p1.x && p0.y === p1.y)) { addPoint(bounds, p1.x, p1.y); return; }
+/** SVG endpoint-to-center arc conversion; null when the arc degenerates to a line. */
+function arcGeometry(p0: Point, rxIn: number, ryIn: number, rotationDeg: number, largeArc: number, sweep: number, p1: Point) {
+  if (rxIn === 0 || ryIn === 0 || (p0.x === p1.x && p0.y === p1.y)) return null;
   let rx = Math.abs(rxIn), ry = Math.abs(ryIn);
   const phi = (rotationDeg * Math.PI) / 180, cosPhi = Math.cos(phi), sinPhi = Math.sin(phi);
   const dx = (p0.x - p1.x) / 2, dy = (p0.y - p1.y) / 2;
@@ -123,6 +124,12 @@ function addArc(bounds: Bounds, p0: Point, rxIn: number, ryIn: number, rotationD
     x: cx + rx * cosPhi * Math.cos(theta) - ry * sinPhi * Math.sin(theta),
     y: cy + rx * sinPhi * Math.cos(theta) + ry * cosPhi * Math.sin(theta),
   });
+  return { rx, ry, cosPhi, sinPhi, theta1, delta, pointAt };
+}
+function addArc(bounds: Bounds, p0: Point, rxIn: number, ryIn: number, rotationDeg: number, largeArc: number, sweep: number, p1: Point): void {
+  const arc = arcGeometry(p0, rxIn, ryIn, rotationDeg, largeArc, sweep, p1);
+  if (!arc) { addPoint(bounds, p1.x, p1.y); return; }
+  const { rx, ry, cosPhi, sinPhi, theta1, delta, pointAt } = arc;
   addPoint(bounds, p0.x, p0.y);
   addPoint(bounds, p1.x, p1.y);
   const inSweep = (theta: number): boolean => {
@@ -242,7 +249,7 @@ export interface TracedPathSubpath { points: Point[]; closed: boolean; }
 
 /**
  * Flatten path data into drawable subpath point lists for segment-level
- * geometry checks. Curves are sampled; arcs are approximated by their chord.
+ * geometry checks. Curves and elliptical arcs are sampled.
  * A closed (`Z`) subpath carries `closed: true` and already ends with its
  * start point appended, so the closing segment is present in `points`.
  */
@@ -356,7 +363,12 @@ export function tracePathSubpaths(d: string): TracedPathSubpath[] {
     } else if (code === "A") {
       const rx = n(), ry = n(), rotation = n(), large = scanner.readFlag(), sweep = scanner.readFlag(), x = n(), y = n();
       if (rx === null || ry === null || rotation === null || large === null || sweep === null || x === null || y === null) break;
-      addPoint(relativePoint(x, y));
+      const end = relativePoint(x, y), arc = arcGeometry(current, rx, ry, rotation, large, sweep, end);
+      if (arc) {
+        const steps = Math.max(1, Math.ceil(Math.abs(arc.delta) / (Math.PI / 16)));
+        for (let step = 1; step < steps; step += 1) addPoint(arc.pointAt(arc.theta1 + (arc.delta * step) / steps));
+      }
+      addPoint(end);
       lastCubicControl = null; lastQuadControl = null; previousCommand = command;
     } else break;
   }

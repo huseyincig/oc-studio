@@ -3,6 +3,7 @@ import type { BoxRect, Point } from "./types.js";
 import type { EmbeddedImage } from "./image-source.js";
 import { parseColor } from "./svg-color.js";
 import { nodeRootBox } from "./svg-boxes.js";
+import { removeGuides } from "./svg-guide.js";
 import { ancestorMatrix, applyMatrix, multiplyMatrix, parseTransform, unionBoxes } from "./svg-matrix.js";
 import { describeNode, nodeCountOf, parsePathData, segmentStart, type Subpath } from "./svg-path-model.js";
 import { cloneSvgNode, createElement, getCanvasMetrics, getEffectiveStyle, setStyleProp, walkNodes, type SvgNode } from "./svg-xml.js";
@@ -183,25 +184,41 @@ function logoSheet(source: SvgNode): SvgNode {
   return sheet;
 }
 
-export function buildProof(source: SvgNode, mode: ProofMode, report: ProofReport = {}): SvgNode {
+export function buildProof(input: SvgNode, mode: ProofMode, report: ProofReport = {}): SvgNode {
+  if (mode === "normal") return cloneSvgNode(input);
+  // Guides are tracing aids, never part of the artwork being proofed.
+  const source = cloneSvgNode(input);
+  removeGuides(source);
   if (mode === "logo_sheet") return logoSheet(source);
   const root = cloneSvgNode(source);
-  if (mode === "normal") return root;
   repaint(root, mode);
   if (mode === "wireframe") addAnchorOverlay(root, source, report);
   return root;
 }
 
 export type ReferenceMode = "side_by_side" | "overlay";
+export interface ReferenceOptions {
+  /** Overlay target in root user units (defaults to the whole viewBox). */
+  region?: BoxRect;
+  /** Part of the reference to show, in its own pixels. */
+  crop?: BoxRect;
+}
+function referencePicture(image: EmbeddedImage, box: BoxRect, crop: BoxRect | undefined): SvgNode {
+  if (!crop) return createElement("image", { href: image.dataUri, x: fmt(box.x), y: fmt(box.y), width: fmt(box.width), height: fmt(box.height), preserveAspectRatio: "xMidYMid meet" });
+  // The nested viewport is sized to the crop's aspect: a letterboxed one would show pixels outside the crop.
+  const scale = Math.min(box.width / crop.width, box.height / crop.height), width = crop.width * scale, height = crop.height * scale;
+  return createElement("svg", {
+    x: fmt(box.x + (box.width - width) / 2), y: fmt(box.y + (box.height - height) / 2), width: fmt(width), height: fmt(height),
+    viewBox: `${fmt(crop.x)} ${fmt(crop.y)} ${fmt(crop.width)} ${fmt(crop.height)}`, preserveAspectRatio: "none", overflow: "hidden",
+  }, [createElement("image", { href: image.dataUri, x: 0, y: 0, width: image.width, height: image.height, preserveAspectRatio: "none" })]);
+}
 /** Place a reference raster next to the artwork, or translucently over it. */
-export function addReference(root: SvgNode, image: EmbeddedImage, mode: ReferenceMode, opacity: number): SvgNode {
+export function addReference(root: SvgNode, image: EmbeddedImage, mode: ReferenceMode, opacity: number, options: ReferenceOptions = {}): SvgNode {
   const metrics = getCanvasMetrics(root);
   const { viewBoxX: x, viewBoxY: y, viewBoxWidth: width, viewBoxHeight: height } = metrics;
-  const picture = (left: number, top: number): SvgNode => createElement("image", {
-    href: image.dataUri, x: fmt(left), y: fmt(top), width: fmt(width), height: fmt(height), preserveAspectRatio: "xMidYMid meet",
-  });
+  const picture = (box: BoxRect): SvgNode => referencePicture(image, box, options.crop);
   if (mode === "overlay") {
-    const overlay = picture(x, y);
+    const overlay = picture(options.region ?? { x, y, width, height });
     setStyleProp(overlay, "opacity", fmt(opacity));
     adopt(root, overlay);
     return root;
@@ -211,6 +228,6 @@ export function addReference(root: SvgNode, image: EmbeddedImage, mode: Referenc
   for (const child of root.children) adopt(art, child);
   const sheet = createElement("svg", { ...root.attrs, width: fmt(total), height: fmt(height), viewBox: `0 0 ${fmt(total)} ${fmt(height)}` });
   adopt(sheet, art);
-  adopt(sheet, picture(width + gap, 0));
+  adopt(sheet, picture({ x: width + gap, y: 0, width, height }));
   return sheet;
 }

@@ -31,7 +31,7 @@ Load only the companion skill(s) matching the current task and stage, never all 
 | "headline", "wordmark", "font", "multilingual copy" | [`oc-inkscape-typography`](../oc-inkscape-typography/SKILL.md) |
 | "depth", "gradient", "effect", "polish", "critique", "vector illustration", "organic form", "reference redraw" | [`oc-inkscape-visual-polish`](../oc-inkscape-visual-polish/SKILL.md) |
 
-## The 16 tools at a glance
+## The 17 tools at a glance
 
 | Tool | Purpose |
 | --- | --- |
@@ -46,6 +46,7 @@ Load only the companion skill(s) matching the current task and stage, never all 
 | `doc_write_svg` | Replace a document with complete authored SVG markup |
 | `doc_align_distribute` | Align/distribute explicit `targetIds` against `canvas`, `safe_zone`, `selection`, or `target` |
 | `doc_path_ops` | Boolean ops (incl. `fracture`/`flatten`/`split`), `object_to_path`, inset/outset, simplify, `trace_bitmap` |
+| `doc_trace_silhouette` | Trace a PNG cut-out's single outer contour into a temporary guide layer |
 | `doc_path_inspect` | Read a `<path>`: nodes, handles, winding, self-intersections, micro slivers, bbox |
 | `doc_path_edit` | Edit Bezier nodes and handles numerically; pure-TS `offset_path` |
 | `doc_lpe` | Apply, update, or remove DOM Live Path Effects on `<path>` targets (19 accepted `lpe` kinds; geometry is not recomputed headlessly; see `../oc-inkscape-visual-polish/SKILL.md`) |
@@ -78,7 +79,7 @@ Stop when required checks pass; change the accepted composition only for a concr
    Record the real version (Windows 1.4.x and 1.5+ differ in CLI behavior).
    - **If `installed` is `false`:** Proactively inform the user that Inkscape is not installed on
      this machine, explain which pure-SVG tools still work (`doc_create`, `doc_open`, `doc_edit_batch`,
-     `doc_write_svg`, `doc_align_distribute`, `doc_path_inspect`, `doc_path_edit`, `doc_lpe`, `doc_save`, `doc_history`, and `doc_inspect`
+     `doc_write_svg`, `doc_align_distribute`, `doc_trace_silhouette`, `doc_path_inspect`, `doc_path_edit`, `doc_lpe`, `doc_save`, `doc_history`, and `doc_inspect`
      DOM/cmap font audit) versus which require Inkscape (`doc_render_preview`, `doc_export`,
      `doc_path_ops`, `doc_inspect` with `includeGeometry: true`, `doc_open_in_inkscape`), and
      **offer to install Inkscape using `installGuidance.recommendedCommand` only after explicit
@@ -148,13 +149,24 @@ A render is evidence, not decoration. Run this loop on every meaningful revision
 1. `doc_inspect { docId, includeGeometry: true, checkFonts: true, glyphSet: "german" | "turkish" | "latin_ext" }`
    — confirm layer IDs, object bounds, live text nodes, and glyph coverage (`includeGeometry: true`
    triggers Inkscape `--query-all` internally; `--query-all` is not a `doc_inspect` argument).
-   Before final export, confirm zero `text_overlap` / `text_leader_overlap` findings.
+   Before final export, confirm zero `text_overlap` / `text_leader_overlap` /
+   `text_container_overflow` findings.
 2. `doc_render_preview` — request a full-canvas PNG plus `grid: true` and region zoom crops for
    headline, focal element, and edge/safe-zone details. Use `safeZone` overlays where applicable.
    When redrawing from a visual reference, use
    `doc_render_preview({ docId, referencePath, referenceMode: "overlay" | "side_by_side" })` right
    after the initial outer silhouette; the comparison is non-destructive and never embeds the
-   raster in the SVG master.
+   raster in the SVG master. On a poster or layout, pass `referenceRegion: { x, y, width, height }`
+   (overlay only, user units) to place the reference on the subject area instead of the whole page,
+   and `referenceCrop: { x, y, width, height }` (source image pixels) to isolate its subject.
+   For a transparent or isolated PNG (opaque images fall back to corner-background removal),
+   `doc_trace_silhouette({ docId, imagePath, targetRegion?, layerId?, alphaThreshold?, simplifyTolerance?, smooth? })`
+   adds a `reference-guide` layer; `targetRegion` equal to an uncropped `referenceRegion` aligns both.
+   Rebuild a clean contour on an artwork layer, then delete the guide (exports hide it anyway). For a
+   cutaway, inset a copy of that path for the wall (`doc_path_ops { op: "inset", distance }`), draw
+   each internal channel as one continuous centerline, clip textures to their own part and use
+   `create_callout` for simple callouts. Disclose reference-derived contours in delivery notes when
+   an illustration was requested.
 3. **Visually inspect the returned PNG** (open the image with the session's image-reading or preview
    capability). Never declare a design correct from XML alone.
 4. Critique against the Elements of Design, the target format's safe zones, type legibility, and
@@ -183,7 +195,10 @@ A render is evidence, not decoration. Run this loop on every meaningful revision
    accepted for simple workspaces. Keep one filename stem from master to export:
    `sources/campaign_v01.svg` → `exports/campaign_v01.png`; a ratio variant appends its size,
    `campaign_v01-1080x1920.png`.
-4. Verify exported files: dimensions, alpha channel, text conversion, clipping, and visual match to
+4. Check the `audit` summary returned by `doc_export`: errors such as `text_leader_overlap` or
+   `text_container_overflow` do not stop the export but block delivery QA (`oc_qa_check` reads the
+   export's audit receipt); fix the master and re-export.
+   Verify exported files: dimensions, alpha channel, text conversion, clipping, and visual match to
    the approved preview. Use `doc_render_preview` on the final document once more when needed.
 5. Optionally call `doc_open_in_inkscape` to leave the final master open for human review. If the
    session file is then saved in desktop Inkscape via GUI Save As to a different file, the session

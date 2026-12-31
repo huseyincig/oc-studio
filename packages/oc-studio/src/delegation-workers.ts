@@ -51,6 +51,15 @@ export function rollbackTrackedCall(event: object): void {
   rollbacks.delete(event);
 }
 
+/** Adds something to undo if a tracked call is refused; call it after tracking. */
+export function onTrackedCallRollback(event: object, undo: () => void): void {
+  const prior = rollbacks.get(event);
+  rollbacks.set(event, () => {
+    prior?.();
+    undo();
+  });
+}
+
 /** Records an active delegated worker and remembers its call for `execute.after`. */
 export function trackDelegatedWorker(
   effortState: object,

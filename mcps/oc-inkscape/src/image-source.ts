@@ -37,6 +37,11 @@ function sniff(bytes: Buffer): Sniffed | null {
 
 /** Read a PNG/JPEG/WebP inside the workspace (symlinks checked, 4 MiB cap) as a data URI. */
 export function loadWorkspaceImage(workspaceRoot: string, filePath: string): EmbeddedImage {
+  const { bytes, info } = readWorkspaceImage(workspaceRoot, filePath);
+  return { ...info, sizeBytes: bytes.length, dataUri: `data:${info.mimeType};base64,${bytes.toString("base64")}` };
+}
+/** Same checks as `loadWorkspaceImage`, returning the raw bytes for pixel processing. */
+export function readWorkspaceImage(workspaceRoot: string, filePath: string): { bytes: Buffer; info: Sniffed } {
   if (typeof filePath !== "string" || !filePath.trim()) throw new Error("A workspace image `filePath` is required.");
   const resolved = resolveWorkspacePath(workspaceRoot, filePath);
   const fd = openSync(resolved.absolutePath, "r");
@@ -59,5 +64,5 @@ export function loadWorkspaceImage(workspaceRoot: string, filePath: string): Emb
   if (info.width > MAX_IMAGE_SIDE || info.height > MAX_IMAGE_SIDE || info.width * info.height > MAX_IMAGE_PIXELS) {
     throw new Error(`Image dimensions ${info.width}x${info.height} exceed the limit (${MAX_IMAGE_SIDE} px per side, ${MAX_IMAGE_PIXELS} pixels): ${resolved.relativePath}`);
   }
-  return { ...info, sizeBytes: bytes.length, dataUri: `data:${info.mimeType};base64,${bytes.toString("base64")}` };
+  return { bytes, info };
 }
