@@ -337,6 +337,16 @@ for place in ("upper", "lower"):
     target = "top" if place == "lower" else "group"
     expect_error("INVALID_OPERATION", lambda: layer(op="merge_down", layer=target))
 `],
+  ["emits brace-wrapped layer ids for PyQt5, PyQt6 and plain values", String.raw`
+ID = "{3f2b8c1a-0000-4000-8000-000000000001}"
+class PyQt6Uuid:
+    def toString(self): return ID
+    def __str__(self): return "PyQt6.QtCore.QUuid('%s')" % ID
+doc, node = setup()
+for value in (PyQt6Uuid(), ID):
+    node.uniqueId = lambda: value
+    assert ops._node_info(node)["uuid"] == ID, ops._node_info(node)["uuid"]
+`],
   ["binds the Windows bridge socket exclusively", String.raw`
 import socket, socketserver, bridge_server
 calls = []

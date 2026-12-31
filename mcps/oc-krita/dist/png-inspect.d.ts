@@ -1,5 +1,5 @@
 /**
- * Pure Node.js PNG inspection (`node:zlib`). Scans 8-bit gray/gray-alpha/RGB/RGBA
+ * Pure Node.js PNG inspection (`node:zlib`). Scans 8/16-bit gray/gray-alpha/RGB/RGBA
  * PNGs, unfilters all five scanline filters and reports blankness, transparency,
  * highlight/shadow clipping and mean luma with decompression bomb protection.
  */

@@ -1,5 +1,5 @@
 /**
- * Pure Node.js PNG inspection (`node:zlib`). Scans 8-bit gray/gray-alpha/RGB/RGBA
+ * Pure Node.js PNG inspection (`node:zlib`). Scans 8/16-bit gray/gray-alpha/RGB/RGBA
  * PNGs, unfilters all five scanline filters and reports blankness, transparency,
  * highlight/shadow clipping and mean luma with decompression bomb protection.
  */
@@ -34,7 +34,7 @@ function paethPredictor(left, up, upLeft) {
         return left;
     return pb <= pc ? up : upLeft;
 }
-function colorTypeBytesPerPixel(colorType) {
+function colorTypeChannels(colorType) {
     if (colorType === 0)
         return 1;
     if (colorType === 2)
@@ -129,11 +129,12 @@ export function inspectPngBuffer(buffer) {
     if (width * height > MAX_PIXELS) {
         throw new Error(`Invalid PNG: pixel count ${width * height} exceeds ${MAX_PIXELS} limit.`);
     }
-    if (bitDepth !== 8)
-        throw new Error(`Unsupported PNG bit depth: ${bitDepth} (only 8-bit supported).`);
+    if (bitDepth !== 8 && bitDepth !== 16)
+        throw new Error(`Unsupported PNG bit depth: ${bitDepth} (only 8-bit and 16-bit supported).`);
     if (interlace !== 0)
         throw new Error("Unsupported PNG interlace method (only non-interlaced supported).");
-    const bytesPerPixel = colorTypeBytesPerPixel(colorType);
+    const channels = colorTypeChannels(colorType);
+    const bytesPerPixel = channels * (bitDepth / 8);
     if (idatChunks.length === 0)
         throw new Error("Invalid PNG: missing IDAT chunks.");
     let totalIdat = 0;
@@ -162,6 +163,8 @@ export function inspectPngBuffer(buffer) {
         throw new Error(`Invalid PNG: decompressed pixel data is truncated or has trailing data (expected ${expected}, got ${inflated.length}).`);
     }
     let previous = new Uint8Array(rowBytes);
+    // 16-bit samples are rescaled to 0..255 (keeping the fraction) so every threshold applies unchanged.
+    const wide = bitDepth === 16 ? new Float64Array(width * channels) : undefined;
     const totalPixels = width * height;
     let visiblePixels = 0;
     let transparentPixels = 0;
@@ -195,8 +198,12 @@ export function inspectPngBuffer(buffer) {
                 value = (raw + paethPredictor(left, up, upLeft)) & 0xff;
             row[x] = value;
         }
+        if (wide) {
+            for (let i = 0; i < wide.length; i += 1)
+                wide[i] = ((row[i * 2] << 8) | row[i * 2 + 1]) / 257;
+        }
         for (let x = 0; x < width; x += 1) {
-            const [r, g, b, a] = pixelChannels(row, x, colorType);
+            const [r, g, b, a] = pixelChannels(wide ?? row, x, colorType);
             if (r < minR)
                 minR = r;
             if (r > maxR)

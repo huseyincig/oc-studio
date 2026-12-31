@@ -136,7 +136,8 @@ def _node_info(node):
     info = {"name": str(_call(node, "name", default="")), "type": str(_call(node, "type", default="unknown")), "visible": bool(_call(node, "visible", default=True)), "opacity": round(float(_call(node, "opacity", default=255)) / 255.0, 4), "blendMode": str(_call(node, "blendingMode" if hasattr(node, "blendingMode") else "blendMode", default="normal"))}
     for attr in ("uniqueId", "uuid"):
         value = _call(node, attr)
-        if value is not None: info["uuid"] = str(value); break
+        # PyQt6 str(QUuid) is the Python repr; QUuid.toString() is the "{...}" form on both bindings.
+        if value is not None: info["uuid"] = str(value.toString() if hasattr(value, "toString") else value); break
     for key in ("inheritAlpha", "alphaLocked", "locked", "animated"):
         value = _call(node, key)
         if value is not None: info[key] = bool(value)
