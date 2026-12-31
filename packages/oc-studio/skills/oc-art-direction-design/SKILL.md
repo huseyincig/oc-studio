@@ -80,6 +80,9 @@ and task, never all of them:
 - Illustration, characters, expressive anatomy: Krita (`oc-krita-core`; as needed
   `oc-krita-concept-art`, `oc-krita-illustration-painting`) or verified licensed artwork; never crude hand-coded SVG
   primitives. Where expressive illustration is essential, check a representative sketch at intended size before investing in the full artwork; the available programmatic Krita strokes are not proof of illustration quality.
+- Deliberate vector illustration, faithful authorized redraw, product or technical illustration:
+  Inkscape core and visual-polish for form construction; Krita for painted treatment or an existing
+  authorized artwork/photo hybrid when that medium fits. Read the illustration/form reference below.
 - Type-led, vector, geometric, logo, technical diagram: `oc-inkscape-core`, plus
   `oc-inkscape-visual-polish` when studio polish fits.
 - Data: AntV `oc_infographic`, or custom editorial topology in Inkscape; never a bare unstyled
@@ -165,6 +168,7 @@ language, reading distance or print spread instead of shrinking one master. A co
 test small size and monochrome; for data, verify scale, denominator and labels. Use intentional hierarchy,
 type, contrast, whitespace and optical alignment; decoration must not hide necessary information.
 
+- [`references/illustration-and-form-craft.md`](references/illustration-and-form-craft.md): **stage gate for substantive constructed imagery** (including reference redraws, products, characters, cutaways and scene assets). Establish recognition-bearing source landmarks and inspect a representative rendered form before multiplying it across layouts or shots; this is not a requirement for tiny icons or mechanical edits.
 - [`references/static-design-recipes.md`](references/static-design-recipes.md): ad and social sizes,
   poster and banner archetypes, device mockups, YouTube thumbnails.
 - [`references/carousel-design-recipes.md`](references/carousel-design-recipes.md): angle briefing,
@@ -191,7 +195,7 @@ stock. Never fall back to ad-hoc Python/PIL drawing for design work.
 
 ## 2. Adapt references originally
 
-Study supplied references and brand assets for principles, not pixels.
+Study supplied references and brand assets for principles, not pixels, when the task is inspiration or new design. Distinguish a requested faithful conversion or stylization of authorized supplied artwork: preserve the source identity and specified features, using the illustration/form guide where substantive.
 
 Pick the right web tool: the Desktop Browser (`tools.browser.*`) for interactive research,
 navigation, and live UI screenshots; `hyperframes capture <url> --skip-vision` (or `--local-file`

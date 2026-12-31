@@ -35,6 +35,7 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
    side Browser (`tools.browser.*`) for visual research and live preview checks. Use a model-visible image read or browser screenshot for inspection; presentation is a separate action per step 7.
 4. First make the Art Direction Decision in `oc-art-direction-design` (what the viewer must recognize
    or feel -> credible medium and asset source) and record it; only then pick layout and tool.
+   For substantive illustrated forms or reference redraws, load `illustration-and-form-craft.md` from the art-direction skill before constructing the hero; verify the representative form before producing the set.
    **Primary Tool Selection:** match that decision to the real app below; never substitute ad-hoc
    Python/PIL drawing scripts. Under OpenCode V2 Code Mode (`execute`), discover MCP schemas via
    `search("oc-inkscape" | "oc-gimp" | "oc-krita" | "oc-pixabay")` (or `<server>_<tool>` directly

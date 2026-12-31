@@ -390,6 +390,8 @@ as Improvement, and any open Blocker means `status: "fail"`.
   brief, the wrong exercise pose);
 - unintended broken anatomy, floating or disconnected props, or physics errors are evident at
   delivery size;
+- an illustration or authorized redraw materially distorts the required recognizable silhouette,
+  identity-bearing proportions, part topology/joins, or perspective/contact so the subject or instruction is false or visibly unfinished; inspect the actual final image against the supplied reference when fidelity was required. Flat color and deliberate simplification alone are not failures;
 - a generic app icon or crude geometric shapes replacing the hero subject the brief demands, even if an internal `brief.md` suggested that shortcut;
 - crude vector primitives, generic silhouettes or placeholder clipart stand in for a subject that
   needs photographic realism, a real product, a believable place or person, or finished artwork

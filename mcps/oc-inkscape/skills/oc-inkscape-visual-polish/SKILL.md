@@ -156,9 +156,13 @@ Powerstroke / Taper Stroke → `power_stroke`, Bend Path → `bend`, Perspective
   viewers may not preserve live LPEs: keep an Inkscape SVG master and verify exported files
   explicitly.
 
+## Illustrated form before effects
+
+For a substantive vector hero or reference redraw, first establish recognition-bearing contours, proportions, part joins, openings and back-to-front order. Regular primitives are suitable only where geometry fits; build organic contours with meaningful Bezier anchors, smooth tangents or intentional corners. Render the silhouette and main values at intended size, compare to the actual source when fidelity is required, then refine clipped material/shading layers if the chosen treatment needs them. Fix deformation or broken joins before effects; a trace or gradient is not proof of form. Use the studio illustration/form guide when it is available; this check also works standalone.
+
 ## Structured Visual Critique Checklist
 
-Execute this checklist on **every** `doc_render_preview` pass and record concrete fixes:
+Execute the applicable items on **every** `doc_render_preview` pass and record concrete fixes; layout/grid and text-specific checks apply when the artwork contains those elements:
 
 1. **Grid alignment** — render with `grid: true`; check margins, columns, spacing rhythm, and
    consistent object placement across the set. Flag off-grid drift corrected only by eye.

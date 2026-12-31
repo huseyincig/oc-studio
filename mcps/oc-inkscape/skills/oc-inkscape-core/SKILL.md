@@ -29,7 +29,7 @@ Load only the companion skill(s) matching the current task and stage, never all 
 | "logo", "brand mark", "monogram", "icon", "identity" | [`oc-inkscape-logo-brand`](../oc-inkscape-logo-brand/SKILL.md) |
 | "social post", "story", "carousel", "ad", "flyer", "print layout" | [`oc-inkscape-social-ads`](../oc-inkscape-social-ads/SKILL.md) |
 | "headline", "wordmark", "font", "multilingual copy" | [`oc-inkscape-typography`](../oc-inkscape-typography/SKILL.md) |
-| "depth", "gradient", "effect", "polish", "critique" | [`oc-inkscape-visual-polish`](../oc-inkscape-visual-polish/SKILL.md) |
+| "depth", "gradient", "effect", "polish", "critique", "vector illustration", "organic form", "reference redraw" | [`oc-inkscape-visual-polish`](../oc-inkscape-visual-polish/SKILL.md) |
 
 ## The 14 tools at a glance
 
@@ -90,7 +90,9 @@ Treat each stage as a gate. Do not skip visual review or rely on a command's exi
 
 ### Stage 2 — Grid & Value Block-In
 
-Rough massing before details in a chosen vector layout. Simple parametric shapes are composition guides or intentional finished vector elements, never placeholder hero substitutes when real imagery is required:
+Rough massing before details in a chosen vector layout. Simple parametric shapes are composition guides or intentional finished vector elements, never placeholder hero substitutes when real imagery is required. For substantial illustrated form or reference-based redraw, use the form checks in the visual-polish companion before effects; decide contours from actual landmarks and attachment points rather than a convenient primitive.
+
+For layout block-in:
 
 - Before block-in, load [Logo & Brand Marks](../oc-inkscape-logo-brand/SKILL.md) for brand mark,
   logo, icon or identity work, or [Social & Ad Formats](../oc-inkscape-social-ads/SKILL.md) for

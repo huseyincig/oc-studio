@@ -38,7 +38,7 @@ undo stack, so snapshots are the only reliable rollback.
    `paint_stroke` passes with light pressure values; for interactive pencil/chalk texture in the
    Krita GUI, discover a preset with `list_brush_presets` and select it with `set_brush`
    (see section 5).
-2. Establish the silhouette and value masses before any detail; lower `02-sketch` opacity via
+2. Establish the silhouette and value masses before any detail. For an observed subject, identify source landmarks, relative part sizes, attachment points and intentional asymmetry; for a fictional subject, lock the recognizable model features before painting additional poses. Compare the representative rendered shape to the actual reference or agreed model before detail. The studio illustration/form guide, when available, expands these checks. Lower `02-sketch` opacity via
    `doc_layer_ops { op: "set_layer_props" }` or hide it once lineart and flats are established.
 3. `doc_render_export { mode: "preview" }` to confirm focal point and negative space.
 

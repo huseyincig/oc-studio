@@ -63,6 +63,8 @@ appropriate.
 `oc-art-direction-design` to every hero subject and scene, and record the choice in the plan. Real
 material comes from its
 [sourcing chain](../oc-art-direction-design/references/real-visual-sourcing.md).
+For substantive constructed illustration or character/prop assets, the actual asset author reads
+[illustration and form craft](../oc-art-direction-design/references/illustration-and-form-craft.md) before authoring. Reuse an accepted rendered form and its editable parts for repeated shots; verify identity, joins and interaction in the final motion rather than regenerating the object each scene.
 
 ## 2. Design for the viewing environment
 

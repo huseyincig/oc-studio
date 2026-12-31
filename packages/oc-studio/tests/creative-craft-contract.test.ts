@@ -165,3 +165,34 @@ describe("Turkish terminology", () => {
     expect(files.filter((path) => root.test(flat(path)))).toEqual([]);
   });
 });
+
+describe("illustrated form craft", () => {
+  const REF = "skills/oc-art-direction-design/references/illustration-and-form-craft.md";
+  const ROUTES = "skills/oc-creative-direction/references/adaptive-production-routes.md";
+
+  it("discovers the reference only for substantive illustration and routes both vector and painted work", () => {
+    expect(flat(ART_SKILL)).toContain("(references/illustration-and-form-craft.md)");
+    expect(flat(MOTION_SKILL)).toContain("(../oc-art-direction-design/references/illustration-and-form-craft.md)");
+    expect(flat(ROUTES)).toContain("Faithful authorized reference redraw");
+    expect(flat(ROUTES)).toContain("ILLUST");
+    expect(flat(REF)).toContain("A tiny decorative icon");
+    expect(flat("../../mcps/oc-inkscape/skills/oc-inkscape-core/SKILL.md")).toContain("reference redraw");
+    expect(flat("../../mcps/oc-inkscape/skills/oc-inkscape-visual-polish/SKILL.md")).toContain("Illustrated form before effects");
+    expect(flat("../../mcps/oc-krita/skills/oc-krita-illustration-painting/SKILL.md")).toContain("reference or agreed model before detail");
+  });
+
+  it("establishes form evidence before effects and requires actual rendered reference comparison", () => {
+    const text = flat(REF);
+    for (const requirement of ["Recognition:", "Landmarks:", "attachment points", "negative spaces", "matched framing/aspect", "A successful stroke call", "no universal pixel-similarity metric"]) {
+      expect(text).toContain(requirement);
+    }
+    expect(text).toContain("No mandatory extra file, schema, tool, or new planning role");
+    expect(text).toContain("not a guarantee of model skill");
+  });
+
+  it("blocks materially wrong form rather than deliberate stylization", () => {
+    expect(flat(QA_SKILL)).toContain("identity-bearing proportions, part topology/joins");
+    expect(flat(QA_SKILL)).toContain("Flat color and deliberate simplification alone are not failures");
+    expect(flat("skills/oc-brand-guardian-qa/references/craft-blockers.md")).toContain("malformed required silhouette");
+  });
+});
