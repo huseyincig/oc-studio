@@ -74,7 +74,8 @@ illustration stay fully valid when they are the intent.
 the tool's `*-core` skill first, then only the companions listed there that match the current stage
 and task, never all of them:
 
-- Photo: real/licensed source (`oc-pixabay-stock`), prep (`oc-local-image-prep`), then GIMP
+- Photo: real/licensed source (`oc-pixabay-stock` when sourcing stock), prep only if needed
+  (`oc-local-image-prep`), then GIMP
   (`oc-gimp-core`; as needed `oc-gimp-color-retouch`, `oc-gimp-masks-compositing`,
   `oc-gimp-export-critique` for producer pre-export self-check, not independent QA).
 - Illustration, characters, expressive anatomy: Krita (`oc-krita-core`; as needed
@@ -124,7 +125,7 @@ Before making individual assets, define a small visual system:
 
 - **Mood and character:** the feeling the work should carry, expressed in concrete visual qualities.
 - **Composition:** grid, focal point, negative space, and how the eye moves through the frame.
-- **Metaphor first:** prefer a visual metaphor that carries the message over a generic grid layout.
+- **Visual argument:** choose a metaphor, factual subject, typographic idea or relationship that carries the message; a grid is a means, not the concept.
 - **Design-system contract:** before multi-asset production, fix explicit palette, type and spacing
   tokens and the visual rhythm, and check the set for anti-patterns (off-token values, identical card
   grids, decoration without a message).
@@ -144,9 +145,9 @@ Before making individual assets, define a small visual system:
 
 Write these down as brief rules so every asset in the set can be checked against them.
 
-**Numeric starting points:** 60-30-10 color roles with at most three colors plus neutrals; headline
-at least 3× body size; 1.618 as a useful split or scale ratio; WCAG contrast `>= 4.5:1` for body text
-and `>= 3:1` for large text and UI elements.
+**Numeric starting points:** choose size, color balance and spacing to suit the content and destination;
+use the static recipes as hypotheses, not universal ratios. WCAG contrast `>= 4.5:1` for body text
+and `>= 3:1` for large text and UI elements remains the legibility target.
 
 **Poster / art-mode philosophy and refinement pass:** For a poster or art-mode piece, name the visual
 philosophy in one sentence before layout and design to it — for example, typography treated as
@@ -158,6 +159,10 @@ supplied copy exact (flag spelling, length, or placement problems instead of sil
 approved text); only layout and polish change in the refinement pass.
 
 **Craft references (load on demand):**
+
+For substantive new or recomposed visual layouts, read [graphic design craft](references/graphic-design-craft.md)
+before laying out the first candidate. Establish the representative composition proof there;
+mechanical edits to an accepted layout do not need this additional reference.
 
 For substantive design, identify the focal subject and the intended first, second and third reading
 actions (one-glance pieces may need only one). Choose a visual approach that makes the actual subject,

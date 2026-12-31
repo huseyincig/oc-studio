@@ -58,8 +58,10 @@ Load only the companion skill(s) matching the current task and stage, never all 
 
 ## The 5-Stage Digital Painting & Illustration Loop
 
-Treat each stage as a gate. Never trust `ok: true` or an exit code alone; visually inspect every
-rendered PNG returned by `doc_render_export { mode: "preview" }`.
+Use the stages that actually apply. Mechanical edits do not restart the full design loop.
+For substantive new artwork, inspect a native preview of the silhouette or rough value block-in
+before detail; never trust `ok: true` alone. Select later proof views by the current visual risk.
+Stop when required checks pass; a further change needs a named concrete defect.
 
 ### Stage 1 — Preflight & Brief
 
@@ -73,7 +75,8 @@ rendered PNG returned by `doc_render_export { mode: "preview" }`.
    and already creates the semantic layout below; confirm with `doc_inspect` and do **not**
    duplicate them via `doc_layer_ops`. Never mutate an original master in place.
 4. Establish the baseline with `doc_inspect` (dimensions, DPI, `colorModel`, `colorDepth`,
-   `colorProfile`, layer tree) and a blank `doc_render_export { mode: "preview" }`.
+   `colorProfile`, layer tree). Inspect an imported source or the first real sketch with
+   `doc_render_export { mode: "preview" }`; a new empty canvas needs no blank proof.
 
 ### Stage 2 — Composition & Semantic Layer Stack
 
@@ -124,7 +127,8 @@ and color-space conversion.
 3. **Composition:** balance, eye path, negative space, safe zones.
 4. **Color:** harmony, temperature contrast, accent placement.
 5. **Edges:** hard at the focal point, softer elsewhere; no halos or gaps.
-6. **Top 3 fixes:** name the three changes with the most impact, apply only those, then re-preview.
+6. **Targeted fixes:** name the concrete defects with the most impact, if any. Fix those and
+   inspect the result. Do not invent three changes if the image already satisfies the requirement.
 
 **Export steps:**
 

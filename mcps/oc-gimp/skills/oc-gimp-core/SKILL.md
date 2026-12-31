@@ -63,8 +63,10 @@ available, and there is no freehand pressure painting. Use `rembg` for semantic 
 
 ## The 5-Stage Human Raster Design Loop
 
-Treat each stage as a gate. Never trust an exit code or a tool's `ok: true` alone; visually inspect
-every rendered PNG.
+Use the stages that actually apply to the task. Mechanical edits do not restart the full design loop.
+For complex new compositions or risky retouching, use the native preview before scaling the
+recipe; inspect the final pixels, not just the tool status. Stop when the requested checks pass.
+A further change needs a concrete defect, not a desire to try more filters.
 
 ### Stage 1 — Preflight & Histogram
 
@@ -95,8 +97,8 @@ every rendered PNG.
 
 ### Stage 2 — Non-Destructive Layer & Mask Setup
 
-Use the same four ordered semantic layers on every document so inspection and exports are
-predictable:
+Use these default ordered semantic layers for new layouts so inspection and exports are
+predictable. Keep a supplied master's existing structure when it meets the task; add only needed layers:
 
 | Layer | Contains |
 | --- | --- |
@@ -135,7 +137,8 @@ without flattening the stack.
 
 Run the closed critique loop in [Export & Critique](../oc-gimp-export-critique/SKILL.md): full-canvas
 `doc_render_preview` plus 100% region zoom crops on mask edges and text, clipping/histogram review,
-`doc_history` before/after comparison, and targeted fixes until defects are gone. `doc_save` the XCF
+`doc_history` before/after comparison when a meaningful change needs it, and targeted fixes
+under the stop discipline above. `doc_save` the XCF
 master, then `doc_export` to a separate output path with the appropriate delivery profile.
 
 **Campaign path example:** save editable XCF masters under

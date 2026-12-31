@@ -86,8 +86,10 @@ zoom in on `İ`, `Ğ`, `Ş` and umlauts so marks never collide.
 - **Grain:** SVG `feTurbulence` (`type="fractalNoise"`, `baseFrequency="0.8"`) at 4-10% opacity.
 - **Halftone:** a repeated `radial-gradient` dot pattern or SVG `<pattern>` at low opacity.
 
-**Print:** add 3 mm bleed on every side, keep essential content at least 3 mm inside the trim, supply
-300 DPI raster content, and confirm color profile and marks with the printer.
+**Print:** confirm trim, bleed, safe area, color profile and marks with the printer. As starting
+points, 3 mm bleed and 300 pixels per inch of raster detail at placed size suit many small-format
+print jobs. Calculate effective resolution from pixel dimensions divided by the printed inches;
+changing DPI metadata alone adds no detail.
 
 ### Company brochure / flyer archetype
 
@@ -101,8 +103,8 @@ A multi-panel print-and-screen piece built from the same poster system, not a se
 - **Clear contact/QR block:** a single contact block with address, phone, web, and email, plus one
   QR code to the landing or contact page at a scannable size; test the scan from the printed-size
   proof before final export, and decode the final export (see **QR and barcodes** below).
-- **Print bleed vs digital PDF:** print output keeps 3 mm bleed, 300 DPI raster content, and safe
-  margins as in section 2; the digital PDF is a separate no-bleed screen export. Build the brochure
+- **Print bleed vs digital PDF:** print output follows the trim, bleed, effective raster resolution
+  and safe margins confirmed in section 2; the digital PDF is a separate no-bleed screen export. Build the brochure
   with the layout owner chosen by the Art Direction Decision (GIMP, OpenPencil, or Inkscape),
   embedding prepared photos, and confirm that owner meets the bleed and PDF needs before building —
   no other DTP system (paginated flowing text uses Typst, below).
@@ -133,8 +135,8 @@ typst compile --root . --font-path sources/fonts --ignore-system-fonts sources/c
 - Let text flow; avoid fixed-height boxes. Test the longest language (German and French often run
   much longer than English), check page count, overflow, clipping, widows and missing glyphs on every
   page, and fix the layout instead of shrinking text below legibility.
-- A4 print: add 3 mm bleed by enlarging the page and margins, or confirm with the printer that none is
-  needed.
+- A4 print: enlarge the page and margins for the printer-confirmed bleed if needed; verify the
+  intended trim size and actual visible bleed.
 - `--pdf-standard` can target PDF/A or PDF/UA (archive and accessibility). Neither is a CMYK or PDF/X
   press proof; if the printer requires PDF/X, say this route does not provide it.
 
@@ -233,12 +235,14 @@ Keep tilt modest enough that on-screen text stays readable.
 
 ## 6. Ratios and contrast
 
-- **60-30-10:** dominant, supporting, accent. At most three colors plus neutrals.
-- **Hierarchy:** headline at least 3× body size.
+- **Color balance:** 60-30-10 is one starting point for a limited palette, not a limit on colors.
+- **Hierarchy:** choose headline/body proportions from the actual copy, available area and viewing
+  size; use contrast, weight, spacing and position as well as size.
 - **More than size:** separate the lead element from the next level on at least two axes (size,
   weight, whitespace, alignment, tracking). Keep one first-place focal point by demoting a competing
   price, headline or badge, and keep spacing within a group visibly tighter than between groups.
-- **1.618:** a useful ratio for splits, margins, and steps between type sizes.
+- **Proportion:** 1.618 is one possible starting point for splits or scale; use a relation that
+  fits the content and confirm with the actual layout.
 - **WCAG contrast:** at least `4.5:1` for body text, `3:1` for large text and UI elements. Measure
   against the lightest or darkest part of the image actually behind the text.
 - **Line shape:** `text-wrap: balance` on headlines; check for orphans in the rendered output.

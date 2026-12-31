@@ -265,6 +265,9 @@ capabilities:
 - `oc_qa_check`: automated technical QA on finished files (streams, black/frozen/silent ranges,
   expected dimensions/duration) with SHA-256 proofs in `qa-report.json`; it does not judge content
   quality (director and Brand Guardian only).
+- `oc_qa_proof`: direct visual evidence tool for the director and Brand Guardian (contact sheets,
+  reference comparison, detail, alpha, value, contrast and zone proofs, print metadata and SVG
+  audit). It does not make a verdict or write `qa-report.json`; follow the QA skill for its modes.
 - `oc_cleanup`: `plan` / `apply` / `restore` / `purge` for plugin-created `.oc-work/<callId>/`
   scratch folders verified by host-storage provenance; quarantine first, purge only after 7-day
   retention (root Director session only, `codemode: false`). On a clean campaign close, once

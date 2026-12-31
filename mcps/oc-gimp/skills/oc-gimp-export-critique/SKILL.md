@@ -39,8 +39,9 @@ A render is evidence, not decoration. Run this loop on every meaningful revision
 5. **Before/after comparison:** `doc_history` lists and compares snapshots so you can verify the
    pass improved clarity instead of adding noise; restore a snapshot if it regressed.
 6. Fix concrete defects with targeted `doc_edit_batch`, `doc_mask_ops`, `doc_selection_ops`,
-   `doc_color_grade`, or `doc_filter_ops` calls, then re-render and re-inspect until each defect is
-   resolved. Log what changed between passes.
+   `doc_color_grade`, or `doc_filter_ops` calls, then re-render and inspect the affected output. Stop when required checks pass; an additional
+   pass requires a named concrete defect. If one changed approach also fails, report the trade-off
+   instead of repeating the same recipe. Log what changed between passes.
 
 Never declare an image correct from tool arguments or exit codes alone — visually inspect the
 returned PNGs.
@@ -63,7 +64,7 @@ unseen from tool arguments alone.
 | Type | Exact approved copy, verified `cmap` glyphs, no clipping or safe-zone collision |
 | Tone & color | Neutral whites, no new highlight/shadow clipping, consistent cast across elements |
 | Depth | Contact shadows share light direction; scrims protect type without muddying the plate |
-| Layer hygiene | `01-background` → `04-accents` intact; live TextLayers, masks, NDE filters still editable |
+| Layer hygiene | New-layout semantic stack or existing approved structure intact; live TextLayers, masks, NDE filters still editable |
 
 ## Format and delivery profile selection
 

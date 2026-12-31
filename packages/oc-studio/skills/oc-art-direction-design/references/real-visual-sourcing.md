@@ -61,6 +61,9 @@ report the blocker with a concrete shot/asset list. A disclosed placeholder or a
 
 ## When to stop looking
 
-Say what the asset must show, shortlist from metadata, and open only candidates that could change
-the pick. Lock once 1-2 verified candidates satisfy the brief, and note the rest as not inspected.
+Say what the asset must show, including identity, count, intended framing/angle, usable resolution,
+lighting and space around the subject for the actual layout. Search for those constraints, not only
+a generic object noun. Shortlist from metadata, then inspect the candidate at the intended crop;
+a result that loses the subject or cannot fit the copy is not yet usable. Open only candidates that
+could change the pick. Lock once 1-2 verified candidates satisfy the brief, and note the rest as not inspected.
 An explicit top-N or exhaustive request overrides this.

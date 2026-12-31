@@ -67,7 +67,8 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
     - **`zxing`:** offline QR/barcode generation and final-export scan verification (`static-design-recipes.md`).
    - Managed Node/CLI tools are not on $PATH: when one is needed and healthy, use the `path` from `oc_doctor` (an executable for CLIs, a package directory for libraries; `detail` or the tool's reference names the entry file). A failed `which` or bare command never proves a tool is missing.
    - **Multi-tool builds:** consult `cross-tool-handoffs.md` (`oc-art-direction-design`) before splitting work across apps.
-   - **Recipes:** load `static-design-recipes.md`, `carousel-design-recipes.md`, or
+   - **Recipes:** follow the graphic design craft gate in the method skill for substantive new or
+     recomposed layouts; load `static-design-recipes.md`, `carousel-design-recipes.md`, or
      `infographic-design-guide.md` as needed.
    - **GIMP 3 (`oc-gimp`):** photo retouching, color grading, compositing, masks, and cutouts via
      `oc-gimp-core`, `oc-gimp-color-retouch`, `oc-gimp-masks-compositing`, and
@@ -77,8 +78,8 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
      via `oc-krita-core`, `oc-krita-illustration-painting`, `oc-krita-concept-art`,
      `oc-krita-animation-color`, and `oc-krita-vector-text`. Live ops auto-launch a silent managed background bridge (`autoLaunchBridge`); ask the user to
      open Krita only if auto-launch fails or it is already open while the bridge plugin updates.
-     Know up front: Krita 6.x refuses native preset strokes (`NATIVE_STROKE_UNAVAILABLE`; raster works)
-     and the MCP cannot author keyframes, so deliver layered poses in `.kra` for HyperFrames + FFmpeg animation.
+     Know up front: native preset strokes are disabled by default (`NATIVE_STROKE_UNAVAILABLE`; experimental opt-in
+     can crash Krita; use the documented raster path without a preset); the MCP cannot author keyframes, so deliver layered poses in `.kra` for HyperFrames + FFmpeg animation.
    - **Real imagery:** follow the skill's sourcing chain (`real-visual-sourcing.md`): supplied and
      `sharedLibraryDir` files, then `oc-pixabay` (`oc-pixabay-stock`; works without a user key), then
      keyless licensed sources. Keep local copies in the project's `assets/` with attribution, never

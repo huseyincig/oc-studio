@@ -24,7 +24,7 @@ ahead of decoration. Confirm these five before adding a single gradient:
 | Element | What to establish |
 | --- | --- |
 | **Focal point** | One dominant element that wins the first glance |
-| **Value** | Clear dark / mid / light separation; a three-value preview reads correctly |
+| **Value** | Tonal separation appropriate to the concept; use a three-value study for modeled forms when needed |
 | **Contrast** | Scale, color, and value contrast that protect the message |
 | **Space** | Intentional negative space and breathing room around focal elements and type |
 | **Balance & unity** | Consistent grid, palette, type scale, and motif language across the set |
@@ -34,7 +34,8 @@ repair a weak one.
 
 ## Practical recipes (`doc_edit_batch` & `doc_lpe`)
 
-Apply one recipe at a time, then `doc_render_preview` and inspect the PNG. Define reusable
+Choose only recipes that advance the visual intent. Batch related edits, then `doc_render_preview`
+and inspect the PNG; separate a risky transformation when a proof is needed to select it. Define reusable
 resources in `<defs>` so `doc_inspect` and later edits stay clean.
 
 ### Multi-stop linear and radial gradients

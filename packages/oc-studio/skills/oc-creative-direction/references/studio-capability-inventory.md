@@ -36,7 +36,7 @@ via `oc_doctor_apply { confirm: true, ... }` (coordinator/primary session only).
 - `creative-lab-seat` — read-only Creative Lab seat participant (delegation-only, not a
   production role or final reviewer; direct native launches are blocked).
 
-## Built-in plugin tools (9)
+## Built-in plugin tools (10)
 
 Registered by the `oc-studio` server plugin (`src/tool-registration.ts`):
 
@@ -46,6 +46,9 @@ Registered by the `oc-studio` server plugin (`src/tool-registration.ts`):
 - `oc_qa_check` — technical deliverable QA report: media streams, decode, dimensions/duration,
   black/freeze/silence spans, and SHA-256 proofs. It does not measure LUFS loudness or captions
   (`oc-ffmpeg-production` / `oc-voiceover-captions` do).
+- `oc_qa_proof` — director and independent reviewer only; direct tool for visual evidence (contact sheets,
+  comparisons, detail crops, alpha/value/contrast/zone proofs, print metadata and SVG audits); no
+  verdict or write to `qa-report.json`. Use the QA skill for the exact modes.
 - `oc_fonts` — `list`/`search`/`install` fonts with real-copy glyph (`checkText`) verification.
 - `oc_icons` — keyless Lucide SVG search/install into the local icon library.
 - `oc_infographic` — offline AntV data/process/comparison infographics (static or HyperFrames).
@@ -63,7 +66,7 @@ Registered in memory from the loaded package (`ctx.mcp.transform`); user
 
 | Server | Tools | Capability |
 | --- | --- | --- |
-| `oc-inkscape` | 14 | Local Inkscape: vector/SVG, logos, brand marks, print/PDF, multilingual typography |
+| `oc-inkscape` | 16 | Local Inkscape: vector/SVG, logos, brand marks, print/PDF, multilingual typography |
 | `oc-gimp` | 14 | Local GIMP 3: photo retouch, packshots, masks/cutouts, compositing, social/print raster |
 | `oc-krita` | 14 | Local Krita 5+: illustration, concept art, vector text, 2D frame animation; silent managed bridge for live ops |
 | `oc-pixabay` | 8 | Pixabay stock photos/illustrations/vectors/B-roll: slim search, cached pagination/detail, workspace download with attribution (no audio, never hotlink) |

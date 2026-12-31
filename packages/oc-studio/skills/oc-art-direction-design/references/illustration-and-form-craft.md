@@ -25,6 +25,15 @@ Before rendering a complex hero or reusing it across a set, record the following
 - **Rendering language:** line/edge system, flat or modeled values, palette/material relationships, focal detail and intended delivery size. Pick useful depth cues; a flat treatment does not need gradients or shadows.
 - **Part plan:** meaningful editable groups and shared reusable features, not a list of arbitrary drawing primitives. For an animation/series keep the agreed model sheet or source master stable.
 
+For a complex reference-led object, work in a common source bounding box: mark outer extrema,
+centers/axes of visible openings, named part-join locations and the important empty shapes. Sketch
+the outer silhouette and part interfaces in that coordinate system, then choose contours that pass
+through those landmarks. Use the same accepted component paths or paint layers in a separated,
+assembled or alternate panel; move each part from its join, rather than independently redrawing
+it from text. Verify the assembled result as well as the separated one. If a reverse side is
+unseen, do not make up its factual construction. A flat pictogram only suffices when the brief
+actually calls for that degree of abstraction.
+
 Do not let a box, circle, stock icon or automated trace define geometry just because it is easy to author. A primitive is correct when its shape fits the subject or the chosen visual language. An organic or asymmetric feature needs purposeful contours; a real symmetrical mechanism needs deliberate alignment. Model the main silhouettes first, then internal masses/holes and only then local detail.
 
 ## 3. Construct the image in the selected tool

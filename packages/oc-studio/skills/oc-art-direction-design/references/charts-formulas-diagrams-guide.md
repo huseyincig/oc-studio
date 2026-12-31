@@ -23,6 +23,12 @@ For time series, bar, line, scatter, candlestick, radar and heatmap charts.
 - Set `animation: false` for rendered frames; drive any motion from the HyperFrames timeline.
 - Use real data only. Label units and the source, start bar axes at zero and state any truncated or
   dual axis.
+- Choose encodings for the question: aligned bars for magnitude, lines for ordered time, scatter
+  for a relationship, or a distribution plot where the individual spread matters. Do not replace
+  data with decorative pictograms or invent intermediate observations. Use distinct categorical
+  colors for groups; ordered lightness for magnitude; a diverging scale only around a meaningful
+  center. Label or distinguish series by more than color when needed. Match units, denominator
+  and axis scale in comparisons; mark unavailable values rather than plotting them as zero.
 
 ## KaTeX
 

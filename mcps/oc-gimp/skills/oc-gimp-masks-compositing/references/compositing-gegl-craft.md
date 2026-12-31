@@ -8,7 +8,8 @@ Numbers are starting points for a roughly 1080-2000 px canvas.
 Working rules:
 
 - Transforms need an empty selection: run `doc_selection_ops { op: "select_none" }` first.
-- Filters act inside an active selection, so deselect before `doc_filter_ops`.
+- Filters act inside an active selection: deselect for a whole-layer grade; preserve an intentional
+  selection for local repair, then clear it before unrelated operations.
 - `position` (or `index`) is an index in the layer's parent; `0` is the top.
 - Layer `opacity` is 0-100; filter `opacity` is 0-1.
 
@@ -40,7 +41,8 @@ Read the light direction from the plate first; the product and both shadows must
    props: { "std-dev-x": 14, "std-dev-y": 14 } }`.
 4. `gradient_mask` from opaque at the contact point to hidden at the far end; Multiply, 25-40.
 
-The colour of a shadow is a darkened, slightly cool or surface-tinted tone, not pure black.
+Sample the plate's shadow family: the shadow hue/value follows ambient and surface light, not a
+universal cool or black color. Compare against a real comparable shadow, not just a swatch.
 
 ## Light wrap
 

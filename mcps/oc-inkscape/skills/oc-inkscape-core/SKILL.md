@@ -65,7 +65,9 @@ workspace PNG/JPEG/WebP (max 4 MiB; defaults to `02-artwork`) for tracing or com
 
 ## The 5-Stage Human Vector Design Loop
 
-Treat each stage as a gate. Do not skip visual review or rely on a command's exit code.
+Use the stages that apply to the task. Mechanical edits do not restart the full design loop.
+For substantial new form or layout, use a native preview of the real block-in before detail.
+Stop when required checks pass; change the accepted composition only for a concrete defect.
 
 ### Stage 1 — Brief, Preset & Font Preflight
 
@@ -98,8 +100,8 @@ Treat each stage as a gate. Do not skip visual review or rely on a command's exi
    visual breathing room. `ig_story_9x16` uses dedicated **Static 9:16 Story / Reels Cover
    Graphics** UI clearance (top 250px, bottom 380px, right 140px, left 54px) instead of a uniform
    margin; burned-in video captions use a different clearance (see `oc-voiceover-captions`). Call
-   `doc_render_preview` with `grid: true` (and `safeZone: true` for social formats) to confirm the
-   empty canvas geometry.
+   `doc_render_preview` with `grid: true` (and `safeZone: true` for social formats) on the
+   first useful block-in rather than rendering an empty canvas merely to check known dimensions.
 
 ### Stage 2 — Grid & Value Block-In
 
@@ -111,7 +113,8 @@ For layout block-in:
   logo, icon or identity work, or [Social & Ad Formats](../oc-inkscape-social-ads/SKILL.md) for
   social posts, carousels, ads or print/flyer layouts.
 - Place the focal point first, then supporting masses and negative space.
-- Build a three-value study (dark / mid / light) before adding gradient, texture, or type polish.
+- For modeled or complex artwork, settle the broad value groups before gradient or texture;
+  intentional one-color marks or accepted artwork do not need a separate grayscale study.
 - Assign roles by color and value, not by decoration; check that the eye lands on the message.
 - Use `doc_edit_batch` for rapid placement and `doc_align_distribute` for grid alignment, always
   passing explicit `targetIds` and `mode` plus `relativeTo` so background layers are never moved.
@@ -120,7 +123,8 @@ For layout block-in:
 
 ### Stage 3 — Semantic Layer Discipline
 
-Use the same four ordered layers on every document so exports and downstream tools are predictable:
+Use these default ordered layers on new layouts for predictable exports and handoffs; retain an
+existing master's meaningful layer structure when it serves the requested edit:
 
 | Layer | Contains |
 | --- | --- |
@@ -151,7 +155,8 @@ A render is evidence, not decoration. Run this loop on every meaningful revision
 4. Critique against the Elements of Design, the target format's safe zones, type legibility, and
    the structured checklist in `../oc-inkscape-visual-polish/SKILL.md`.
 5. Fix concrete defects with `doc_edit_batch` and `doc_align_distribute`; re-render and re-inspect
-   until each defect is resolved. Log what changed between passes.
+   only for the affected output; after a failed changed approach report the trade-off. Log what
+   changed between passes; no repeat when no concrete defect remains.
 
 ### Stage 5 — Verified Polish & Export
 

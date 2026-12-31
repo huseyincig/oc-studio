@@ -7,7 +7,10 @@ digital painting order and the `oc-krita` recipes. Tool names are bare MCP names
 
 ## Stage gates
 
-Pass each gate on a preview before starting the next. Snapshot at every gate.
+For complex new characters or modeled forms, build the stages in order. Select the proof view that answers the current risk;
+combine adjacent stages when the form is established. Snapshot before a destructive or substantial
+branch of work, not by a mandatory snapshot count. Preserve the accepted source and skip stages
+that the medium or requested edit does not need.
 
 | Gate | Layer | Pass condition | Check |
 | --- | --- | --- | --- |
@@ -17,7 +20,7 @@ Pass each gate on a preview before starting the next. Snapshot at every gate.
 | 4. Flats | `03-flats` | No gaps or halos; local colours separate in grey | `previewMode: "grayscale"` |
 | 5. Shadow and light on form | `04-shading` children | One key direction; form, cast and occlusion shadows distinct | grayscale + full colour |
 | 6. Material texture | clipped children | Texture follows form and never outranks the focal point | 100% crops |
-| 7. Proof | all | Reads mirrored, in grey and as a silhouette | three `previewMode` renders |
+| 7. Proof | all | Recognizable form, coherent values and finish at viewing size | Final normal view; add a mirrored, grayscale or silhouette check only for an unresolved relevant risk |
 
 Fixing gate 2 after gate 5 costs the whole render; go back early.
 
@@ -72,6 +75,8 @@ pixels. Use short strokes across a plane boundary; keep focal edges hard.
 
 ## Edge and material checks
 
-- Hardest edges and strongest value contrast at the focal point; lose edges in shadow and periphery.
+- Usually concentrate the hardest edges and value contrast near the focal point; soften or lose
+  selected edges where the light and material permit. Preserve required contours for diagrams,
+  lineart and flat art styles. Hard edges alone are not a mistake.
 - Matte: broad soft gradient, no sharp highlight. Gloss: small hard highlight plus reflected colour.
   Metal: high-contrast bands following the form. Cloth: folds radiate from tension points.
