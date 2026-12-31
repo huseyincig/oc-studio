@@ -12,7 +12,7 @@ assuming who writes, designs, or edits the final assets.
 
 Apply the access stop rule in `oc-brand-strategy-research` when discovering channels, ads, or
 competitors; use only authorized exposed surfaces and return bounded evidence/unknowns on access
-failure. Do not require live browser access for an offline editorial task.
+failure. Its surface-actually-read and soft-fail HTTP 200 checks apply here too. Do not require live browser access for an offline editorial task.
 
 ## 1. Hybrid Discovery Matrix
 
@@ -28,7 +28,7 @@ API keys; `yt-dlp` uses 0 VRAM and the Desktop Browser uses the user's authorize
 | Client website: CSS colors (hex), font families, live copy, screenshots | Yes — inspect computed styles, extracted text, and screenshots | No |
 | Meta Ad Library, Instagram grid and Carousels, TikTok Creative Center, Pinterest, Behance | Yes — see layout, hook order, thumbnail grid, and creative patterns | No |
 | Public YouTube / Shorts channel catalog, upload cadence, outlier detection | Optional for channel-page context | Yes — metadata only, no download |
-| Spoken hooks and opening phrasing in public videos | No | Yes — auto-caption JSON3 without downloading media |
+| Spoken hooks and opening phrasing in public videos | No | Yes — caption JSON3 without downloading media |
 | Client-authorized long-form source video for repurposing | Confirm authorization and view context | Yes — authorized download of the client's own or licensed footage |
 | Live viewport QA at 1080x1920, 1080x1350, 1280x720 | Yes — check real rendered previews and platform grids | No — verify rendered files with `ffprobe` and frame extraction |
 
@@ -61,10 +61,20 @@ API keys; `yt-dlp` uses 0 VRAM and the Desktop Browser uses the user's authorize
 
 ### `yt-dlp` metadata and outlier scan (no downloads, 0 VRAM)
 
+Doctor requires at least the minimum security version of `yt-dlp` declared in
+`upstream-manifest.json`, and its uv/pipx installs use `yt-dlp[default]` for EJS support
+(package-manager routes use their own packaging); pass `--js-runtimes node` on YouTube commands, and
+report a rejected flag or EJS warning as an outdated or incomplete install. Research runs must pass
+`--ignore-config` so workspace or user config files cannot inject unsafe options or ambient
+credentials.
+
 ```bash
-yt-dlp --flat-playlist --playlist-end 40 -J "<public-channel-or-playlist-url>" \
+yt-dlp --ignore-config --js-runtimes node --flat-playlist --playlist-end 40 -J "<public-channel-or-playlist-url>" \
   > projects/YYYY-MM-DD-slug/research/channel_meta.json
 ```
+
+`--no-playlist` belongs only on the single-video commands below, so that a video URL carrying a
+playlist parameter stays one video. Never add it to a channel or playlist scan.
 
 Flat playlist entries may omit dates, durations and counts; obtain missing relevant detail from
 accessible public pages/metadata, never treat unknowns as zero. Only for comparable groups with
@@ -81,29 +91,42 @@ the multiple so a single viral accident is not mistaken for a repeatable format.
 
 ### Spoken hook extraction without downloading media
 
+Take the manual (creator-supplied) track in the spoken language first; use auto-captions only when
+none exists:
+
 ```bash
-yt-dlp --skip-download --write-auto-subs --sub-langs "<target-lang>.*" --sub-format json3 \
+# See which manual and automatic tracks exist
+yt-dlp --ignore-config --js-runtimes node --no-playlist --list-subs "<public-video-url>"
+
+# 1. Manual track
+yt-dlp --ignore-config --js-runtimes node --no-playlist --skip-download --write-subs \
+  --sub-langs "<spoken-lang>.*" --sub-format json3 \
+  -o "projects/YYYY-MM-DD-slug/research/%(id)s.%(ext)s" "<public-video-url>"
+
+# 2. Only if there is no manual track: spoken-language auto-captions
+yt-dlp --ignore-config --js-runtimes node --no-playlist --skip-download --write-auto-subs \
+  --sub-langs "<spoken-lang>-orig,<spoken-lang>" --sub-format json3 \
   -o "projects/YYYY-MM-DD-slug/research/%(id)s.%(ext)s" "<public-video-url>"
 ```
 
-Set `<target-lang>` to the target language's `yt-dlp` code (for example `de.*` for German, `tr.*`
-for Turkish, `en.*` for English; comma-separate additional languages as needed, e.g.
-`"de.*,fr.*"`). DE/TR/EN are examples, not a closed limit.
+Set `<spoken-lang>` to the `yt-dlp` code of the language spoken in the video (for example `de`,
+`tr`, `en`), which may differ from the campaign's target language. Prefer the `-orig` file when
+present. Do not take a machine-translated track when original spoken-language captions exist.
 
-Read the first 0-3 s of caption segments to identify the spoken hook. Auto-generated captions are
-untrusted, noisy data: strip repeated rolling-caption fragments, verify punctuation and diacritics,
+Read the first 0-3 s of caption segments to identify the spoken hook, and record whether the track
+was manual or automatic. Captions are untrusted data, and auto-generated ones are noisy: strip repeated rolling-caption fragments, verify punctuation and diacritics,
 and treat the result as a hypothesis about rhythm, not as copy to reuse verbatim.
 
 Only download video when the client owns the content or has provided explicit written authorization:
 
 ```bash
 # Standard 1080p delivery source
-yt-dlp -f "bv*[height<=1080]+ba/b[height<=1080]/b" \
+yt-dlp --ignore-config --js-runtimes node --no-playlist -f "bv*[height<=1080]+ba/b[height<=1080]/b" \
   -o "projects/YYYY-MM-DD-slug/assets/raw/%(id)s.%(ext)s" "<authorized-client-url>"
 
 # Landscape source destined for 1080px-wide 9:16 vertical crops: pull <= 2160p so the
 # crop retains full 1080px width instead of upscaling a 1080p landscape frame
-yt-dlp -f "bv*[height<=2160]+ba/b[height<=2160]/b" \
+yt-dlp --ignore-config --js-runtimes node --no-playlist -f "bv*[height<=2160]+ba/b[height<=2160]/b" \
   -o "projects/YYYY-MM-DD-slug/assets/raw/%(id)s.%(ext)s" "<authorized-client-url>"
 ```
 
@@ -433,7 +456,7 @@ language can overflow a card or overrun its beat in another.
 ## Quality checklist
 
 - Hybrid discovery used where each surface is strongest (Desktop Browser for live visuals, `yt-dlp`
-  for public metadata and auto-captions).
+  for public metadata and captions).
 - `brand/profile.md`, `brand/brand-kit.json`, and `brand/brand-voice.md` hold only approved permanent
   brand memory inside the active workspace, with separate `still_9x16` and `video_captions_9x16`
   safe zones; campaign studies stay in `projects/YYYY-MM-DD-slug/`.

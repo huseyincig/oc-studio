@@ -9,7 +9,7 @@ import { isGitMonorepoCheckout } from "./doctor-repo-probe.js";
 import { installKritaBridge } from "./doctor-krita-bridge.js";
 import { FLATHUB_REPO_URL, planInstallTarget, planNativeLinuxFallback } from "./doctor-install-catalog.js";
 import type { DoctorInstallPlan, DoctorInstallStep } from "./doctor-install-catalog.js";
-import { applyRealesrganInstall, planUvPipxToolInstall } from "./doctor-local-tools.js";
+import { applyRealesrganInstall, planYtDlpInstall, probeYtDlp, uvYtDlpBinPath } from "./doctor-local-tools.js";
 import { installPiperTts } from "./doctor-piper-tts.js";
 import { applyEarshotInstall } from "./doctor-media-extensions.js";
 import {
@@ -136,14 +136,31 @@ function makeMyClipNodeGate(before: DoctorReport): DoctorApplyAction | undefined
 }
 
 /** An install can succeed while an older copy earlier on PATH keeps winning. */
-async function shadowedUpgradeFailure(deps: DoctorDeps, target: DoctorTargetId): Promise<DoctorApplyAction | undefined> {
-  if (target !== "hyperframes" && target !== "makemyclip") return undefined;
-  const item = target === "hyperframes" ? await probeHyperframes(deps) : await probeMakeMyClip(deps);
-  if (item.status !== "outdated") return undefined;
+async function shadowedUpgradeFailure(
+  deps: DoctorDeps, target: DoctorTargetId, executed: DoctorInstallPlan,
+): Promise<DoctorApplyAction | undefined> {
+  if (target !== "hyperframes" && target !== "makemyclip" && target !== "yt-dlp") return undefined;
+  const probe = { hyperframes: probeHyperframes, makemyclip: probeMakeMyClip, "yt-dlp": probeYtDlp }[target];
+  const item = await probe(deps);
+  const unverified = target === "yt-dlp" && item.status === "warning";
+  if (item.status !== "outdated" && !unverified) return undefined;
+  const floor = `the minimum security version ${upstream["yt-dlp"].min}`;
+  const manager = executableName(executed.steps[0]?.file ?? "").replace(/\.exe$/, "");
+  if (target === "yt-dlp" && manager !== "uv" && manager !== "pipx") {
+    const state = unverified ? `could not be verified against ${floor}` : `(version ${item.version}) is still below ${floor}`;
+    return failedAction(
+      target,
+      `The system package manager finished, but the copy at ${item.path} ${state}. ` +
+        `Install "${installSpec(target)}" with uv or pipx instead.`,
+      "command-failed",
+    );
+  }
+  const found = unverified
+    ? `${item.path} is still the one that resolves and its version could not be verified against ${floor}`
+    : `${item.path} (version ${item.version}) is still the one that resolves`;
   return failedAction(
     target,
-    `Installed ${installSpec(target)}, but ${item.path} (version ${item.version}) is still the one that resolves. ` +
-      "Remove or update that copy, or put the new install earlier on PATH.",
+    `Installed ${installSpec(target)}, but ${found}. Remove or update that copy, or put the new install earlier on PATH.`,
     "command-failed",
   );
 }
@@ -279,6 +296,22 @@ function planFailureAction(
   );
 }
 
+/** uv will not replace a launcher it does not own, so that failure names the file to clear. */
+function ytDlpFailureAction(
+  deps: DoctorDeps,
+  outcome: Extract<PlanRunOutcome, { status: "failed" }>,
+  manualCommand: string,
+): DoctorApplyAction {
+  const action = planFailureAction("yt-dlp", outcome, manualCommand);
+  const output = `${outcome.result.stderr}\n${outcome.result.stdout}`;
+  if (!/executables? already exists?/i.test(output)) return action;
+  return {
+    ...action,
+    message: `uv will not overwrite a yt-dlp it does not manage at ${uvYtDlpBinPath(deps)}. ` +
+      `Remove or update that copy, then retry. Manual command: ${manualCommand}`,
+  };
+}
+
 async function applyWindowsTesseract(
   deps: DoctorDeps,
   signal: AbortSignal | undefined,
@@ -370,13 +403,16 @@ async function applyInstallTarget(
       }
     }
   }
-  if (outcome.status === "failed" && deps.platform === "linux" && target === "yt-dlp" && !signal?.aborted) {
-    const fallback = await planUvPipxToolInstall(deps, "yt-dlp", "yt-dlp");
-    if (fallback && fallback.steps.length > 0) {
+  let executed = plan;
+  let manualCommand = plan.manualCommand;
+  // Linux already plans uv/pipx first; a failed winget or Homebrew install falls back to it.
+  if (outcome.status === "failed" && deps.platform !== "linux" && target === "yt-dlp" && !signal?.aborted) {
+    const fallback = await planYtDlpInstall(deps);
+    if (fallback && fallback.steps[0]?.file !== plan.steps[0]?.file) {
       const altPlan: DoctorInstallPlan = { target, kind: "command", steps: fallback.steps, manualCommand: fallback.manualCommand };
-      const fallbackOutcome = await runInstallPlan(deps, target, altPlan, signal, executedOnce);
-      if (fallbackOutcome.status === "failed") return planFailureAction(target, fallbackOutcome, fallback.manualCommand);
-      outcome = fallbackOutcome;
+      outcome = await runInstallPlan(deps, target, altPlan, signal, executedOnce);
+      executed = altPlan;
+      manualCommand = fallback.manualCommand;
     }
   }
   if (outcome.status === "aborted") {
@@ -385,11 +421,12 @@ async function applyInstallTarget(
   // Before the failure return: a failed weight download still leaves a usable CLI.
   if (target === "seslen-tts") linkSeslenTts(deps);
   if (outcome.status === "failed") {
+    if (target === "yt-dlp") return ytDlpFailureAction(deps, outcome, manualCommand);
     const manual = seslenFailureManual(deps, outcome.command.args, plan.manualCommand);
     return noteSeslenPrewarmFailure(planFailureAction(target, outcome, manual), outcome.command.args);
   }
   if (target === "makemyclip") linkManagedMakeMyClip(deps);
-  const shadowed = await shadowedUpgradeFailure(deps, target);
+  const shadowed = await shadowedUpgradeFailure(deps, target, executed);
   if (shadowed) return shadowed;
   return {
     target,

@@ -125,6 +125,31 @@ or split comparison; fall back to the Desktop side Browser (`tools.browser.*`) o
 when Studio Preview is unavailable. Save compact structural notes beside the CSV in the same
 `research/scenes/<video-slug>/` or `assets/scenes/<video-slug>/` folder.
 
+### Coarse-to-fine inspection
+
+Look widely at low cost, then closely only where it matters. Frame budgets are starting defaults.
+
+1. **Coarse pass:** reuse the detector's keyframes when they cover the question. For holds, long
+   takes or action inside a scene, sample at most 48 frames per pass, one every
+   `N = max(2, ceil(duration_seconds / 48))` seconds, then tile them into a contact sheet (tile
+   command below). Split long sources into windows rather than raising the cap or dumping 100+
+   frames. Pick candidate intervals from the sheet and transcript together.
+2. **Detail pass:** where visual detail matters, re-extract only the chosen interval at higher fps
+   and resolution, again at most 48 frames (for example 8 s at 6 fps).
+
+```bash
+# Coarse: frame k (from 1) is at about (k-1)*N seconds
+ffmpeg -i <video> -vf "fps=1/<N>:round=up,scale=480:-2" -frames:v 48 -q:v 4 <scratch>/coarse_%03d.jpg
+
+# Detail: frame k is at about <start> + (k-1)/<fps> seconds
+ffmpeg -ss <start> -t <length> -i <video> -vf "fps=<fps>:round=up,scale='min(1280,iw)':-2" \
+  -frames:v 48 -q:v 3 <scratch>/detail_%03d.jpg
+```
+
+`<scratch>` follows the temporary-file rule below. Pair each frame's timestamp with the lines of the
+one cached transcript (Whisper or captions) at that time and judge picture and speech together; do
+not transcribe again. State when a span has no speech or no transcript.
+
 ### Numbered shot sheet
 
 Use one numbering across the sheet, `shots.json`, and revision requests:

@@ -7,7 +7,7 @@ import { extraPathDirs, missingItem, parseVersionParts, probeBinary, wheelOnlyAr
 import { REALESRGAN_RELEASE_SHA256, downloadRealesrganZip, verifyAndExtractRealesrganZip } from "./doctor-realesrgan-zip.js";
 import { findOnPath, getEnvValue, scrubInstallerEnv } from "./doctor-proc.js";
 import { doctorTargetTitle } from "./doctor-types.js";
-import { installSpec, upstream } from "./upstream-manifest.js";
+import { compareVersions, installSpec, upstream } from "./upstream-manifest.js";
 export { REALESRGAN_RELEASE_SHA256, verifyAndExtractRealesrganZip } from "./doctor-realesrgan-zip.js";
 export const REALESRGAN_RELEASE_PAGE_URL = upstream.realesrgan.releasePage;
 export const REALESRGAN_RELEASE_URLS = {
@@ -55,10 +55,21 @@ export async function probeYtDlp(deps) {
         return missingItem("yt-dlp", "yt-dlp", doctorTargetTitle("yt-dlp"), "yt-dlp is not installed.", "Install yt-dlp with oc_doctor_apply.");
     }
     const version = found.version?.version;
-    return {
-        id: "yt-dlp", target: "yt-dlp", title: doctorTargetTitle("yt-dlp"), status: "ok", fixable: false,
-        summary: version ? `yt-dlp ${version} is installed.` : "yt-dlp is installed.",
+    const { min } = upstream["yt-dlp"];
+    const base = {
+        id: "yt-dlp", target: "yt-dlp", title: doctorTargetTitle("yt-dlp"),
         path: found.path, ...(version ? { version } : {}),
+    };
+    const order = version ? compareVersions(version, min) : undefined;
+    if (order === 0 || order === 1) {
+        return { ...base, status: "ok", fixable: false, summary: `yt-dlp ${version} is installed.` };
+    }
+    return {
+        ...base, status: order === -1 ? "outdated" : "warning", fixable: true,
+        summary: order === -1
+            ? `yt-dlp ${version} is older than the minimum security version ${min}.`
+            : `The yt-dlp version could not be verified against the minimum security version ${min}.`,
+        hint: `Update yt-dlp with oc_doctor_apply to ${min} or newer for the security fixes and YouTube support through EJS scripts on Node.js (--js-runtimes node).`,
     };
 }
 /** Returns the managed Real-ESRGAN NCNN Vulkan tools directory for the current platform. */
@@ -315,6 +326,76 @@ export async function planUvPipxToolInstall(deps, spec, quoteManual = false, onl
     if (pipx)
         return { steps: [installStep(pipx, ["install", ...pipxFlags, spec])], manualCommand: [pipx, "install", ...pipxFlags, display].join(" ") };
     return undefined;
+}
+const PIPX_UPGRADE = ["runpip", "yt-dlp", "install", "--upgrade"];
+/** True when this launcher belongs to a pipx venv. On Windows pipx may copy it instead of linking. */
+function isPipxOwnedYtDlp(deps, path) {
+    const windows = deps.platform === "win32";
+    const normalize = (value) => {
+        const slashed = value.replace(/\\/g, "/").replace(/\/+$/, "");
+        return windows ? slashed.toLowerCase() : slashed;
+    };
+    let real = path;
+    try {
+        real = realpathSync(path);
+    }
+    catch { /* virtual or nonexistent test paths */ }
+    const custom = getEnvValue(deps.env, "PIPX_HOME")?.trim();
+    if (normalize(real).includes("/pipx/venvs/yt-dlp/"))
+        return true;
+    if (custom && normalize(real).startsWith(`${normalize(custom)}/venvs/yt-dlp/`))
+        return true;
+    if (!windows)
+        return false;
+    const home = windowsHome(deps);
+    const binDir = getEnvValue(deps.env, "PIPX_BIN_DIR")?.trim() || win32.join(home, ".local", "bin");
+    if (normalize(win32.dirname(path)) !== normalize(binDir))
+        return false;
+    const homes = [
+        ...(custom ? [custom] : []),
+        win32.join(home, "pipx"),
+        win32.join(home, ".local", "pipx"),
+        win32.join(windowsLocalAppData(deps), "pipx", "pipx"),
+    ];
+    return homes.some((root) => deps.existsSync(win32.join(root, "venvs", "yt-dlp")));
+}
+/** uv refuses to overwrite another manager's launcher, so a pipx-owned yt-dlp is upgraded by pipx. */
+export async function planPipxOwnedYtDlpUpgrade(deps) {
+    const { path } = await probeYtDlp(deps);
+    if (!path || !isPipxOwnedYtDlp(deps, path))
+        return undefined;
+    const pipx = await findTool(deps, ["pipx"], knownToolPaths(deps, "pipx"));
+    if (!pipx)
+        return undefined;
+    const spec = installSpec("yt-dlp");
+    return {
+        steps: [installStep(pipx, [...PIPX_UPGRADE, spec])],
+        manualCommand: `${[pipx, ...PIPX_UPGRADE].join(" ")} "${spec}"`,
+    };
+}
+/** Plans the uv or pipx yt-dlp install. pipx leaves an existing venv untouched, so it is also upgraded in place. */
+export async function planYtDlpInstall(deps) {
+    const owned = await planPipxOwnedYtDlpUpgrade(deps);
+    if (owned)
+        return owned;
+    const spec = installSpec("yt-dlp");
+    const plan = await planUvPipxToolInstall(deps, spec, true);
+    const first = plan?.steps[0];
+    if (!plan || !first || first.args[0] === "tool")
+        return plan;
+    return {
+        steps: [first, installStep(first.file, [...PIPX_UPGRADE, spec])],
+        manualCommand: `${plan.manualCommand} && ${[first.file, ...PIPX_UPGRADE].join(" ")} "${spec}"`,
+    };
+}
+/** Where `uv tool install` links the yt-dlp launcher. */
+export function uvYtDlpBinPath(deps) {
+    const windows = deps.platform === "win32";
+    const home = windows ? windowsHome(deps) : deps.homeDir;
+    const api = basePathApi(deps.platform, home);
+    const dir = getEnvValue(deps.env, "UV_TOOL_BIN_DIR")?.trim() || getEnvValue(deps.env, "XDG_BIN_HOME")?.trim() ||
+        api.join(home, ".local", "bin");
+    return api.join(dir, windows ? "yt-dlp.exe" : "yt-dlp");
 }
 /** Plans an isolated Python tool install via uv, pipx, or a dedicated venv (never global pip). */
 export async function planIsolatedPythonToolInstall(deps, spec, venvDir, quoteManual = false, onlyBinaryPackages = []) {

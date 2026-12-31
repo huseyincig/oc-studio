@@ -41,6 +41,10 @@ identity and motivation. Write for ears with punctuation/phrase breaks; for eyes
 Do not put all spoken sentences into overlays. Verbatim captions are accessibility, not display
 headline duplication. Avoid gimmicks repeated across assets.
 
+When adapting technical or domain concepts from foreign-language sources, verify the established
+target-language term and spelling and use them consistently. Do not guess or translate literally,
+especially where a calque's everyday meaning would distort the intent.
+
 ## Concrete rewrites (original examples)
 
 - Weak travel: "Magnificent landscapes, unforgettable moments!" Better for a fictional village:

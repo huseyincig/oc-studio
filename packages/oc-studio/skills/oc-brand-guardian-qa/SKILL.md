@@ -78,6 +78,9 @@ Use supported checks for the actual medium:
 Stop once all applicable checks are verified or the essential unresolved findings are recorded.
 A visible unintended overlap/tangent, clipped focal shape, or layout padding masquerading as a
 recomposition is actionable Craft/Fidelity evidence, not an invitation to pixel-forensics loops.
+On rendered slides and stills, look beyond clipping, overflow and broken glyphs: check the on-canvas
+words for spelling and terminology accuracy, and look for subtle element collisions (such as angled
+badges, stamps or pills touching headline ascenders or capitals).
 If visible intent is unclear, distinguish intentional contact/negative space from a real defect.
 After one preview catalog miss, tool error, or an unavailable-surface notice, inspect available files
 directly; no repeated preview discovery, and no placeholder or no-op delegation to simulate preview.
@@ -172,7 +175,7 @@ inspected, unless one named defect needs a single batched source comparison.
   browser, `qlmanage`, or `rsvg` solely to diff an already-exported PNG. Keep re-checks focused on
   changed regions and anything the fix could have shifted. Check file size before `read`: if a deliverable image exceeds 15 MB (or is TIFF), inspect a downscaled scratch PNG/JPEG review copy (~2048 px long edge) plus 100% detail crops in your assigned scratch dir or OS temp without modifying the deliverable, and note proxy inspection honestly.
 
-**Visual craft & meaning check (Blocker gate for §3 Craft/Meaning Blockers; advisory only for polish/monotony).** Apply every applicable §3 **Craft/Meaning Blocker** trigger against the user's real-world request. §3 and [blocker examples](references/craft-blockers.md) are the canonical list. Any match MUST be recorded as severity `"blocker"` and **`status: "fail"`** — NEVER downgrade it to `Note` or `Advisory`. Always write the canonical verdict (`status`, `notes`, `checks`, `findings`) directly into `qa-report.json` (not only chat). A first-time viewer must be able to understand the essential subject, premise/action, relationship and payoff the brief requires, without internal notes. Observe actual deliverable frames/pages/sequence and listen where necessary; essential unknowns block approval (unavailable audio-only playback follows **Audio-only delivery checks**). Do not conflate optional polish, deliberately sparse or silent art, or lack of CTA/mood with a missing requirement.
+**Visual craft & meaning check (Blocker gate for §3 Craft/Meaning Blockers; advisory only for polish/monotony).** Apply every applicable §3 **Craft/Meaning Blocker** trigger against the user's real-world request. §3 and [blocker examples](references/craft-blockers.md) are the canonical list; read that reference before issuing any visual or media QA verdict. Any match MUST be recorded as severity `"blocker"` and **`status: "fail"`** — NEVER downgrade it to `Note` or `Advisory`. Always write the canonical verdict (`status`, `notes`, `checks`, `findings`) directly into `qa-report.json` (not only chat). A first-time viewer must be able to understand the essential subject, premise/action, relationship and payoff the brief requires, without internal notes. Observe actual deliverable frames/pages/sequence and listen where necessary; essential unknowns block approval (unavailable audio-only playback follows **Audio-only delivery checks**). Do not conflate optional polish, deliberately sparse or silent art, or lack of CTA/mood with a missing requirement.
 **Predicted performance is never a QA pass/fail criterion** — guessed CTR, thumbstop, hold rate,
 virality forecasts, or ad-tier rankings neither pass nor fail an asset; judge only brief promise,
 brand, technical, and provenance standards.

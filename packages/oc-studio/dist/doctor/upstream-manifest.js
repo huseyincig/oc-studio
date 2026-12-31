@@ -64,7 +64,7 @@ const REQUIRED = {
     inkscape: FLOOR,
     gimp: FLOOR,
     krita: FLOOR,
-    "yt-dlp": ROLLING,
+    "yt-dlp": { policy: "floor", fields: ["min", "spec"] },
     scenedetect: { policy: "rolling", fields: ["spec"] },
     rembg: { policy: "rolling", fields: ["spec"] },
     ffmpeg: ROLLING,

@@ -133,9 +133,9 @@ describe("doctor live regression fixes", () => {
     expect(managed).toBe(join(fx.homeDir, ".local", "share", "oc-studio", "npm"));
     const plan = await planMakeMyClipInstall(deps);
     expect(plan.steps[0]).toMatchObject({
-      file: "npm", args: ["install", "-g", "--prefix", managed, "@makemyclip/editor@0.7.7"],
+      file: "npm", args: ["install", "-g", "--prefix", managed, "@makemyclip/editor@0.8.0"],
     });
-    expect(plan.manualCommand).toBe(`npm install -g --prefix ${managed} @makemyclip/editor@0.7.7`);
+    expect(plan.manualCommand).toBe(`npm install -g --prefix ${managed} @makemyclip/editor@0.8.0`);
 
     const writable = join(fx.root, "writable-prefix");
     mkdirSync(join(writable, "bin"), { recursive: true });
@@ -147,7 +147,7 @@ describe("doctor live regression fixes", () => {
           ? execResult(file, args, { stdout: `${writable}\n` }) : baseExec(file, args)) as DoctorExec,
     };
     expect((await planMakeMyClipInstall(writableDeps)).steps[0]).toMatchObject({
-      args: ["install", "-g", "@makemyclip/editor@0.7.7"],
+      args: ["install", "-g", "@makemyclip/editor@0.8.0"],
     });
 
     const managedClip = join(managed, "bin", "clip");
@@ -199,7 +199,7 @@ describe("doctor live regression fixes", () => {
           return execResult(file, args, { stdout: `${missingPrefix}\n` });
         }
         if (basename(file) === "npm" && args[0] === "install") {
-          expect(args).toEqual(["install", "-g", "--prefix", managed, "@makemyclip/editor@0.7.7"]);
+          expect(args).toEqual(["install", "-g", "--prefix", managed, "@makemyclip/editor@0.8.0"]);
           mkdirSync(dirname(managedClip), { recursive: true });
           writeFileSync(managedClip, "#!/bin/sh\n", { mode: 0o755 });
           return execResult(file, args, { stdout: "installed" });
@@ -270,7 +270,7 @@ describe("doctor live regression fixes", () => {
       if (file === node && args[0] === "--version") return execResult(file, args, { stdout: "v24.0.0" });
       if (file !== cli) return execFail(file, args);
       calls.push([...args]);
-      if (args[0] === "--version") return execResult(file, args, { stdout: "0.10.81" });
+      if (args[0] === "--version") return execResult(file, args, { stdout: "0.10.84" });
       expect(options?.env?.HYPERFRAMES_NO_TELEMETRY).toBe("1");
       if (args.join(" ") === "doctor --json") {
         const checks = [
@@ -286,7 +286,7 @@ describe("doctor live regression fixes", () => {
 
   it("warns when HyperFrames Chrome is not downloaded, even though upstream marks the check ok", async () => {
     const { cli, deps } = hyperframesFixture(() => chromeMissing);
-    expect(await probeHyperframes(deps)).toMatchObject({ status: "warning", fixable: true, path: cli, version: "0.10.81" });
+    expect(await probeHyperframes(deps)).toMatchObject({ status: "warning", fixable: true, path: cli, version: "0.10.84" });
   });
 
   it("ignores optional and memory checks when HyperFrames Chrome is cached", async () => {
@@ -303,8 +303,8 @@ describe("doctor live regression fixes", () => {
     ]);
     const absent = makeRepoFixture({ platform: "linux" });
     expect((await planInstallTarget("hyperframes", absent.deps)).steps).toMatchObject([
-      { file: "npm", args: ["install", "-g", "hyperframes@0.10.81"] },
-      { file: "npx", args: ["--yes", "hyperframes@0.10.81", "browser", "ensure"], env },
+      { file: "npm", args: ["install", "-g", "hyperframes@0.10.84"] },
+      { file: "npx", args: ["--yes", "hyperframes@0.10.84", "browser", "ensure"], env },
     ]);
   });
 
@@ -337,7 +337,7 @@ describe("doctor live regression fixes", () => {
     writeFileSync(sc, "#!/bin/sh\n", { mode: 0o755 });
     writeFileSync(node, "#!/bin/sh\n", { mode: 0o755 });
     writeFileSync(clip, "#!/bin/sh\n", { mode: 0o755 });
-    writeFileSync(pkgJson, JSON.stringify({ name: "@makemyclip/editor", version: "0.7.7" }));
+    writeFileSync(pkgJson, JSON.stringify({ name: "@makemyclip/editor", version: "0.8.0" }));
     const deps: DoctorDeps = {
       ...fx.deps,
       exec: (async (file, args) => {
@@ -350,6 +350,6 @@ describe("doctor live regression fixes", () => {
       }) as DoctorExec,
     };
     expect(await probeScenedetect(deps)).toMatchObject({ status: "ok", version: "0.7.4", path: sc });
-    expect(await probeMakeMyClip(deps)).toMatchObject({ status: "ok", version: "0.7.7", path: clip });
+    expect(await probeMakeMyClip(deps)).toMatchObject({ status: "ok", version: "0.8.0", path: clip });
   });
 });

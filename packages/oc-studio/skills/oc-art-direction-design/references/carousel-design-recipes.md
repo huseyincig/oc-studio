@@ -81,6 +81,10 @@ project's `sources/`:
   tool is available (see `infographic-design-guide.md`), exported with `hyperframes snapshot` at 2x
   PNG (confirm flags with `--help`).
 
+For multi-slide or editorial carousels, weigh the installed paths above against this job's actual
+needs. Habit is not a reason: a distinct follow-up carousel in the same client workspace is a fresh choice,
+not an automatic repeat of the earlier project's engine.
+
 When a brief asks for editable copy across several artboards and ratios, assess the shared
 component/text editing path (OpenPencil or reproducible HTML/CSS where compatible) before creating
 separate sessions/documents. Existing vector or photo masters remain valid if they satisfy the same
@@ -93,3 +97,5 @@ and avoid redundant intermediate full-resolution previews.
 
 Name exports in swipe order (`01-cover.png`, `02-stat.png`, ...), then view them in sequence and at
 thumbnail size.
+
+For publish-ready caption packaging, follow `oc-creative-direction` §6 (Present the result).

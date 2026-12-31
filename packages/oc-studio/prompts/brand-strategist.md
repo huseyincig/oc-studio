@@ -47,7 +47,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    `hyperframes measure` (`cuts`/`events`/`look` for a local reference-video breakdown with no
    cloud upload); for non-English audio never use the `hyperframes transcribe` `small.en` default.
    Follow `oc-social-growth-research` for the hybrid Desktop Browser + `yt-dlp`
-   discovery matrix (public channel metadata, outlier multiples, no-download auto-captions; write
+   discovery matrix (public channel metadata, outlier multiples, no-download captions; write
    `yt-dlp` `channel_meta.json` strictly into `projects/YYYY-MM-DD-slug/research/channel_meta.json`)
    and
    central `whisper.cpp` (`whisper-cli` + `ggml-small.bin` at the literal `whisper-model` path reported by `oc_doctor`) for

@@ -240,10 +240,10 @@ describe("cross-OS application probes", () => {
       existsSync: (candidate) => candidate === ytDlp,
       exec: async (file, args) =>
         file === ytDlp && args[0] === "--version"
-          ? execResult(file, args, { stdout: "2026.03.17" })
+          ? execResult(file, args, { stdout: "2026.07.04" })
           : execFail(file, args),
     }));
-    expect(yt).toMatchObject({ status: "ok", path: ytDlp, version: "2026.3.17" });
+    expect(yt).toMatchObject({ status: "ok", path: ytDlp, version: "2026.7.4" });
 
     const managed = "C:\\Users\\Alice\\AppData\\Local\\oc-studio\\tools\\realesrgan-ncnn-vulkan";
     const realBin = `${managed}\\realesrgan-ncnn-vulkan.exe`;
@@ -417,7 +417,7 @@ describe("cross-OS package-manager and HyperFrames installs", () => {
           stderr: "npm ERR! code EACCES\nnpm ERR! Error: EACCES: permission denied",
         });
       }
-      if (file === "npx" && args.join(" ") === "--yes hyperframes@0.10.81 browser ensure") return execResult(file, args);
+      if (file === "npx" && args.join(" ") === "--yes hyperframes@0.10.84 browser ensure") return execResult(file, args);
       if (args[0] === "--version") {
         if (basename(file).toLowerCase() === "node") {
           return execResult(file, args, { stdout: "v22.19.0" });
@@ -439,8 +439,8 @@ describe("cross-OS package-manager and HyperFrames installs", () => {
     expect(result.ok).toBe(true);
     expect(fsExistsSync(prefixDir)).toBe(true);
     expect(npmCalls).toEqual([
-      ["install", "-g", "hyperframes@0.10.81"],
-      ["install", "-g", "--prefix", prefixDir, "hyperframes@0.10.81"],
+      ["install", "-g", "hyperframes@0.10.84"],
+      ["install", "-g", "--prefix", prefixDir, "hyperframes@0.10.84"],
     ]);
   });
 });

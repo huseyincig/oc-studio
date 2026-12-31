@@ -144,7 +144,7 @@ describe("local tool probes", () => {
         exec: async (file, args, options) => {
           if (file === binary && args[0] === "--version") {
             observedTimeoutMs = options?.timeoutMs;
-            return execResult(file, args, { stdout: "2026.03.17\n" });
+            return execResult(file, args, { stdout: "2026.07.04\n" });
           }
           return execFail(file, args);
         },
@@ -152,7 +152,7 @@ describe("local tool probes", () => {
     );
     expect(found.status).toBe("ok");
     expect(found.path).toBe(binary);
-    expect(found.version).toBe("2026.3.17");
+    expect(found.version).toBe("2026.7.4");
     expect(observedTimeoutMs).toBe(20_000);
 
     const override = "C:\\Tools\\yt-dlp.exe";
@@ -162,13 +162,13 @@ describe("local tool probes", () => {
         env: { YTDLP_BIN: override, PATH: "", USERPROFILE: "C:\\Users\\Alice" },
         exec: async (file, args) =>
           file === override && args[0] === "--version"
-            ? execResult(file, args, { stdout: "2025.12.30" })
+            ? execResult(file, args, { stdout: "2026.12.12" })
             : execFail(file, args),
       }),
     );
     expect(overridden.status).toBe("ok");
     expect(overridden.path).toBe(override);
-    expect(overridden.version).toBe("2025.12.30");
+    expect(overridden.version).toBe("2026.12.12");
   });
 
   it("probes Real-ESRGAN non-zero -h usage output, models warning, and override", async () => {
@@ -330,15 +330,15 @@ describe("local tool install planning", () => {
     const uv = await planInstallTarget("yt-dlp", fakeDeps("linux", { files: ["/usr/bin/uv"] }));
     expect(uv.steps[0]).toMatchObject({
       file: "/usr/bin/uv",
-      args: ["tool", "install", "--no-config", "--reinstall", "--prerelease=disallow", "yt-dlp"],
+      args: ["tool", "install", "--no-config", "--reinstall", "--prerelease=disallow", "yt-dlp[default]"],
     });
     const pipx = await planInstallTarget("yt-dlp", fakeDeps("linux", { files: ["/usr/bin/pipx"] }));
     expect(pipx.steps[0]?.file).toBe("/usr/bin/pipx");
-    expect(pipx.steps[0]?.args).toEqual(["install", "yt-dlp"]);
+    expect(pipx.steps[0]?.args).toEqual(["install", "yt-dlp[default]"]);
     const none = await planInstallTarget("yt-dlp", fakeDeps("linux"));
     expect(none.steps).toEqual([]);
-    expect(none.manualCommand).toContain("uv tool install --no-config --reinstall --prerelease=disallow yt-dlp");
-    expect(none.manualCommand).toContain("pipx install yt-dlp");
+    expect(none.manualCommand).toContain('uv tool install --no-config --reinstall --prerelease=disallow "yt-dlp[default]"');
+    expect(none.manualCommand).toContain('pipx install "yt-dlp[default]"');
   });
 
   it("plans isolated rembg installs via uv, pipx, or a dedicated venv, never global pip", async () => {

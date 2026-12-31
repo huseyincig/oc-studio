@@ -44,7 +44,7 @@ The **Component** column uses the manifest keys. **Version Policy** means:
 | `hyperframes` | [HyperFrames](https://github.com/heygen-com/hyperframes) | Apache-2.0 | `pinned` | Programmatic motion graphics |
 | `makemyclip` | [MakeMyClip Editor](https://www.npmjs.com/package/@makemyclip/editor) (`@makemyclip/editor`) | MIT | `pinned` | Video editing and timelines |
 | `ffmpeg` | [FFmpeg](https://ffmpeg.org) | LGPL-2.1-or-later or GPL, depending on the build | `rolling` | Encoding, filtering, and media inspection |
-| `yt-dlp` | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Unlicense (some packaged binaries include GPL components) | `rolling` | Public metadata and authorized media pulls |
+| `yt-dlp` | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Unlicense (some packaged binaries include GPL components) | `floor` | Public metadata and authorized media pulls |
 | `scenedetect` | [PySceneDetect](https://github.com/Breakthrough/PySceneDetect) | BSD-3-Clause | `rolling` | Shot and scene detection |
 | `whisper-cpp` | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | MIT | `pinned` | Local transcription and captions |
 | `whisper-model` | [Whisper `ggml-small`](https://huggingface.co/ggerganov/whisper.cpp) (OpenAI Whisper weights) | MIT | `pinned` | Multilingual transcription model |

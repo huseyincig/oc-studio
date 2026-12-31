@@ -4,13 +4,13 @@
     "hyperframes": {
       "policy": "tested",
       "source": { "type": "npm", "name": "hyperframes" },
-      "version": "0.10.81",
+      "version": "0.10.84",
       "spec": "hyperframes@{version}"
     },
     "makemyclip": {
       "policy": "tested",
       "source": { "type": "npm", "name": "@makemyclip/editor" },
-      "version": "0.7.7",
+      "version": "0.8.0",
       "spec": "@makemyclip/editor@{version}"
     },
     "seslen-tts": {
@@ -101,7 +101,7 @@
     "katex": {
       "policy": "tested",
       "source": { "type": "npm", "name": "katex" },
-      "version": "0.19.5",
+      "version": "0.19.6",
       "spec": "katex@{version}"
     },
     "viz": {
@@ -523,7 +523,7 @@
         }
       }
     },
-    "yt-dlp": { "policy": "rolling" },
+    "yt-dlp": { "policy": "floor", "min": "2026.07.04", "spec": "yt-dlp[default]" },
     "scenedetect": { "policy": "rolling", "spec": "scenedetect-headless" },
     "rembg": { "policy": "rolling", "spec": "rembg[cpu,cli]" },
     "ffmpeg": { "policy": "rolling" },

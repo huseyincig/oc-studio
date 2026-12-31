@@ -51,11 +51,11 @@ describe("installer catalog per OS", () => {
     });
     expect((await planInstallTarget("hyperframes", mac)).steps[0]).toMatchObject({
       file: "npm",
-      args: ["install", "-g", "hyperframes@0.10.81"],
+      args: ["install", "-g", "hyperframes@0.10.84"],
     });
     expect((await planInstallTarget("hyperframes-skills", mac)).steps[0]).toMatchObject({
       file: "npx",
-      args: ["--yes", "hyperframes@0.10.81", "skills", "update"],
+      args: ["--yes", "hyperframes@0.10.84", "skills", "update"],
     });
   });
 

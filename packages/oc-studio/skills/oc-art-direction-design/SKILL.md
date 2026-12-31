@@ -98,6 +98,9 @@ and task, never all of them:
   PDF/A and PDF/UA are not CMYK or PDF/X press proofs.
 - Lit/layered motion or rich editorial frames: HyperFrames HTML/CSS + web fonts.
 
+Once a production engine or tool route is chosen, load its owning skill(s), or its guide reference
+where it has none, before scripting raw output for it.
+
 Vector and deliberate minimalism are never banned. What is ruled out is a generic icon or crude
 geometric shapes standing in for the hero subject the brief demands.
 
@@ -165,7 +168,8 @@ type, contrast, whitespace and optical alignment; decoration must not hide neces
 - [`references/static-design-recipes.md`](references/static-design-recipes.md): ad and social sizes,
   poster and banner archetypes, device mockups, YouTube thumbnails.
 - [`references/carousel-design-recipes.md`](references/carousel-design-recipes.md): angle briefing,
-  slide archetypes, swipe rhythm, format presets.
+  slide archetypes, swipe rhythm, format presets. **Stage gate:** read it before layout of any
+  multi-slide carousel or series; single-image work does not need it.
 - [`references/infographic-design-guide.md`](references/infographic-design-guide.md): topology-based
   layouts, evidence pack, anti-slop craft, AntV DSL.
 - [`references/charts-formulas-diagrams-guide.md`](references/charts-formulas-diagrams-guide.md):

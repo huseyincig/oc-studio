@@ -22,7 +22,8 @@ thought/action across boundaries. Use chapters as clues, not complete coverage. 
 static talking-head shot use the transcript and periodic frames; for no-speech/visual events
 inspect imagery across the full timeline, including holds and quiet action. For montage,
 inspect subject, action and progression, not just motion peaks. Sample strategically, then
-inspect promising intervals and adjacent context more closely. Record inspected ranges,
+inspect promising intervals and adjacent context more closely, using the parent skill's
+coarse-to-fine inspection budgets and transcript pairing. Record inspected ranges,
 unobserved modality and actual gaps; a sparse contact sheet cannot prove absent action.
 When the user asks for whole-source discovery, do not claim complete coverage of unseen spans.
 

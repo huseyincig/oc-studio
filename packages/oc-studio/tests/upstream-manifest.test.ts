@@ -118,7 +118,7 @@ describe("manifest validation", () => {
     expect(installSpec("seslen-tts")).toBe(`seslen-tts[hepsi]==${SESLEN_PIN}`);
     expect(installSpec("piper-tts")).toBe("piper-tts==1.9.3");
     expect(SESLEN_PIN).toBe("0.3.20");
-    expect(HF_PIN).toBe("0.10.81");
+    expect(HF_PIN).toBe("0.10.84");
     expect(Object.keys(upstream)).not.toContain("edge-tts");
     expect(installSpec("rembg")).toBe("rembg[cpu,cli]");
     expect(installSpec("scenedetect")).toBe("scenedetect-headless");
@@ -176,7 +176,7 @@ describe("manifest validation", () => {
   it("declares the audio and vision pins", () => {
     for (const [id, name, version] of [
       ["echarts", "echarts", "6.1.0"],
-      ["katex", "katex", "0.19.5"],
+      ["katex", "katex", "0.19.6"],
       ["viz", "@viz-js/viz", "3.32.0"],
       ["clip-onnx", "@huggingface/transformers", "4.4.0"],
     ] as const) {

@@ -107,7 +107,7 @@ function setupApplyWorld(options: { nodeVersion?: string } = {}): {
         hyperframes: "hyperframes 1.2.3",
         scenedetect: "PySceneDetect 0.6.7",
         clip: "MakeMyClip Editor 1.2.3",
-        "yt-dlp": "2026.03.17",
+        "yt-dlp": "2026.07.04",
         rembg: "rembg 2.0.67",
       };
       const output = outputs[baseName];
@@ -224,7 +224,7 @@ describe("oc_doctor_apply orchestration", () => {
     expect(result.ok).toBe(false);
   });
 
-  it("falls back from failed Linux native yt-dlp install to uv or pipx", async () => {
+  it("installs Linux yt-dlp through uv or pipx without touching the native package manager", async () => {
     for (const tool of ["uv", "pipx"] as const) {
       const fx = makeRepoFixture({ platform: "linux" });
       for (const name of ["apt-get", "sudo", tool]) {
@@ -235,20 +235,13 @@ describe("oc_doctor_apply orchestration", () => {
       const calls: string[][] = [];
       const exec = async (file: string, args: string[]): Promise<DoctorExecResult> => {
         calls.push([file, ...args]);
-        if (file === join(fx.binDir, "sudo")) {
-          return execResult(file, args, {
-            ok: false,
-            status: 1,
-            stderr: "sudo: a password is required",
-          });
-        }
         if (file === toolPath) {
           mkdirSync(dirname(targetBin), { recursive: true });
           writeFileSync(targetBin, "#!/bin/sh\n", { mode: 0o755 });
           return execResult(file, args, { stdout: "installed" });
         }
         if (file === targetBin && args[0] === "--version") {
-          return execResult(file, args, { stdout: "2026.03.17" });
+          return execResult(file, args, { stdout: "2026.07.04" });
         }
         return execFail(file, args);
       };
@@ -265,10 +258,10 @@ describe("oc_doctor_apply orchestration", () => {
       const result = await applyDoctor(deps, { confirm: true, targets: ["yt-dlp"] });
       expect(result.actions.find((action) => action.target === "yt-dlp")).toMatchObject({ status: "installed" });
       expect(result.ok).toBe(true);
-      expect(calls.some((call) => call[0] === join(fx.binDir, "sudo"))).toBe(true);
+      expect(calls.some((call) => call[0] === join(fx.binDir, "sudo"))).toBe(false);
       const toolCalls = calls.filter((call) => call[0] === toolPath && call[1] !== "--version");
-      expect(toolCalls).toHaveLength(1);
-      expect(toolCalls[0]).toContain("yt-dlp");
+      expect(toolCalls).toHaveLength(tool === "uv" ? 1 : 2);
+      expect(toolCalls[0]).toContain("yt-dlp[default]");
     }
   });
 

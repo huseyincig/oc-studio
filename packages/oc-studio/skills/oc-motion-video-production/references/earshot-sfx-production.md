@@ -19,7 +19,9 @@ Confirm commands and flags with `earshot --help`.
 
 ```bash
 earshot sounds                                  # discover families
-earshot make "<request>" -o out.wav             # a single sound, or a set described by a spec
+earshot make "<request>" -o out.wav             # a single sound
+earshot make --set ui -o assets/sfx/ui-pack     # a ready-made pack, written to a folder
+earshot make --spec <file.json> -o <folder>     # a custom multi-sound pack
 earshot recipe                                  # see its --help
 earshot pack                                    # see its --help
 ```
@@ -28,9 +30,17 @@ Craft for `earshot make` (check `earshot make --help`):
 
 - Write requests in English or German, thing first, then surface and adjectives: "footsteps on
   gravel, slow, soft"; "door, wooden, heavy, close".
-- `--set key=value` overrides a design parameter, `--events N` sets how many events one render holds,
-  and `--n` renders several takes to pick from or alternate.
-- Use only local procedural synthesis: not `listen`, CLAP, `forge` or `build`, which need extra models.
+- Single sounds take optional flags such as `--sound`, `--theme`, `--pitch`, `--dur`, `--voice`,
+  `--material`, `--seed` and `--loop`; `--events N` sets how many events one render holds, and `--n`
+  renders several takes to pick from or alternate.
+- For a multi-cue pack with one consistent sonic character, use
+  `earshot make --set ui|game|arcade|film -o <folder>` (pick one set name), or
+  `earshot make --spec <file.json> -o <folder>` for a custom set.
+- Read the response line on stdout. Without an exact catalog hit, `earshot` still writes the nearest
+  catalog sound and says what it matched; keep it only if that match fits the scene.
+- `build` can draft, render, audit and measure procedurally without `earshot[listen]`, but cannot
+  audibly evaluate the result through CLAP, so the QA below still applies.
+- Use only local procedural synthesis: not `listen`, CLAP or `forge`, which need extra models.
 
 **Original percussive pulse** from single hits (two beats per second, 120 BPM):
 

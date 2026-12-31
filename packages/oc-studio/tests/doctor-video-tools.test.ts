@@ -220,7 +220,7 @@ describe("video tool install planning", () => {
     expect((await planMakeMyClipInstall(nodeDeps)).steps).toEqual([]);
     nodeVersion = "v24.0.0";
     expect((await planMakeMyClipInstall(nodeDeps)).steps[0]).toMatchObject({
-      file: "npm", args: ["install", "-g", "@makemyclip/editor@0.7.7"],
+      file: "npm", args: ["install", "-g", "@makemyclip/editor@0.8.0"],
     });
     const skillFx = makeRepoFixture({ platform: "linux" });
     expect((await planMakeMyClipSkillsInstall(skillFx.deps)).steps[0]).toMatchObject({
@@ -376,7 +376,7 @@ describe("makemyclip-skills install from the pinned package", () => {
     const deps: DoctorDeps = {
       ...base,
       exec: async (file, args, options) => basename(file) === "clip" && args[0] === "--version"
-        ? execResult(file, args, { stdout: "MakeMyClip Editor 0.7.7" }) : base.exec(file, args, options),
+        ? execResult(file, args, { stdout: "MakeMyClip Editor 0.8.0" }) : base.exec(file, args, options),
     };
     const configPath = join(fx.workspaceDir, ".opencode", "opencode.json");
     mkdirSync(dirname(configPath), { recursive: true });

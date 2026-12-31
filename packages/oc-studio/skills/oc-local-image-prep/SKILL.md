@@ -40,7 +40,10 @@ more edge information (hair, fabric, glass, product contours) and a cleaner alph
 
 ### Step 1: Inspect the source
 
-Before running any tool, record:
+Native image readers may reject `.avif` as unreadable binary: for a downloaded `.avif` asset, convert
+a local inspection copy to PNG or WebP and open that copy, keeping the original unchanged.
+
+Before running any processing tool, record:
 
 - **Dimensions and target canvas:** e.g., a 480x640 phone or WhatsApp photo destined for a
   `1080x1350` carousel slide or `1080x1920` vertical frame. Note whether upscaling is actually

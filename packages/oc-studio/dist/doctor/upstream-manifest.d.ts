@@ -122,7 +122,9 @@ export interface UpstreamComponents {
     inkscape: FloorComponent;
     gimp: FloorComponent;
     krita: FloorComponent;
-    "yt-dlp": RollingComponent;
+    "yt-dlp": FloorComponent & {
+        spec: string;
+    };
     scenedetect: RollingComponent;
     rembg: RollingComponent;
     ffmpeg: RollingComponent;

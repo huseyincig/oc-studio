@@ -98,7 +98,7 @@ export interface UpstreamComponents {
   inkscape: FloorComponent;
   gimp: FloorComponent;
   krita: FloorComponent;
-  "yt-dlp": RollingComponent;
+  "yt-dlp": FloorComponent & { spec: string };
   scenedetect: RollingComponent;
   rembg: RollingComponent;
   ffmpeg: RollingComponent;
@@ -168,7 +168,7 @@ const REQUIRED: Record<keyof UpstreamComponents, Requirement> = {
   inkscape: FLOOR,
   gimp: FLOOR,
   krita: FLOOR,
-  "yt-dlp": ROLLING,
+  "yt-dlp": { policy: "floor", fields: ["min", "spec"] },
   scenedetect: { policy: "rolling", fields: ["spec"] },
   rembg: { policy: "rolling", fields: ["spec"] },
   ffmpeg: ROLLING,

@@ -22,6 +22,18 @@ export declare function planUvPipxToolInstall(deps: DoctorDeps, spec: string, qu
     steps: DoctorInstallStep[];
     manualCommand: string;
 } | undefined>;
+/** uv refuses to overwrite another manager's launcher, so a pipx-owned yt-dlp is upgraded by pipx. */
+export declare function planPipxOwnedYtDlpUpgrade(deps: DoctorDeps): Promise<{
+    steps: DoctorInstallStep[];
+    manualCommand: string;
+} | undefined>;
+/** Plans the uv or pipx yt-dlp install. pipx leaves an existing venv untouched, so it is also upgraded in place. */
+export declare function planYtDlpInstall(deps: DoctorDeps): Promise<{
+    steps: DoctorInstallStep[];
+    manualCommand: string;
+} | undefined>;
+/** Where `uv tool install` links the yt-dlp launcher. */
+export declare function uvYtDlpBinPath(deps: DoctorDeps): string;
 /** Plans an isolated Python tool install via uv, pipx, or a dedicated venv (never global pip). */
 export declare function planIsolatedPythonToolInstall(deps: DoctorDeps, spec: string, venvDir: string, quoteManual?: boolean | string, onlyBinaryPackages?: readonly string[]): Promise<{
     steps: DoctorInstallStep[];

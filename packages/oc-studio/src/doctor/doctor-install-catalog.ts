@@ -7,8 +7,9 @@ import { findOnPath } from "./doctor-proc.js";
 import { findHyperframesBinary } from "./doctor-probes-apps.js";
 import {
   REALESRGAN_RELEASE_PAGE_URL,
+  planPipxOwnedYtDlpUpgrade,
   planRembgInstall,
-  planUvPipxToolInstall,
+  planYtDlpInstall,
   UV_TOOL_FLAGS,
 } from "./doctor-local-tools.js";
 import {
@@ -478,19 +479,15 @@ export async function planInstallTarget(
     const packageName = LINUX_PACKAGE_NAMES[target];
     const appId = FLATPAK_IDS[target];
     if (target === "yt-dlp") {
-      const native = await planLinuxNativeInstall(deps, "yt-dlp");
-      if (native) {
-        steps = native.steps;
-        manualText = native.manualCommand;
+      // Distro packages lag behind the security floor, so they are only the last resort.
+      const plan = (await planYtDlpInstall(deps)) ?? (await planLinuxNativeInstall(deps, "yt-dlp"));
+      if (plan) {
+        steps = plan.steps;
+        manualText = plan.manualCommand;
       } else {
-        const fallback = await planUvPipxToolInstall(deps, "yt-dlp");
-        if (fallback) {
-          steps = fallback.steps;
-          manualText = fallback.manualCommand;
-        } else {
-          manualText =
-            `Install yt-dlp with your package manager, or run: uv tool install ${UV_TOOL_FLAGS.join(" ")} yt-dlp (or pipx install yt-dlp).`;
-        }
+        const spec = `"${installSpec("yt-dlp")}"`;
+        manualText =
+          `Install uv or pipx, then run: uv tool install ${UV_TOOL_FLAGS.join(" ")} ${spec} (or pipx install ${spec}).`;
       }
     } else if (target === "ffmpeg") {
       const native = packageName ? await planLinuxNativeInstall(deps, packageName) : undefined;
@@ -518,7 +515,16 @@ export async function planInstallTarget(
       }
     }
   }
+  if (target === "yt-dlp" && deps.platform !== "linux") {
+    const owned = await planPipxOwnedYtDlpUpgrade(deps);
+    if (owned) return { target, kind: "command", ...owned };
+  }
   const resolvedSteps = await resolveWindowsExecutables(deps, steps);
+  const noManager = resolvedSteps.length === 0 || (deps.platform === "win32" && resolvedSteps[0]?.file === "winget");
+  if (target === "yt-dlp" && deps.platform !== "linux" && noManager) {
+    const fallback = await planYtDlpInstall(deps);
+    if (fallback) return { target, kind: "command", ...fallback };
+  }
   return {
     target,
     kind: "command",

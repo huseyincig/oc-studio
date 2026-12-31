@@ -72,7 +72,7 @@ Skill lists must respect actual role/seat visibility, configured skill scope and
 | Brand, business, product or service discovery | supplied brand/assets → website/browser research if needed → brand brief | R / RES | actual offerings, prices/specs only if verified; explicit assumptions |
 | Competitor, creator/channel, Instagram/Facebook/X/YouTube/TikTok/LinkedIn audit | authorized Desktop Browser/Browse when exposed, or a permitted research surface → platform observations → content intelligence → findings | R / SOCIAL | accessible posts, comparison population, dates and metric definitions; don't fabricate private analytics |
 | Authenticated platform, ad library or user-lent tab | authorized Browse if exposed or allowed Desktop Browser → observations → evidence; human handles login/2FA | R / SOCIAL | scope and access limits; no credentials or hidden scraping |
-| Long competitor video / permitted reference footage | third-party: Desktop Browser viewing + yt-dlp metadata/auto-captions with `--skip-download`; media download or scene/Whisper analysis of a file only for client-owned, user-supplied or explicitly licensed footage → study structure; optional CLIP for large archive | R / SOCIAL, CUT, MATCH if justified | timestamps and transferable principles; never claim protected media may be reused |
+| Long competitor video / permitted reference footage | third-party: Desktop Browser viewing + yt-dlp metadata/captions with `--skip-download`; media download or scene/Whisper analysis of a file only for client-owned, user-supplied or explicitly licensed footage → study structure; optional CLIP for large archive | R / SOCIAL, CUT, MATCH if justified | timestamps and transferable principles; never claim protected media may be reused |
 | User asks for original content inspired by a reference | source analysis → identify abstract hooks, pacing, framing and content mechanism → original concept/copy → selected production family | R/W/A/M as needed / RES, SOCIAL, ED, appropriate production keys | distinct original execution; no protected asset or distinctive sequence reconstruction |
 | User owns/provides a source to edit/convert faithfully | inspect actual source and exact requested edits → in-place owner or appropriate conversion path → QA | A or M / matching keys | user-provided materials only; preserve unchanged portions, no unasked redesign |
 | Social topic/idea development or campaign strategy | evidence if needed → R positioning → D creative direction; Creative Lab only when open/contested | R/D / RES, SOCIAL, ED | actionable premise, audience, proof and deliverable direction, not generic brainstorm |
@@ -126,7 +126,7 @@ Single ad / poster: the tool follows the chosen approach (photo composite, origi
 
 Content sequence, slide count and reading comfort come from the brief, not a universal fixed slide count. Use WRITE/SCRIPT when unsupplied text needs a coherent sequence.
 
-Social carousel: the tool follows the chosen approach (photo, illustration, vector, data-led or mixed); pick the matching row below.
+Social carousel: the tool follows the chosen approach (photo, illustration, vector, data-led or mixed); pick the matching row below. For multi-slide engine choice, apply the Production section of the SERIES reference.
 
 | Need / condition | Eligible chain | Owner / keys | Export owner / purpose |
 | --- | --- | --- | --- |

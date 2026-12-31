@@ -45,6 +45,20 @@ line unnaturally cut solely to hit a beat.
 - **Hold the grammar, vary with content.** Keep graphic, typographic and motion grammar consistent;
   vary density, scale, depth, intensity and pause length as the content needs. Variety is not a quota.
 
+## Narrated documentary and cinematic sequences
+
+- **One visual focal hero per narration line.** Supporting elements stay subordinate.
+- **Sync to the word, not the sentence start.** Land the reveal, cut or motion hit on the spoken
+  keyword's timestamp from the cached word timing of the actual voice track.
+- **Pace the camera or board by beats.** Start pans, zooms and moves when the idea changes. Keep
+  heavy hits and booms rare, and let a quiet beat or music break mark a section turn.
+- **Check the beat table before rendering:** chronology is right, spoken numbers are easy to follow,
+  each beat names its focal item, and on-screen graphics do not retype the whole narration (required
+  captions still match the speech).
+- **Label recreations.** A code-drawn document, map, chart or archival reconstruction standing in
+  for unavailable footage is visibly marked as a recreation and quotes only verified wording. Never
+  present it as documentary evidence.
+
 ## Character animation on local tools
 
 - Make a small model sheet or stable reference for a recurring character: shape, face, costume,

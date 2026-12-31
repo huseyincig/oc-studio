@@ -220,6 +220,10 @@ settled choices.
 Show the finished set in the form that makes evaluation easy: visual or live previews where
 available, clear labels for each format and ratio, and a brief summary of the decisions taken and
 any points still needing client confirmation. Distinguish verified facts from creative assumptions.
+For publish-ready social posts and carousels, package the finalized caption beside the rendered files
+as a standalone `deliverables/caption.txt` (or `caption-<locale-or-platform>.txt` when one set ships
+several variants), not only inside drafts; use the set's own subfolder when several sets share a
+project, and name one owner for each caption file.
 
 ## Quality checklist
 

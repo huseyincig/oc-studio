@@ -388,9 +388,21 @@ describe("live validation discoverability", () => {
     for (const path of ["oc-inkscape", "Photo-led", "GIMP", "Illustrated", "Krita", "Mixed"]) {
       expect(production).toContain(path);
     }
+    expect(production).toContain("none is the default");
+    expect(production).not.toMatch(/\bfall[- ]?back\b/i);
     const guide = flat("skills/oc-art-direction-design/references/infographic-design-guide.md");
     expect(guide).toContain("after choosing the data topology");
     expect(guide).toMatch(/simple bar or line chart is valid/);
+  });
+
+  it("scopes delegated skills past completed research while keeping applied craft eligible", () => {
+    const sentences = flat("prompts/creative-director.md").split(/(?<=\.) (?=[A-Z])/);
+    const completed = sentences.find((s) => s.includes("`skills[]`") && /research already|completed research/i.test(s));
+    expect(completed).toMatch(/\b(do not|never) forward\b.*\bskill\b.*\bsolely\b.*\bresearch\b/i);
+    expect(completed).toContain("research/*.md");
+    const craft = sentences.find((s) => s.includes("`SOCIAL`"));
+    expect(craft).toMatch(/craft/i);
+    expect(craft).toMatch(/\b(stay|remain|are) eligible\b/i);
   });
 
   it("ranks the user's request above producer choices and groups QA in four dimensions", () => {
