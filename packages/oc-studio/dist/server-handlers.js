@@ -13,6 +13,7 @@ import { ASSET_FILTER_VALUES, PREVIEW_MODE_VALUES } from "./rpc.js";
 import { MAX_LISTED_MODELS, createRoleModelState, setSingleRoleModel, toModelOptions } from "./role-model-writer.js";
 import { isHttpUrl, resolveRootSessionId, resolveSessionWorkspaceRoot } from "./session-workspace.js";
 import { resolveDirectorVariant, roleSummaries } from "./server-state.js";
+import { normalizeSkillNames } from "./skill-names.js";
 import { createToolSurfaceManager } from "./tool-surfaces.js";
 import { listWorkspaceAssetsListing, resolveWorkspacePath } from "./workspace-assets.js";
 function isRecord(value) {
@@ -249,6 +250,7 @@ export function createServerHandlers(options) {
         const meetingSeatIds = new Set(creativeLabMeetings.flatMap((meeting) => meeting.seatIds));
         const councilSeats = [...seatHistory, ...storedSeats.filter((row) => meetingSeatIds.has(row.id))].map(withoutExpiredWait);
         const usage = options.getSessionUsage?.(sessionID);
+        const rootLoadedSkills = normalizeSkillNames(options.getSessionLoadedSkills?.(sessionID));
         const fallback = options.getFallbackStatus?.(sessionID);
         const continuity = await options.getContinuitySnapshot?.(sessionID, sessionWorkspace).catch(() => undefined);
         const pluginUpdate = await pluginUpdatePromise;
@@ -285,6 +287,7 @@ export function createServerHandlers(options) {
             ...(fallback ? { fallback } : {}),
             ...(continuity ? { continuity } : {}),
             ...(pluginUpdate ? { pluginUpdate } : {}),
+            ...(rootLoadedSkills.length > 0 ? { rootLoadedSkills } : {}),
         };
     };
     const updatePlugin = async (input) => {

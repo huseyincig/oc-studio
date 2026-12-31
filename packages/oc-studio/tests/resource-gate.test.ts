@@ -166,7 +166,7 @@ describe("shell command classifier", () => {
     "hyperframes -v",
     "realesrgan-ncnn-vulkan -h",
     "whisper-cli --help",
-    "whisper-cli -m model.bin",
+    "whisper-cli",
     "seslen --help",
     ...["piper", "piper-tts", "piper_tts"].flatMap((bin) =>
       ["--help", "-h", "--version", "--list-voices"].map((flag) => `${bin} ${flag}`)),
@@ -238,6 +238,317 @@ describe("shell command classifier", () => {
       expect(call(input)).toBeNull();
     }
   });
+});
+
+const WHISPER_BINS = [
+  "whisper", "whisper-cli", "whisper-cpp", "whisper.cpp", "whisper-main", "faster-whisper", "faster_whisper",
+];
+
+describe("Whisper CLI coverage", () => {
+  it.each([
+    ...WHISPER_BINS.map((bin) => `${bin} -m m.bin -f a.wav`),
+    ...["-f a.wav", "--file a.wav", "--file=a.wav", "-f=a.wav", "-fa.wav", "-m m.bin", "--model small", "--model=small"]
+      .map((args) => `whisper-cli ${args}`),
+    ...["wav", "mp3", "flac", "ogg", "m4a", "mp4", "mkv", "mov", "webm", "aac", "opus", "m4v", "ts", "avi"]
+      .map((extension) => `whisper a.${extension}`),
+    "python -m whisper a.mkv --model small",
+    "python3 -m faster_whisper a.webm",
+    "whisper-cli.exe --file=a.opus",
+  ])("treats %j as heavy", (command) => {
+    expect(classifyShellCommand(command)).toBe(true);
+  });
+
+  it.each([
+    ...WHISPER_BINS.flatMap((bin) =>
+      ["-h", "--help", "--version", "-version", "--list-models"].map((flag) => `${bin} ${flag}`)),
+    "python -m whisper --help",
+    "python -m faster_whisper --version",
+    "whisper",
+    // A long-running daemon would hold the heavy slot and stall every later batch job.
+    "whisper-server -m model.bin",
+    "whisper-server.exe --model=small --port 8080",
+  ])("treats %j as light", (command) => {
+    expect(classifyShellCommand(command)).toBe(false);
+  });
+});
+
+describe("inventory heavy CLI coverage", () => {
+  it.each([
+    "gmic in.png -inpaint mask.png output out.png",
+    "gmic input.png mask.png channels[1] 0 inpaint[0] [1],9 output[0] repaired.png",
+    "gmic -v 0 in.png blur 3",
+    "gmic.exe in.png blur 3",
+    "typst compile a.typ a.pdf",
+    "typst c a.typ",
+    "typst --color never compile a.typ",
+    "tesseract page.png stdout -l tur+eng --oem 1 --psm 3",
+    ...["--export-filename=out.png", "--export-filename out.png", "-o out.png", "--export-type=png", "--export-type png",
+      "--export-png out.png", "--export-pdf out.pdf", "--batch-process", "--actions=export-do", "--actions export-do"]
+      .map((flags) => `inkscape in.svg ${flags}`),
+    ...["gimp", "gimp-console", "gimp-3", "gimp-console-3"].flatMap((bin) =>
+      ["-i -b '(gimp-quit 0)'", "--batch '(x)'", "--batch='(x)'", "--no-interface"].map((flags) => `${bin} ${flags}`)),
+    "ffmpeg.bat -i a b",
+    "C:\\tools\\ffmpeg.ps1 -i a b",
+    ...["gimp-console-3.2", "gimp-console-3.0", "gimp-3.2", "gimp-console-3.2.exe"]
+      .map((bin) => `${bin} -i -b '(gimp-quit 0)'`),
+    "inkscape.com in.svg --export-filename=out.png",
+    "inkscape in.svg -w 1080 -h 1920 -o out.png",
+    "inkscape.exe -h 1920 in.svg --export-type=png",
+  ])("treats %j as heavy", (command) => {
+    expect(classifyShellCommand(command)).toBe(true);
+  });
+
+  it.each([
+    "gmic",
+    ...["-h", "--help", "-version", "--version", "version", "help inpaint"].map((args) => `gmic ${args}`),
+    ...["fonts", "init @preview/x", "--help", "--version", "compile --help"].map((args) => `typst ${args}`),
+    "typst",
+    "tesseract --list-langs",
+    "tesseract --tessdata-dir data --list-langs",
+    "tesseract --print-parameters x",
+    "tesseract --version",
+    "tesseract -v",
+    "inkscape --version",
+    "inkscape drawing.svg",
+    "inkscape --query-all drawing.svg",
+    "gimp --version",
+    "gimp photo.xcf",
+    "gimp-console-3 --help",
+    "gimp-3.2 photo.xcf",
+    "gimp-console-3.2 --version",
+    ...["--help", "-?", "--version"].map((flag) => `inkscape ${flag}`),
+    "inkscape in.svg -o out.png --help",
+    "inkscape in.svg -o out.png -?",
+  ])("treats %j as light", (command) => {
+    expect(classifyShellCommand(command)).toBe(false);
+  });
+});
+
+describe("Windows shell wrappers", () => {
+  it.each([
+    "powershell -NoProfile -Command \"whisper-cli -m m.bin a.wav\"",
+    "PowerShell.exe -COMMAND ffmpeg -i in.mp4 out.mp4",
+    "pwsh -c \"ffmpeg -i in.mp4 out.mp4\"",
+    "cmd /c gmic in.png -inpaint mask.png output out.png",
+    "cmd.exe /d /s /C \"cd x && ffmpeg -i a b\"",
+    "cmd /k ffmpeg -i a b",
+    "cmd /c powershell -c \"ffmpeg -i a b\"",
+    "cmd /c \"C:\\Program Files\\ffmpeg\\bin\\ffmpeg.exe\" -i a b",
+    "cmd //c ffmpeg -i a b",
+    "cmd //k ffmpeg -i a b",
+    "powershell -Com \"whisper -m m.bin a.wav\"",
+    ...["-co", "-com", "-comm", "-comma", "-comman"].map((flag) => `pwsh ${flag} "ffmpeg -i a b"`),
+  ])("treats %j as heavy", (command) => {
+    expect(classifyShellCommand(command)).toBe(true);
+  });
+
+  it.each([
+    "cmd /c dir",
+    "cmd ffmpeg -i a b",
+    "powershell -NoProfile -Command \"Get-ChildItem\"",
+    "pwsh -c",
+    "cmd /c cmd /c cmd /c ffmpeg -i a b",
+    "cmd /c echo \"a & ffmpeg -i b\"",
+    "powershell -Command echo \"a; ffmpeg -i b\"",
+    "cmd ///c ffmpeg -i a b",
+    "powershell -config \"ffmpeg -i a b\"",
+  ])("treats %j as light", (command) => {
+    expect(classifyShellCommand(command)).toBe(false);
+  });
+});
+
+describe("MakeMyClip MCP classification", () => {
+  const call = (tool: string, namespace?: string) =>
+    classifyToolCall({ tool, input: {}, ...(namespace ? { info: { options: { namespace } } } : {}) });
+
+  /** `tools/list` of `clip mcp` v0.7.7; `true` marks the tools that decode or encode media. */
+  it.each([
+    ["timeline_transcript", true], ["timeline_export", true], ["timeline_check", true],
+    ["timeline_show", false], ["timeline_edit", false], ["timeline_undo", false], ["timeline_redo", false],
+    ["doctor", false], ["fonts", false],
+  ] as const)("classifies the real clip mcp tool %s (heavy: %s)", (action, heavy) => {
+    const pool = heavy ? "heavy" : null;
+    expect(call(`makemyclip-editor_${action}`)).toBe(pool);
+    expect(call(`mcp_makemyclip_editor_${action}`)).toBe(pool);
+    expect(call(action, "makemyclip-editor")).toBe(pool);
+  });
+
+  const heavyActions = [
+    "transcribe", "transcript", "render", "export", "short", "shorts", "stabilize", "chroma_key", "silence",
+    "silence_remove", "remove_retakes", "highlight_reel", "concat", "extract_audio", "burn_captions",
+  ];
+
+  it.each([
+    ...heavyActions.flatMap((action) => [action, `timeline_${action}`]),
+    "timeline-export", "timeline-transcript", "chroma-key", "silence-remove", "remove-retakes", "highlight-reel",
+    "extract-audio", "burn-captions", "zoom_pan", "zoom-pan", "check",
+  ])("puts %s in the heavy pool, prefixed or namespaced", (action) => {
+    expect(call(`makemyclip-editor_${action}`)).toBe("heavy");
+    for (const namespace of ["makemyclip-editor", "makemyclip_editor", "makemyclip"]) {
+      expect(call(action, namespace)).toBe("heavy");
+    }
+  });
+
+  it("recognizes every prefix spelling", () => {
+    for (const tool of [
+      "mcp_makemyclip_editor_render", "mcp__makemyclip-editor__export", "makemyclip.transcribe",
+      "makemyclip-editor/concat", "makemyclip-editor:stabilize",
+    ]) {
+      expect(call(tool)).toBe("heavy");
+    }
+  });
+
+  it("leaves lightweight and foreign tools ungated", () => {
+    for (const action of [
+      "list_projects", "get_timeline", "status", "inspect", "info", "open", "timeline_get", "probe",
+      // Too generic: these may name lightweight timeline edits.
+      "speed", "transition", "timeline_speed", "timeline_transition",
+    ]) {
+      expect(call(`makemyclip-editor_${action}`)).toBeNull();
+      expect(call(action, "makemyclip-editor")).toBeNull();
+    }
+    expect(call("render")).toBeNull();
+    expect(call("render", "other")).toBeNull();
+  });
+
+  it("never gates GIMP or Inkscape MCP tools, which run inside a static slot", () => {
+    for (const namespace of ["oc-gimp", "oc-inkscape"]) {
+      for (const action of ["export", "render", "doc_export"]) {
+        expect(call(`${namespace}_${action}`)).toBeNull();
+        expect(call(action, namespace)).toBeNull();
+      }
+    }
+  });
+});
+
+describe("resource gate and backgrounded tool success", () => {
+  const running = { status: "running", shellID: "sh_1" };
+  const director = (id: string, sessionID = "s1"): Call =>
+    ({ tool: "subagent", sessionID, id, input: { agent: "art-director", prompt: id } });
+  const oneStatic = () =>
+    setup(1, { hardware: { limits: async () => ({ maxHeavyConcurrentJobs: 1, maxParallelStaticJobs: 1 }) } });
+
+  it("keeps a backgrounded shell's slot when the success event arrives before the after hook", async () => {
+    const env = setup();
+    await env.start(shell("a"));
+    await env.start(shell("b", { sessionID: "s2" }));
+    await env.emit("session.tool.success", { sessionID: "s1", callID: "a", metadata: running });
+    expect(env.gate.snapshot().heavy.active).toBe(1);
+    expect(env.admitted).toEqual(["a"]);
+    await env.finish(shell("a"), { result: running });
+    expect(env.gate.snapshot().heavy.active).toBe(1);
+    await env.emit("session.execution.succeeded", { sessionID: "s1" });
+    expect(env.admitted).toEqual(["a"]);
+    await env.emit("shell.exited", { id: "sh_1" });
+    expect(env.admitted).toEqual(["a", "b"]);
+    await env.finish(shell("b", { sessionID: "s2" }));
+    expect(env.gate.snapshot().heavy.active).toBe(0);
+  });
+
+  it("releases at the success event when the shell already ended", async () => {
+    const env = setup();
+    await env.start(shell("a"));
+    await env.emit("shell.exited", { id: "sh_1" });
+    await env.emit("session.tool.success", { sessionID: "s1", id: "a", metadata: running });
+    expect(env.gate.snapshot().heavy.active).toBe(0);
+  });
+
+  it("binds the shell ID that only the after hook reports", async () => {
+    const env = setup();
+    await env.start(shell("a"));
+    await env.emit("session.tool.success", { sessionID: "s1", id: "a", metadata: { status: "running" } });
+    await env.finish(shell("a"), background("sh_1"));
+    expect(env.gate.snapshot().heavy.active).toBe(1);
+    await env.emit("shell.exited", { id: "sh_1" });
+    expect(env.gate.snapshot().heavy.active).toBe(0);
+  });
+
+  it("keeps a background subagent's static slot until the child, not the parent, ends", async () => {
+    const env = oneStatic();
+    const metadata = { status: "running", sessionID: "child" };
+    await env.start(director("a"));
+    await env.start(director("b", "s2"));
+    await env.emit("session.tool.success", { sessionID: "s1", id: "a", metadata });
+    await env.finish(director("a"), { result: { metadata } });
+    await env.emit("session.execution.succeeded", { sessionID: "s1" });
+    expect(env.admitted).toEqual(["a"]);
+    await env.emit("session.execution.succeeded", { sessionID: "child" });
+    expect(env.admitted).toEqual(["a", "b"]);
+  });
+
+  it("releases a static slot at the success event when the child already ended", async () => {
+    const env = oneStatic();
+    await env.start(director("a"));
+    await env.start(director("b", "s2"));
+    await env.emit("session.execution.succeeded", { sessionID: "child" });
+    await env.emit("session.tool.success", { sessionID: "s1", id: "a", metadata: { status: "running", sessionID: "child" } });
+    expect(env.admitted).toEqual(["a", "b"]);
+  });
+
+  it("still releases a foreground lease when the tool failed", async () => {
+    const env = setup();
+    await env.start(shell("a"));
+    await env.emit("session.tool.failed", { sessionID: "s1", id: "a", metadata: running });
+    expect(env.gate.snapshot().heavy.active).toBe(0);
+  });
+
+  it.each(["output", "metadata", "structured", "result"])("reads a running shell from data.%s", async (field) => {
+    const env = setup();
+    await env.start(shell("a"));
+    await env.emit("session.tool.success", { sessionID: "s1", id: "a", [field]: running });
+    expect(env.gate.snapshot().heavy.active).toBe(1);
+    await env.emit("shell.exited", { id: "sh_1" });
+    expect(env.gate.snapshot().heavy.active).toBe(0);
+  });
+
+  it.each(["structured", "result"])("reads a running child from data.%s", async (field) => {
+    const env = oneStatic();
+    await env.start(director("a"));
+    await env.start(director("b", "s2"));
+    await env.emit("session.tool.success", { sessionID: "s1", id: "a", [field]: { status: "running", sessionID: "child" } });
+    await env.emit("session.execution.succeeded", { sessionID: "s1" });
+    expect(env.admitted).toEqual(["a"]);
+    await env.emit("session.execution.succeeded", { sessionID: "child" });
+    expect(env.admitted).toEqual(["a", "b"]);
+  });
+
+  const noChild = { sessionID: "s1", id: "a", metadata: { status: "running" } };
+  const withChild = { result: { metadata: { status: "running", sessionID: "child" } } };
+
+  it("binds the child that only the after hook reports", async () => {
+    const env = oneStatic();
+    await env.start(director("a"));
+    await env.start(director("b", "s2"));
+    await env.emit("session.tool.success", noChild);
+    expect(env.admitted).toEqual(["a"]);
+    await env.finish(director("a"), withChild);
+    await env.emit("session.execution.succeeded", { sessionID: "s1" });
+    expect(env.admitted).toEqual(["a"]);
+    await env.emit("session.execution.succeeded", { sessionID: "child" });
+    expect(env.admitted).toEqual(["a", "b"]);
+  });
+
+  it("releases at the after hook when the late-bound child already ended", async () => {
+    const env = oneStatic();
+    await env.start(director("a"));
+    await env.emit("session.tool.success", noChild);
+    await env.emit("session.execution.succeeded", { sessionID: "child" });
+    await env.finish(director("a"), withChild);
+    expect(env.gate.snapshot().static.active).toBe(0);
+  });
+
+  it.each(["succeeded", "failed", "interrupted"])(
+    "releases a static slot that never learned its child when the execution %s",
+    async (end) => {
+      const env = oneStatic();
+      await env.start(director("a"));
+      await env.start(director("b", "s2"));
+      await env.emit("session.tool.success", noChild);
+      expect(env.admitted).toEqual(["a"]);
+      await env.emit(`session.execution.${end}`, { sessionID: "s1" });
+      expect(env.admitted).toEqual(["a", "b"]);
+    },
+  );
 });
 
 describe("resource gate and oc_qa_check", () => {

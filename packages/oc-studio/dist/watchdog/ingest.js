@@ -4,6 +4,7 @@ import { classifyFailure } from "../failure-classifier.js";
 import { appendSkillName } from "../skill-names.js";
 import { dispatchChildEvent } from "./dispatch.js";
 import { recoveryKey } from "./recovery.js";
+import { replayRootSkillEvents, trackRootSkillEvent } from "./root-skills.js";
 import { kickRootResolution, queuePendingLookupEvent, rememberMeta, resolveRootChainSync, retryRootResolution, scheduleMissingLookup, } from "./sessions.js";
 import { toolCallIdOf } from "./payload.js";
 import { bindChildByCall, maybePublishDetail, retireFallbackDetail } from "./telemetry.js";
@@ -31,6 +32,8 @@ function handleDeleted(rt, sessionID) {
     rt.pendingLookupEvents.delete(sessionID);
     rt.resourceWaiting.delete(sessionID);
     rt.childCallBindings.delete(sessionID);
+    rt.rootSkills.delete(sessionID);
+    rt.rootPendingSkillCalls.delete(sessionID);
     rt.usage.forget(sessionID);
     const meta = rt.sessionMeta.get(sessionID) ?? { child: false };
     meta.ended = true;
@@ -60,6 +63,7 @@ function handleCreated(rt, sessionID, data, now) {
     }
     if (!parentID || parentID.startsWith("ses_aut_")) {
         rememberMeta(rt, sessionID, { child: false });
+        replayRootSkillEvents(rt, sessionID);
         return;
     }
     rt.pendingLookupEvents.delete(sessionID);
@@ -157,8 +161,11 @@ export function ingestEvent(rt, event) {
             meta = { child: true, parentID: adopter, agent: nonEmpty(data.agent), ended: true };
             rememberMeta(rt, sessionID, meta);
         }
-        if (meta && !meta.child)
+        if (meta && !meta.child) {
+            replayRootSkillEvents(rt, sessionID);
+            trackRootSkillEvent(rt, sessionID, type, data);
             return;
+        }
         if (meta?.child && meta.ended && type !== "session.execution.started") {
             // A resumed child can be handed a skill before its next turn starts.
             if (type === "session.skill.activated")

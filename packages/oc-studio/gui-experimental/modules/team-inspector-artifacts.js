@@ -28,7 +28,7 @@ function activityFor(state, worker) {
     return row && typeof row === "object";
   });
   var id = String(worker.id || "");
-  var own = rows.filter(function (/** @type {any} */ row) { return String(row.workerId || "") === id; });
+  var own = id ? rows.filter(function (/** @type {any} */ row) { return String(row.workerId || "") === id; }) : [];
   var role = String(worker.roleId || "");
   // Seats share one role, so a role match would credit them with each other's work.
   if (own.length || !role || teamSeat.isSeat(worker)) return own;

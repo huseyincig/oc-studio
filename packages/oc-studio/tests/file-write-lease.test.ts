@@ -280,6 +280,87 @@ describe("file write lease", () => {
   });
 });
 
+describe("backgrounded shell write and tool success", () => {
+  const render = { tool: "shell", sessionID: "s1", id: "a", input: { command: "ffmpeg -i in.mp4 out/a.mp4" } };
+  const other = write("b", "s2", "out/a.mp4");
+  const running = { status: "running", shellID: "sh_1" };
+  const success = { sessionID: "s1", callID: "a", metadata: running };
+
+  function env() {
+    const base = setup({ graceMs: 1_000_000 });
+    const after = base.lease.wrapAfter(async () => undefined);
+    const done = async (metadata: Record<string, unknown> = running): Promise<void> => {
+      await after({ ...render, status: "completed", result: { metadata } });
+      await settle();
+    };
+    const begin = async (): Promise<void> => {
+      await base.start(render);
+      await base.start(other);
+    };
+    return { ...base, done, begin };
+  }
+
+  it.each(["output", "metadata", "structured", "result"])(
+    "holds the path when success reports a running shell in data.%s before the after hook",
+    async (field) => {
+      const test = env();
+      await test.begin();
+      await test.emit("session.tool.success", { sessionID: "s1", callID: "a", [field]: running });
+      await test.done();
+      await test.emit("session.execution.succeeded", { sessionID: "s1" });
+      expect(test.outcomes).toEqual(["ok:a"]);
+      await test.emit("shell.exited", { id: "sh_1" });
+      expect(test.outcomes).toEqual(["ok:a", "ok:b"]);
+    },
+  );
+
+  it("holds the path when the after hook arrives before the success event", async () => {
+    const test = env();
+    await test.begin();
+    await test.done();
+    await test.emit("session.tool.success", success);
+    await test.emit("session.execution.succeeded", { sessionID: "s1" });
+    expect(test.outcomes).toEqual(["ok:a"]);
+    await test.emit("shell.exited", { id: "sh_1" });
+    expect(test.outcomes).toEqual(["ok:a", "ok:b"]);
+  });
+
+  it("releases at the success event when the shell already exited", async () => {
+    const test = env();
+    await test.begin();
+    await test.emit("shell.exited", { id: "sh_1" });
+    await test.emit("session.tool.success", success);
+    expect(test.outcomes).toEqual(["ok:a", "ok:b"]);
+  });
+
+  it("binds the shell ID that only the after hook reports", async () => {
+    const test = env();
+    await test.begin();
+    await test.emit("session.tool.success", { sessionID: "s1", callID: "a", metadata: { status: "running" } });
+    expect(test.outcomes).toEqual(["ok:a"]);
+    await test.done();
+    expect(test.outcomes).toEqual(["ok:a"]);
+    await test.emit("shell.exited", { id: "sh_1" });
+    expect(test.outcomes).toEqual(["ok:a", "ok:b"]);
+  });
+
+  it("releases at the after hook when the late-bound shell already exited", async () => {
+    const test = env();
+    await test.begin();
+    await test.emit("session.tool.success", { sessionID: "s1", callID: "a", metadata: { status: "running" } });
+    await test.emit("shell.exited", { id: "sh_1" });
+    await test.done();
+    expect(test.outcomes).toEqual(["ok:a", "ok:b"]);
+  });
+
+  it("still releases a foreground write at the success event", async () => {
+    const test = env();
+    await test.begin();
+    await test.emit("session.tool.success", { sessionID: "s1", callID: "a" });
+    expect(test.outcomes).toEqual(["ok:a", "ok:b"]);
+  });
+});
+
 describe("lease change notifications", () => {
   it("fires when a root session takes and releases a write", async () => {
     const onChange = vi.fn();

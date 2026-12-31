@@ -208,6 +208,7 @@ export const OcStudioRpc = Rpc.define({
                     fallback: FallbackStatusSchema,
                     continuity: CampaignContinuitySchema,
                     pluginUpdate: pluginUpdateSchema,
+                    rootLoadedSkills: workerDetailSchema.properties.loadedSkills,
                 },
                 required: [
                     "effortMode",

@@ -79,6 +79,7 @@ export interface GetStateOutput {
     fallback?: FallbackStatus;
     continuity?: CampaignContinuityStatus;
     pluginUpdate?: PluginUpdateStatus;
+    rootLoadedSkills?: string[];
 }
 /** Input for the `setEffort` method. */
 export interface SetEffortInput {
@@ -1638,6 +1639,14 @@ export declare const OcStudioRpc: {
                         };
                         readonly required: readonly ["current", "updateAvailable", "installKind"];
                         readonly additionalProperties: false;
+                    };
+                    readonly rootLoadedSkills: {
+                        readonly type: "array";
+                        readonly maxItems: 24;
+                        readonly items: {
+                            readonly type: "string";
+                            readonly maxLength: 80;
+                        };
                     };
                 };
                 readonly required: readonly ["effortMode", "directorId", "configPaths", "roles", "activeWorkers", "recentPreviews"];

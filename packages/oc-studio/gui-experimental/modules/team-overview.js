@@ -132,12 +132,7 @@ function activeRow(host, worker, index, label) {
   ]));
   if (worker.task) summary.push(clippedText("worker-task-" + index, worker.task, { size: 12, help: worker.task }, STACKED));
   summary.push(runLine(host, worker, index, seat));
-  // The primary agent has no delegated record to inspect and no subagent session to open.
-  if (worker.isRootSession) {
-    return teamCards.miniCard("worker-" + index, [
-      ui.col({ key: "team-active-run-" + index, gap: 4, w: "full", minW: 0, clip: true, label: label }, summary)
-    ], { gap: 4, border: "border-weak" });
-  }
+  // The primary agent reports no child session or telemetry, so those parts stay empty for it.
   var child = String(worker.childSessionId || worker.childSessionID || "");
   /** @type {any[]} */
   var actions = [ui.button({

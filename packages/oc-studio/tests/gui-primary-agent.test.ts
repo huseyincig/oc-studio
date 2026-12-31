@@ -151,13 +151,13 @@ describe("primary agent in the Overview", () => {
     });
   }
 
-  it("offers no inspector or subagent action on the root row", () => {
+  it("offers Inspect but no subagent action on the root row", () => {
     const tree = makeEnv({ busy: true, agent: "build" }).render();
     expect(rows(tree)).toHaveLength(1);
-    expect(rows(tree)[0].props.onPress).toBeUndefined();
-    expect(rows(tree)[0].props.role).toBeUndefined();
-    expect(byKey(tree, "worker-inspect-0")).toBeUndefined();
+    expect(rows(tree)[0].props.role).toBe("button");
+    expect(text(tree, "worker-inspect-0")).toBe("Inspect");
     expect(byKey(tree, "worker-subagent-0")).toBeUndefined();
+    expect(byKey(tree, "worker-telemetry-0")).toBeUndefined();
   });
 
   it("prepends the root row to delegated workers and matches the running count", () => {

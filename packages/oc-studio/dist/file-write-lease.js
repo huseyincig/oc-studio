@@ -6,7 +6,7 @@
 import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 import { isAutomationSessionID } from "./automation-session.js";
 import { canonicalizeWithExistingParents } from "./path-containment.js";
-import { runningShell, shellCommandOf, unwrap } from "./resource-gate-classify.js";
+import { runningShell, runningSuccess, shellCommandOf, unwrap } from "./resource-gate-classify.js";
 import { simpleCommands } from "./resource-gate-tokenize.js";
 import { MAX_ACTIVE_WRITES } from "./rpc-resource-gate.js";
 const GRACE_MS = 5_000;
@@ -247,6 +247,22 @@ export function createFileWriteLease(options) {
             endedShells.delete(endedShells.values().next().value);
         releaseWhere((lease) => lease.shellID === shellID);
     };
+    /** A success event can beat `execute.after` while the shell keeps writing. */
+    const keepRunning = (data, matches) => {
+        const running = runningSuccess(data);
+        if (!running)
+            return;
+        for (const lease of [...held]) {
+            // Only shell calls have a command; Code Mode's inner calls settle in their own after hook.
+            if (lease.command === undefined || lease.codemode || lease.background || !matches(lease))
+                continue;
+            lease.background = true;
+            if (running.shellID)
+                lease.shellID ??= running.shellID;
+            if (lease.shellID && endedShells.has(lease.shellID))
+                release(lease);
+        }
+    };
     const handleJob = (info) => {
         if (!isRecord(info) || info.kind !== "shell")
             return;
@@ -328,6 +344,8 @@ export function createFileWriteLease(options) {
             case "session.tool.success":
             case "session.tool.failed": {
                 const callID = text(data.id ?? data.callID);
+                if (type === "session.tool.success")
+                    keepRunning(data, (lease) => own(lease) && lease.callID === callID);
                 // Code Mode's inner calls outlive the outer call's event.
                 ended = (call) => own(call) && !call.background && !call.codemode && call.callID === callID;
                 break;
@@ -379,12 +397,15 @@ export function createFileWriteLease(options) {
         },
         wrapAfter: (baseHook) => async (event) => {
             const callID = text(event.id ?? event.callID);
-            const matches = [...held].filter((lease) => !lease.background && lease.sessionID === event.sessionID && lease.callID === callID);
+            const running = event.status !== "error" && SHELL_TOOLS.has(event.tool) ? runningShell(event.result) : undefined;
+            const matches = [...held].filter((lease) => 
+            // The success event may have promoted the lease before its shell ID was known.
+            (!lease.background || (!!running?.shellID && !lease.shellID && !lease.codemode)) &&
+                lease.sessionID === event.sessionID && lease.callID === callID);
             if (matches.length > 0) {
                 // Parallel Code Mode calls can share a call ID; the paths tell them apart.
                 const targets = writeTargetsOf({ ...event, input: event.input }).join("\0");
                 const lease = matches.find((item) => item.targets === targets) ?? matches[0];
-                const running = event.status !== "error" && SHELL_TOOLS.has(event.tool) ? runningShell(event.result) : undefined;
                 if (!running || (running.shellID && endedShells.has(running.shellID)))
                     release(lease);
                 else {

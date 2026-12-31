@@ -1,4 +1,5 @@
 /** Layer 2: session metadata, missing-parent lookups and root resolution. */
+import { replayRootSkillEvents } from "./root-skills.js";
 import { maybePublishDetail, retireFallbackDetail } from "./telemetry.js";
 import { MAX_LOOKUP_QUEUE, MAX_PARENT_HOPS, MAX_SESSION_META, TERMINAL_EXECUTION_EVENTS, WATCHDOG_LOOKUP_RETRY_MS, WATCHDOG_LOOKUP_TIMEOUT_MS, } from "./types.js";
 import { isRecord, nonEmpty } from "./util.js";
@@ -26,7 +27,9 @@ export function queuePendingLookupEvent(rt, sessionID, event) {
     }
     queue.push(event);
     if (queue.length > MAX_LOOKUP_QUEUE) {
-        queue.splice(0, queue.length - MAX_LOOKUP_QUEUE);
+        // Streaming deltas go first; lifecycle events carry skills and turn boundaries.
+        const delta = queue.findIndex((queued) => isRecord(queued) && String(queued.type).endsWith(".delta"));
+        queue.splice(Math.max(delta, 0), 1);
     }
 }
 async function lookupSession(rt, sessionID) {
@@ -89,13 +92,14 @@ export function scheduleMissingLookup(rt, sessionID, now) {
             rt.lookupFailedAt.delete(sessionID);
             // Events seen while the lookup was pending may have settled this session already.
             const known = rt.sessionMeta.get(sessionID);
-            if (rt.workers.has(sessionID) || known?.deleted || known?.ended || known?.child === false) {
+            if (rt.workers.has(sessionID) || known?.deleted || known?.ended) {
                 rt.pendingLookupEvents.delete(sessionID);
                 return;
             }
-            if (!result.parentID) {
-                rememberMeta(rt, sessionID, { child: false });
-                rt.pendingLookupEvents.delete(sessionID);
+            if (known?.child === false || !result.parentID) {
+                if (!known || known.child)
+                    rememberMeta(rt, sessionID, { child: false });
+                replayRootSkillEvents(rt, sessionID);
                 return;
             }
             if (result.parentID.startsWith("ses_aut_")) {

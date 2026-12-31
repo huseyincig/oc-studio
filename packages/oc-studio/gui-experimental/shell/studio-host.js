@@ -292,7 +292,10 @@ function createHost(ctx) {
     // Only a successful getState assigns new worker rows, so a vanished item is really gone.
     if (state.refreshedAt > 0 && !state.stale && state.workerDetails !== prunedRows) {
       prunedRows = state.workerDetails;
-      teamUi.pruneTeamUiState(state, teamData.mergeWorkers(state, host).concat(teamData.mergeCouncilSeats(state, host)));
+      var merged = teamData.mergeWorkers(state, host);
+      // The primary agent has no worker row, yet its opened inspector must survive the refresh.
+      var root = teamData.rootInspectWorker(host, teamData.rootStateOf(host), merged);
+      teamUi.pruneTeamUiState(state, merged.concat(teamData.mergeCouncilSeats(state, host), root ? [root] : []));
     }
     fire();
   }

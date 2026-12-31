@@ -321,11 +321,44 @@ function listsActiveSession(workers, id) {
  */
 function activeRootWorker(host, root, workers) {
   if (!root || root.busy !== true || listsActiveSession(workers, root.id)) return null;
+  return rootRow(host, root);
+}
+
+/** @param {any} host @param {any} root from rootStateOf @returns {any} */
+function rootRow(host, root) {
+  var status = root.busy === true ? "running" : "idle";
   return {
     id: root.id || "root-agent", roleId: root.agent, label: primaryAgentLabel(host, root.agent),
-    status: "running", phase: "running", model: root.model, variant: root.variant,
-    task: root.title, startedAt: root.startedAt, isRootSession: true
+    status: status, phase: status, model: root.model, variant: root.variant,
+    task: root.title, startedAt: root.startedAt, isRootSession: true,
+    loadedSkills: skillNames.normalizeSkillNames(host && host.state && host.state.rootLoadedSkills)
   };
+}
+
+/**
+ * Detail row of the primary agent for an opened inspector, busy or idle. Not a work row.
+ * @param {any} host @param {any} root from rootStateOf @param {any[]} workers
+ * @returns {any} null without a root
+ */
+function rootInspectWorker(host, root, workers) {
+  if (!root) return null;
+  var base = rootRow(host, root);
+  var owned = workers.filter(function (/** @type {any} */ worker) { return ownedBy(worker, root.id); });
+  var listed = owned.filter(isActive)[0];
+  if (root.busy === true && !listed) return base;
+  var row = root.busy === true ? listed : owned.filter(function (/** @type {any} */ worker) { return worker.id === root.id; })[0];
+  if (!row) return base;
+  var skills = skillNames.normalizeSkillNames((row.loadedSkills || []).concat(base.loadedSkills));
+  if (root.busy === true) return Object.assign({}, row, { loadedSkills: skills });
+  // The turn is over: keep what the row recorded, drop its live state.
+  var idle = Object.assign({}, row, {
+    status: "idle", phase: "idle", telemetryPhase: "", health: "", stallReason: "", loadedSkills: skills, isRootSession: true
+  });
+  ["label", "model", "variant", "task"].forEach(function (/** @type {string} */ name) {
+    var value = /** @type {Record<string, any>} */ (base)[name];
+    if (value) idle[name] = value;
+  });
+  return idle;
 }
 
 /** Running, queued, or still-running attention rows; ended or failed runs are not active work. @param {any} worker */
@@ -371,6 +404,7 @@ module.exports = {
   sessionModel: sessionModel,
   workRows: workRows,
   activeRootWorker: activeRootWorker,
+  rootInspectWorker: rootInspectWorker,
   isActive: isActive,
   sessionContext: teamSessions.sessionContext
 };

@@ -31,6 +31,7 @@ export declare const LOOP_SCAN_INTERVAL_MS = 2000;
 export declare const RETRY_GRACE_MAX_MS: number;
 export declare const MAX_PRODUCED_FILES = 16;
 export declare const MAX_CHILD_CALL_BINDINGS = 1000;
+export declare const MAX_ROOT_SKILL_SESSIONS = 128;
 export declare const TERMINAL_EXECUTION_EVENTS: ReadonlySet<string>;
 export type WatchdogPhase = "starting" | "thinking" | "streaming" | "tool" | "shell" | "compacting" | "idle";
 export type WatchdogHealth = "healthy" | "stalled_warning" | "loop_detected" | "interrupted_stall" | "interrupted_loop";
@@ -317,6 +318,10 @@ export interface WatchdogRuntime {
     readonly onPrimaryFailure: WorkerWatchdogOptions["onPrimaryFailure"];
     readonly workers: Map<string, WatchdogState>;
     readonly sessionMeta: Map<string, SessionMeta>;
+    /** Skills each root session loaded; child skills stay on their own state. */
+    readonly rootSkills: Map<string, string[]>;
+    /** Root `skill` calls awaiting their outcome, by session and then call id. */
+    readonly rootPendingSkillCalls: Map<string, Map<string, string>>;
     readonly recovery: RecoveryLedger;
     readonly progress: ProgressBoard;
     readonly usage: UsageTelemetry;

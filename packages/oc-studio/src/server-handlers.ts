@@ -22,6 +22,7 @@ import type { ResourceGateSnapshot, ToolHealthSummary, ToolSurfaceUpdatedEvent }
 import type { CampaignContinuityStatus, FallbackStatus, SessionUsageSnapshot } from "./rpc-telemetry.js";
 import { isHttpUrl, resolveRootSessionId, resolveSessionWorkspaceRoot } from "./session-workspace.js";
 import { resolveDirectorVariant, roleSummaries } from "./server-state.js";
+import { normalizeSkillNames } from "./skill-names.js";
 import { createToolSurfaceManager } from "./tool-surfaces.js";
 import type { ToolSurfaceManager } from "./tool-surfaces.js";
 import type { ModelInfoLike } from "./variants.js";
@@ -53,6 +54,7 @@ export interface ServerHandlerOptions {
   onRegisterToolHealthInvalidator?: (invalidate: () => void) => void;
   getResourceGateSnapshot?: () => ResourceGateSnapshot;
   getSessionUsage?: (sessionID: string) => SessionUsageSnapshot | undefined;
+  getSessionLoadedSkills?: (sessionID: string) => string[] | undefined;
   getFallbackStatus?: (sessionID: string) => FallbackStatus | undefined;
   getContinuitySnapshot?: (sessionID: string, workspaceDir?: string) => Promise<CampaignContinuityStatus | undefined>;
   pluginUpdate?: PluginUpdateManager;
@@ -281,6 +283,7 @@ export function createServerHandlers(options: ServerHandlerOptions) {
     const meetingSeatIds = new Set(creativeLabMeetings.flatMap((meeting) => meeting.seatIds));
     const councilSeats = [...seatHistory, ...storedSeats.filter((row) => meetingSeatIds.has(row.id))].map(withoutExpiredWait);
     const usage = options.getSessionUsage?.(sessionID);
+    const rootLoadedSkills = normalizeSkillNames(options.getSessionLoadedSkills?.(sessionID));
     const fallback = options.getFallbackStatus?.(sessionID);
     const continuity = await options.getContinuitySnapshot?.(sessionID, sessionWorkspace).catch(() => undefined);
     const pluginUpdate = await pluginUpdatePromise;
@@ -317,6 +320,7 @@ export function createServerHandlers(options: ServerHandlerOptions) {
       ...(fallback ? { fallback } : {}),
       ...(continuity ? { continuity } : {}),
       ...(pluginUpdate ? { pluginUpdate } : {}),
+      ...(rootLoadedSkills.length > 0 ? { rootLoadedSkills } : {}),
     };
   };
 

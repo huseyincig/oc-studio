@@ -104,6 +104,7 @@ function resetSessionFields(state, editors) {
   state.customRoles = [];
   state.activeWorkers = [];
   state.workerDetails = [];
+  state.rootLoadedSkills = [];
   state.workerHistory = [];
   state.councilSeats = [];
   state.projectScopeExpanded = undefined;

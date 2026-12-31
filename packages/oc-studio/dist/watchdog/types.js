@@ -21,6 +21,7 @@ export const LOOP_SCAN_INTERVAL_MS = 2_000;
 export const RETRY_GRACE_MAX_MS = 5 * 60_000;
 export const MAX_PRODUCED_FILES = 16;
 export const MAX_CHILD_CALL_BINDINGS = 1_000;
+export const MAX_ROOT_SKILL_SESSIONS = 128;
 export const TERMINAL_EXECUTION_EVENTS = new Set([
     "session.execution.succeeded",
     "session.execution.failed",

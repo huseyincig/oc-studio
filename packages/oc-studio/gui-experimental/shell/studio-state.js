@@ -8,6 +8,7 @@ var helpers = require("./rpc-helpers.js");
 var embedReconcile = require("./studio-embed-reconcile.js");
 var qaStatus = require("./qa-status.js");
 var workerState = require("./worker-state.js");
+var skillNames = require("./skill-names.js");
 var normalizeWorkerDetails = workerState.normalizeWorkerDetails;
 var normalizeWorkerHistory = workerState.normalizeWorkerHistory;
 var normalizeActivity = workerState.normalizeActivity;
@@ -458,6 +459,7 @@ function applyServerState(state, data, now, translate, options) {
   state.workerHistory = normalizeWorkerHistory(data.workerHistory);
   state.councilSeats = normalizeWorkerHistory(data.councilSeats);
   state.activity = normalizeActivity(data.activity);
+  state.rootLoadedSkills = skillNames.normalizeSkillNames(data.rootLoadedSkills);
   state.brandSummary = normalizeBrandSummary(data.brandSummary);
   state.projects = normalizeProjects(data.projects);
   state.sharedLibraryDir = typeof data.sharedLibraryDir === "string" ? data.sharedLibraryDir : "";

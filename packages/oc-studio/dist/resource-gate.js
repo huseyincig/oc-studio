@@ -6,7 +6,7 @@
 import { isAutomationSessionID } from "./automation-session.js";
 import { forgetSeatSession } from "./creative-lab-seat.js";
 import { rollbackTrackedCall } from "./delegation-workers.js";
-import { classifyToolCall, runningChild, runningShell, shellCommandOf } from "./resource-gate-classify.js";
+import { classifyToolCall, runningChild, runningShell, runningSuccess, shellCommandOf, } from "./resource-gate-classify.js";
 import { createResourceSlots } from "./resource-gate-slots.js";
 export { MAX_QUEUED_JOBS } from "./resource-gate-slots.js";
 const MAX_ENDED_SHELLS = 256;
@@ -66,6 +66,27 @@ export function createResourceGate(options) {
         rememberEnded(childSessionID, false);
         releaseWhere((lease) => lease.childSessionID === childSessionID && lease.requestedAt <= before);
     };
+    /** A success event can beat `execute.after` while the call's work keeps running. */
+    const keepRunning = (data, matches) => {
+        const running = runningSuccess(data);
+        if (!running)
+            return;
+        for (const lease of [...active].filter((item) => matches(item) && !item.codemode && !item.background)) {
+            lease.background = true;
+            if (lease.pool === "static") {
+                // The child may only be reported by `execute.after`.
+                if (running.childSessionID)
+                    lease.childSessionID ??= running.childSessionID;
+                if (lease.childSessionID && ended.has(lease.childSessionID))
+                    release(lease);
+            }
+            else {
+                lease.shellID ??= running.shellID;
+                if (lease.shellID && ended.has(lease.shellID))
+                    release(lease);
+            }
+        }
+    };
     const handleEvent = (event) => {
         if (disposed || !isRecord(event) || !isRecord(event.data))
             return;
@@ -75,6 +96,8 @@ export function createResourceGate(options) {
         const sessionID = text(data.sessionID);
         const at = typeof event.created === "number" ? event.created : Number.POSITIVE_INFINITY;
         const own = (lease) => lease.sessionID === sessionID && lease.requestedAt <= at;
+        // A static lease that never learned its child has nothing but the parent's turn to end it.
+        const endsWithExecution = (lease) => own(lease) && (!lease.background || (lease.pool === "static" && !lease.childSessionID));
         const childEnded = () => releaseStaticChild(sessionID, at);
         switch (type) {
             case "session.tool.progress": {
@@ -93,18 +116,20 @@ export function createResourceGate(options) {
                     return;
                 const call = (lease) => own(lease) && lease.callID === callID;
                 evict(call);
+                if (type === "session.tool.success")
+                    keepRunning(data, call);
                 releaseWhere((lease) => call(lease) && !lease.codemode && !lease.background);
                 return;
             }
             case "session.execution.succeeded":
                 // Code Mode calls cannot outlive a finished execution either.
-                releaseWhere((lease) => own(lease) && !lease.background);
+                releaseWhere(endsWithExecution);
                 childEnded();
                 return;
             case "session.execution.failed":
             case "session.execution.interrupted":
                 evict(own);
-                releaseWhere((lease) => own(lease) && !lease.background);
+                releaseWhere(endsWithExecution);
                 childEnded();
                 return;
             case "session.deleted":
@@ -133,7 +158,9 @@ export function createResourceGate(options) {
         if (running?.shellID && ended.get(running.shellID))
             return;
         const candidates = [...active].filter((lease) => lease.pool === pool &&
-            !lease.background &&
+            // The success event may have promoted the lease before its shell or child ID was known.
+            (!lease.background || (!lease.codemode &&
+                ((!!running?.shellID && !lease.shellID) || (!!child && !lease.childSessionID)))) &&
             lease.sessionID === event.sessionID &&
             lease.callID === callIDOf(event) &&
             lease.codemode === (event.codemode === true));

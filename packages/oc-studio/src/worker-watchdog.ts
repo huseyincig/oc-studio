@@ -56,6 +56,8 @@ export class WorkerWatchdog {
   private readonly now: () => number;
   private readonly workers = new Map<string, WatchdogState>();
   private readonly sessionMeta = new Map<string, SessionMeta>();
+  private readonly rootSkills = new Map<string, string[]>();
+  private readonly rootPendingSkillCalls = new Map<string, Map<string, string>>();
   /** Children watched since creation, whose empty skill list is therefore complete. */
   private readonly seenFromBirth = new WeakSet<SessionMeta>();
   private readonly recovery: RecoveryLedger;
@@ -118,6 +120,8 @@ export class WorkerWatchdog {
       onPrimaryFailure: options.onPrimaryFailure,
       workers: this.workers,
       sessionMeta: this.sessionMeta,
+      rootSkills: this.rootSkills,
+      rootPendingSkillCalls: this.rootPendingSkillCalls,
       recovery: this.recovery,
       progress: this.progress,
       usage: this.usage,
@@ -230,6 +234,8 @@ export class WorkerWatchdog {
     }
     this.workers.clear();
     this.sessionMeta.clear();
+    this.rootSkills.clear();
+    this.rootPendingSkillCalls.clear();
     this.interruptedChildren.clear();
     this.resourceWaiting.clear();
     this.lookupInFlight.clear();
@@ -269,6 +275,11 @@ export class WorkerWatchdog {
 
   getWorkerUsage(childSessionID: string): SessionUsage | undefined {
     return this.usage.get(childSessionID);
+  }
+
+  /** Skills a root session loaded since the watchdog started. */
+  getSessionLoadedSkills(sessionID: string): string[] {
+    return [...(this.rootSkills.get(sessionID) ?? [])];
   }
 
   /** Call before `dispose`, which forgets the stamps. */

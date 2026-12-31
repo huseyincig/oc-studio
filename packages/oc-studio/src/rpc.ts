@@ -259,6 +259,7 @@ export interface GetStateOutput {
   fallback?: FallbackStatus;
   continuity?: CampaignContinuityStatus;
   pluginUpdate?: PluginUpdateStatus;
+  rootLoadedSkills?: string[];
 }
 
 /** Input for the `setEffort` method. */
@@ -379,6 +380,7 @@ export const OcStudioRpc = Rpc.define({
           fallback: FallbackStatusSchema,
           continuity: CampaignContinuitySchema,
           pluginUpdate: pluginUpdateSchema,
+          rootLoadedSkills: workerDetailSchema.properties.loadedSkills,
         },
         required: [
           "effortMode",

@@ -11,7 +11,19 @@ export interface ClassifiableCall {
 }
 
 const KRITA_TOOL = /^(?:mcp_+)?oc[-_]krita(?:_+|[.:/])(doc_[a-z_]+)$/;
+const CLIP_TOOL = /^(?:mcp_+)?(?:makemyclip[-_]editor|makemyclip)(?:_+|[.:/])([a-z0-9_-]+)$/;
+const CLIP_NAMESPACES = ["makemyclip-editor", "makemyclip_editor", "makemyclip"];
+const CLIP_ACTIONS = [
+  "transcribe", "transcript", "render", "export", "short", "shorts", "stabilize", "chroma_key", "silence",
+  "silence_remove", "remove_retakes", "highlight_reel", "concat", "extract_audio", "burn_captions", "check",
+];
+/** MakeMyClip MCP actions that encode or analyse media, with `-` normalized to `_`. */
+const CLIP_TOOL_HEAVY = new Set([...CLIP_ACTIONS, ...CLIP_ACTIONS.map((action) => `timeline_${action}`), "zoom_pan"]);
+const MAX_WRAPPER_DEPTH = 2;
 const HELP_FLAGS = ["-h", "--help", "--version", "-version"];
+/** Inkscape's `-h` is `--export-height`; its help is `--help` or `-?`. */
+const INKSCAPE_HELP_FLAGS = ["-?", "--help", "--version", "-version"];
+const GIMP = /^gimp(?:-console)?(?:-\d+(?:\.\d+)*)?$/;
 const KEYWORDS = new Set(["then", "do", "else", "elif", "if", "while", "until", "!", "{"]);
 const ASSIGNMENT = /^[A-Za-z_]\w*\+?=/;
 /** MakeMyClip subcommands that encode or analyse media; every other one is a quick read or a UI/server. */
@@ -45,12 +57,18 @@ const GLTF_HEAVY = new Set([
 const GLTF_VALUE_FLAGS = ["--config", "--vertex-layout"];
 const OPENPENCIL_VALUE_FLAGS = ["-c", "--config", "--format", "-f"];
 const EARSHOT_VALUE_FLAGS = ["--threads"];
+const TYPST_VALUE_FLAGS = ["--color", "--cert"];
+const INKSCAPE_BATCH_FLAGS = [
+  "--export-filename", "-o", "--export-type", "--export-png", "--export-pdf", "--batch-process", "--actions",
+];
+const INKSCAPE_BATCH_PREFIXES = ["--export-filename=", "--export-type=", "--actions="];
+const GIMP_BATCH_FLAGS = ["-b", "--batch", "-i", "--no-interface"];
 
 function programName(word: string): string {
   const scoped = word.toLowerCase().replace(/(?!^)@[^/]*$/, "");
   if (Object.hasOwn(SCOPED_CLIS, scoped)) return SCOPED_CLIS[scoped]!;
   const base = word.split(/[\\/]/).pop()!.toLowerCase();
-  return base.replace(/(?!^)@.*$/, "").replace(/\.(?:exe|cmd)$/, "");
+  return base.replace(/(?!^)@.*$/, "").replace(/\.(?:exe|com|cmd|bat|ps1)$/, "");
 }
 
 function skipOptions(words: string[], from: number, takesValue: readonly string[]): number {
@@ -102,15 +120,17 @@ const subcommand = (args: string[], takesValue: readonly string[]): string =>
   args[skipOptions(args, 0, takesValue)] ?? "";
 
 function isHeavy(name: string, args: string[]): boolean {
-  if (args.some((arg) => HELP_FLAGS.includes(arg) || arg === "--list-voices")) return false;
+  const help = name === "inkscape" ? INKSCAPE_HELP_FLAGS : HELP_FLAGS;
+  if (args.some((arg) => help.includes(arg) || arg === "--list-voices")) return false;
   if (["gltf-transform", "deep-filter", "deep_filter"].includes(name) && args.includes("-V")) return false;
   // `-v` is a log level or verbosity switch for these, not a version request.
   const verbose = [
     "ffmpeg", "realesrgan-ncnn-vulkan", "scenedetect", "scenedetect-headless", "gltf-transform",
-    "deep-filter", "deep_filter", "rhubarb",
+    "deep-filter", "deep_filter", "rhubarb", "gmic",
   ];
   if (!verbose.includes(name) && args.includes("-v")) return false;
   const operand = args.find((arg) => !arg.startsWith("-"));
+  if (GIMP.test(name)) return args.some((arg) => GIMP_BATCH_FLAGS.includes(arg) || arg.startsWith("--batch="));
   switch (name) {
     case "clip":
       return isHeavyClip(args);
@@ -120,8 +140,25 @@ function isHeavy(name: string, args: string[]): boolean {
       return args.includes("-i") && !args.some((arg, at) => (arg === "-frames:v" || arg === "-vframes") && args[at + 1] === "1");
     case "realesrgan-ncnn-vulkan":
       return args.includes("-i");
+    case "whisper":
     case "whisper-cli":
-      return args.some((arg) => arg === "-f" || arg === "--file" || /^[^-].*\.(?:wav|mp3|flac|ogg|m4a|mp4)$/i.test(arg));
+    case "whisper-cpp":
+    case "whisper.cpp":
+    case "whisper-main":
+    case "faster-whisper":
+    case "faster_whisper":
+      // Any operand counts, which covers every media file whatever its extension.
+      return !args.includes("--list-models") &&
+        (operand !== undefined || args.some((arg) => /^(?:-[fm]|--(?:file|model)(?:=|$))/.test(arg)));
+    case "gmic":
+      return args.length > 0 && !["help", "h", "version"].includes(args[0]!);
+    case "typst":
+      return ["compile", "c"].includes(subcommand(args, TYPST_VALUE_FLAGS));
+    case "tesseract":
+      return operand !== undefined && !args.includes("--list-langs") && !args.includes("--print-parameters");
+    case "inkscape":
+      return args.some((arg) =>
+        INKSCAPE_BATCH_FLAGS.includes(arg) || INKSCAPE_BATCH_PREFIXES.some((prefix) => arg.startsWith(prefix)));
     case "seslen":
     case "seslen-tts":
       return !args.includes("--sesler") && (operand !== undefined || args.some((arg) => arg.startsWith("--text")));
@@ -151,16 +188,36 @@ function isHeavy(name: string, args: string[]): boolean {
   }
 }
 
+/**
+ * What a nested shell was asked to run: a command line, or words the outer
+ * tokenizer already separated; `undefined` for any other program.
+ */
+function innerCommand(name: string, args: string[]): string | string[] | undefined {
+  if (name === "sh" || name === "bash") {
+    const flag = args.findIndex((arg) => /^-[a-z]*c$/.test(arg));
+    return flag >= 0 ? args[flag + 1] : undefined;
+  }
+  // Git Bash spells `/c` as `//c`; PowerShell accepts any unambiguous prefix of `-Command`.
+  const windows = name === "cmd" ? /^\/{1,2}[ck]$/i
+    : name === "powershell" || name === "pwsh" ? /^-(?:c|co|com|comm|comma|comman|command)$/i : undefined;
+  if (!windows) return undefined;
+  const flag = args.findIndex((arg) => windows.test(arg));
+  if (flag < 0) return undefined;
+  // Rejoining several words would lose their quoting.
+  const rest = args.slice(flag + 1);
+  return rest.length > 1 ? rest : rest[0];
+}
+
+function isHeavyCommand(words: string[], depth: number): boolean {
+  const { name, args } = unwrap(words);
+  const inner = depth < MAX_WRAPPER_DEPTH ? innerCommand(name, args) : undefined;
+  if (inner === undefined) return isHeavy(name, args);
+  return typeof inner === "string" ? classifyShellCommand(inner, depth + 1) : isHeavyCommand(inner, depth + 1);
+}
+
 /** True when a command position in `command` starts a CPU/GPU heavy job. */
 export function classifyShellCommand(command: string, depth = 0): boolean {
-  return simpleCommands(command).some((words) => {
-    const { name, args } = unwrap(words);
-    if ((name === "sh" || name === "bash") && depth === 0) {
-      const flag = args.findIndex((arg) => /^-[a-z]*c$/.test(arg));
-      return flag >= 0 && classifyShellCommand(args[flag + 1] ?? "", depth + 1);
-    }
-    return isHeavy(name, args);
-  });
+  return simpleCommands(command).some((words) => isHeavyCommand(words, depth));
 }
 
 export function shellCommandOf(input: unknown): string | undefined {
@@ -194,6 +251,18 @@ export function runningChild(result: unknown): string | undefined {
   return idIn(runningParts(result), "sessionID");
 }
 
+/**
+ * Present when a `session.tool.success` payload says its work keeps running.
+ * The payload's own `sessionID` is the parent's, so only the result parts are read.
+ */
+export function runningSuccess(data: Record<string, unknown>): { shellID?: string; childSessionID?: string } | undefined {
+  const parts = [data.output, data.metadata, data.structured, data.result].filter(isRecord);
+  if (!parts.some((part) => part.status === "running")) return undefined;
+  const shellID = idIn(parts, "shellID", "shellId");
+  const childSessionID = idIn(parts, "sessionID");
+  return { ...(shellID ? { shellID } : {}), ...(childSessionID ? { childSessionID } : {}) };
+}
+
 /** Video and audio checks decode the whole file; still images are cheap. */
 function decodesTimedMedia(input: unknown): boolean {
   const files = (input as { files?: unknown } | null | undefined)?.files;
@@ -213,5 +282,7 @@ export function classifyToolCall(call: ClassifiableCall): ResourcePool | null {
   if (tool === "subagent") return (call.input as { agent?: unknown } | null)?.agent === "art-director" ? "static" : null;
   if (KRITA_TOOL.test(tool)) return "krita";
   const namespace = call.info?.options?.namespace;
+  const clip = CLIP_TOOL.exec(tool)?.[1] ?? (CLIP_NAMESPACES.includes(namespace ?? "") ? tool : undefined);
+  if (clip !== undefined) return CLIP_TOOL_HEAVY.has(clip.replaceAll("-", "_")) ? "heavy" : null;
   return /^doc_[a-z_]+$/.test(tool) && (namespace === "oc-krita" || namespace === "oc_krita") ? "krita" : null;
 }

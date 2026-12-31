@@ -32,6 +32,7 @@ export interface ServerHandlerOptions {
     onRegisterToolHealthInvalidator?: (invalidate: () => void) => void;
     getResourceGateSnapshot?: () => ResourceGateSnapshot;
     getSessionUsage?: (sessionID: string) => SessionUsageSnapshot | undefined;
+    getSessionLoadedSkills?: (sessionID: string) => string[] | undefined;
     getFallbackStatus?: (sessionID: string) => FallbackStatus | undefined;
     getContinuitySnapshot?: (sessionID: string, workspaceDir?: string) => Promise<CampaignContinuityStatus | undefined>;
     pluginUpdate?: PluginUpdateManager;
@@ -91,6 +92,7 @@ export declare function createServerHandlers(options: ServerHandlerOptions): {
         fallback?: FallbackStatus | undefined;
         continuity?: CampaignContinuityStatus | undefined;
         pluginUpdate?: import("./plugin-update.js").PluginUpdateStatus | undefined;
+        rootLoadedSkills?: string[] | undefined;
     }>;
     setEffort: (input: unknown) => Promise<{
         effortMode: import("./config.js").EffortMode;

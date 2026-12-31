@@ -60,6 +60,7 @@ export declare function createStudioRuntime(options: StudioRuntimeOptions): {
             activeWrites?: import("./rpc-resource-gate.js").ActiveWrite[];
         };
         getSessionUsage: (sessionID: string) => import("./worker-watchdog.js").SessionUsage | undefined;
+        getSessionLoadedSkills: (sessionID: string) => string[] | undefined;
         getFallbackStatus: (sessionID: string) => FallbackStatus | undefined;
         getContinuitySnapshot: (sessionID: string, resolvedDir?: string) => Promise<CampaignContinuityStatus | undefined>;
     };

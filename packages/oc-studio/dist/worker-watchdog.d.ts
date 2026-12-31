@@ -21,6 +21,8 @@ export declare class WorkerWatchdog {
     private readonly now;
     private readonly workers;
     private readonly sessionMeta;
+    private readonly rootSkills;
+    private readonly rootPendingSkillCalls;
     /** Children watched since creation, whose empty skill list is therefore complete. */
     private readonly seenFromBirth;
     private readonly recovery;
@@ -64,6 +66,8 @@ export declare class WorkerWatchdog {
     /** Token, cost and latency figures of any session, root or child. */
     getSessionUsage(sessionID: string): SessionUsage | undefined;
     getWorkerUsage(childSessionID: string): SessionUsage | undefined;
+    /** Skills a root session loaded since the watchdog started. */
+    getSessionLoadedSkills(sessionID: string): string[];
     /** Call before `dispose`, which forgets the stamps. */
     snapshotRecovery(): RecoveryStamps;
     hydrateRecovery(stamps: unknown): void;

@@ -422,7 +422,7 @@ function createInitialState() {
   return {
     sessionId: "", sessionDirectory: "", sessionServer: "", effortMode: "auto", appliedModel: "",
     directorId: "", resolvedDirectorVariant: "", configPaths: null, roles: [], customRoles: [],
-    activeWorkers: [], workerDetails: [], activity: [], brandSummary: null, toolHealth: [], resourceGate: null,
+    activeWorkers: [], workerDetails: [], rootLoadedSkills: [], activity: [], brandSummary: null, toolHealth: [], resourceGate: null,
     projects: [], activeProject: "all", sharedLibraryDir: "",
     recentPreviews: [], assets: [], assetsTotalCount: 0, assetsTotalScope: { kind: "all", project: "all" }, assetsProjectTotals: {}, assetsTruncated: false, workspaceRoot: "", assetKind: "all", assetFolder: "all", quickPickLimit: 5,
     tab: "team", previewPath: "", selectedAssetPath: "", selectedWorkerId: "",

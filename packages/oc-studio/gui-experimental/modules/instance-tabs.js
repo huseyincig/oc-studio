@@ -4,6 +4,8 @@ var helpers = require("../rpc-helpers.js");
 var tasks = require("../shell/studio-task.js");
 var teamCards = require("./team-cards.js");
 var teamSeat = require("./team-seat.js");
+var teamInspector = require("./team-inspector.js");
+var artifacts = require("./team-inspector-artifacts.js");
 var mediaPreviewers = require("./previewers-media.js");
 var clippedText = teamCards.clippedText, capText = teamCards.capText;
 var STACKED = { w: "full", grow: 0 };
@@ -96,6 +98,17 @@ function findWorker(state, id) {
     }
   }
   return null;
+}
+
+/** The live row, with blanks filled from the tab entry; the entry alone once it is gone. @param {any} host @param {any} entry @param {string} id @param {string} sessionId @returns {any} */
+function workerRow(host, entry, id, sessionId) {
+  var live = teamInspector.liveWorker(host, id, sessionId);
+  var row = Object.assign({}, live);
+  row.id = row.id || id;
+  // Merging defaults a missing status to "active"; show only a reported or reconciled one.
+  if (live && live.raw && !live.raw.status && !live.raw.state && row.status === "active") row.status = "";
+  Object.keys(entry).forEach(function (/** @type {string} */ name) { if (row[name] === undefined || row[name] === "" || row[name] === null) row[name] = entry[name]; });
+  return row;
 }
 
 /** @param {any} registry @param {any} host @param {string} extId @returns {any} */
@@ -208,8 +221,8 @@ function buildInspectPanelSpec(host, registry, callbacks) {
       ])
     ]);
   }
-  /** @param {any} worker @param {string} id @returns {any} */
-  function workerCard(worker, id) {
+  /** @param {any} worker @param {string} id @param {string} sessionId @returns {any} */
+  function workerCard(worker, id, sessionId) {
     var item = worker && typeof worker === "object" ? worker : {}, state = host && host.state ? host.state : {};
     var label = String(item.label || id), role = String(item.roleId || item.role || ""), status = String(item.status || "");
     var started = String(item.startedAt || item.updatedAt || ""), task = String(item.taskSummary || item.task || "");
@@ -225,6 +238,10 @@ function buildInspectPanelSpec(host, registry, callbacks) {
     children.push.apply(children, teamSeat.seatNodes(ui, clippedText, host && host.t, item, "inspect-worker", { role: true, model: true }));
     if (task) children.push(clippedText("inspect-worker-task", task, { size: 12, help: task }, STACKED));
     if (started) children.push(clippedText("inspect-worker-started", safeT(host, "team.started", undefined, "Started") + ": " + started, { size: 11, mono: true }, STACKED));
+    var facts = teamInspector.factNodes(host, item, artifacts.activityFor(state, item), sessionId);
+    // A seat already names its model above.
+    children.push(facts.stallReason, facts.phase, facts.tools, facts.lastTool, facts.telemetry, isSeat ? null : facts.model, facts.variant, facts.effort,
+      facts.failure, facts.result, facts.skills, facts.files);
     var related = (Array.isArray(state.activity) ? state.activity : []).filter(function (/** @type {any} */ row) {
       if (!row || typeof row !== "object") return false;
       var owner = String(row.workerId || row.worker || row.roleId || row.role || "");
@@ -256,9 +273,8 @@ function buildInspectPanelSpec(host, registry, callbacks) {
     var sessionId = String(props && props.sessionId ? props.sessionId : (entry.sessionId || state.sessionId || ""));
     if (parsed.kind === "asset") return assetCard(sessionId, String(entry.path || parsed.path || ""), view);
     if (parsed.kind === "worker") {
-      var id = String(entry.workerId || parsed.workerId || ""), merged = plainData(findWorker(state, id) || {});
-      Object.keys(entry).forEach(function (/** @type {string} */ name) { if (merged[name] === undefined || merged[name] === "" || merged[name] === null) merged[name] = entry[name]; });
-      return workerCard(merged, id);
+      var id = String(entry.workerId || parsed.workerId || "");
+      return workerCard(workerRow(host, entry, id, sessionId), id, sessionId);
     }
     var extId = String(entry.extId || parsed.extId || ""), tab = findTab(registry, host, extId);
     if (!tab || typeof tab.render !== "function") return ui.text(safeT(host, "inspect.tabMissing", undefined, "This inspection tab is not available.") + " " + extId, { key: "inspect-tab-missing", size: 12 });

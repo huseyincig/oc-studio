@@ -502,6 +502,7 @@ export function createStudioRuntime(options) {
                 return { ...gate.snapshot(), ...(activeWrites.length ? { activeWrites } : {}) };
             },
             getSessionUsage: (sessionID) => watchdog?.getSessionUsage(sessionID),
+            getSessionLoadedSkills: (sessionID) => watchdog?.getSessionLoadedSkills(sessionID),
             getFallbackStatus,
             getContinuitySnapshot,
         },

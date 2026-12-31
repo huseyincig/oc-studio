@@ -23,11 +23,24 @@ function selectedWorker(host, sessionId) {
   if (!selected || !selected.id) return null;
   var id = String(selected.id);
   if (selected.kind === "event") id = id.indexOf("worker-") === 0 ? id.slice(7) : "";
+  return liveWorker(host, id, sessionId);
+}
+
+/**
+ * The live row for a delegated worker, Creative Lab seat or the primary agent.
+ * @param {any} host @param {string} id @param {string} [sessionId]
+ * @returns {any}
+ */
+function liveWorker(host, id, sessionId) {
+  var state = host && host.state ? host.state : {};
   /** @param {any} worker @returns {boolean} */
   function matches(worker) { return worker.id === id; }
+  var merged = teamData.mergeWorkers(state, host, sessionId);
+  // The root resolves its own rows, so a past turn never stands in for the current one.
+  var rootState = teamData.rootStateOf(host, sessionId);
+  if (id === (rootState.id || "root-agent")) return teamData.rootInspectWorker(host, rootState, merged);
   // A finished seat may only remain in the restored council rows.
-  return teamData.mergeWorkers(state, host, sessionId).filter(matches)[0] ||
-    teamData.mergeCouncilSeats(state, host, sessionId).filter(matches)[0] || null;
+  return merged.filter(matches)[0] || teamData.mergeCouncilSeats(state, host, sessionId).filter(matches)[0] || null;
 }
 
 var KV_LONG = 36;
@@ -58,6 +71,42 @@ function telemetryGrid(say, stats) {
   }));
 }
 
+/** @param {any} host @param {string} name @param {string} fallback @returns {string} */
+function inspectorText(host, name, fallback) { return teamCards.tr(host, "team.inspector." + name, fallback); }
+
+/**
+ * Reported facts of one worker as nodes, null when unreported. Shared with the Inspect tab.
+ * @param {any} host @param {any} worker @param {any[]} activity @param {string} sessionId
+ * @returns {Record<string, any>}
+ */
+function factNodes(host, worker, activity, sessionId) {
+  /** @param {string} name @param {string} fallback @param {any} value @param {{ long?: boolean, mono?: boolean }} [look] @returns {any} */
+  function row(name, fallback, value, look) {
+    return value ? field("team-inspector-" + name, inspectorText(host, name, fallback), String(value), look || {}) : null;
+  }
+  var telemetry = teamData.telemetryOf(worker);
+  var skills = worker.loadedSkills;
+  return {
+    stallReason: row("stallReason", "Stall reason", telemetry.stallReason, { long: true }),
+    phase: row("phase", "Phase", telemetry.phase ? teamCards.tr(host, "team.worker.phase." + telemetry.phase, telemetry.phase) : ""),
+    tools: row("tools", "Tool calls", telemetry.toolCount, { mono: true }),
+    lastTool: row("lastTool", "Last tool", telemetry.lastTool, { mono: true }),
+    telemetry: telemetryGrid(function (/** @type {string} */ name, /** @type {string} */ fallback) { return inspectorText(host, name, fallback); }, teamCards.workerStats(host, worker)),
+    failure: worker.failureClass ? field("team-inspector-failure", inspectorText(host, "failureClass", "Failure class"), String(worker.failureClass), {}) : null,
+    result: row("result", "Result", studioUi.plainExcerpt(worker.resultExcerpt, 0), { long: true }),
+    files: artifacts.filesSection(host, activity, sessionId),
+    model: row("model", "Model", worker.model, { mono: true }),
+    variant: row("variant", "Variant", worker.variant),
+    effort: row("effort", "Effort", worker.effort),
+    skills: skills && skills.length ? ui.col({ key: "team-inspector-skills", gap: 3, w: "full", minW: 0, clip: true }, [
+      ui.text(inspectorText(host, "loadedSkills", "Loaded skills"), { key: "team-inspector-skills-label", size: 10, color: "text-weak" }),
+      ui.row({ key: "team-inspector-skills-list", gap: 4, wrap: true, w: "full", minW: 0 }, skills.map(function (/** @type {string} */ name, /** @type {number} */ index) {
+        return ui.badge({ key: "team-inspector-skill-" + index, text: teamCards.capText(name, 32), help: name, variant: "subtle" });
+      }))
+    ]) : null
+  };
+}
+
 /**
  * @param {any} host
  * @param {any} worker merged row
@@ -68,7 +117,7 @@ function renderInspector(host, worker, options) {
   if (!worker) return null;
   var opts = options || {};
   /** @param {string} name @param {string} fallback @returns {string} */
-  function say(name, fallback) { return teamCards.tr(host, "team.inspector." + name, fallback); }
+  function say(name, fallback) { return inspectorText(host, name, fallback); }
   /** @param {string} name @param {string} fallback @param {any} value @param {{ long?: boolean, mono?: boolean }} [look] @returns {any} null for unreported values */
   function row(name, fallback, value, look) {
     return value ? field("team-inspector-" + name, say(name, fallback), String(value), look || {}) : null;
@@ -91,7 +140,7 @@ function renderInspector(host, worker, options) {
   var stop = teamData.parseTimestamp(worker.endedAt);
   var duration = worker.durationMs > 0 ? worker.durationMs : (Number.isFinite(start) && Number.isFinite(stop) ? stop - start : 0);
   var title = teamSeat.isSeat(worker) ? teamSeat.seatMeta(host.t, worker).label : String(worker.label || worker.id);
-  var stats = teamCards.workerStats(host, worker);
+  var facts = factNodes(host, worker, activity, opts.sessionId || "");
 
   /** @type {any[]} */
   var children = [
@@ -110,20 +159,20 @@ function renderInspector(host, worker, options) {
     ]),
     status ? ui.text(status, { key: "team-inspector-status", size: 12, color: look.dot, w: "full", minW: 0 }) : null,
     teamCards.retryNotice(host, worker, "team-inspector-retry"),
-    row("stallReason", "Stall reason", telemetry.stallReason, { long: true }),
+    facts.stallReason,
     row("task", "Task", worker.task, { long: true }),
     row("duration", "Duration", teamData.formatDuration(duration), { mono: true }),
-    row("phase", "Phase", telemetry.phase ? teamCards.tr(host, "team.worker.phase." + telemetry.phase, telemetry.phase) : ""),
-    row("tools", "Tool calls", telemetry.toolCount, { mono: true }),
-    row("lastTool", "Last tool", telemetry.lastTool, { mono: true }),
-    telemetryGrid(say, stats),
-    worker.failureClass ? field("team-inspector-failure", say("failureClass", "Failure class"), String(worker.failureClass), {}) : null,
-    row("result", "Result", studioUi.plainExcerpt(worker.resultExcerpt, 0), { long: true }),
-    artifacts.filesSection(host, activity, opts.sessionId || ""),
+    facts.phase,
+    facts.tools,
+    facts.lastTool,
+    facts.telemetry,
+    facts.failure,
+    facts.result,
+    facts.files,
     artifacts.cadenceStrip(host, activity),
-    row("model", "Model", worker.model, { mono: true }),
-    row("variant", "Variant", worker.variant),
-    row("effort", "Effort", worker.effort),
+    facts.model,
+    facts.variant,
+    facts.effort,
     row("range", "Start → End", range, { mono: true })
   ];
   if (teamSeat.isSeat(worker)) {
@@ -135,15 +184,7 @@ function renderInspector(host, worker, options) {
       : row("attempts", "Attempts", opts.attempts, { mono: true }));
   }
 
-  var skills = worker.loadedSkills;
-  if (skills && skills.length) {
-    children.push(ui.col({ key: "team-inspector-skills", gap: 3, w: "full", minW: 0, clip: true }, [
-      ui.text(say("loadedSkills", "Loaded skills"), { key: "team-inspector-skills-label", size: 10, color: "text-weak" }),
-      ui.row({ key: "team-inspector-skills-list", gap: 4, wrap: true, w: "full", minW: 0 }, skills.map(function (/** @type {string} */ name, /** @type {number} */ index) {
-        return ui.badge({ key: "team-inspector-skill-" + index, text: teamCards.capText(name, 32), help: name, variant: "subtle" });
-      }))
-    ]));
-  }
+  children.push(facts.skills);
 
   /** @type {any[]} */
   var actions = [];
@@ -173,4 +214,4 @@ function withInspector(layout, main, inspector) {
   ]);
 }
 
-module.exports = { selectedWorker: selectedWorker, renderInspector: renderInspector, withInspector: withInspector };
+module.exports = { selectedWorker: selectedWorker, liveWorker: liveWorker, factNodes: factNodes, renderInspector: renderInspector, withInspector: withInspector };
