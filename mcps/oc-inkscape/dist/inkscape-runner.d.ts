@@ -68,7 +68,14 @@ export interface ExportSpec extends InkscapeRunOptions {
     backgroundOpacity?: number;
     width?: number;
     height?: number;
+    page?: number | "all";
+    margin?: number;
+    pdfVersion?: "1.4" | "1.5";
+    pngColorMode?: string;
+    pngAntialias?: number;
+    ignoreFilters?: boolean;
 }
+export declare const PNG_COLOR_MODES: string[];
 export interface ExportResult {
     outputPath: string;
     format: ExportFormat;

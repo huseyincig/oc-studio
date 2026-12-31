@@ -301,7 +301,7 @@ describe("inkscape-runner", () => {
     })).rejects.toThrow(/exited with code 1/);
     expect(readFileSync(outPath, "utf8")).toBe("good-old-output");
     expect(calls[0].timeoutMs).toBe(90_000);
-    expect(readdirSync(root).filter((name) => name.includes(".tmp."))).toEqual([]);
+    expect(readdirSync(root).filter((name) => name.startsWith("oc-tmp-"))).toEqual([]);
     const explicit: InkscapeCommandInvocation[] = [];
     await exportWithInkscape(linuxBinary, "/in.svg", outPath, {
       timeoutMs: 1234,
@@ -379,7 +379,7 @@ describe("inkscape-runner", () => {
     const exportFilename = args.find((arg) => arg.startsWith("--export-filename="))?.slice("--export-filename=".length) ?? "";
     expect(exportFilename).not.toBe(outPath);
     expect(path.dirname(exportFilename)).toBe(path.dirname(outPath));
-    expect(path.basename(exportFilename)).toMatch(/^\.hero\.svg\.oc-\d+-\d+\.tmp\.svg$/);
+    expect(path.basename(exportFilename)).toMatch(/^oc-tmp-hero-svg-\d+-\d+\.svg$/);
     for (const expected of [
       "--export-type=svg", "--export-dpi=192", "--export-width=1080", "--export-height=1920",
       "--export-area=1:2:31:42", "--export-id=hero-art", "--export-id-only", "--export-text-to-path", "--export-plain-svg",

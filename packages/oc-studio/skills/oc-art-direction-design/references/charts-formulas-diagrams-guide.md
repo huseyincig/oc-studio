@@ -48,9 +48,11 @@ Graphviz compiled to WebAssembly (`@viz-js/viz`); no system Graphviz install is 
 - Never run a tool `oc_doctor` reports as `missing`, `error` or `unsupported`, or whose detail says
   it is unmanaged; report it instead. A managed `outdated` copy is usable only if healthy and
   compatible, else update it via `/oc-doctor`.
-- One export owner per asset: generate the SVG or markup here, then let a single tool (HyperFrames,
-  Inkscape or the layout owner) produce the final file. Check that the owner renders the SVG
-  faithfully before delivery.
+- One export owner per asset: generate the SVG or markup here, then let a single tool produce the
+  final file. ECharts and Viz.js SVG may go to HyperFrames, Inkscape or the layout owner. KaTeX
+  output is HTML/MathML, not SVG: render it in HTML, HyperFrames or a browser, and give a non-HTML
+  layout owner a raster export at final size, never raw HTML to Inkscape. Check that the owner
+  renders the result faithfully before delivery.
 
 For a multi-series quantitative chart or mathematically typeset formula, evaluate the installed
 ECharts/KaTeX route before writing custom geometry or superscripts. Custom layout is valid only

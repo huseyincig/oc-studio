@@ -72,7 +72,7 @@ project's `sources/`:
 - **Illustrated slides:** Krita (`oc-krita`), with `.kra` masters.
 - **Mixed / hybrid slides:** prepare photo or illustration layers in GIMP or Krita, then give one
   tool the final layout so each slide has a single export owner.
-- **Auto-layout / multi-artboard text-led slides:** OpenPencil (`openpencil`, `.pen`/`.fig` masters;
+- **Auto-layout / multi-artboard text-led slides:** OpenPencil (`openpencil`, `.fig` master;
   see `openpencil-design-guide.md`) or HyperFrames HTML/CSS with Chromium. Pick one as the export
   owner of each slide.
 - **Paginated document carousels (multi-page PDF, multilingual editions):** Typst with a `.typ`
@@ -95,7 +95,22 @@ including line/object intersections, near-tangents, margin and baseline rhythm. 
 margin is valid; empty space that merely pads the wrong ratio is not. Keep one master/export owner
 and avoid redundant intermediate full-resolution previews.
 
-Name exports in swipe order (`01-cover.png`, `02-stat.png`, ...), then view them in sequence and at
-thumbnail size.
+### OpenPencil `.fig` component recipe
+
+**Selection rule:** when the paths above fit equally well, choose OpenPencil if `.fig` or PPTX handoff
+is requested, or if 3+ slides or 2+ aspect ratios share editable brand components or tokens. Otherwise
+keep the owner that suits the visual approach.
+
+1. Prepare photo or art components with their own masters and export them at final pixel size.
+2. Seed one HTML/CSS root per slide and import it into `sources/<name>.fig` with components and
+   variables (`openpencil-design-guide.md`, **Worked headless pipeline**).
+3. Make header, page marker, brand lockup and CTA components; keep slide-specific copy as instance
+   overrides.
+4. Build each extra ratio as its own frames from the same components and recompose them.
+5. Save with `-w`, export every slide by node id with `--font-policy strict`, then check `fonts`,
+   `lint`, `analyze overlaps` and the rendered sequence.
+
+Name exports in swipe order (`01-cover.png`, `02-stat.png`, ...; with one layout master,
+`<name>-01.png`, `<name>-02.png`, ...), then view them in sequence and at thumbnail size.
 
 For publish-ready caption packaging, follow `oc-creative-direction` §6 (Present the result).

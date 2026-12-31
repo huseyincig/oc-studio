@@ -385,7 +385,8 @@ function collectStyleRefs(node, out) {
     };
     scan(node);
 }
-function collectRefs(node, out) {
+/** Add the ids referenced by one element (url(), href, path effects and stylesheet urls). */
+export function collectNodeRefs(node, out) {
     if (node.type !== "element")
         return;
     if (isStyleTag(node.name))
@@ -418,7 +419,7 @@ export function pruneUnusedDefs(root) {
     const scanOutside = (node) => { if (node === defs) {
         walkNodes(defs, (child) => { child.type === "element" && isStyleTag(child.name) && collectStyleRefs(child, liveRefs); });
         return;
-    } collectRefs(node, liveRefs); node.children.forEach(scanOutside); };
+    } collectNodeRefs(node, liveRefs); node.children.forEach(scanOutside); };
     scanOutside(root);
     const defIndex = new Map();
     const indexDefs = (node) => { if (node.attrs.id)
@@ -431,7 +432,7 @@ export function pruneUnusedDefs(root) {
             continue;
         reachable.add(id);
         const nested = new Set();
-        walkNodes(node, (child) => { child.type === "element" && collectRefs(child, nested); });
+        walkNodes(node, (child) => { child.type === "element" && collectNodeRefs(child, nested); });
         nested.forEach((ref) => { if (!reachable.has(ref))
             queue.push(ref); });
     }

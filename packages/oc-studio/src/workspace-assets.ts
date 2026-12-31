@@ -66,6 +66,8 @@ export const ASSET_EXTENSIONS: Readonly<Record<string, AssetKind>> = {
   kra: "image",
   psd: "image",
   ai: "image",
+  fig: "image",
+  pen: "image",
   mp4: "video",
   webm: "video",
   mov: "video",

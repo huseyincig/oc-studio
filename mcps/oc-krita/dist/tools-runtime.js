@@ -138,11 +138,18 @@ function delayWithAbort(ms, signal) {
         signal?.addEventListener("abort", onAbort, { once: true });
     });
 }
+const HEAVY_BRIDGE_TIMEOUT_MS = 90_000;
+const HEAVY_PAINT_OPS = new Set(["paint_stroke", "erase_stroke", "smudge", "paint_shape", "flood_fill", "gradient_fill", "clear_layer"]);
 function bridgeTimeoutForOp(op, args) {
     const long = op === "doc_render_export" ? String(args.mode ?? "export").toLowerCase() !== "preview"
         : op === "export_frame_sequence" || op === "doc_export" || op === "export"
             || (op === "doc_animation_ops" && String(args.op ?? "").trim() === "export_frame_sequence");
-    return long ? EXPORT_BRIDGE_TIMEOUT_MS : DEFAULT_BRIDGE_TIMEOUT_MS;
+    if (long)
+        return EXPORT_BRIDGE_TIMEOUT_MS;
+    // Pixel loops run in Python inside Krita; this supplements the bridge's own work limits.
+    const kind = String(args.op ?? "").trim();
+    const heavy = (op === "doc_paint_ops" && HEAVY_PAINT_OPS.has(kind)) || (op === "doc_layer_ops" && (kind === "mask_gradient" || kind === "transform_layer"));
+    return heavy ? HEAVY_BRIDGE_TIMEOUT_MS : DEFAULT_BRIDGE_TIMEOUT_MS;
 }
 export async function bridgeStatus(runtime, signal) {
     throwIfAborted(signal);

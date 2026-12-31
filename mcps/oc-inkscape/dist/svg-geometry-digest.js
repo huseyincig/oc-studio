@@ -1,5 +1,5 @@
 /** Representation-independent geometry digest used to verify that a path operation really changed artwork. */
-import { multiplyMatrix, parseTransform } from "./svg-audit.js";
+import { multiplyMatrix, parseTransform } from "./svg-matrix.js";
 import { sameOutline } from "./svg-outline.js";
 import { parseSvg } from "./svg-xml.js";
 const SKIPPED = new Set(["defs", "metadata", "namedview", "title", "desc", "style"]);

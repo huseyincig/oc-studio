@@ -7,8 +7,21 @@ from ._base import (
     IMAGE_BASE_TYPE, IMAGE_TYPE, INTERPOLATION_TYPE, LAYER_MODE, MASK_APPLY_MODE, MERGE_TYPE,
     PDB_STATUS_TYPE, REPEAT_MODE, ROTATION_TYPE, RUN_MODE, TEXT_JUSTIFICATION,
     TRANSFER_MODE, _env_int, _log, rectangle_new,
+    CLONE_TYPE, COMPOSITE_MODE, ORIENTATION_TYPE, RENDERING_INTENT, TRANSFORM_RESIZE, Channel, ColorProfile, Mask,
 )
 from ._actors import File, GroupLayer, Image, Layer, Pdb, Selection, TextLayer
+import os
+
+
+def _new_srgb_profile():
+    return ColorProfile()
+
+
+def _context(name):
+    def setter(value):
+        _log("context", name=name, value=value if isinstance(value, (int, float)) else str(value))
+        return True
+    return staticmethod(setter)
 
 
 class Gimp:
@@ -39,6 +52,38 @@ class Gimp:
     DrawableFilter = Filter
     Selection = Selection
     Unit = types.SimpleNamespace(pixel=lambda: object())
+    Channel = Channel
+    LayerMask = Mask
+    LayerCompositeMode = COMPOSITE_MODE
+    OrientationType = ORIENTATION_TYPE
+    TransformResize = TRANSFORM_RESIZE
+    CloneType = CLONE_TYPE
+    ColorRenderingIntent = RENDERING_INTENT
+    ColorProfile = types.SimpleNamespace(new_rgb_srgb=_new_srgb_profile)
+    Brush = types.SimpleNamespace(get_by_name=lambda name: name)
+    context_set_brush = _context("brush")
+    context_set_brush_size = _context("brush_size")
+    context_set_brush_hardness = _context("brush_hardness")
+    context_set_opacity = _context("opacity")
+    context_set_transform_resize = _context("transform_resize")
+
+    @staticmethod
+    def context_push():
+        _log("context_push")
+
+    @staticmethod
+    def context_pop():
+        _log("context_pop")
+
+    @staticmethod
+    def heal(drawable, source, x, y, strokes):
+        _log("heal", target=drawable.get_name(), source=source.get_name(), x=x, y=y, strokes=list(strokes))
+        return True
+
+    @staticmethod
+    def clone(drawable, source, clone_type, x, y, strokes):
+        _log("clone", target=drawable.get_name(), source=source.get_name(), x=x, y=y, strokes=list(strokes))
+        return True
 
     @staticmethod
     def context_set_foreground(color):
@@ -95,7 +140,7 @@ class Gimp:
 
     @staticmethod
     def file_load_layer(mode, image, file_obj):
-        return Layer(image, "imported", 100, 100, with_filter=False)
+        return Layer(image, "imported", _env_int("FAKE_IMPORT_W", 100), _env_int("FAKE_IMPORT_H", 100), with_filter=False)
 
     @staticmethod
     def get_pdb():
@@ -110,6 +155,10 @@ class Gegl:
     @staticmethod
     def init(args):
         return None
+
+    @staticmethod
+    def has_operation(name):
+        return name not in os.environ.get("FAKE_MISSING_OPS", "").split(",")
 
 
 class Gio:

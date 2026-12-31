@@ -80,7 +80,14 @@ export interface PngInspectionResult {
   clippedShadowsRatio: number;
   meanLuma: number;
   hasAlpha: boolean;
+  meanRgb: RgbMean;
+  rgbHistogram?: { bins: number; r: number[]; g: number[]; b: number[] };
+  regionStats?: PngRegionStats[];
 }
+export interface RgbMean { r: number; g: number; b: number; }
+export interface PngRegion { x: number; y: number; width: number; height: number; }
+export interface PngRegionStats extends PngRegion { pixels: number; meanRgb: RgbMean; meanLuma: number; }
+export interface PngInspectOptions { histogram?: boolean; regions?: PngRegion[]; }
 
 export interface SnapshotRecord {
   id: string;
@@ -126,6 +133,7 @@ export type CanvasPresetName =
   | "youtube_thumb"
   | "a4_print_300dpi"
   | "hd_16x9"
+  | "print_a4_300dpi_bleed"
   | "custom";
 
 export interface CanvasPresetSpec {
@@ -149,6 +157,7 @@ export const GIMP_CANVAS_PRESETS: Record<Exclude<CanvasPresetName, "custom">, Ca
   youtube_thumb: { name: "youtube_thumb", label: "YouTube Thumbnail 16:9", width: 1280, height: 720, dpi: 144, safeMarginPx: 64 },
   a4_print_300dpi: { name: "a4_print_300dpi", label: "A4 Print 300 DPI", width: 2480, height: 3508, dpi: 300, safeMarginPx: 118 },
   hd_16x9: { name: "hd_16x9", label: "Full HD 16:9", width: 1920, height: 1080, dpi: 144, safeMarginPx: 96 },
+  print_a4_300dpi_bleed: { name: "print_a4_300dpi_bleed", label: "A4 Print 300 DPI + 3 mm Bleed", width: 2551, height: 3579, dpi: 300, safeMarginPx: 153 },
 };
 
 export const PRESET_ALIASES: Record<string, Exclude<CanvasPresetName, "custom">> = {
@@ -180,7 +189,12 @@ export type GimpEditOpKind =
   | "add_text_layer"
   | "edit_text_layer"
   | "fill_layer"
-  | "gradient_fill";
+  | "gradient_fill"
+  | "add_group_layer"
+  | "transform_perspective"
+  | "shear_layer"
+  | "heal_spot"
+  | "clone_stroke";
 
 export type GimpMaskOpKind =
   | "add_mask"
@@ -192,7 +206,10 @@ export type GimpMaskOpKind =
   | "knockout_color"
   | "luminosity_lights"
   | "luminosity_midtones"
-  | "luminosity_darks";
+  | "luminosity_darks"
+  | "mask_from_file"
+  | "export_mask"
+  | "gradient_mask";
 
 export type GimpSelectionOpKind =
   | "select_rect"
@@ -209,7 +226,11 @@ export type GimpSelectionOpKind =
   | "sharpen"
   | "clear_selection"
   | "fill_selection"
-  | "mask_from_selection";
+  | "mask_from_selection"
+  | "selection_from"
+  | "selection_border"
+  | "save_channel"
+  | "load_channel";
 
 export type GimpColorGradeOpKind =
   | "levels"
@@ -222,7 +243,8 @@ export type GimpColorGradeOpKind =
   | "desaturate"
   | "auto_white_balance"
   | "stretch_contrast"
-  | "invert";
+  | "invert"
+  | "convert_color_profile";
 
 export type GimpFilterOpKind =
   | "add_filter"
@@ -307,9 +329,11 @@ export interface GimpBatchJob {
     | "color_grade"
     | "filter_ops"
     | "filter_list"
+    | "export_mask"
     | "render_preview"
     | "export";
   workingXcfPath: string;
+  compareXcfPath?: string;
   outputPath?: string;
   sourcePath?: string;
   params: JsonObject;

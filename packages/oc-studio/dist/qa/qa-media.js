@@ -10,7 +10,7 @@ const FORMATS = [
     "image2", "png_pipe", "jpeg_pipe", "webp_pipe", "webp_anim", "bmp_pipe", "tiff_pipe",
 ].join(",");
 export const mediaKindOf = (path) => KINDS[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? "other";
-const inputArgs = (absPath) => ["-protocol_whitelist", "file,pipe", "-format_whitelist", FORMATS, "-i", `file:${absPath}`];
+export const inputArgs = (absPath) => ["-protocol_whitelist", "file,pipe", "-format_whitelist", FORMATS, "-i", `file:${absPath}`];
 export const probeArgs = (absPath) => [
     "-v", "error", "-print_format", "json", "-show_format", "-show_streams", ...inputArgs(absPath),
 ];

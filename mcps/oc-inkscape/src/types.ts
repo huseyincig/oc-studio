@@ -79,13 +79,13 @@ export interface ExportProfile {
 export type PathOpKind =
   | "object_to_path" | "union" | "difference" | "intersection" | "division" | "exclusion"
   | "combine" | "break_apart" | "simplify" | "inset" | "outset" | "stroke_to_path"
-  | "text_to_path" | "fit_page_to_content" | "trace_bitmap";
+  | "text_to_path" | "fit_page_to_content" | "trace_bitmap" | "fracture" | "flatten" | "split";
 
 export type LpeKind =
   | "fillet_chamfer" | "mirror_symmetry" | "bend" | "envelope" | "roughen"
   | "power_stroke" | "offset" | "simplify" | "spiro" | "sketch" | "tiling"
   | "attach_path" | "fill_between_strokes" | "clone_original" | "rotate_copies"
-  | "pattern_along_path" | "ruler" | "measure_segments";
+  | "pattern_along_path" | "ruler" | "measure_segments" | "perspective_envelope";
 
 // --- Font and glyph coverage contracts ---------------------------------------
 
@@ -241,10 +241,15 @@ export interface CreateShapeOp {
   r?: number; rx?: number; ry?: number; x1?: number; y1?: number; x2?: number; y2?: number;
   points?: string | Point[]; pointCount?: number; innerRadius?: number; outerRadius?: number;
   d?: string; style?: StyleMap; attrs?: AttrMap; transform?: TransformSpec;
+  fillRule?: FillRule; clipRule?: FillRule;
 }
 
+export type FillRule = "nonzero" | "evenodd";
+
 export interface CreateTextOp {
-  op: "create_text"; id?: string; parentId?: string; text: string; x: number; y: number;
+  op: "create_text"; id?: string; parentId?: string; text: string;
+  /** Required unless `shapeInside` flows the text. */
+  x: number; y: number; shapeInside?: string; textLength?: number; lengthAdjust?: "spacing" | "spacingAndGlyphs";
   fontFamily?: string; fontSize?: number; fontWeight?: string | number; fontStyle?: string;
   fill?: string; textAnchor?: "start" | "middle" | "end"; letterSpacing?: string | number;
   lineHeight?: number; style?: StyleMap; attrs?: AttrMap; transform?: TransformSpec;
@@ -261,7 +266,7 @@ export interface CreateGradientOp {
   stops: GradientStop[]; x1?: number | string; y1?: number | string; x2?: number | string;
   y2?: number | string; cx?: number | string; cy?: number | string; r?: number | string;
   fx?: number | string; fy?: number | string; units?: "userSpaceOnUse" | "objectBoundingBox";
-  applyTo?: "fill" | "stroke"; gradientTransform?: string;
+  applyTo?: "fill" | "stroke"; gradientTransform?: string; spreadMethod?: "pad" | "reflect" | "repeat";
 }
 
 export interface CreateFilterOp {
@@ -298,7 +303,7 @@ export interface CreateMarkerOp {
 
 export interface CreateCloneOp {
   op: "create_clone"; sourceId: string; id?: string; parentId?: string;
-  x?: number; y?: number; transform?: TransformSpec; style?: StyleMap; attrs?: AttrMap;
+  x?: number; y?: number; width?: number; height?: number; transform?: TransformSpec; style?: StyleMap; attrs?: AttrMap;
 }
 
 /** One `<g>` of linked `<use>` tiles; a visible source counts as tile 0. */
@@ -361,8 +366,44 @@ export interface InsertSvgFragmentOp {
   wrapperGroup?: boolean; x?: number; y?: number; scale?: number; sanitize?: boolean;
 }
 
+export interface PlaceImageOp {
+  op: "place_image"; filePath: string; id?: string; parentId?: string;
+  x?: number; y?: number; width?: number; height?: number; preserveAspectRatio?: string;
+}
+export interface CreateSymbolOp {
+  op: "create_symbol"; id?: string; sourceIds?: string[]; content?: string; viewBox?: string; preserveAspectRatio?: string;
+}
+export interface ProjectIsometricOp { op: "project_isometric"; targetId: string; plane: "top" | "left" | "right"; origin?: Point; }
+export interface CreateDimensionOp {
+  op: "create_dimension"; id?: string; parentId?: string; from: Point; to: Point; offset?: number; label?: string; unit?: string;
+  scale?: number; precision?: number; fontSize?: number; fontFamily?: string; color?: string; strokeWidth?: number; arrowSize?: number;
+}
+export interface CreateCalloutOp {
+  op: "create_callout"; id?: string; parentId?: string; anchor: Point; label: Point; text: string;
+  fontSize?: number; fontFamily?: string; color?: string; strokeWidth?: number; dotRadius?: number;
+}
+export interface CreateGuideOp {
+  op: "create_guide"; id?: string; orientation?: "horizontal" | "vertical"; angle?: number; x?: number; y?: number; label?: string; locked?: boolean;
+}
+export interface AddPageOp { op: "add_page"; id?: string; x?: number; y?: number; width?: number; height?: number; label?: string; margin?: number; }
+export interface ResizePageOp { op: "resize_page"; pageId: string; x?: number; y?: number; width?: number; height?: number; label?: string; margin?: number; }
+export interface DeletePageOp { op: "delete_page"; pageId: string; }
+
+/** Node-level edits accepted by `doc_path_edit`; `subpath` and `node` are zero-based. */
+export type PathEdit =
+  | { op: "move_node"; subpath?: number; node: number; x?: number; y?: number; dx?: number; dy?: number }
+  | { op: "move_handle"; subpath?: number; node: number; handle: "in" | "out"; x?: number; y?: number; dx?: number; dy?: number }
+  | { op: "insert_node"; subpath?: number; segment: number; t?: number }
+  | { op: "delete_node"; subpath?: number; node: number }
+  | { op: "set_node_type"; subpath?: number; node: number; type: "smooth" | "cusp"; retract?: boolean }
+  | { op: "reverse_subpath"; subpath?: number }
+  | { op: "close_subpath"; subpath?: number }
+  | { op: "join_subpaths"; subpath?: number; other: number }
+  | { op: "offset_path"; subpath?: number; distance: number };
+
 /** Discriminated union of all atomic operations accepted by `doc_edit_batch`. */
 export type EditOp =
+  | PlaceImageOp | CreateSymbolOp | ProjectIsometricOp | CreateDimensionOp | CreateCalloutOp | CreateGuideOp | AddPageOp | ResizePageOp | DeletePageOp
   | CreateLayerOp | CreateShapeOp | CreateTextOp | CreateTextOnPathOp | CreateGradientOp
   | CreateFilterOp | CreateClipPathOp | CreateMaskOp | CreatePatternOp | CreateMarkerOp
   | CreateCloneOp | CreateTileClonesOp | UpdateStyleOp | UpdateAttrsOp | UpdateTextOp | TransformOp | ReorderOp

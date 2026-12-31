@@ -6,7 +6,7 @@
 
 import { readFileSync, statSync } from "node:fs";
 import { inflateSync } from "node:zlib";
-import type { PngInspectionResult } from "./types.js";
+import type { PngInspectionResult, PngInspectOptions, PngRegion } from "./types.js";
 
 export const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10] as const;
 export const MAX_WIDTH = 16384;
@@ -19,6 +19,19 @@ const BLANK_TOLERANCE = 2;
 const ALPHA_VISIBLE_THRESHOLD = 16;
 const HIGHLIGHT_LUMA_THRESHOLD = 253;
 const SHADOW_LUMA_THRESHOLD = 2;
+const HISTOGRAM_BINS = 32;
+const BIN_WIDTH = 256 / HISTOGRAM_BINS;
+
+interface ChannelSums { pixels: number; r: number; g: number; b: number; }
+const meanRgbOf = (sums: ChannelSums) => ({
+  r: sums.pixels ? sums.r / sums.pixels : 0, g: sums.pixels ? sums.g / sums.pixels : 0, b: sums.pixels ? sums.b / sums.pixels : 0,
+});
+function clipRegion(region: PngRegion, width: number, height: number): PngRegion {
+  const x = Math.max(0, Math.floor(region.x)), y = Math.max(0, Math.floor(region.y));
+  const right = Math.min(width, Math.ceil(region.x + region.width)), bottom = Math.min(height, Math.ceil(region.y + region.height));
+  if (right <= x || bottom <= y) throw new Error(`Region ${region.x},${region.y} ${region.width}x${region.height} is outside the ${width}x${height} image.`);
+  return { x, y, width: right - x, height: bottom - y };
+}
 
 function readU32(bytes: Uint8Array, offset: number): number {
   return (
@@ -73,7 +86,7 @@ function luminance(r: number, g: number, b: number): number {
 }
 
 /** Inspect an in-memory PNG buffer for dimensions, blankness, clipping and luma. */
-export function inspectPngBuffer(buffer: Buffer | Uint8Array): PngInspectionResult {
+export function inspectPngBuffer(buffer: Buffer | Uint8Array, options: PngInspectOptions = {}): PngInspectionResult {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer as ArrayBuffer);
   if (bytes.length < 8) throw new Error("Invalid PNG: buffer is too short.");
   if (bytes.length > MAX_PNG_BYTES) {
@@ -174,6 +187,11 @@ export function inspectPngBuffer(buffer: Buffer | Uint8Array): PngInspectionResu
   let lumaSum = 0;
   let minR = 255, minG = 255, minB = 255, minA = 255;
   let maxR = 0, maxG = 0, maxB = 0, maxA = 0;
+  const totals: ChannelSums = { pixels: 0, r: 0, g: 0, b: 0 };
+  const histogram = options.histogram
+    ? { bins: HISTOGRAM_BINS, r: new Array<number>(HISTOGRAM_BINS).fill(0), g: new Array<number>(HISTOGRAM_BINS).fill(0), b: new Array<number>(HISTOGRAM_BINS).fill(0) }
+    : undefined;
+  const regions = (options.regions ?? []).map((region) => ({ ...clipRegion(region, width, height), pixels: 0, r: 0, g: 0, b: 0, luma: 0 }));
 
   for (let y = 0; y < height; y += 1) {
     const rowStart = y * stride;
@@ -206,6 +224,16 @@ export function inspectPngBuffer(buffer: Buffer | Uint8Array): PngInspectionResu
       visiblePixels += 1;
       const luma = luminance(r, g, b);
       lumaSum += luma;
+      totals.r += r; totals.g += g; totals.b += b;
+      if (histogram) {
+        histogram.r[(r / BIN_WIDTH) | 0] += 1;
+        histogram.g[(g / BIN_WIDTH) | 0] += 1;
+        histogram.b[(b / BIN_WIDTH) | 0] += 1;
+      }
+      for (const region of regions) {
+        if (x < region.x || y < region.y || x >= region.x + region.width || y >= region.y + region.height) continue;
+        region.pixels += 1; region.r += r; region.g += g; region.b += b; region.luma += luma;
+      }
       if (luma >= HIGHLIGHT_LUMA_THRESHOLD) clippedHighlights += 1;
       if (luma <= SHADOW_LUMA_THRESHOLD) clippedShadows += 1;
       if (r >= NEAR_WHITE_THRESHOLD && g >= NEAR_WHITE_THRESHOLD && b >= NEAR_WHITE_THRESHOLD) {
@@ -232,11 +260,19 @@ export function inspectPngBuffer(buffer: Buffer | Uint8Array): PngInspectionResu
     clippedShadowsRatio: visiblePixels === 0 ? 0 : clippedShadows / visiblePixels,
     meanLuma: visiblePixels === 0 ? 0 : lumaSum / visiblePixels,
     hasAlpha: colorType === 4 || colorType === 6,
+    meanRgb: meanRgbOf({ ...totals, pixels: visiblePixels }),
+    ...(histogram ? { rgbHistogram: histogram } : {}),
+    ...(regions.length ? {
+      regionStats: regions.map((region) => ({
+        x: region.x, y: region.y, width: region.width, height: region.height, pixels: region.pixels,
+        meanRgb: meanRgbOf(region), meanLuma: region.pixels ? region.luma / region.pixels : 0,
+      })),
+    } : {}),
   };
 }
 
 /** Inspect a PNG file on disk. */
-export function inspectPngFile(filePath: string): PngInspectionResult {
+export function inspectPngFile(filePath: string, options: PngInspectOptions = {}): PngInspectionResult {
   try {
     const info = statSync(filePath);
     if (!info.isFile()) throw new Error("Invalid PNG file: not a regular file");
@@ -247,7 +283,7 @@ export function inspectPngFile(filePath: string): PngInspectionResult {
     if (buffer.length > MAX_PNG_BYTES) {
       throw new Error(`Invalid PNG file: size ${buffer.length} exceeds ${MAX_PNG_BYTES} byte limit`);
     }
-    return inspectPngBuffer(buffer);
+    return inspectPngBuffer(buffer, options);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes(filePath)) throw error;

@@ -10,6 +10,7 @@ var brandColors = require("./brand-colors.js");
 var pager = require("./assets-pager.js");
 var media = require("./media-quick-actions.js");
 var groups = require("./assets-groups.js");
+var masterThumbSource = require("./master-thumb.js").masterThumbSource;
 
 var HEX_COLOR_RE = brandColors.HEX_COLOR_RE;
 /** @type {Record<string, [string, string]>} */
@@ -100,9 +101,9 @@ function clampedAspect(asset) {
 
 /** Thumbnail with its pinned marks; `visual` selects the larger, uncropped Cards frame. @param {any} host @param {any} asset @param {any} ops @param {boolean} visual @returns {any} */
 function thumbnail(host, asset, ops, visual) {
-  var path = ops.assetPath(asset), isMaster = ops.roleOf(asset) === "master";
-  var companion = ops.companionPathOf(asset);
-  var source = isMaster ? (companion ? ops.relativize(host && host.state, companion) : "") : (ops.isImage(asset) ? path : "");
+  var path = ops.assetPath(asset);
+  var source = masterThumbSource(host && host.state, { assetRole: ops.roleOf(asset), companionPreview: asset && asset.companionPreview }, path);
+  if (source === null) source = ops.isImage(asset) ? path : "";
   var handle = source ? ops.thumbHandle(host, source) : groups.posterHandle(host, asset);
   var kind = String((asset && asset.kind) || "");
   /** @type {any} */

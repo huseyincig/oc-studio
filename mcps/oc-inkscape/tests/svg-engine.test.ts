@@ -204,8 +204,8 @@ describe("svg-builders", () => {
     expect(first.attrs).toMatchObject({ id: "path-effect-1", effect: "roughen", is_visible: "true", lpeversion: "1", roughness: "2", iterations: "3" });
     expect(path.attrs.d).toBe("M0 0 L10 10"); expect(path.attrs["inkscape:original-d"]).toBe("M0 0 L10 10");
     expect(path.attrs["inkscape:path-effect"]).toBe("#path-effect-1");
-    const second = applyLpeToElement(root, "p", "power_stroke", { startOffset: 5 });
-    expect(second.attrs).toMatchObject({ id: "path-effect-2", effect: "power_stroke", start_offset: "5", end_offset: "0" });
+    const second = applyLpeToElement(root, "p", "power_stroke", { offsetPoints: [[0, 5]] });
+    expect(second.attrs).toMatchObject({ id: "path-effect-2", effect: "powerstroke", offset_points: "0,5" });
     expect(path.attrs["inkscape:path-effect"]).toBe("#path-effect-1;#path-effect-2");
     expect(path.attrs["inkscape:original-d"]).toBe("M0 0 L10 10");
     expect(() => applyLpeToElement(root, "missing", "roughen")).toThrow(/LPE target "missing" not found/);

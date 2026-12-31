@@ -357,8 +357,8 @@ describe("oc-gimp MCP tools", () => {
     const { server } = createHarness();
     const listed = await request(server, "tools/list");
     const tool = listed.tools.find((entry: { name: string }) => entry.name === "doc_filter_ops");
-    expect(ALLOWED_FILTERS).toHaveLength(26);
-    expect(new Set(ALLOWED_FILTERS).size).toBe(26);
+    expect(ALLOWED_FILTERS).toHaveLength(32);
+    expect(new Set(ALLOWED_FILTERS).size).toBe(32);
     expect(tool.inputSchema.properties.filter).toEqual({ type: "string", enum: [...ALLOWED_FILTERS] });
     const literal = /_FILTER_ALLOWLIST = frozenset\(\{([^}]*)\}\)/.exec(GIMP_PYTHON_OPS)?.[1];
     const python: string[] = JSON.parse(`[${literal}]`);

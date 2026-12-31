@@ -1,66 +1,27 @@
-"""Raster and native brush paint ops split from ops.py."""
-import hashlib, os, sys
+"""Paint op dispatch: raster brush/fill handlers and the opt-in native brush stroke."""
+import hashlib, math, os
 
 try:
-    from . import ops as core, ops_selection as selections
+    from . import ops as core, ops_selection as selections, brush, fill, raster
 except Exception:
     import ops as core
     import ops_selection as selections
-
-
-def _apply_pixel_guards(doc, node, width, height, before_raw, after_raw):
-    mask = selections._selection_mask(doc, width, height)
-    if mask is not None and mask.count(255) == width * height: mask = None
-    alpha_locked = bool(core._call(node, "alphaLocked", default=False))
-    if mask is None and not alpha_locked: return after_raw
-    expected = width * height * 4
-    if len(before_raw) < expected or len(after_raw) < expected: return after_raw
-    out = bytearray(after_raw)
-    if mask is not None:
-        for index in range(width * height):
-            factor = mask[index]
-            if factor == 255: continue
-            base = index * 4
-            if factor == 0: out[base:base + 4] = before_raw[base:base + 4]; continue
-            inv = 255 - factor
-            for channel in range(4): out[base + channel] = (before_raw[base + channel] * inv + after_raw[base + channel] * factor + 127) // 255
-    if alpha_locked:
-        alpha_offset = 3 if sys.byteorder == "little" else 0
-        out[alpha_offset:expected:4] = before_raw[alpha_offset:expected:4]
-    return bytes(out)
-
-
-def _image_from_raw(gui, raw, width, height): return gui.QImage(raw, width, height, core._qt_enum(gui.QImage, "Format", "Format_ARGB32")).copy()
-
-
-def _finish_pixel_edit(doc, node, qt, gui, image, before_raw):
-    after_raw = core._image_raw(image, qt); width = image.width(); height = image.height()
-    final_raw = _apply_pixel_guards(doc, node, width, height, before_raw, after_raw)
-    if final_raw != after_raw: image = _image_from_raw(gui, final_raw, width, height)
-    core._commit_image(doc, node, image)
+    import brush
+    import fill
+    import raster
 
 
 def _parse_points(args):
     raw = core._arg(args, "points", "path", "stroke", default=[]); raw = raw if isinstance(raw, (list, tuple)) else []
     if len(raw) > core.MAX_STROKE_POINTS: raise core.OpError("Stroke exceeds the %d point limit." % core.MAX_STROKE_POINTS, "INVALID_ARGUMENT")
-    points = [(float(p.get("x", 0)), float(p.get("y", 0)), float(p.get("pressure", 1.0))) if isinstance(p, dict) else (float(p[0]), float(p[1]), float(p[2]) if len(p) > 2 else 1.0) for p in raw if isinstance(p, dict) or (isinstance(p, (list, tuple)) and len(p) >= 2)]
+    try: points = [(float(p.get("x", 0)), float(p.get("y", 0)), float(p.get("pressure", 1.0))) if isinstance(p, dict) else (float(p[0]), float(p[1]), float(p[2]) if len(p) > 2 else 1.0) for p in raw if isinstance(p, dict) or (isinstance(p, (list, tuple)) and len(p) >= 2)]
+    except (TypeError, ValueError) as exc: raise core.OpError("Stroke points must be numeric.", "INVALID_ARGUMENT") from exc
     if not points: raise core.OpError("At least one stroke point is required.", "INVALID_ARGUMENT")
+    if not all(math.isfinite(v) and abs(v) <= 4 * core.MAX_CANVAS_DIMENSION for p in points for v in p): raise core.OpError("Stroke points are out of range.", "INVALID_ARGUMENT")
     return points
 
 
-def _raster_stroke(args, erase=False):
-    doc = core._active_document(args); node = core._layer_from_args(args, doc); qt, gui, image = core._canvas_image(doc, node); before_raw = core._image_raw(image, qt); points = _parse_points(args); color = str(core._arg(args, "color", "hex", default="#000000")); size = max(1.0, core._float_arg(args, ("size", "brushSize", "width"), 8.0)); opacity = max(0.0, min(1.0, core._float_arg(args, ("opacity", "flow"), 1.0))); painter = gui.QPainter(image)
-    if erase: core._call(painter, "setCompositionMode", core._qt_enum(gui.QPainter, "CompositionMode", "CompositionMode_DestinationOut"))
-    core._call(painter, "setRenderHint", core._qt_enum(gui.QPainter, "RenderHint", "Antialiasing"), True)
-    try:
-        pen_color = gui.QColor(color)
-        if not pen_color.isValid(): pen_color = gui.QColor("#000000")
-        for index in range(max(1, len(points) - 1)):
-            start = points[index]; end = points[index + 1] if index + 1 < len(points) else points[index]; pen = gui.QPen(pen_color, size * max(0.05, min(1.0, end[2] if end[2] > 0 else 1.0))); core._call(pen, "setCapStyle", core._qt_enum(qt.Qt, "PenCapStyle", "RoundCap")); core._call(pen, "setJoinStyle", core._qt_enum(qt.Qt, "PenJoinStyle", "RoundJoin")); painter.setPen(pen); painter.setOpacity(opacity)
-            if start[:2] == end[:2]: painter.drawPoint(qt.QPointF(start[0], start[1]))
-            else: painter.drawLine(qt.QPointF(start[0], start[1]), qt.QPointF(end[0], end[1]))
-    finally: painter.end()
-    _finish_pixel_edit(doc, node, qt, gui, image, before_raw); return {"op": "erase_stroke" if erase else "paint_stroke", "layer": str(node.name()), "points": len(points), "color": color, "size": size, "engine": "raster"}
+def _raster_stroke(args, erase=False): return brush.stroke(args, _parse_points(args), erase)
 
 
 def _preset_resources(app):
@@ -208,44 +169,25 @@ def _paint_stroke(args):
 
 
 def _paint_shape(args):
-    doc = core._active_document(args); node = core._layer_from_args(args, doc); qt, gui, image = core._canvas_image(doc, node); before_raw = core._image_raw(image, qt); shape = str(core._arg(args, "shape", "kind", default="rect")).lower(); fill = core._arg(args, "fill", "fillColor", "color"); stroke = core._arg(args, "stroke", "strokeColor", "borderColor"); width = max(1.0, core._float_arg(args, ("strokeWidth", "lineWidth", "width") if shape == "line" else ("strokeWidth", "lineWidth"), 4.0)); painter = gui.QPainter(image)
-    try:
-        painter.setBrush(gui.QBrush(gui.QColor(str(fill))) if fill else core._qt_enum(qt.Qt, "BrushStyle", "NoBrush")); painter.setPen(gui.QPen(gui.QColor(str(stroke)), width) if stroke else core._qt_enum(qt.Qt, "PenStyle", "NoPen")); points = _parse_points(args) if core._arg(args, "points") is not None else []
-        if shape in ("rect", "rectangle", "ellipse", "circle"):
-            if len(points) >= 2: x0, y0 = points[0][0], points[0][1]; x1, y1 = points[1][0], points[1][1]; rect = qt.QRectF(min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0))
-            else: rect = qt.QRectF(core._float_arg(args, ("x", "left"), 0.0), core._float_arg(args, ("y", "top"), 0.0), core._float_arg(args, ("width", "w"), 100.0), core._float_arg(args, ("height", "h"), 100.0))
-            painter.drawEllipse(rect) if shape in ("ellipse", "circle") else painter.drawRect(rect)
-        elif shape == "line" and len(points) >= 2: painter.drawLine(qt.QPointF(points[0][0], points[0][1]), qt.QPointF(points[1][0], points[1][1]))
-        elif shape in ("polygon", "polyline", "path") and points: polygon = gui.QPolygonF([qt.QPointF(p[0], p[1]) for p in points]); painter.drawPolygon(polygon) if shape == "polygon" else painter.drawPolyline(polygon)
-        else: raise core.OpError("Unsupported shape: " + shape, "INVALID_ARGUMENT")
-    finally: painter.end()
-    _finish_pixel_edit(doc, node, qt, gui, image, before_raw); return {"op": "paint_shape", "shape": shape, "layer": str(node.name())}
-
-
-def _fill_image(args, gradient=False):
-    doc = core._active_document(args); node = core._layer_from_args(args, doc); qt, gui, image = core._canvas_image(doc, node); before_raw = core._image_raw(image, qt); painter = gui.QPainter(image); result = None
-    try:
-        if gradient:
-            start = core._arg(args, "from", "start", default={"x": 0, "y": 0}); end = core._arg(args, "to", "end", default={"x": image.width(), "y": image.height()}); sx = float(start.get("x", 0)) if isinstance(start, dict) else float(start[0]); sy = float(start.get("y", 0)) if isinstance(start, dict) else float(start[1]); ex = float(end.get("x", image.width())) if isinstance(end, dict) else float(end[0]); ey = float(end.get("y", image.height())) if isinstance(end, dict) else float(end[1]); colors = core._arg(args, "colors", "stops")
-            first = gui.QColor(str(colors[0])) if isinstance(colors, list) and colors else gui.QColor(str(core._arg(args, "startColor", "colorFrom", default="#ffffff"))); second = gui.QColor(str(colors[-1])) if isinstance(colors, list) and colors else gui.QColor(str(core._arg(args, "endColor", "colorTo", "color", default="#000000")))
-            grad = gui.QRadialGradient(qt.QPointF(sx, sy), max(1.0, ((ex - sx) ** 2 + (ey - sy) ** 2) ** 0.5)) if str(core._arg(args, "type", "gradientType", default="linear")).lower() == "radial" else gui.QLinearGradient(qt.QPointF(sx, sy), qt.QPointF(ex, ey)); grad.setColorAt(0.0, first); grad.setColorAt(1.0, second); painter.fillRect(image.rect(), gui.QBrush(grad)); result = {"op": "gradient_fill", "layer": str(node.name())}
-        else:
-            color = gui.QColor(str(core._arg(args, "color", "fill", default="#ffffff"))); bounds = core._arg(args, "bounds", "rect")
-            if isinstance(bounds, dict): rect = qt.QRectF(float(bounds.get("x", 0)), float(bounds.get("y", 0)), float(bounds.get("width", image.width())), float(bounds.get("height", image.height())))
-            elif isinstance(bounds, (list, tuple)) and len(bounds) >= 4: rect = qt.QRectF(float(bounds[0]), float(bounds[1]), float(bounds[2]), float(bounds[3]))
-            else: rect = image.rect()
-            painter.fillRect(rect, gui.QBrush(color)); result = {"op": "flood_fill", "layer": str(node.name()), "color": color.name()}
-    finally: painter.end()
-    _finish_pixel_edit(doc, node, qt, gui, image, before_raw); return result
+    return fill.paint_shape(args, _parse_points(args) if core._arg(args, "points") is not None else [])
 
 
 def _clear_layer(args):
-    doc = core._active_document(args); node = core._layer_from_args(args, doc); qt, gui, image = core._canvas_image(doc, node); before_raw = core._image_raw(image, qt); image.fill(gui.QColor(0, 0, 0, 0)); _finish_pixel_edit(doc, node, qt, gui, image, before_raw); return {"op": "clear_layer", "layer": str(node.name())}
+    doc = core._active_document(args); raster.depth_bytes(doc); node = raster.paint_target(args, doc)
+    width, height = int(doc.width()), int(doc.height()); result = {"op": "clear_layer", "layer": str(node.name())}
+    locked = bool(core._call(node, "alphaLocked", default=False))
+    if not locked and raster.selection_mask(doc) is None:
+        raster.write_region(doc, node, bytes(width * height * raster.pixel_size(doc, node)), 0, 0, width, height)
+    else:
+        # Alpha-locked pixels keep their alpha and lose their colour; otherwise the selected area is erased.
+        _qt_core, gui = core._qt()
+        raster.composite(doc, node, raster.solid_overlay(gui.QColor(0, 0, 0, 255), b"\xff" * (width * height)), 0, 0, width, height, erase=not locked)
+    return result
 
 
 def _op_doc_paint(args):
     op = str(core._arg(args, "op", "operation", "action", default="")).strip()
-    handlers = {"list_brush_presets": _op_brush_list, "set_brush": _op_set_brush, "paint_stroke": _paint_stroke, "erase_stroke": lambda a: _raster_stroke(a, True), "paint_shape": _paint_shape, "flood_fill": lambda a: _fill_image(a, False), "gradient_fill": lambda a: _fill_image(a, True), "clear_layer": _clear_layer, "set_selection": selections._set_selection, "clear_selection": selections._clear_selection}
+    handlers = {"list_brush_presets": _op_brush_list, "set_brush": _op_set_brush, "paint_stroke": _paint_stroke, "erase_stroke": lambda a: _raster_stroke(a, True), "smudge": lambda a: brush.smudge(a, _parse_points(a)), "paint_shape": _paint_shape, "flood_fill": fill.flood_fill, "gradient_fill": fill.gradient_fill, "clear_layer": _clear_layer, "set_selection": selections._set_selection, "clear_selection": selections._clear_selection}
     for name in ("invert_selection", "grow_selection", "shrink_selection", "feather_selection"):
         handlers[name] = lambda a, selection_op=name: selections._modify_selection(a, selection_op)
     handler = handlers.get(op)

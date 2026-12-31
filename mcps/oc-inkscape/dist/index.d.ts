@@ -46,4 +46,5 @@ export * from "./svg-path-bounds.js";
 export { createDocTools, type LaunchGuiOutcome, type OcInkscapeRuntime } from "./tools-doc.js";
 export { createEditTools } from "./tools-edit.js";
 export { createExportTools } from "./tools-export.js";
+export { createPathTools } from "./tools-path.js";
 //# sourceMappingURL=index.d.ts.map

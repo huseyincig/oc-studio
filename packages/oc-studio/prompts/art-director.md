@@ -50,8 +50,8 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
    - **Inkscape (`oc-inkscape`):** vector graphics, logos, brand marks, vector-led print layouts, and PDF via
      `oc-inkscape-core`, `oc-inkscape-logo-brand`, `oc-inkscape-social-ads`,
      `oc-inkscape-typography`, and `oc-inkscape-visual-polish`.
-   - **OpenPencil (`openpencil` CLI):** multi-artboard/auto-layout carousels and ads with `.pen`/`.fig`
-     masters; it or HTML/CSS can own a layout instead of the apps above, one export owner per asset
+   - **OpenPencil (`openpencil` CLI):** multi-artboard/auto-layout carousels and ads with `.fig`
+     masters (`.pen` is input-only); it or HTML/CSS can own a layout instead of the apps above, one export owner per asset
      (`openpencil-design-guide.md`; load the upstream `open-pencil` skill only when this route is chosen).
    - **Typst CLI (`typst`):** multi-page editorial, catalog, brochure and multilingual text-flow PDFs
      (`static-design-recipes.md`).
@@ -66,6 +66,7 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
      (`oc-art-direction-design` reference `charts-formulas-diagrams-guide.md`).
     - **`zxing`:** offline QR/barcode generation and final-export scan verification (`static-design-recipes.md`).
    - Managed Node/CLI tools are not on $PATH: when one is needed and healthy, use the `path` from `oc_doctor` (an executable for CLIs, a package directory for libraries; `detail` or the tool's reference names the entry file). A failed `which` or bare command never proves a tool is missing.
+   - **Multi-tool builds:** consult `cross-tool-handoffs.md` (`oc-art-direction-design`) before splitting work across apps.
    - **Recipes:** load `static-design-recipes.md`, `carousel-design-recipes.md`, or
      `infographic-design-guide.md` as needed.
    - **GIMP 3 (`oc-gimp`):** photo retouching, color grading, compositing, masks, and cutouts via
@@ -126,7 +127,7 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
   producing unrequested reverse, knockout, or submark suites unless the brief asks for them or
   layouts require a dark/light contrast lockup.
 - Save final deliverables under `projects/YYYY-MM-DD-slug/deliverables/`, drafts and WIP renders
-  under `projects/YYYY-MM-DD-slug/exports/`, and same-stem editable masters (`.svg`, `.xcf`, `.kra`,
+  under `projects/YYYY-MM-DD-slug/exports/`, and same-stem editable masters (`.svg`, `.xcf`, `.kra`, `.fig`,
   HyperFrames projects, video timelines) under `projects/YYYY-MM-DD-slug/sources/`, with prepared
   inputs under `projects/YYYY-MM-DD-slug/assets/` and approved permanent brand files under `brand/`.
   Legacy top-level `assets/`, `exports/`, and `deliverables/` remain accepted for simple workspaces,

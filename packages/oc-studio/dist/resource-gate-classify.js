@@ -34,11 +34,21 @@ const WRAPPERS = {
     bunx: ["-p", "--package"],
     dlx: ["-p", "--package"],
     run: ["--with", "--python", "-p", "--project", "--directory", "--extra", "--group", "--env-file"],
+    uvx: ["--from", "--with", "--python", "-p", "--env-file", "--index", "--index-url"],
+    "xvfb-run": [
+        "-e", "--error-file", "-f", "--auth-file", "-n", "--server-num", "-p", "--xauth-protocol",
+        "-s", "--server-args", "-w", "--wait",
+    ],
+    nohup: [],
+    sudo: ["-u", "--user", "-g", "--group", "--host", "-p", "--prompt", "-C", "--close-from", "-D", "--chdir"],
+    stdbuf: ["-i", "--input", "-o", "--output", "-e", "--error"],
 };
 /** Scoped packages whose basename (`cli`) does not name the program. */
 const SCOPED_CLIS = { "@open-pencil/cli": "openpencil", "@gltf-transform/cli": "gltf-transform" };
 const EARSHOT_HEAVY = new Set(["make", "make_set", "build", "pack", "kit", "render", "forge", "fit"]);
 const OPENPENCIL_HEAVY = new Set(["export", "eval", "render", "convert", "import"]);
+/** `tool call <name>` runs a single document tool; only rendering, exporting and scripting are heavy. */
+const OPENPENCIL_HEAVY_CALL = /^(?:render|export|eval)(?:[_-][a-z0-9]+)*$/i;
 const GLTF_HEAVY = new Set([
     "optimize", "resize", "webp", "avif", "png", "jpeg", "etc1s", "uastc", "draco", "meshopt", "simplify", "merge",
 ]);
@@ -105,6 +115,14 @@ function isHeavyClip(args) {
     return command === "timeline" ? CLIP_TIMELINE_HEAVY.has(action) : CLIP_HEAVY.has(command);
 }
 const subcommand = (args, takesValue) => args[skipOptions(args, 0, takesValue)] ?? "";
+function isHeavyOpenPencil(args) {
+    const start = skipOptions(args, 0, OPENPENCIL_VALUE_FLAGS);
+    const command = args[start] ?? "";
+    if (command !== "tool")
+        return OPENPENCIL_HEAVY.has(command);
+    const [action, ...rest] = args.slice(start + 1);
+    return action === "call" && rest.some((arg) => OPENPENCIL_HEAVY_CALL.test(arg));
+}
 function isHeavy(name, args) {
     const help = name === "inkscape" ? INKSCAPE_HELP_FLAGS : HELP_FLAGS;
     if (args.some((arg) => help.includes(arg) || arg === "--list-voices"))
@@ -164,7 +182,7 @@ function isHeavy(name, args) {
         case "earshot.cli":
             return EARSHOT_HEAVY.has(subcommand(args, EARSHOT_VALUE_FLAGS));
         case "openpencil":
-            return OPENPENCIL_HEAVY.has(subcommand(args, OPENPENCIL_VALUE_FLAGS));
+            return isHeavyOpenPencil(args);
         case "gltf-transform":
             return GLTF_HEAVY.has(subcommand(args, GLTF_VALUE_FLAGS));
         case "rembg":
@@ -250,6 +268,10 @@ function decodesTimedMedia(input) {
     const files = input?.files;
     return Array.isArray(files) && files.some((file) => typeof file === "string" && ["video", "audio"].includes(mediaKindOf(file)));
 }
+/** `oc_qa_proof` modes that decode pixels; the others only read markup or metadata. */
+const RASTER_PROOF_MODES = new Set([
+    "contact_sheet", "compare_sheet", "detail_crops", "safe_zone_overlay", "alpha_matte", "value_proof", "region_contrast",
+]);
 /** The pool a tool call must wait for; `null` runs immediately. Code Mode's outer `execute` is never gated. */
 export function classifyToolCall(call) {
     const { tool } = call;
@@ -259,6 +281,9 @@ export function classifyToolCall(call) {
     }
     if (tool === "oc_qa_check")
         return decodesTimedMedia(call.input) ? "heavy" : null;
+    if (tool === "oc_qa_proof") {
+        return RASTER_PROOF_MODES.has(String(call.input?.mode)) ? "heavy" : null;
+    }
     // Visual stills work runs in art-director children, so the static job limit is applied at their launch.
     if (tool === "subagent")
         return call.input?.agent === "art-director" ? "static" : null;

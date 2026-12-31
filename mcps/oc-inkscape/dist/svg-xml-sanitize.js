@@ -1,6 +1,7 @@
 /** XML/SVG sanitization, URL allowlisting, and XML 1.0 character validation helpers. */
 const NAMED_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 const MAX_DATA_IMAGE_BYTES = 4 * 1024 * 1024;
+const MAX_DATA_IMAGE_BASE64 = Math.ceil(MAX_DATA_IMAGE_BYTES / 3) * 4;
 export const FORBIDDEN_ELEMENTS = new Set([
     "foreignobject",
     "iframe",
@@ -44,10 +45,10 @@ function isAllowedUrl(value) {
     const compact = compactUrl(value);
     if (compact.startsWith("#"))
         return /^#[^\s"'<>]*$/.test(compact);
-    if (!DATA_IMAGE_RE.test(compact) || compact.length > MAX_DATA_IMAGE_BYTES + 64)
+    if (!DATA_IMAGE_RE.test(compact) || compact.length > MAX_DATA_IMAGE_BASE64 + 64)
         return false;
     const payload = compact.replace(DATA_IMAGE_RE, "");
-    if (payload.length > MAX_DATA_IMAGE_BYTES || !/^[A-Za-z0-9+/]+={0,2}$/.test(payload) || payload.length % 4 !== 0) {
+    if (payload.length > MAX_DATA_IMAGE_BASE64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(payload) || payload.length % 4 !== 0) {
         return false;
     }
     const padding = payload.endsWith("==") ? 2 : payload.endsWith("=") ? 1 : 0;
@@ -149,20 +150,20 @@ const SAFE_DOCTYPE = /^<!DOCTYPE\s+svg(?:\s+PUBLIC\s+(?:"[^"]*"|'[^']*')\s+(?:"[
 const UNSAFE_DECL = "Unsafe XML declaration rejected: DOCTYPE and ENTITY (including SYSTEM) declarations are not allowed";
 /** Validate and remove benign `<!DOCTYPE svg ...>` declarations without internal subsets, ENTITY or SYSTEM. */
 export function stripSafeDoctype(xml) {
-    let output = xml;
-    while (true) {
-        const match = /<!DOCTYPE/i.exec(output);
-        if (!match)
-            return output;
-        const start = match.index, end = output.indexOf(">", start);
-        if (end < 0)
-            fail(UNSAFE_DECL);
-        const declaration = output.slice(start, end + 1);
-        if (/[\[\]]/.test(declaration) || /\b(?:ENTITY|SYSTEM)\b/i.test(declaration) || !SAFE_DOCTYPE.test(declaration)) {
-            fail(UNSAFE_DECL);
-        }
-        output = output.slice(0, start) + output.slice(end + 1);
-    }
+    const start = xml.search(/<!DOCTYPE/i);
+    if (start < 0)
+        return xml;
+    const end = xml.indexOf(">", start);
+    if (end < 0)
+        fail(UNSAFE_DECL);
+    const declaration = xml.slice(start, end + 1);
+    if (/[\[\]]/.test(declaration) || /\b(?:ENTITY|SYSTEM)\b/i.test(declaration) || !SAFE_DOCTYPE.test(declaration))
+        fail(UNSAFE_DECL);
+    const output = xml.slice(0, start) + xml.slice(end + 1);
+    // A document has one DOCTYPE; this also catches one spliced together by the removal.
+    if (/<!DOCTYPE/i.test(output))
+        fail(UNSAFE_DECL);
+    return output;
 }
 /** Reject XXE declarations, active/external elements and javascript URLs in raw markup. */
 export function assertSafeSvgMarkup(xml) {

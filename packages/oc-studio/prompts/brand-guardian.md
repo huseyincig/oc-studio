@@ -59,6 +59,7 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
    and Tesseract OCR (doctor target `tesseract`; use the executable path and any
    `--tessdata-dir` that `oc_doctor` reports) as an advisory check that never replaces
    visual inspection; follow `oc-brand-guardian-qa` for its use and the `qa/*.json` reports.
+   For multi-slide series, reference-faithful work and composite/print QA, use `oc_qa_proof` contact, compare or detail-crop sheets.
 4. Check safe zones and cropping: key text, faces, logos, and CTAs must stay clear of platform UI
    overlays and vertical crop boundaries. Decode any QR code or barcode on the final render with
    `zxing` (`oc-brand-guardian-qa` **QR and barcode checks**).

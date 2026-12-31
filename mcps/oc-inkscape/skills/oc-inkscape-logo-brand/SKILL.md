@@ -62,7 +62,8 @@ boolean ran; verify the resulting geometry with
 | `exclusion` | XOR: remove overlap, keep outer regions (interlocking forms) |
 | `stroke_to_path` | Convert a stroke into an outlined shape when stroke width must be frozen |
 | `text_to_path` | Convert live text on selected objects (Inkscape internal action `object-to-path`); keep the live-text master |
-| `inset` / `outset` | Consistent optical spacing, knockout gaps, and parallel contours using Inkscape's built-in default step |
+| `inset` / `outset` | Consistent optical spacing, knockout gaps, and parallel contours: deterministic TypeScript path offset on `<path>` targets; optional positive `distance` (default 2 user units) |
+| `fracture` / `flatten` / `split` | Inkscape 1.4 booleans: cut overlaps into pieces, remove hidden overlaps, or split overlapping paths |
 | `combine` | Join multiple selected paths into one compound path (subpaths remain independent) |
 | `break_apart` | Split a compound path back into individual paths for multicolor or optical adjustment |
 | `fit_page_to_content` | Run select-all then `page-fit-to-selection` to fit the page to the mark's bounds (no `targetIds` needed) |
@@ -77,16 +78,18 @@ Craft rules:
   shapes that merely *look* merged break single-color reproduction, vinyl cutting, and small-size
   rendering.
 - Use `doc_path_ops { op: "inset" }` / `{ op: "outset" }` rather than hand-scaling to keep gap widths
-  optically consistent; these ops use Inkscape's built-in default step (there is no custom step
-  parameter on `doc_path_ops`).
+  optically consistent. They offset `<path>` targets deterministically by `distance` (positive,
+  default 2 user units; curves become polygons); run `object_to_path` on shapes first.
+- Check the finished mark with `doc_path_inspect`: minimal nodes, intended winding, no
+  self-intersections or micro slivers.
 - Apply `simplify` last and compare before/after with `doc_history`; heavy simplification creates
   kinks and destroys intentional tension.
 - Convert strokes with `stroke_to_path` before scaling or export if exact weight matters.
 - For reversible geometry effects on `<path>` masters, use `doc_lpe` with exact MCP identifiers
-  such as `fillet_chamfer` (Corners/Fillet-Chamfer), `mirror_symmetry`, `power_stroke`
-  (Powerstroke/Taper Stroke), `bend` (Bend Path), `envelope` (Perspective/Envelope), `offset`,
-  `roughen`, `simplify`, and `clone_original`; see the full 18-kind LPE table in
-  `../oc-inkscape-visual-polish/SKILL.md`.
+  such as `fillet_chamfer`, `mirror_symmetry`, `power_stroke`, `bend`, `envelope`,
+  `perspective_envelope`, `offset` and `clone_original`. The server does not recompute `d`, so a
+  delivered mark needs baked geometry; see
+  [technical, isometric, path and LPE craft](../oc-inkscape-visual-polish/references/technical-isometric-lpe-craft.md).
 
 ## Letter-logo, monogram, and infinite-loop techniques
 
@@ -129,7 +132,10 @@ on, background removed, speckles 2 (smooth corners 1.0, optimize 0.2).
 
 ## Mandatory 4-way legibility and stress test
 
-Run `doc_render_preview` on **all four** variants before approving any mark:
+Run `doc_render_preview` on **all four** variants before approving any mark.
+`proofMode: "logo_sheet"` renders black-on-white, white-on-black and true 16/32/64 px in one image
+without modifying the document; `silhouette` and `wireframe` check outline and nodes. These do not
+replace the full-color and `#333333` brand checks below.
 
 1. **Full-color** on the approved brand background.
 2. **Pure black (`#000000`) on white (`#FFFFFF`)** — proves silhouette and negative space without
@@ -167,6 +173,19 @@ Save the editable master first with `doc_save`, review with `doc_history`, hide 
 | Transparent PNG pack | `profile: "icon_pack"` for `[32, 64, 180, 512, 1024]` (or custom `sizes`), plus `profile: "social_png_2x"` / `dpi: 192` for 2x canvas exports with alpha transparency |
 | Per-layer PNGs | `profile: "layers_png"` with `outputPath` controlling directory and prefix; files are named `<prefix>-<layerId>.png` (e.g. `exports/layer-01-background.png` when `outputPath: "exports/layer"`) |
 
+### Multi-page brand sheet
+
+Keep one SVG master with `<inkscape:page>` pages via `doc_edit_batch`:
+`add_page { width?, height?, x?, y?, label?, margin? }` (the first call records the current canvas
+as page 1; new pages go to the right), `resize_page { pageId, ... }`, `delete_page { pageId }` (not
+page 1). Read page IDs and positions from `doc_inspect` `pages`, place artwork at those
+coordinates, and preview a later page with `region`.
+
+`doc_export` print flags: `page` (1-based number, or `"all"` for PDF only), `margin`,
+`pdfVersion` (`"1.4"` | `"1.5"`), `pngColorMode` (`Gray_1`, `Gray_2`, `Gray_4`, `Gray_8`,
+`Gray_16`, `RGB_8`, `RGB_16`, `GrayAlpha_8`, `GrayAlpha_16`, `RGBA_8`, `RGBA_16`),
+`pngAntialias` (0-3), `ignoreFilters`.
+
 Verification: `doc_inspect { docId, includeGeometry: true, checkFonts: true }` on the master
 (bounds, viewBox, no stray guides), `doc_render_preview` on the 4-way test set, and visual
 inspection of the exported PNG/PDF outputs before handoff. Do not use `text-convert-to-glyphs` on
@@ -178,7 +197,7 @@ Windows 1.4.x (crasher); use `doc_export` with `profile: "print_pdf_text_to_path
 1. Modular grid plus optical correction; negative space designed, not leftover.
 2. `doc_path_ops { op: "object_to_path" }` before LPEs; booleans auto-prepend Inkscape's internal
    `object-to-path`; exit code 0 is not proof.
-3. Trace results are cleaned semantically, never shipped raw; `inset`/`outset` use Inkscape's
-   built-in default step and `trace_bitmap` uses fixed 8-colour multi-scan settings.
+3. Trace results are cleaned semantically, never shipped raw; `inset`/`outset` take an optional
+   `distance` (default 2 user units) and `trace_bitmap` uses fixed 8-colour multi-scan settings.
 4. All four legibility tests (including 32px/64px) pass before delivery.
 5. Editable master stays live; flattened/plain outputs are export copies with clear names.

@@ -27,6 +27,10 @@ A render is evidence, not decoration. Run this loop on every meaningful revision
    - text and critical glyph clusters (`.notdef` boxes, clipping, spacing, contrast),
    - high-contrast tonal transitions (luminosity-mask rings, sharpening halos, chroma noise),
    - contact shadows and fine detail.
+   Preview modes: `region` with `zoom` (1-4, nearest neighbour) for pixel edges;
+   `viewMode: "mask"` (with `layer`) or `"alpha"` for matte holes; `backdrop: "checker" | "black" |
+   "white" | "magenta"` (composite view) for fringes; `compareSnapshotId` (id, number or
+   `"latest"`) for side-by-side before (left) and after (right). None of these changes the document.
 3. **Clipping/histogram review:** read `clippedHighlightsRatio`, `clippedShadowsRatio`,
    `meanLuma`, `nearWhiteRatio`, `transparentRatio`, `allBlank`, and `hasAlpha`. Compare against the
    baseline recorded in Stage 1 and the previous pass; shadow recovery must not blow highlights.
@@ -79,8 +83,10 @@ Selection rules:
 
 - Use PNG/WebP when transparency or sharp graphic/text edges matter; use JPG for photographic
   web delivery where file size dominates and no alpha is needed.
-- Use `print_tiff_300dpi` or `print_pdf_300dpi` for `a4_print_300dpi` and other 300 DPI print work;
-  confirm DPI and dimensions on the exported file.
+- Use `print_tiff_300dpi` or `print_pdf_300dpi` for `a4_print_300dpi`,
+  `print_a4_300dpi_bleed` (2551 x 3579, 3 mm bleed, `safeMarginPx` 153) and other 300 DPI print work;
+  confirm DPI and dimensions on the exported file. Extend backgrounds to the canvas edge on the bleed
+  preset. No CMYK conversion or crop marks are provided; state that if the printer needs them.
 - Use `layers_png` to hand off editable layers to downstream tools; it exports visible top-level
   layers only (flatten or split groups first if children are needed), so ensure the semantic layer
   stack is clean and that no guide or scratch layers are visible.
@@ -122,6 +128,12 @@ Selection rules:
 | Unexpected flat background in social JPG | Alpha discarded on export | Choose `social_png_2x` or `social_webp`, or composite onto an explicit backdrop |
 | Print output too low resolution | Wrong profile or canvas DPI | Start from `a4_print_300dpi`, export `print_tiff_300dpi` / `print_pdf_300dpi` |
 | Master no longer editable | `flatten` / `merge_filters` / `apply_mask` on XCF | Restore from `doc_history` snapshot; bake only on a copy |
+
+## Honest headless limits
+
+Interactive Foreground Select, Cage Transform and Warp are not available. Use `rembg` for semantic
+cutouts and the `gmic` CLI (`inpaint_matchpatch`) for content-aware fill; if a result needs hand work
+in desktop GIMP or Krita, say so instead of claiming it.
 
 ## Pre-delivery checklist
 

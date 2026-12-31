@@ -233,7 +233,13 @@ export type KritaLayerOpKind =
   | "merge_down"
   | "flatten"
   | "crop_canvas"
-  | "resize_canvas";
+  | "resize_canvas"
+  | "add_clipping_group"
+  | "mask_from_selection"
+  | "mask_gradient"
+  | "transform_layer"
+  | "import_reference_layer"
+  | "add_guide_layer";
 
 export type KritaPaintOpKind =
   | "list_brush_presets"
@@ -243,6 +249,7 @@ export type KritaPaintOpKind =
   | "flood_fill"
   | "gradient_fill"
   | "erase_stroke"
+  | "smudge"
   | "clear_layer"
   | "set_selection"
   | "clear_selection"
@@ -261,6 +268,8 @@ export type KritaFilterColorOpKind =
   | "sharpen"
   | "desaturate"
   | "invert"
+  | "gradientmap"
+  | "noise"
   | "convert_color_space"
   | "list_filters"
   | "describe_filter";

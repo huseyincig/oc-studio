@@ -10,6 +10,7 @@ import { OC_CLIENT_INIT_TOOL_NAME } from "./client-workspace-tool.js";
 import { OC_CLEANUP_TOOL_NAME } from "./cleanup/cleanup-types.js";
 import { OC_ICONS_TOOL_NAME } from "./icons/icons-tool.js";
 import { OC_INFOGRAPHIC_TOOL_NAME } from "./infographic/infographic-tool.js";
+import { OC_QA_PROOF_TOOL_NAME } from "./qa/proof-tool.js";
 import { OC_QA_CHECK_TOOL_NAME } from "./qa/qa-tool.js";
 import { effectiveTierForDelegate, loadCatalogSafe, modelMetadata, parentIdOf, pinnedVariantOf, readSessionState, resolveDelegatedModelRef, resolveModelRefParts, resolveTargetBase, withoutVariant, } from "./delegation-models.js";
 import { attachClaimReceipt, isUnfinished, resultTextOf } from "./delegation-receipt.js";
@@ -149,7 +150,7 @@ function rememberSessionAgent(config, sessionID, agent) {
  * - `oc_doctor_apply` and `oc_client_init` are hidden from studio subagents;
  *   the director and primary agents such as `build` keep them.
  * - `oc_icons`/`oc_infographic` are limited to the director and visual roles.
- * - `oc_qa_check` is limited to the director and Brand Guardian.
+ * - `oc_qa_check`/`oc_qa_proof` are limited to the director and Brand Guardian.
  *
  * It also remembers studio subagent sessions for the `execute.before` guard.
  * The installed host types expose a mutable `tools` record on the context
@@ -182,8 +183,10 @@ export function createContextHook(config) {
                     delete record[OC_ICONS_TOOL_NAME];
                     delete record[OC_INFOGRAPHIC_TOOL_NAME];
                 }
-                if (String(event.agent ?? "") !== "brand-guardian")
+                if (String(event.agent ?? "") !== "brand-guardian") {
                     delete record[OC_QA_CHECK_TOOL_NAME];
+                    delete record[OC_QA_PROOF_TOOL_NAME];
+                }
             }
         }
         catch {
@@ -261,6 +264,13 @@ export function createBeforeExecuteHook(options) {
         if (event.tool === OC_DOCTOR_APPLY_TOOL_NAME || event.tool === OC_CLIENT_INIT_TOOL_NAME) {
             const caller = effectiveRole ?? stringValue(event.agent) ?? (await sessionAgentOf(ctx, event.sessionID));
             if (caller && isStudioSubagent(config, caller)) {
+                throw new Error(`${event.tool} is not available to the studio subagent "${caller}".`);
+            }
+        }
+        // The tool's own check sees only `context.agent`; a tracked subagent session is known here without it.
+        if (event.tool === OC_QA_CHECK_TOOL_NAME || event.tool === OC_QA_PROOF_TOOL_NAME) {
+            const caller = effectiveRole ?? stringValue(event.agent);
+            if (caller && caller !== "brand-guardian" && isStudioSubagent(config, caller)) {
                 throw new Error(`${event.tool} is not available to the studio subagent "${caller}".`);
             }
         }

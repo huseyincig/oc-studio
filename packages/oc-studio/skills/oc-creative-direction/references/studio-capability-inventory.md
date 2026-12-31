@@ -83,7 +83,7 @@ targets remain explicit-only. Nothing installs without a user-started doctor/set
   `scenedetect`, `makemyclip`, `makemyclip-skills`, `whisper-cpp`, `whisper-model`,
   `tesseract` (OCR, `tur`/`eng`/`deu`/`fra`), `seslen-tts` (pre-warms ~330 MB Turkish voice weights), `piper-tts`
   (English/German/French with pinned `piper-voices`), `cmudict`, `antv-infographic`.
-- **Design/3D/SFX tools (in `"all"`):** `openpencil` (headless `.pen`/`.fig` layout and export),
+- **Design/3D/SFX tools (in `"all"`):** `openpencil` (headless `.fig` layout and export; `.pen` input-only),
   `three` (offline 3D module for HyperFrames), `gltf-transform` (3D asset optimization), `earshot`
   (base procedural SFX only).
 - **Chart/formula/graph, search, speech and lip-sync tools (in `"all"`):** `echarts` (offline

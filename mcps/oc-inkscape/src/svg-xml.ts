@@ -297,7 +297,8 @@ function collectStyleRefs(node: SvgNode, out: Set<string>): void {
   };
   scan(node);
 }
-function collectRefs(node: SvgNode, out: Set<string>): void {
+/** Add the ids referenced by one element (url(), href, path effects and stylesheet urls). */
+export function collectNodeRefs(node: SvgNode, out: Set<string>): void {
   if (node.type !== "element") return;
   if (isStyleTag(node.name)) collectStyleRefs(node, out);
   Object.entries(node.attrs).forEach(([key, value]) => {
@@ -318,7 +319,7 @@ export function pruneUnusedDefs(root: SvgNode): number {
   const defs = root.children.find((child) => child.type === "element" && (child.name === "defs" || child.name.endsWith(":defs")));
   if (!defs) return 0;
   const liveRefs = new Set<string>();
-  const scanOutside = (node: SvgNode): void => { if (node === defs) { walkNodes(defs, (child) => { child.type === "element" && isStyleTag(child.name) && collectStyleRefs(child, liveRefs); }); return; } collectRefs(node, liveRefs); node.children.forEach(scanOutside); };
+  const scanOutside = (node: SvgNode): void => { if (node === defs) { walkNodes(defs, (child) => { child.type === "element" && isStyleTag(child.name) && collectStyleRefs(child, liveRefs); }); return; } collectNodeRefs(node, liveRefs); node.children.forEach(scanOutside); };
   scanOutside(root);
   const defIndex = new Map<string, SvgNode>();
   const indexDefs = (node: SvgNode): void => { if (node.attrs.id) defIndex.set(node.attrs.id, node); node.children.forEach(indexDefs); };
@@ -329,7 +330,7 @@ export function pruneUnusedDefs(root: SvgNode): number {
     if (reachable.has(id) || !node) continue;
     reachable.add(id);
     const nested = new Set<string>();
-    walkNodes(node, (child) => { child.type === "element" && collectRefs(child, nested); });
+    walkNodes(node, (child) => { child.type === "element" && collectNodeRefs(child, nested); });
     nested.forEach((ref) => { if (!reachable.has(ref)) queue.push(ref); });
   }
   let removed = 0;

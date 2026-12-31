@@ -9,6 +9,8 @@ import type {
 import { errorMessage, textResult } from "./mcp-stdio.js";
 import type { InkscapeRunOptions, LaunchGuiResult } from "./inkscape-runner.js";
 import { queryAllGeometry } from "./inkscape-runner.js";
+import { loadBoxes, measureBoxes } from "./svg-boxes.js";
+import { listPages } from "./svg-pages.js";
 import { clearDiscoveryCache } from "./inkscape-discovery.js";
 import { checkGlyphCoverage, discoverSystemFonts, findFontFamily, NAMED_GLYPH_SETS } from "./fonts-cmap.js";
 import { resolveSafeOutputPath, resolveWorkspacePath, type SessionStore } from "./session-store.js";
@@ -33,7 +35,7 @@ const MAX_OPEN_SVG_BYTES = 10 * 1024 * 1024;
 const INKSCAPE_DOWNLOAD_URL = "https://inkscape.org/release/";
 const CAPABILITIES_WITHOUT_INKSCAPE = [
   "doc_create", "doc_open", "doc_edit_batch", "doc_write_svg", "doc_align_distribute",
-  "doc_lpe", "doc_save", "doc_history", "doc_inspect (DOM + cmap font audit)",
+  "doc_lpe", "doc_path_inspect", "doc_path_edit", "doc_save", "doc_history", "doc_inspect (DOM + cmap font audit)",
 ];
 const CAPABILITIES_REQUIRING_INKSCAPE = [
   "doc_render_preview", "doc_export", "doc_path_ops",
@@ -183,8 +185,8 @@ export function createDocTools(runtime: OcInkscapeRuntime): ToolDefinition[] {
   };
   const inspect: ToolDefinition = {
     name: "doc_inspect",
-    description: "Inspect layers, IDs, counts, text, live bounds, TrueType/OpenType glyph coverage, safe zones and contrast audits.",
-    inputSchema: { type: "object", properties: { docId: { type: "string" }, includeGeometry: { type: "boolean" }, preset: { type: "string" }, glyphSet: { type: "string", enum: GLYPH_SET_NAMES }, checkFonts: { type: "boolean" } }, required: ["docId"] },
+    description: "Inspect layers, IDs, counts, text, pages, live bounds, TrueType/OpenType glyph coverage, safe zones and contrast audits. measure: [idA, idB] returns center distance/angle and bounding-box gaps in user units.",
+    inputSchema: { type: "object", properties: { docId: { type: "string" }, includeGeometry: { type: "boolean" }, measure: { type: "array", items: { type: "string" }, minItems: 2, maxItems: 2 }, preset: { type: "string" }, glyphSet: { type: "string", enum: GLYPH_SET_NAMES }, checkFonts: { type: "boolean" } }, required: ["docId"] },
     async handler(args, context: ToolContext) {
       const docId = reqString(args, "docId"), session = runtime.store.getSession(docId), svg = runtime.store.readWorkingCopy(docId), summary = extractDocumentSummary(svg);
       const glyphSet = parseGlyphSet(argString(args, "glyphSet")), shouldCheckFonts = argBool(args, "checkFonts") === true || glyphSet !== undefined;
@@ -223,6 +225,16 @@ export function createDocTools(runtime: OcInkscapeRuntime): ToolDefinition[] {
       const payload: JsonObject = { docId, workingPath: session.workingPath, summary, audit, issues: audit.issues, passed: audit.passed };
       if (argBool(args, "includeGeometry") === true) { payload.geometry = geometry ?? null; if (geometrySkipped) payload.geometrySkipped = geometrySkipped; if (geometryError) payload.geometryError = geometryError; }
       if (shouldCheckFonts) { payload.fontChecks = fontChecks; if (glyphSet) payload.glyphSet = glyphSet; }
+      const pages = listPages(parseSvg(svg));
+      if (pages.length > 0) payload.pages = pages;
+      if (args.measure !== undefined) {
+        const ids = args.measure;
+        if (!Array.isArray(ids) || ids.length !== 2 || !ids.every((id) => typeof id === "string" && id)) throw new Error("`measure` must be an array of exactly two element ids.");
+        const [from, to] = ids as [string, string];
+        const { boxes, source } = await loadBoxes(await runtime.resolveBinary(), session.workingPath, svg, summary.viewBox, runtime.runOptions(context?.signal));
+        for (const id of [from, to]) if (!boxes[id]) throw new Error(`measure: no bounding box for element "${id}".`);
+        payload.measurement = { ...measureBoxes(from, boxes[from].user, to, boxes[to].user), geometrySource: source };
+      }
       return jsonResult(payload);
     },
   };

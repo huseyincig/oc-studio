@@ -115,38 +115,23 @@ Live Path Effects (LPEs) are stored as `inkscape:path-effect` definitions in `<d
 non-destructive in an Inkscape SVG master. Apply them via
 `doc_lpe { docId, targetId, lpe: "<kind>", action: "apply" | "update" | "remove", params: { ... } }`:
 
-The `lpe` argument accepts these **exact MCP identifiers** (pass the identifier, not the Inkscape
-UI label):
+The `lpe` argument accepts 19 **exact MCP identifiers**: `fillet_chamfer`, `mirror_symmetry`,
+`bend`, `envelope`, `roughen`, `power_stroke`, `offset`, `simplify`, `spiro`, `sketch`, `tiling`,
+`attach_path`, `fill_between_strokes`, `clone_original`, `rotate_copies`, `pattern_along_path`,
+`ruler`, `measure_segments`, `perspective_envelope`. Some are written under a different Inkscape
+`effect` key (`bend_path`, `powerstroke`, `copy_rotate`, `skeletal`, `perspective-envelope`); the key
+is not a valid `lpe` value. Taper `power_stroke` with `offset_points`.
 
-| `lpe` identifier | Practical use (Inkscape UI name where different) |
-| --- | --- |
-| `fillet_chamfer` | Corners / Fillet-Chamfer: rounded or chamfered corners on cards and badges without redrawing geometry |
-| `mirror_symmetry` | Axis-symmetric ornaments, emblems, and abstract flourishes |
-| `power_stroke` | Powerstroke / Taper Stroke: variable-width calligraphic or tapered strokes (`start_offset` / `end_offset` defaults 0) |
-| `bend` | Bend Path: curved ribbons, arcs, and badges along a parametric bend path |
-| `envelope` | Perspective / Envelope: warp artwork or type into a quadrilateral / perspective frame |
-| `offset` | Parallel contour / outlined silhouette for layered accents (`offset` default 4 px) |
-| `roughen` | Subtle hand-drawn or organic edge; keep amplitude low for studio polish (`roughness` 1, `iterations` 2 defaults) |
-| `simplify` | Reduce excess path nodes non-destructively; compare before/after with `doc_history` |
-| `clone_original` | Link a clone of the original path as an LPE-driven duplicate |
-| `spiro` | Spirograph-style parametric curve ornaments |
-| `sketch` | Sketchy, hand-drawn stroke variation |
-| `tiling` | Repeat a tile across the path geometry |
-| `attach_path` | Attach a path to another path's anchor / tangent |
-| `fill_between_strokes` | Fill the region enclosed between two strokes |
-| `rotate_copies` | Radial rotated copies of the target path |
-| `pattern_along_path` | Repeat a pattern motif along the target path |
-| `ruler` | Parametric measurement marks along a path |
-| `measure_segments` | Segment-length measurement annotation |
-
-Common Inkscape UI LPE names map to MCP identifiers as follows: Corners → `fillet_chamfer`,
-Powerstroke / Taper Stroke → `power_stroke`, Bend Path → `bend`, Perspective / Envelope →
-`envelope`.
+Read [Technical, isometric, path and LPE craft](references/technical-isometric-lpe-craft.md) before
+using LPEs, editing Bezier nodes, or drawing isometric or dimensioned work.
 
 - `action` accepts only `"apply"`, `"update"`, or `"remove"` (there is no `"bake"` action).
   `update` merges new `params` over existing `<inkscape:path-effect>` attributes; `remove` detaches
   the effect from the target and deletes its `<defs>` definition only when no other element
-  references it. Use `doc_path_ops { op: "object_to_path" }` on a copy to bake flat geometry.
+  references it.
+- The server does not recompute `d` (`requiresLiveRecompute: true`): headless preview and export may
+  show the original path. Bake by opening and saving in desktop Inkscape, or draw the geometry
+  directly; `object_to_path` alone is not proof the effect was baked.
 - LPE targets must be `<path>` elements: run `doc_path_ops { op: "object_to_path" }` on shapes
   first. Keep a `doc_history` snapshot before applying or removing LPEs, and before boolean ops.
 - Verify each LPE with `doc_inspect { docId, includeGeometry: true, checkFonts: true }` and
@@ -204,10 +189,14 @@ Execute the applicable items on **every** `doc_render_preview` pass and record c
    `projects/YYYY-MM-DD-slug/exports/`, and approved finals under
    `projects/YYYY-MM-DD-slug/deliverables/`.
 
-When cleaning path geometry during polish, `doc_path_ops` also supports `combine` (join selected
-paths into one compound path), `break_apart` (split a compound path into individual paths), and
-`fit_page_to_content` (resize the page to the artwork bounds). Snapshot with `doc_history` first and
-verify bounds with `doc_inspect { includeGeometry: true }`.
+When cleaning path geometry during polish, use `doc_path_inspect` and `doc_path_edit` for node
+work; `doc_path_ops` also supports `combine` (join selected paths into one compound path),
+`break_apart` (split a compound path into individual paths), the booleans including `fracture`,
+`flatten` and `split`, and `fit_page_to_content` (resize the page to the artwork bounds). Snapshot
+with `doc_history` first and verify bounds with `doc_inspect { includeGeometry: true }`.
+`doc_render_preview { proofMode: "silhouette" | "wireframe" }` checks form and node hygiene without
+changing the document. `create_gradient` also takes `spreadMethod: "pad" | "reflect" | "repeat"`;
+`create_shape` takes `fillRule` / `clipRule` (`nonzero` | `evenodd`).
 
 ## Common polish failures and fixes
 

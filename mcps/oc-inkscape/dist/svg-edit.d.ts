@@ -1,8 +1,10 @@
 import type { EditOp, EditOpKind } from "./types.js";
+import type { EmbeddedImage } from "./image-source.js";
 export { applyAlignDistribute, type AlignDistributeMode, type AlignDistributeMove, type AlignDistributeOptions, type AlignDistributeResult, type AlignMode, type BoxesInput, type DistributeMode, } from "./svg-align.js";
 export interface EditBatchOptions {
     maxOps?: number;
     pruneDefs?: boolean;
+    loadImage?: (filePath: string) => EmbeddedImage;
 }
 export interface EditOpResult {
     index: number;
@@ -14,6 +16,7 @@ export interface EditOpResult {
     modified: string[];
     deleted: string[];
     message?: string;
+    data?: Record<string, unknown>;
 }
 export interface EditBatchResult {
     svg: string;

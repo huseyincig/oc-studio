@@ -48,6 +48,10 @@ class FakeColor:
             self.r, self.g, self.b, self.a = int(value), int(g), int(b), int(a); self.label = "#000000"
     def isValid(self): return True
     def name(self): return self.label
+    def red(self): return self.r
+    def green(self): return self.g
+    def blue(self): return self.b
+    def alpha(self): return self.a
     def bgra(self): return bytes([self.b, self.g, self.r, self.a])
 class FakeBits:
     def __init__(self, raw): self.raw = raw
@@ -57,7 +61,7 @@ class FakeRect:
     def __init__(self, x, y, w, h): self.x, self.y, self.w, self.h = x, y, w, h
     def x(self): return self.x
 class FakeQImage:
-    class Format: Format_ARGB32 = 4
+    class Format: Format_ARGB32 = 4; Format_ARGB32_Premultiplied = 6
     def __init__(self, *args):
         if len(args) == 4 and isinstance(args[0], (bytes, bytearray, memoryview)):
             self.w, self.h, self.raw = int(args[1]), int(args[2]), bytearray(args[0])
@@ -94,7 +98,7 @@ class FakeGradient:
     def setColorAt(self, pos, color): self.colors.append((pos, color))
 class FakePainter:
     class RenderHint: Antialiasing = 1
-    class CompositionMode: CompositionMode_DestinationOut = 2
+    class CompositionMode: CompositionMode_Lighten = 17
     def __init__(self, image): self.image = image; self.pen = FakePen(FakeColor()); self.opacity = 1.0
     def setCompositionMode(self, value): self.mode = value
     def setRenderHint(self, hint, enabled): pass
@@ -119,7 +123,12 @@ class FakePainter:
         for y in range(max(0, y0), min(self.image.h, y1)):
             for x in range(max(0, x0), min(self.image.w, x1)): self._px(x, y, fill)
     def drawRect(self, *args): pass
-    def drawEllipse(self, *args): pass
+    def drawEllipse(self, r):
+        brush = getattr(self, "brush", None)
+        if not isinstance(brush, FakeBrush): return
+        for y in range(self.image.h):
+            for x in range(self.image.w):
+                if ((x + 0.5 - r.x - r.w / 2) / (r.w / 2)) ** 2 + ((y + 0.5 - r.y - r.h / 2) / (r.h / 2)) ** 2 <= 1: self._px(x, y, brush.value)
     def drawPolygon(self, *args): pass
     def drawPolyline(self, *args): pass
 
@@ -198,10 +207,25 @@ class FakeNode:
     def duplicate(self):
         dup = FakeNode(self._name + " copy", self._kind, self.doc, bytes(self._pixels))
         dup._parent = None; return dup
-    def pixelData(self, x, y, w, h): return bytes(self._pixels)
+    def _canvas(self): return self.doc.width(), self.doc.height()
+    def pixelData(self, x, y, w, h):
+        cw, ch = self._canvas()
+        if self._pixels and len(self._pixels) < cw * ch * 4: return bytes(self._pixels)
+        out = bytearray(w * h * 4)
+        for j in range(h):
+            for i in range(w):
+                if self._pixels and 0 <= x + i < cw and 0 <= y + j < ch:
+                    k = ((y + j) * cw + x + i) * 4; out[(j * w + i) * 4:(j * w + i) * 4 + 4] = self._pixels[k:k + 4]
+        return bytes(out)
     def setPixelData(self, raw, x, y, w, h):
         if not self.set_pixel_result: return False
-        self._pixels = bytearray(raw); return True
+        cw, ch = self._canvas(); raw = bytes(raw); assert len(raw) == w * h * 4, "rect/buffer mismatch"
+        if len(self._pixels) < cw * ch * 4: self._pixels = bytearray(cw * ch * 4)
+        for j in range(h):
+            for i in range(w):
+                if 0 <= x + i < cw and 0 <= y + j < ch:
+                    k = ((y + j) * cw + x + i) * 4; self._pixels[k:k + 4] = raw[(j * w + i) * 4:(j * w + i) * 4 + 4]
+        return True
     def shapes(self): return list(self._shapes)
     def addShapesFromSvg(self, svg):
         self.last_svg = svg; self._shapes.append(FakeShape(svg)); return list(self._shapes)
@@ -306,7 +330,7 @@ class FakeKrita:
 krita = types.ModuleType("krita")
 krita.__dict__.update({"Krita": FakeKrita, "Selection": Selection, "InfoObject": InfoObject, "Extension": object})
 sys.modules["krita"] = krita
-import ops, ops_extra, bridge_server
+import ops, ops_extra, ops_filters, bridge_server
 
 def make_doc(width=4, height=4, pixels=None):
     doc = FakeDocument(width, height, "test.kra"); krita.Krita.instance().docs.append(doc); krita.Krita.instance().active = doc; ops._remember(doc)
@@ -321,10 +345,10 @@ def expect_error(code, fn):
 
 # 1. Filter registry IDs + PyQt5/PyQt6 scoped-enum helper.
 assert ops.FILTER_IDS["unsharp_mask"] == "unsharp" and ops.FILTER_IDS["gaussian_blur"] == "gaussian blur"
-assert ops_extra._filter_id({"filter": "unsharp_mask"}) == "unsharp"
-assert ops_extra._filter_id({"filter": "gaussian_blur"}) == "gaussian blur"
-assert ops_extra._filter_id({"filter": "unsharp"}) == "unsharp"
-assert ops_extra._filter_id({"filter": "gaussian blur"}) == "gaussian blur"
+assert ops_filters._filter_id({"filter": "unsharp_mask"}) == "unsharp"
+assert ops_filters._filter_id({"filter": "gaussian_blur"}) == "gaussian blur"
+assert ops_filters._filter_id({"filter": "unsharp"}) == "unsharp"
+assert ops_filters._filter_id({"filter": "gaussian blur"}) == "gaussian blur"
 assert ops._qt_enum(types.SimpleNamespace(Format_ARGB32=7), "Format", "Format_ARGB32") == 7
 assert ops._qt_enum(types.SimpleNamespace(Format=types.SimpleNamespace(Format_ARGB32=8)), "Format", "Format_ARGB32") == 8
 
@@ -367,9 +391,8 @@ assert node._pixels[0:4] == bytes([0, 0, 0, 128]) and node._pixels[4:8] == bytes
 doc, node = make_doc(4, 4, bytes([10, 20, 30, 128] * 16)); node.setAlphaLocked(True)
 ops.dispatch_op("doc_paint_ops", {"op": "paint_shape", "layer": "Background", "shape": "line", "points": [[0, 0], [3, 0]], "stroke": "#ff0000", "strokeWidth": 1})
 assert node._pixels[3::4] == bytes([128] * 16) and node._pixels[2] == 255
-doc, node = make_doc(4, 4); node._pixels = bytearray([1, 2, 3, 4] * 4); node.bounds = lambda: types.SimpleNamespace(x=lambda: 1, y=lambda: 1, width=lambda: 2, height=lambda: 2)
-core, gui, image = ops._canvas_image(doc, node); raw = ops._image_raw(image, core); assert len(raw) == 64 and raw[0:4] == bytes(4) and raw[((1 * 4) + 1) * 4:((1 * 4) + 1) * 4 + 4] == bytes([1, 2, 3, 4]) and raw[((2 * 4) + 2) * 4:((2 * 4) + 2) * 4 + 4] == bytes([1, 2, 3, 4])
-node._pixels = bytearray(8); expect_error("OP_FAILED", lambda: ops._canvas_image(doc, node))
+doc, node = make_doc(4, 4, bytearray(8))
+expect_error("OP_FAILED", lambda: ops.dispatch_op("doc_paint_ops", {"op": "paint_stroke", "layer": "Background", "points": [[0, 0]]}))
 
 # 4. 04-shading group layer + fontFamiliesReferenced extraction + doc_save non-empty + duplicate attach.
 doc, _ = make_doc(4, 4)
@@ -582,7 +605,7 @@ qtcore6.__dict__.update({"Qt": FakeQt6, "QObject": QObject, "QCoreApplication": 
 qtgui6 = types.ModuleType("PyQt6.QtGui")
 qtgui6.__dict__.update({"Qt": FakeQt6, "QImage": FakeQImage, "QPainter": FakePainter, "QColor": FakeColor, "QPen": FakePen, "QBrush": FakeBrush, "QLinearGradient": FakeGradient, "QRadialGradient": FakeGradient, "QPointF": FakePoint, "QRectF": FakeQRectF, "QPolygonF": FakePolygon})
 pyqt6 = types.ModuleType("PyQt6"); pyqt6.QtCore = qtcore6; pyqt6.QtGui = qtgui6
-for mod_name in [name for name in list(sys.modules) if name in ("PyQt5", "PyQt6", "ops", "ops_extra", "ops_paint", "ops_selection", "bridge_server") or name.startswith(("PyQt5.", "PyQt6."))]:
+for mod_name in [name for name in list(sys.modules) if name in ("PyQt5", "PyQt6", "ops", "ops_extra", "ops_filters", "ops_paint", "ops_selection", "bridge_server") or name.startswith(("PyQt5.", "PyQt6."))]:
     del sys.modules[mod_name]
 sys.modules["PyQt5"] = None
 sys.modules["PyQt6"] = pyqt6; sys.modules["PyQt6.QtCore"] = qtcore6; sys.modules["PyQt6.QtGui"] = qtgui6

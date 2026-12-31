@@ -2,6 +2,7 @@
 import type { QaExpect, QaFileResult, QaFinding, QaMediaKind } from "./qa-types.js";
 export declare const PLAYLIST_PATTERN: RegExp;
 export declare const mediaKindOf: (path: string) => QaMediaKind;
+export declare const inputArgs: (absPath: string) => string[];
 export declare const probeArgs: (absPath: string) => string[];
 export declare function decodeArgs(absPath: string, hasVideo: boolean, hasAudio: boolean): string[];
 /**

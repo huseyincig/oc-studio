@@ -118,7 +118,10 @@ of clipped or colliding type on narrow 9:16 and 4:5 canvases.
 
 ## Multi-line `<tspan>` vertical rhythm
 
-Inkscape `<text>` does not auto-wrap. Compose lines explicitly with `<tspan>` on `03-typography`:
+Plain Inkscape `<text>` does not auto-wrap. Compose lines explicitly with `<tspan>` on
+`03-typography`. (`create_text` also accepts `shapeInside: "<shape id>"` for SVG2 flowed text and
+`textLength` / `lengthAdjust` for fitting; verify flowed text in other renderers, and do not use
+`lengthAdjust: "spacingAndGlyphs"` to squeeze letters.)
 
 - Use line-height ratios of **1.05-1.15 for display** headlines and **1.35-1.5 for body** copy
   (line-height `= font-size x ratio`, set via explicit `y` or `dy` on each `<tspan>`).
@@ -161,6 +164,19 @@ Inkscape `<text>` does not auto-wrap. Compose lines explicitly with `<tspan>` on
   the master is unchanged via `doc_history`.
 - **Never** use `text-convert-to-glyphs` on Windows Inkscape 1.4.x (known crasher; see core
   skill), and never flatten the live master.
+
+## Type sheets and proofs
+
+- Multi-page specimen or brand sheets use `add_page` / `resize_page` / `delete_page`; export with
+  `page` (1-based, or `"all"` for PDF only), `margin`, `pdfVersion`, `pngColorMode`,
+  `pngAntialias`, `ignoreFilters`. See
+  [Logo & Brand Marks](../oc-inkscape-logo-brand/SKILL.md).
+- `doc_render_preview { proofMode }`: `silhouette` and `logo_sheet` (monochrome plus 16/32/64 px)
+  test wordmark weight and counters; `wireframe` exposes anchors on outlined copies. `referencePath`
+  compares against an approved layout.
+- No headless `text-convert-to-glyphs` or interactive kerning; adjust tracking and positions
+  numerically. Technical callouts:
+  [technical, isometric, path and LPE craft](../oc-inkscape-visual-polish/references/technical-isometric-lpe-craft.md).
 
 ## Typography preflight checklist
 

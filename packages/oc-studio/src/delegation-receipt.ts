@@ -13,7 +13,7 @@ const MAX_PATH_GAPS = 6;
 /** Control characters, plus the receipt's own `;` separator and backticks. */
 const UNSAFE_PATH_CHARS = /[\p{Cc}\p{Cf}\u2028\u2029;`]/u;
 
-const EXTENSIONS = "png|jpe?g|webp|svg|gif|mp4|mov|webm|mp3|wav|json|md|html|pdf|srt|vtt|xcf|kra";
+const EXTENSIONS = "png|jpe?g|webp|svg|gif|mp4|mov|webm|mp3|wav|json|md|html|pdf|srt|vtt|xcf|kra|fig|pen|pptx";
 const DELIVERABLE = new RegExp(`\\.(?:${EXTENSIONS})$`, "i");
 const LEADING_DELIVERABLE = new RegExp(`^.*?\\.(?:${EXTENSIONS})(?=$|\\s|[),;:])`, "i");
 const PRODUCED_HEADING = /^\s*(?:#{1,6}\s*)?(?:\*\*)?produced files:(?:\*\*)?\s*$/i;

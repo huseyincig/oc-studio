@@ -11,6 +11,7 @@ export const GIMP_CANVAS_PRESETS = {
     youtube_thumb: { name: "youtube_thumb", label: "YouTube Thumbnail 16:9", width: 1280, height: 720, dpi: 144, safeMarginPx: 64 },
     a4_print_300dpi: { name: "a4_print_300dpi", label: "A4 Print 300 DPI", width: 2480, height: 3508, dpi: 300, safeMarginPx: 118 },
     hd_16x9: { name: "hd_16x9", label: "Full HD 16:9", width: 1920, height: 1080, dpi: 144, safeMarginPx: 96 },
+    print_a4_300dpi_bleed: { name: "print_a4_300dpi_bleed", label: "A4 Print 300 DPI + 3 mm Bleed", width: 2551, height: 3579, dpi: 300, safeMarginPx: 153 },
 };
 export const PRESET_ALIASES = {
     fb_ad: "facebook_feed_ad",

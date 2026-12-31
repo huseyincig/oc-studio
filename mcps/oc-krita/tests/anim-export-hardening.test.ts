@@ -78,7 +78,8 @@ describe("animation_frames_png, layers_png re-confinement and preview transforms
       op: "doc_animation_ops",
       args: {
         op: "export_frame_sequence", document: session.workingPath,
-        outputDir: path.join(root, "anim", "frames"), pattern: "frame-%04d.png",
+        // The bridge writes into a private staging directory inside the requested one.
+        outputDir: expect.stringContaining(path.join(root, "anim", "frames", ".oc-stage-")), pattern: "frame-%04d.png",
       },
     });
   });

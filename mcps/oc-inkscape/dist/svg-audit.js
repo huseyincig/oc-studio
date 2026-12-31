@@ -3,11 +3,13 @@ import { getSafeZoneRect, resolveCanvasPreset } from "./svg-builders.js";
 import { computePathBounds, computePointsBounds } from "./svg-path-bounds.js";
 import { computeContrastRatio, parseColor } from "./svg-color.js";
 export { computeContrastRatio } from "./svg-color.js";
-const IDENTITY = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+import { IDENTITY, multiplyMatrix, parseTransform, transformRect } from "./svg-matrix.js";
+import { listPages } from "./svg-pages.js";
+export { multiplyMatrix, parseTransform, transformRect } from "./svg-matrix.js";
 const MAX_PAIR_CHECKS = 20_000;
 const SPECIAL_CHARS = "äöüÄÖÜßẞ„“”€–\u00a0ğşıİçĞŞÇéèêëàâåñøæœžščłÉÈÊËÀÂÅÑØÆŒŽŠČŁ";
 const SHAPE_TAGS = new Set(["rect", "circle", "ellipse", "line", "polyline", "polygon", "path", "text", "image", "use"]);
-const EMPTY_TAGS = new Set(["defs", "title", "desc", "metadata", "namedview"]);
+const EMPTY_TAGS = new Set(["defs", "title", "desc", "metadata", "namedview", "page", "guide"]);
 const GENERIC_FONT_FAMILIES = new Set(["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "ui-serif", "ui-sans-serif", "ui-monospace", "ui-rounded", "emoji", "math", "fangsong", "inherit", "initial", "unset", "none"]);
 function localName(name) { return name.includes(":") ? name.split(":").pop() ?? name : name; }
 function clampByte(value) { return Math.max(0, Math.min(255, Math.round(value))); }
@@ -56,54 +58,6 @@ function normalizeBoxes(boxes) {
             map.set(id, box);
     return map;
 }
-export function multiplyMatrix(a, b) {
-    return { a: a.a * b.a + a.c * b.b, b: a.b * b.a + a.d * b.b, c: a.a * b.c + a.c * b.d, d: a.b * b.c + a.d * b.d, e: a.a * b.e + a.c * b.f + a.e, f: a.b * b.e + a.d * b.f + a.f };
-}
-export function parseTransform(attr) {
-    let m = { ...IDENTITY };
-    if (!attr)
-        return m;
-    const re = /(translate|scale|rotate|matrix|skewX|skewY)\s*\(([^)]*)\)/g;
-    let match;
-    while ((match = re.exec(attr)) !== null) {
-        const args = match[2].split(/[\s,]+/).filter(Boolean).map(Number), op = { ...IDENTITY };
-        if (match[1] === "translate") {
-            op.e = args[0] || 0;
-            op.f = args[1] || 0;
-        }
-        else if (match[1] === "scale") {
-            op.a = args[0] ?? 1;
-            op.d = args[1] ?? args[0] ?? 1;
-        }
-        else if (match[1] === "rotate") {
-            const angle = ((args[0] || 0) * Math.PI) / 180, cos = Math.cos(angle), sin = Math.sin(angle), cx = args[1] || 0, cy = args[2] || 0;
-            op.a = cos;
-            op.b = sin;
-            op.c = -sin;
-            op.d = cos;
-            op.e = cx - cos * cx + sin * cy;
-            op.f = cy - sin * cx - cos * cy;
-        }
-        else if (match[1] === "matrix" && args.length >= 6) {
-            op.a = args[0];
-            op.b = args[1];
-            op.c = args[2];
-            op.d = args[3];
-            op.e = args[4];
-            op.f = args[5];
-        }
-        else
-            continue;
-        m = multiplyMatrix(m, op);
-    }
-    return m;
-}
-export function transformRect(rect, m) {
-    const points = [[rect.x, rect.y], [rect.x + rect.width, rect.y], [rect.x, rect.y + rect.height], [rect.x + rect.width, rect.y + rect.height]];
-    const xs = points.map(([x, y]) => m.a * x + m.c * y + m.e), ys = points.map(([x, y]) => m.b * x + m.d * y + m.f);
-    const minX = Math.min(...xs), minY = Math.min(...ys);
-    return { x: minX, y: minY, width: Math.max(...xs) - minX, height: Math.max(...ys) - minY };
-}
 function numAttr(node, key, fallback = 0) { const n = Number.parseFloat(node.attrs[key] ?? ""); return Number.isFinite(n) ? n : fallback; }
 function textContentOf(node) { return node.type === "text" ? node.text : node.children.map(textContentOf).join(""); }
 function textLinesOf(node) {
@@ -128,7 +82,7 @@ export function fallbackTextBox(node, fontSize, anchor) {
     return { x: left, y: y - fontSize * 0.8, width, height };
 }
 export function fallbackShapeBox(tag, node) {
-    if (tag === "rect")
+    if (tag === "rect" || tag === "image")
         return { x: numAttr(node, "x"), y: numAttr(node, "y"), width: numAttr(node, "width"), height: numAttr(node, "height") };
     if (tag === "circle") {
         const r = numAttr(node, "r"), cx = numAttr(node, "cx"), cy = numAttr(node, "cy");
@@ -155,7 +109,7 @@ function parseOpacity(value, fallback) {
     return Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : fallback;
 }
 function collectBoxRecords(root, boxMap) {
-    const records = [];
+    const records = [], metrics = getCanvasMetrics(root);
     let order = 0;
     const visit = (node, parentMatrix, inherited) => {
         if (node.type !== "element")
@@ -177,7 +131,18 @@ function collectBoxRecords(root, boxMap) {
         const matrix = multiplyMatrix(parentMatrix, parseTransform(node.attrs.transform));
         if (SHAPE_TAGS.has(tag)) {
             const id = node.attrs.id || undefined;
-            const base = tag === "text" ? fallbackTextBox(node, fontSize, textAnchor) : fallbackShapeBox(tag, node);
+            const flow = tag === "text" ? getEffectiveStyle(node, "shape-inside")?.match(/#([^)'"\s]+)/)?.[1] : undefined;
+            const container = flow ? findById(root, flow) : null, flowed = container ? fallbackShapeBox(localName(container.name), container) : null;
+            let base = flowed ? transformRect(flowed, parseTransform(container.attrs.transform)) : tag === "text" ? fallbackTextBox(node, fontSize, textAnchor) : fallbackShapeBox(tag, node);
+            if (tag === "use") {
+                const ref = (node.attrs.href ?? node.attrs["xlink:href"] ?? "").replace(/^#/, ""), source = ref ? findById(root, ref) : null;
+                const sourceBox = source && localName(source.name) === "image" ? fallbackShapeBox("image", source) : null;
+                if (sourceBox)
+                    base = { ...sourceBox, x: sourceBox.x + numAttr(node, "x"), y: sourceBox.y + numAttr(node, "y") };
+            }
+            // An image without explicit size covers an unknown area: assume the whole canvas so it is never ignored.
+            if (tag === "image" && base && !(base.width > 0 && base.height > 0))
+                base = { x: metrics.viewBoxX, y: metrics.viewBoxY, width: metrics.width, height: metrics.height };
             const transformed = base ? transformRect(base, matrix) : null, real = id ? boxMap.get(id) : undefined, box = real ? real.user : transformed;
             if (box) {
                 const lines = tag === "text" ? textLinesOf(node) : [];
@@ -269,6 +234,26 @@ function findInkscapeGotchas(root) {
     });
     return found;
 }
+/** True when the paint comes from pixels (image, image use or image pattern), so no single color describes it. */
+function isRasterPaint(root, node, fill, seen = new Set()) {
+    if (seen.has(node))
+        return false;
+    seen.add(node);
+    if (localName(node.name) === "image")
+        return true;
+    const tag = localName(node.name), refs = [];
+    const href = node.attrs.href ?? node.attrs["xlink:href"];
+    if ((tag === "use" || tag === "pattern") && href?.startsWith("#"))
+        refs.push(href.slice(1));
+    const paint = fill.match(/url\(\s*['"]?#([^)'"\s]+)/)?.[1];
+    if (paint)
+        refs.push(paint);
+    if (refs.some((id) => { const target = findById(root, id); return target !== null && isRasterPaint(root, target, getEffectiveStyle(target, "fill") ?? "", seen); }))
+        return true;
+    if (tag !== "pattern" && tag !== "symbol" && tag !== "g")
+        return false;
+    return node.children.some((child) => child.type === "element" && isRasterPaint(root, child, getEffectiveStyle(child, "fill") ?? "", seen));
+}
 /** Audit an SVG document for structure, multilingual type, layout, contrast and missing fonts. */
 export function auditSvgDocument(options) {
     const issues = [];
@@ -323,6 +308,18 @@ export function auditSvgDocument(options) {
         ? { x: canvas.x + options.safeMarginPx, y: canvas.y + options.safeMarginPx, width: Math.max(0, canvas.width - options.safeMarginPx * 2), height: Math.max(0, canvas.height - options.safeMarginPx * 2) }
         : { x: canvas.x + safeBase.x, y: canvas.y + safeBase.y, width: safeBase.width, height: safeBase.height };
     const canvasArea = canvas.width * canvas.height;
+    const pages = listPages(root);
+    /** The page (or canvas) holding the box center, and that frame's safe zone. */
+    const framesFor = (box) => {
+        const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+        const index = pages.findIndex((page) => cx >= page.x && cx <= page.x + page.width && cy >= page.y && cy <= page.y + page.height);
+        if (index <= 0)
+            return { page: canvas, safe };
+        const page = pages[index], zone = options.safeMarginPx !== undefined
+            ? { x: options.safeMarginPx, y: options.safeMarginPx, width: Math.max(0, page.width - options.safeMarginPx * 2), height: Math.max(0, page.height - options.safeMarginPx * 2) }
+            : getSafeZoneRect(page.width, page.height, presetName);
+        return { page, safe: { ...zone, x: page.x + zone.x, y: page.y + zone.y } };
+    };
     for (const record of textRecords) {
         const family = cleanFamily(record.fontFamily) ?? "sans-serif";
         if (options.checkGlyphs) {
@@ -354,14 +351,15 @@ export function auditSvgDocument(options) {
     for (const record of records) {
         if (record.hidden)
             continue;
+        const frame = framesFor(record.box);
         if (record.tag === "text") {
-            if (outside(record.box, canvas, 0.5))
-                addIssue("text_overflow", "error", `Text "${record.text.slice(0, 40)}" overflows the canvas bounds`, record.id, { box: record.box, canvas });
+            if (outside(record.box, frame.page, 0.5))
+                addIssue("text_overflow", "error", `Text "${record.text.slice(0, 40)}" overflows the canvas bounds`, record.id, { box: record.box, canvas: frame.page });
         }
-        else if (!record.background && !fullBleed(record.box) && outside(record.box, canvas, 1))
-            addIssue("element_out_of_bounds", "warning", `Element <${record.tag}> extends beyond the canvas bounds`, record.id, { box: record.box, canvas });
-        if (!record.background && !fullBleed(record.box) && outside(record.box, safe, 1))
-            addIssue("safe_zone_violation", "warning", `${record.tag === "text" ? "Text" : "Element"} <${record.tag}> enters the protected safe zone`, record.id, { box: record.box, safeZone: safe, type: record.tag });
+        else if (!record.background && !fullBleed(record.box) && outside(record.box, frame.page, 1))
+            addIssue("element_out_of_bounds", "warning", `Element <${record.tag}> extends beyond the canvas bounds`, record.id, { box: record.box, canvas: frame.page });
+        if (!record.background && !fullBleed(record.box) && outside(record.box, frame.safe, 1))
+            addIssue("safe_zone_violation", "warning", `${record.tag === "text" ? "Text" : "Element"} <${record.tag}> enters the protected safe zone`, record.id, { box: record.box, safeZone: frame.safe, type: record.tag });
     }
     let pairChecks = 0, pairBudgetReported = false;
     const takePair = () => {
@@ -391,16 +389,29 @@ export function auditSvgDocument(options) {
         const fg = resolvePaintColor(root, record.fill);
         if (!fg)
             continue;
-        let bgFound = null;
+        let bgFound = null, raster = null;
         for (const shape of shapes) {
             if (!takePair())
                 break contrast;
-            if (shape.order >= record.order || !coversMost(shape.box, record.box))
+            if (shape.order >= record.order)
+                continue;
+            const pixels = isRasterPaint(root, shape.node, shape.fill);
+            if (pixels && intersection(shape.box, record.box)) {
+                raster = shape.id ?? shape.tag;
+                continue;
+            }
+            if (!coversMost(shape.box, record.box))
                 continue;
             const color = resolvePaintColor(root, shape.fill);
             if (!color || color.a * shape.fillOpacity <= 0)
                 continue;
             bgFound = blend(color, { r: 255, g: 255, b: 255, a: 1 }, color.a * shape.fillOpacity);
+            if (color.a * shape.fillOpacity >= 0.99)
+                raster = null;
+        }
+        if (raster !== null) {
+            addIssue("unmeasurable_over_raster", "warning", `Contrast of text "${record.text.slice(0, 40)}" cannot be measured over raster artwork; inspect doc_render_preview or add an opaque backing plate`, record.id, { raster });
+            continue;
         }
         const background = bgFound ?? { r: 255, g: 255, b: 255, a: 1 }, effectiveFg = blend(fg, background, fg.a * record.fillOpacity);
         const fgHex = rgbToHex(effectiveFg), bgHex = rgbToHex(background), ratio = computeContrastRatio(fgHex, bgHex);

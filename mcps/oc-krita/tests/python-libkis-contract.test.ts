@@ -28,12 +28,17 @@ class Color:
             t = value.lstrip("#"); self.r, self.g, self.b, self.a = int(t[0:2], 16), int(t[2:4], 16), int(t[4:6], 16), 255
         else: self.r, self.g, self.b, self.a = value, g, b, a
     def isValid(self): return True
+    def red(self): return self.r
+    def green(self): return self.g
+    def blue(self): return self.b
+    def alpha(self): return self.a
+    def name(self): return "#%02x%02x%02x" % (self.r, self.g, self.b)
 class Bits:
     def __init__(self, raw): self.raw = raw
     def setsize(self, n): pass
     def asstring(self, n): return bytes(self.raw[:n])
 class QImage:
-    class Format: Format_ARGB32 = 5; Format_Grayscale8 = 24
+    class Format: Format_ARGB32 = 5; Format_ARGB32_Premultiplied = 6; Format_Grayscale8 = 24
     def __init__(self, *args):
         raw = args[0] if len(args) == 4 else None
         self.w, self.h, self.fmt = args[1:] if len(args) == 4 else args
@@ -70,22 +75,25 @@ def inside(px, py, poly):
     return hit
 class QPainter:
     class RenderHint: Antialiasing = 1
-    class CompositionMode: CompositionMode_DestinationOut = 6
-    def __init__(self, image): self.image = image; self.pen = None
+    class CompositionMode: CompositionMode_Lighten = 17
+    def __init__(self, image): self.image = image; self.pen = None; self.brush = None
     def setRenderHint(self, *args): pass
     pen_widths = []
     def setPen(self, pen):
         self.pen = pen
         if isinstance(pen, QPen): QPainter.pen_widths.append(pen.width)
     def drawRect(self, r): pass
-    def setBrush(self, brush): pass
+    def setBrush(self, brush): self.brush = brush
     def setOpacity(self, value): pass
     def setCompositionMode(self, value): pass
     def end(self): pass
     def _fill(self, test):
         for y in range(self.image.h):
             for x in range(self.image.w):
-                if test(x + 0.5, y + 0.5): self.image.raw[y * self.image.stride + x] = 255
+                if not test(x + 0.5, y + 0.5): continue
+                if self.image.bpp == 1: self.image.raw[y * self.image.stride + x] = 255
+                elif isinstance(self.brush, QBrush):
+                    c = self.brush.color; i = y * self.image.stride + x * 4; self.image.raw[i:i + 4] = bytes([c.b, c.g, c.r, c.a])
     def drawEllipse(self, r):
         self._fill(lambda x, y: ((x - r.x - r.w / 2) / (r.w / 2)) ** 2 + ((y - r.y - r.h / 2) / (r.h / 2)) ** 2 <= 1)
     def drawPolygon(self, poly): self._fill(lambda x, y: inside(x, y, poly))
@@ -149,8 +157,12 @@ class Node:
     # Krita exposes blendingMode/setBlendingMode only; there is no blendMode/setBlendMode.
     def blendingMode(self): return getattr(self, "_blend", "normal")
     def setBlendingMode(self, value): self._blend = value
-    def pixelData(self, x, y, w, h): return bytes(self.raw)
-    def setPixelData(self, raw, x, y, w, h): self.raw = bytearray(raw); return True
+    def pixelData(self, x, y, w, h):
+        return b"".join(bytes(self.raw[((y + j) * SIZE + x + i) * 4:((y + j) * SIZE + x + i) * 4 + 4]) for j in range(h) for i in range(w))
+    def setPixelData(self, raw, x, y, w, h):
+        assert len(raw) == w * h * 4, "rect/buffer mismatch"
+        for j in range(h): self.raw[((y + j) * SIZE + x) * 4:((y + j) * SIZE + x + w) * 4] = raw[j * w * 4:(j + 1) * w * 4]
+        return True
 class Node6(Node):
     def paintAbility(self): return self.ability
     def paintLine(self, a, b, pressureOne=1.0, pressureTwo=1.0, strokeStyle="ForegroundColor"):

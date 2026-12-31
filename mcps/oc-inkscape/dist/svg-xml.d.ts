@@ -53,6 +53,8 @@ export declare function ensureDefs(root: SvgNode): SvgNode;
 export declare function removeNode(node: SvgNode): void;
 /** Insert a child into a parent, optionally before a sibling ID. */
 export declare function insertChild(parent: SvgNode, node: SvgNode, beforeId?: string): SvgNode;
+/** Add the ids referenced by one element (url(), href, path effects and stylesheet urls). */
+export declare function collectNodeRefs(node: SvgNode, out: Set<string>): void;
 /** Iteratively remove unreferenced ID-bearing entries from `<defs>` (including CSS `<style>` `url(#id)` references). */
 export declare function pruneUnusedDefs(root: SvgNode): number;
 /** Read user-unit canvas metrics (`width`, `height`, `viewBox`). */

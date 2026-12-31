@@ -78,6 +78,10 @@ export interface TextNodeOptions {
     style?: StyleMap;
     attrs?: AttrMap;
     transform?: TransformSpec | string;
+    textLength?: number;
+    lengthAdjust?: "spacing" | "spacingAndGlyphs";
+    /** SVG2 flowed text: id of the shape the copy wraps inside. */
+    shapeInside?: string;
 }
 export interface TextOnPathOptions {
     id?: string;
@@ -178,14 +182,14 @@ export interface UseNodeOptions {
     sourceId: string;
     x?: number;
     y?: number;
+    width?: number;
+    height?: number;
     transform?: TransformSpec | string;
     style?: StyleMap;
     attrs?: AttrMap;
 }
 export declare function createUseNode(opts: UseNodeOptions): SvgNode;
 export declare const createUse: typeof createUseNode;
-/** Minimal defaults merged before explicit LPE parameters. */
-export declare const LPE_DEFAULTS: Partial<Record<LpeKind, Record<string, string | number | boolean>>>;
 /** Attach a genuine `<inkscape:path-effect>` DOM node in `<defs>` to a `<path>` target, chaining existing LPEs. */
 export declare function applyLpeToElement(root: SvgNode, targetId: string, lpeKind: LpeKind, params?: Record<string, unknown>): SvgNode;
 export interface CreateDocumentOptions {

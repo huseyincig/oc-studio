@@ -43,17 +43,23 @@ Match the request to a skill before working:
 | `gimp_status` | Preflight: binary/version, `installed`/`supported`, `installGuidance`; `includeFonts: true` (with optional `glyphSet`) lists fonts and cmap coverage; `refresh: true` re-detects after install |
 | `doc_create` | Create a new GIMP image from a canvas preset or explicit dimensions/DPI |
 | `doc_open` | Open an existing image as the working document |
-| `doc_inspect` | Read dimensions, DPI, precision, `colorProfile`, layer tree, masks, text layers, NDE filters, selection; `samples` picks sRGB pixel colors (max 16); `checkFonts: true` + `glyphSet` verify glyph coverage; `includeHistogram: true` adds histogram diagnostics for tone decisions |
+| `doc_inspect` | Read dimensions, DPI, precision, `colorProfile`, layer tree, masks, text layers, NDE filters, selection; `samples` picks sRGB pixel colors (max 16); `checkFonts: true` + `glyphSet` verify glyph coverage; `includeHistogram: true` adds per-channel histogram diagnostics; `regions` reports mean RGB/luma per rectangle |
 | `doc_save` | Persist the editable `.xcf` master (does not create a history checkpoint) |
 | `doc_history` | List, compare, and restore document history snapshots |
 | `doc_open_in_gimp` | Open the working document in the desktop GIMP application |
-| `doc_edit_batch` | Apply multiple layer, canvas, transform, fill, and text ops in one batch |
-| `doc_mask_ops` | Add, edit, invert, feather, levels-adjust, apply, or remove masks; `knockout_color` |
-| `doc_selection_ops` | Geometric/color selections, `select_polygon`, grow/shrink/feather/sharpen, fill, `mask_from_selection` |
-| `doc_color_grade` | Levels, curves, exposure, balance, temperature, saturation, desaturate, auto white balance |
-| `doc_filter_ops` | Manage GEGL non-destructive `DrawableFilter` stacks; `smart_sharpen` |
-| `doc_render_preview` | Render PNG previews with full canvas, region zoom, and clipping/luma diagnostics; `grid`, `safeZone`, and `preset` draw grid/safe-zone overlays (`preset`/`safeZone` also resolve by canvas preset) |
+| `doc_edit_batch` | Apply multiple layer, group, canvas, transform (incl. perspective/shear), fill, heal/clone, and text ops in one batch |
+| `doc_mask_ops` | Add, edit, invert, feather, levels-adjust, gradient-paint, apply, or remove masks; `mask_from_file` / `export_mask`; `knockout_color` |
+| `doc_selection_ops` | Geometric/color selections, `selection_from`, `selection_border`, saved channels, grow/shrink/feather/sharpen, fill, `mask_from_selection` |
+| `doc_color_grade` | Levels, curves, exposure, balance, temperature, saturation, desaturate, auto white balance, sRGB conversion |
+| `doc_filter_ops` | Manage GEGL `DrawableFilter` stacks (with filter blend/opacity); `smart_sharpen` (destructive) |
+| `doc_render_preview` | PNG previews with region zoom and diagnostics; `viewMode: "composite" \| "mask" \| "alpha"` (`mask` needs `layer`), `backdrop: "checker" \| "black" \| "white" \| "magenta"` (composite only), `compareSnapshotId` (id, number or `"latest"`; snapshot left, current right), `zoom` 1-4 (needs `region`), `grid`, `safeZone`, `preset` |
 | `doc_export` | Export PNG/JPG/WebP/TIFF/PDF/XCF via named delivery profiles |
+
+**Honest headless limits:** interactive Foreground Select, Cage Transform and Warp are not
+available, and there is no freehand pressure painting. Use `rembg` for semantic cutouts and the
+`gmic` CLI (`inpaint_matchpatch`) for content-aware fill; see
+[Masks & Compositing](../oc-gimp-masks-compositing/SKILL.md). Print with bleed uses the
+`print_a4_300dpi_bleed` preset (2551 x 3579, 300 DPI, `safeMarginPx` 153).
 
 ## The 5-Stage Human Raster Design Loop
 

@@ -123,9 +123,11 @@ For catalogs, brochures, reports and multilingual editions where text must flow 
 source, its images and fonts in `sources/` as the reproducible master.
 
 ```bash
-typst compile --font-path sources/fonts --ignore-system-fonts sources/catalog_v01.typ exports/catalog_v01.pdf
-typst compile sources/catalog_v01.typ "exports/catalog_v01-p{p}.png" --format png --ppi 150
+typst compile --root . --font-path sources/fonts --ignore-system-fonts sources/catalog_v01.typ exports/catalog_v01.pdf
+typst compile --root . --font-path sources/fonts --ignore-system-fonts sources/catalog_v01.typ "exports/catalog_v01-p{p}.png" --format png --ppi 150
 ```
+
+- Run from the project folder: `--root .` lets `sources/*.typ` read `../assets/*`.
 
 - Local files only: no remote `@preview` package imports. Confirm flags with `typst compile --help`.
 - Let text flow; avoid fixed-height boxes. Test the longest language (German and French often run

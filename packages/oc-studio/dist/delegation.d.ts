@@ -86,7 +86,7 @@ export declare function registerDelegationTool(editor: ToolEditorLike, config?: 
  * - `oc_doctor_apply` and `oc_client_init` are hidden from studio subagents;
  *   the director and primary agents such as `build` keep them.
  * - `oc_icons`/`oc_infographic` are limited to the director and visual roles.
- * - `oc_qa_check` is limited to the director and Brand Guardian.
+ * - `oc_qa_check`/`oc_qa_proof` are limited to the director and Brand Guardian.
  *
  * It also remembers studio subagent sessions for the `execute.before` guard.
  * The installed host types expose a mutable `tools` record on the context

@@ -159,7 +159,8 @@ transparent layers:
   with `doc_render_preview` or by inspecting the exported images. When LPEs are safe for the target
   export, pass exact `doc_lpe` identifiers (`fillet_chamfer`, `mirror_symmetry`, `power_stroke`,
   `bend`, `envelope`, `offset`, `roughen`, `simplify`, `clone_original`, and the remaining kinds in
-  `../oc-inkscape-visual-polish/SKILL.md`) after `doc_path_ops { op: "object_to_path" }`.
+  `../oc-inkscape-visual-polish/SKILL.md`) after `doc_path_ops { op: "object_to_path" }`. The server
+  does not recompute `d`: bake in desktop Inkscape before relying on the effect in an export.
 - Path cleanup helpers: `doc_path_ops` also supports `combine` (merge selected paths into one
   compound path), `break_apart` (split compound paths), and `fit_page_to_content` (fit the page to
   artwork bounds). Snapshot with `doc_history` first.

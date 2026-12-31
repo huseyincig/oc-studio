@@ -8,7 +8,7 @@ import { runGimpJob } from "./gimp-runner.js";
 import { inspectPngFile, PNG_SIGNATURE } from "./png-inspect.js";
 import { resolveSafeOutputPath, resolveWorkspacePath } from "./session-store.js";
 import { lstatConfined } from "./session-guard.js";
-import { requireGimpBinary } from "./tools-doc.js";
+import { requireGimpBinary, snapshotMatch } from "./tools-doc.js";
 const PROFILES = {
     social_png_2x: { format: "png" },
     social_jpg_web: { format: "jpg" },
@@ -67,6 +67,25 @@ function parseRegion(value) {
         throw new Error("`region` requires finite x, y and positive width, height.");
     assertDimensions({ width, height }, "region");
     return { x, y, width, height };
+}
+const VIEW_MODES = ["composite", "mask", "alpha"], BACKDROPS = ["checker", "black", "white", "magenta"];
+function parsePreviewView(args, hasRegion) {
+    const { viewMode, backdrop, zoom } = args;
+    if (viewMode !== undefined && !VIEW_MODES.includes(viewMode))
+        throw new Error(`\`viewMode\` must be one of ${VIEW_MODES.join(", ")}.`);
+    if (viewMode === "mask" && argLayer(args) === undefined)
+        throw new Error("`viewMode` mask requires `layer`.");
+    if (backdrop !== undefined && (!BACKDROPS.includes(backdrop) || (viewMode !== undefined && viewMode !== "composite"))) {
+        throw new Error(`\`backdrop\` must be one of ${BACKDROPS.join(", ")} and requires the composite view.`);
+    }
+    if (zoom !== undefined && !(typeof zoom === "number" && zoom >= 1 && zoom <= 4))
+        throw new Error("`zoom` must be a number from 1 to 4.");
+    if (zoom !== undefined && !hasRegion)
+        throw new Error("`zoom` requires `region`.");
+    return {
+        ...(viewMode !== undefined ? { viewMode: viewMode } : {}), ...(backdrop !== undefined ? { backdrop: backdrop } : {}),
+        ...(zoom !== undefined ? { zoom: zoom } : {}),
+    };
 }
 function inferFormat(rawTarget, filename) {
     const ext = path.extname((rawTarget ?? filename ?? "").toLowerCase()).replace(/^\./, "");
@@ -201,7 +220,7 @@ function prunePreviews(workspaceRoot, currentPath) {
         catch { /* best effort retention cleanup */ }
     }
 }
-function stagedExportPath(targetPath, extension) {
+export function stagedExportPath(targetPath, extension) {
     const ext = extension.startsWith(".") ? extension : `.${extension}`;
     return path.join(path.dirname(targetPath), `.${path.basename(targetPath)}.oc-${process.pid}-${Date.now()}-${++exportTempSequence}.tmp${ext}`);
 }
@@ -215,8 +234,8 @@ function removeIfExists(filePath) {
 export function createExportTools(runtime) {
     const renderPreview = {
         name: "doc_render_preview",
-        description: "Render a PNG preview of the working XCF (full canvas, layer or region zoom) with optional grid/safe-zone overlays, clipping/luma diagnostics and inline base64 image.",
-        inputSchema: { type: "object", properties: { docId: { type: "string" }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, region: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" } } }, maxDimension: { type: "number" }, grid: { type: "boolean" }, safeZone: { oneOf: [{ type: "boolean" }, { type: "string" }] }, preset: { type: "string" }, outputPath: { type: "string" }, path: { type: "string" }, overwrite: { type: "boolean" }, inlineImage: { type: "boolean" } }, required: ["docId"] },
+        description: "Render a PNG preview of the working XCF (full canvas, layer or region zoom) with optional grid/safe-zone overlays, mask/alpha views, backdrops, 1-4x nearest-neighbour region magnification, side-by-side comparison with a snapshot (left snapshot, right current), clipping/luma diagnostics and inline base64 image.",
+        inputSchema: { type: "object", properties: { docId: { type: "string" }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, region: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" } } }, maxDimension: { type: "number" }, viewMode: { type: "string", enum: VIEW_MODES, description: "mask shows the layer mask of `layer`; alpha shows transparency as grayscale." }, backdrop: { type: "string", enum: BACKDROPS }, zoom: { type: "number", minimum: 1, maximum: 4, description: "Magnify `region` (1-4x, never downscaled; overrides maxDimension)." }, compareSnapshotId: { type: "string", description: "doc_history snapshot id, number or \"latest\"." }, grid: { type: "boolean" }, safeZone: { oneOf: [{ type: "boolean" }, { type: "string" }] }, preset: { type: "string" }, outputPath: { type: "string" }, path: { type: "string" }, overwrite: { type: "boolean" }, inlineImage: { type: "boolean" } }, required: ["docId"] },
         async handler(args, context) {
             const docId = reqString(args, "docId"), session = runtime.store.getSession(docId), binary = await requireGimpBinary(runtime);
             const layer = argLayer(args), region = parseRegion(args.region);
@@ -226,6 +245,8 @@ export function createExportTools(runtime) {
             if (maxDimension > MAX_DIM)
                 throw new Error(`\`maxDimension\` must not exceed ${MAX_DIM}px.`);
             const requested = argString(args, "outputPath") ?? argString(args, "path"), overwrite = argBool(args, "overwrite") === true;
+            const view = parsePreviewView(args, region !== undefined), compareRef = argString(args, "compareSnapshotId");
+            const compare = compareRef === undefined ? undefined : snapshotMatch(runtime.store.listSnapshots(docId), compareRef);
             let previewPath;
             if (requested) {
                 previewPath = resolveSafeOutputPath(runtime.workspaceRoot, runtime.store.sessionsDir, requested, { overwrite }).absolutePath;
@@ -238,7 +259,7 @@ export function createExportTools(runtime) {
             const safeRaw = args.safeZone;
             const safeZone = typeof safeRaw === "string" || typeof safeRaw === "boolean" ? safeRaw : false;
             const preset = argString(args, "preset");
-            const params = { format: "png", maxDimension, grid, safeZone };
+            const params = { format: "png", maxDimension, grid, safeZone, ...view };
             if (layer !== undefined)
                 params.layer = layer;
             if (region)
@@ -250,7 +271,7 @@ export function createExportTools(runtime) {
             let inspection;
             let effectiveRegion;
             try {
-                const result = await runGimpJob(binary, { action: "render_preview", workingXcfPath: session.workingPath, outputPath: stagedPath, params: params }, options);
+                const result = await runGimpJob(binary, { action: "render_preview", workingXcfPath: session.workingPath, ...(compare ? { compareXcfPath: compare.path } : {}), outputPath: stagedPath, params: params }, options);
                 if (!result.ok)
                     throw new Error(result.error ?? "GIMP render_preview failed.");
                 effectiveRegion = result.data?.effectiveRegion;
@@ -265,7 +286,7 @@ export function createExportTools(runtime) {
             const metadata = {
                 docId, previewPath, relativePath: toPosix(path.relative(runtime.workspaceRoot, previewPath)), ...inspection,
                 layer: layer ?? null, region: region ?? null, ...(effectiveRegion ? { effectiveRegion } : {}), maxDimension, grid, safeZone: typeof safeZone === "string" ? safeZone : safeZone === true,
-                preset: preset ?? null, mimeType: "image/png",
+                preset: preset ?? null, ...view, ...(compare ? { compareSnapshotId: compare.id } : {}), mimeType: "image/png",
             };
             const text = JSON.stringify(metadata, null, 2);
             if (argBool(args, "inlineImage") === false)

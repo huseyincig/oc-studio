@@ -4,10 +4,11 @@ import path from "node:path";
 import type {
   DocumentSession, JsonObject, KritaAnimationOpKind, KritaBinary, KritaExportFormat, KritaExportProfile, ToolDefinition, ToolResult,
 } from "./types.js";
-import { extractKraMergedPreview } from "./kra-inspect.js";
+import { extractKraMergedPreview, inspectKraFile } from "./kra-inspect.js";
 import { errorMessage, imageResult, isObject, textResult } from "./mcp-stdio.js";
 import { inspectPngFile, PNG_SIGNATURE } from "./png-inspect.js";
-import { transformPngPreview } from "./png-transform.js";
+import { assertDistinctTargets, withStagedSequence } from "./sequence-staging.js";
+import { PREVIEW_MODES, transformPngPreview, type PreviewMode } from "./png-transform.js";
 import { exportWithKritaCli, type KritaCliExportOptions, type KritaCliExportResult } from "./krita-runner.js";
 import {
   canonicalizeWorkspaceRoot, resolveSafeOutputPath, resolveWorkspacePath, type ResolvedWorkspacePath,
@@ -31,6 +32,18 @@ const MAX_DIMENSION = 16384, MAX_FRAME = 10000, MAX_PREVIEW_FILES = 40;
 const IMAGE_EXT_RE = /^\.(?:png|jpe?g|webp|tiff?)$/i;
 interface SequenceFrame { outputPath: string; path: string; relativePath: string; sizeBytes: number; width?: number; height?: number }
 let previewSequence = 0, stageSequence = 0;
+
+/** Offline renderers composite every visible layer, so they must never run over guide or reference layers. */
+function assertNoGuideLayers(workingPath: string): void {
+  let layers: { name: string; visible: boolean; children?: unknown }[];
+  try { layers = inspectKraFile(workingPath).layers; } catch { return; }
+  const stack = [...layers];
+  while (stack.length > 0) {
+    const layer = stack.pop()!;
+    if (layer.visible && /^\[(?:guide|ref)\] /.test(layer.name)) throw new Error(`Layer "${layer.name}" is non-exportable and can only be hidden by the live bridge; start Krita or delete the guide/reference layers.`);
+    if (Array.isArray(layer.children)) stack.push(...(layer.children as typeof layers));
+  }
+}
 
 function ensureDir(dirPath: string): string { mkdirSync(dirPath, { recursive: true }); return dirPath; }
 function safeOutput(runtime: OcKritaRuntime, targetPath: string, overwrite: boolean): ResolvedWorkspacePath {
@@ -63,7 +76,8 @@ function resolveSingleOutput(runtime: OcKritaRuntime, rawTarget: string | undefi
   ensureDir(path.dirname(safe.absolutePath));
   return safe;
 }
-function planSequenceOutput(runtime: OcKritaRuntime, args: JsonObject): { directory: string; pattern: string } {
+interface SequencePlan { directory: string; pattern: string; overwrite: boolean }
+function planSequenceOutput(runtime: OcKritaRuntime, args: JsonObject): SequencePlan {
   const explicitDir = argString(args, "outputDir") ?? argString(args, "directory");
   const rawTarget = explicitDir ?? argString(args, "outputPath") ?? argString(args, "path") ?? "animation_frames";
   const ext = path.extname(rawTarget).toLowerCase();
@@ -75,9 +89,9 @@ function planSequenceOutput(runtime: OcKritaRuntime, args: JsonObject): { direct
   const probe = safeOutput(runtime, path.join(dirCandidate, probeName), true);
   const directory = path.dirname(probe.absolutePath);
   ensureDir(directory);
-  return { directory, pattern };
+  return { directory, pattern, overwrite: argBool(args, "overwrite") === true };
 }
-function planLayersOutput(runtime: OcKritaRuntime, args: JsonObject): { directory: string; pattern: string } {
+function planLayersOutput(runtime: OcKritaRuntime, args: JsonObject): SequencePlan {
   const explicitDir = argString(args, "outputDir") ?? argString(args, "directory");
   const rawTarget = explicitDir ?? argString(args, "outputPath") ?? argString(args, "path") ?? "exports/layers";
   const ext = path.extname(rawTarget).toLowerCase();
@@ -92,7 +106,7 @@ function planLayersOutput(runtime: OcKritaRuntime, args: JsonObject): { director
   const probe = safeOutput(runtime, path.join(dirCandidate, probeName), true);
   const directory = path.dirname(probe.absolutePath);
   ensureDir(directory);
-  return { directory, pattern };
+  return { directory, pattern, overwrite: argBool(args, "overwrite") === true };
 }
 function materializePattern(directory: string, pattern: string): string {
   const name = pattern.replace(/\{frame(?::0?4d)?\}/gi, "0000").replace(/%0?4d/gi, "0000").replace(/%d/gi, "0000").replace(/[^A-Za-z0-9._-]/g, "_") || "frame-0000.png";
@@ -148,28 +162,35 @@ function framePayload(docId: string, op: KritaAnimationOpKind, data: JsonObject,
   return jsonResult({ ok: true, docId, action: "doc_animation_ops", op, ...data, ...extra });
 }
 function escapeRegExp(value: string): string { return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
-function sequencePatternRegex(pattern: string): RegExp {
-  const token = "\u0000";
-  const source = pattern.replace(/\{[^}]*\}/g, token).replace(/%[0-9]*d/gi, token)
-    .split(token).map(escapeRegExp).join("\\d+");
-  if (!source.includes("\\d+")) {
-    const ext = path.extname(pattern), stem = ext ? pattern.slice(0, -ext.length) : pattern, prefix = stem.replace(/\d+$/, "");
-    if (prefix !== stem) return new RegExp(`^${escapeRegExp(prefix)}\\d+${escapeRegExp(ext)}$`, "i");
-  }
-  return new RegExp(`^${source}$`, "i");
+/** Bridge frame/layer export: the bridge writes into a staging directory that is then published. */
+async function exportThroughStage(runtime: OcKritaRuntime, plan: SequencePlan, run: (stageDir: string) => Promise<JsonObject>): Promise<JsonObject> {
+  return withStagedSequence(runtime.workspaceRoot, plan.directory, async (staged) => {
+    const data = await run(staged.stage);
+    const items: unknown[] = Array.isArray(data.frames) ? data.frames : Array.isArray(data.outputs) ? data.outputs : Array.isArray(data.files) ? data.files : [];
+    assertDistinctTargets(items.flatMap((item) => {
+      const raw = typeof item === "string" ? item : isObject(item) ? item.outputPath ?? item.path : undefined;
+      return typeof raw === "string" ? [raw] : [];
+    }));
+    staged.publish((target) => safeOutput(runtime, target, plan.overwrite).absolutePath, plan.overwrite);
+    return staged.relocate(data);
+  });
 }
-function scanFrameSequence(directory: string, pattern: string): string[] {
-  const regex = sequencePatternRegex(pattern);
-  try { return readdirSync(directory).filter((name) => regex.test(name)).sort().map((name) => path.join(directory, name)); }
-  catch { return []; }
-}
-function collectSequenceFrames(runtime: OcKritaRuntime, directory: string, pattern: string, fallbackPath: string): SequenceFrame[] {
-  const discovered = scanFrameSequence(directory, pattern);
-  const paths = discovered.length > 0 ? discovered : [fallbackPath];
-  return paths.map((filePath) => {
-    const relativeInput = path.relative(runtime.workspaceRoot, filePath) || path.basename(filePath);
-    const safe = safeOutput(runtime, relativeInput, true), verified = verifyOutput(safe.absolutePath, "png");
-    return { outputPath: safe.absolutePath, path: safe.absolutePath, relativePath: toPosix(safe.relativePath), ...verified };
+/** Headless `--export-sequence`: verify every staged frame before any of them is published. */
+async function exportSequenceWithCli(runtime: OcKritaRuntime, plan: SequencePlan, workingPath: string, signal?: AbortSignal): Promise<{ primary: SequenceFrame; frames: SequenceFrame[]; result: KritaCliExportResult }> {
+  assertNoGuideLayers(workingPath);
+  const binary = await requireKritaBinary(runtime), target = safeOutput(runtime, materializePattern(plan.directory, plan.pattern), true);
+  return withStagedSequence(runtime.workspaceRoot, plan.directory, async (staged) => {
+    const stagedTarget = path.join(staged.stage, path.basename(target.absolutePath));
+    const result = await runCliExport(runtime, binary, workingPath, stagedTarget, { exportSequence: true, format: "png", ...(signal ? { signal } : {}) });
+    const produced = staged.names();
+    if (produced.length === 0) throw new Error(`Export output was not created: ${stagedTarget}`);
+    const verified = produced.map((name) => ({ name, ...verifyOutput(path.join(staged.stage, name), "png") }));
+    staged.publish((file) => safeOutput(runtime, file, plan.overwrite).absolutePath, plan.overwrite);
+    const frames = verified.map(({ name, ...info }) => {
+      const safe = safeOutput(runtime, path.join(plan.directory, name), true);
+      return { outputPath: safe.absolutePath, path: safe.absolutePath, relativePath: toPosix(safe.relativePath), ...info };
+    });
+    return { primary: frames.find((frame) => frame.outputPath === target.absolutePath) ?? frames[0], frames, result: staged.relocate(result) };
   });
 }
 function prunePreviews(workspaceRoot: string, currentPath?: string): void {
@@ -193,7 +214,7 @@ function prunePreviews(workspaceRoot: string, currentPath?: string): void {
 /** Build the two animation and render/export tools bound to one runtime. */
 export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[] {
   const animationOps: ToolDefinition = { name: "doc_animation_ops", description: "Configure timeline FPS/frame range, set current frame, or export a workspace-confined numbered frame sequence via bridge or headless CLI --export-sequence fallback. Cannot add, duplicate or remove keyframes or toggle onion skin.",
-    inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: ANIMATION_OP_KINDS }, fps: { type: "number" }, frame: { type: "number" }, startFrame: { type: "number" }, endFrame: { type: "number" }, currentFrame: { type: "number" }, outputDir: { type: "string" }, outputPath: { type: "string" }, path: { type: "string" }, pattern: { type: "string" }, fileName: { type: "string" } }, required: ["docId", "op"] },
+    inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: ANIMATION_OP_KINDS }, fps: { type: "number" }, frame: { type: "number" }, startFrame: { type: "number" }, endFrame: { type: "number" }, currentFrame: { type: "number" }, outputDir: { type: "string" }, outputPath: { type: "string" }, path: { type: "string" }, pattern: { type: "string" }, fileName: { type: "string" }, overwrite: { type: "boolean", description: "Replace existing frame files (default false)." } }, required: ["docId", "op"] },
     async handler(args, context) {
       const docId = reqString(args, "docId"), op = reqString(args, "op").trim();
       if (!ANIMATION_OP_KINDS.includes(op as KritaAnimationOpKind)) throw new Error(`Unsupported doc_animation_ops operation: ${op}. Allowed: ${ANIMATION_OP_KINDS.join(", ")}.`);
@@ -206,17 +227,12 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
       if (animationOp === "export_frame_sequence") {
         const plan = planSequenceOutput(runtime, args), bridge = await bridgeStatus(runtime, context?.signal);
         if (bridge?.running) {
-          const bridgeArgs: JsonObject = { ...args, document: session.workingPath, op: animationOp, outputDir: plan.directory, pattern: plan.pattern };
+          const bridgeArgs: JsonObject = { ...args, document: session.workingPath, op: animationOp, pattern: plan.pattern };
           delete bridgeArgs.docId;
-          const data = await callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_animation_ops", bridgeArgs, context?.signal);
+          const data = await exportThroughStage(runtime, plan, (stageDir) => callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_animation_ops", { ...bridgeArgs, outputDir: stageDir }, context?.signal));
           return framePayload(docId, animationOp, data, { mode: "bridge", outputDir: plan.directory, pattern: plan.pattern, workingPath: session.workingPath });
         }
-        const binary = await requireKritaBinary(runtime), targetPath = materializePattern(plan.directory, plan.pattern);
-        const safeTarget = safeOutput(runtime, targetPath, true);
-        ensureDir(path.dirname(safeTarget.absolutePath));
-        const result = await runCliExport(runtime, binary, session.workingPath, safeTarget.absolutePath, { exportSequence: true, format: "png", ...(context?.signal ? { signal: context.signal } : {}) });
-        const frames = collectSequenceFrames(runtime, plan.directory, plan.pattern, safeTarget.absolutePath);
-        const primary = frames.find((frame) => frame.outputPath === safeTarget.absolutePath) ?? frames[0];
+        const { primary, frames, result } = await exportSequenceWithCli(runtime, plan, session.workingPath, context?.signal);
         const frameList = frames.map((frame, index) => ({ frame: (startFrame ?? 0) + index, ...frame }));
         return framePayload(docId, animationOp, { outputPath: primary.outputPath, relativePath: primary.relativePath, sizeBytes: primary.sizeBytes, ...(primary.width !== undefined ? { width: primary.width } : {}), ...(primary.height !== undefined ? { height: primary.height } : {}), exportSequence: result.sequence, cliArgs: result.args }, { mode: "krita-cli", outputDir: plan.directory, pattern: plan.pattern, workingPath: session.workingPath, verified: true, frames: frameList, count: frameList.length, outputs: frameList, files: frameList.map((frame) => frame.outputPath), relativePaths: frameList.map((frame) => frame.relativePath) });
       }
@@ -235,7 +251,7 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
     } };
 
   const renderExport: ToolDefinition = { name: "doc_render_export", description: "Render a workspace PNG preview (live bridge, offline mergedimage.png extraction or headless Krita CLI fallback) with PngInspectionResult diagnostics and inline base64 image, or export verified png/jpg/webp/tiff/psd/pdf/kra deliverables confined inside the workspace.",
-    inputSchema: { type: "object", properties: { docId: { type: "string" }, mode: { type: "string", enum: ["preview", "export"] }, format: { type: "string", enum: EXPORT_FORMATS }, profile: { type: "string", enum: Object.keys(EXPORT_PROFILES) }, outputPath: { type: "string" }, path: { type: "string" }, outputDir: { type: "string" }, filename: { type: "string" }, pattern: { type: "string" }, overwrite: { type: "boolean" }, maxDimension: { type: "number" }, region: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" } } }, quality: { type: "number" }, inlineImage: { type: "boolean" } }, required: ["docId"] },
+    inputSchema: { type: "object", properties: { docId: { type: "string" }, mode: { type: "string", enum: ["preview", "export"] }, format: { type: "string", enum: EXPORT_FORMATS }, profile: { type: "string", enum: Object.keys(EXPORT_PROFILES) }, outputPath: { type: "string" }, path: { type: "string" }, outputDir: { type: "string" }, filename: { type: "string" }, pattern: { type: "string" }, overwrite: { type: "boolean" }, maxDimension: { type: "number" }, region: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" } } }, quality: { type: "number" }, inlineImage: { type: "boolean" }, previewMode: { type: "string", enum: PREVIEW_MODES, description: "Preview-only inspection view: grayscale value check, alpha silhouette, or mirrored." }, hideLayers: { type: "array", items: { type: "string" }, description: "Layer names hidden for this render only (live bridge)." }, includeReferences: { type: "boolean", description: "Preview only: show guide/reference layers." } }, required: ["docId"] },
     async handler(args, context) {
       const docId = reqString(args, "docId"), session = runtime.store.getSession(docId);
       const modeRaw = (argString(args, "mode") ?? "preview").trim().toLowerCase();
@@ -254,7 +270,22 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
       const rawMaxDimension = argNumber(args, "maxDimension") ?? (mode === "preview" ? 1280 : undefined);
       let maxDimension: number | undefined;
       if (rawMaxDimension !== undefined) { if (!Number.isFinite(rawMaxDimension) || !(rawMaxDimension > 0)) throw new Error("`maxDimension` must be a positive number."); maxDimension = Math.min(MAX_DIMENSION, Math.round(rawMaxDimension)); }
-      const region = parseRegion(args.region), bridge = await bridgeStatus(runtime, context?.signal);
+      const region = parseRegion(args.region);
+      const previewMode = (argString(args, "previewMode")?.trim() || "normal") as PreviewMode;
+      if (!PREVIEW_MODES.includes(previewMode)) throw new Error(`Unsupported previewMode: ${previewMode}. Allowed: ${PREVIEW_MODES.join(", ")}.`);
+      const hideLayers = args.hideLayers === undefined ? [] : args.hideLayers;
+      if (!Array.isArray(hideLayers) || !hideLayers.every((name) => typeof name === "string" && name.length > 0)) throw new Error("`hideLayers` must be an array of layer names.");
+      const includeReferences = argBool(args, "includeReferences") === true;
+      if (mode === "export" && (previewMode !== "normal" || includeReferences)) throw new Error("`previewMode` and `includeReferences` are preview-only; use mode \"preview\".");
+      if (hideLayers.length > 0 && (profileArg === "layers_png" || profileArg === "animation_frames_png")) throw new Error(`\`hideLayers\` is not supported with profile "${profileArg}".`);
+      const visibility = { ...(hideLayers.length > 0 ? { hideLayers } : {}), ...(includeReferences ? { includeReferences } : {}) };
+      // A bridge installed before this option would silently ignore it, so require its acknowledgement.
+      const assertHidden = (data: JsonObject): void => {
+        const hidden = Array.isArray(data.hiddenLayers) ? data.hiddenLayers : [];
+        if (!hideLayers.every((name) => hidden.includes(name))) throw new Error("The Krita bridge did not hide the requested layers; reinstall the bridge plugin and restart Krita.");
+      };
+      const bridge = await bridgeStatus(runtime, context?.signal);
+      if (hideLayers.length > 0 && !bridge?.running) throw new Error("`hideLayers` requires the running Krita live bridge.");
       if (mode === "preview") {
         const requested = rawTarget?.trim(), previewName = filenameArg?.trim() || `${session.id}-preview-${Date.now()}-${++previewSequence}.png`;
         const safe = requested
@@ -264,12 +295,15 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
         await withStagedOutput(safe.absolutePath, async (staged, discard) => {
           if (bridge?.running) {
             try {
-              await callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_render_export", { document: session.workingPath, mode: "preview", format: "png", outputPath: staged, ...(maxDimension !== undefined ? { maxDimension } : {}), ...(region ? { region } : {}), ...(quality !== undefined ? { quality } : {}) }, context?.signal);
+              const data = await callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_render_export", { document: session.workingPath, mode: "preview", format: "png", outputPath: staged, ...(maxDimension !== undefined ? { maxDimension } : {}), ...(region ? { region } : {}), ...(quality !== undefined ? { quality } : {}), ...visibility }, context?.signal);
+              assertHidden(data);
               if (existsSync(staged)) { written = true; source = "bridge"; }
-            } catch (error) { if (context?.signal?.aborted) throw error; bridgeWarning = errorMessage(error); }
+            } catch (error) { if (context?.signal?.aborted || hideLayers.length > 0) throw error; bridgeWarning = errorMessage(error); }
           }
           if (!written) {
             discard();
+            if (hideLayers.length > 0) throw new Error("The Krita bridge did not create the preview, and hideLayers cannot be applied offline.");
+            if (!includeReferences) assertNoGuideLayers(session.workingPath);
             try { const merged = extractKraMergedPreview(readFileSync(session.workingPath)); if (merged) { writeFileSync(staged, merged, { mode: 0o600 }); written = true; source = "offline-merged"; bridgeWarning = undefined; } }
             catch (error) { bridgeWarning = bridgeWarning ?? errorMessage(error); }
           }
@@ -280,18 +314,25 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
             written = true; source = "krita-cli"; bridgeWarning = undefined;
           }
           if (written && source === "bridge" && (region || maxDimension !== undefined)) transformed = true;
-          else if (written && source !== "bridge" && (region || maxDimension !== undefined)) {
+          else if (written && source !== "bridge" && previewMode === "normal" && (region || maxDimension !== undefined)) {
             try {
               transformResult = transformPngPreview(staged, region, maxDimension);
               transformed = transformResult.transformed;
               if (!transformed && transformResult.reason) bridgeWarning = bridgeWarning ?? `Local preview transform skipped: ${transformResult.reason}`;
             } catch (error) { bridgeWarning = bridgeWarning ?? `Local preview transform failed: ${errorMessage(error)}`; }
           }
+          if (previewMode !== "normal") {
+            const done = source === "bridge";
+            const applied = transformPngPreview(staged, done ? undefined : region, done ? undefined : maxDimension, "normal");
+            if (!done) transformResult = applied;
+            const viewed = transformPngPreview(staged, undefined, undefined, previewMode);
+            if (!viewed.transformed) throw new Error(`previewMode "${previewMode}" could not be applied: ${viewed.reason}`);
+          }
           verifyOutput(staged, "png");
         });
         const inspection = inspectPngFile(safe.absolutePath);
         prunePreviews(runtime.workspaceRoot, safe.absolutePath);
-        const metadata = { ok: true, docId, action: "doc_render_export", mode: "preview", format: "png", outputPath: safe.absolutePath, relativePath: toPosix(safe.relativePath), source, transformed, transform: transformResult ?? null, ...inspection, inspection, mimeType: "image/png", maxDimension: maxDimension ?? null, region: region ?? null, ...(quality !== undefined ? { quality } : {}), ...(bridgeWarning ? { bridgeWarning } : {}) };
+        const metadata = { ok: true, docId, action: "doc_render_export", mode: "preview", format: "png", outputPath: safe.absolutePath, relativePath: toPosix(safe.relativePath), source, transformed, transform: transformResult ?? null, ...inspection, inspection, mimeType: "image/png", maxDimension: maxDimension ?? null, region: region ?? null, previewMode, ...(hideLayers.length > 0 ? { hiddenLayers: hideLayers } : {}), ...(quality !== undefined ? { quality } : {}), ...(bridgeWarning ? { bridgeWarning } : {}) };
         const text = JSON.stringify(metadata, null, 2);
         if (argBool(args, "inlineImage") === false) return textResult(text);
         return imageResult(readFileSync(safe.absolutePath).toString("base64"), "image/png", text);
@@ -299,19 +340,14 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
       if (profileArg === "animation_frames_png") {
         const plan = planSequenceOutput(runtime, args);
         if (bridge?.running) {
-          const data = await callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_animation_ops", {
-            document: session.workingPath, op: "export_frame_sequence", outputDir: plan.directory, pattern: plan.pattern,
+          const data = await exportThroughStage(runtime, plan, (stageDir) => callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_animation_ops", {
+            document: session.workingPath, op: "export_frame_sequence", outputDir: stageDir, pattern: plan.pattern,
             ...(argNumber(args, "startFrame") !== undefined ? { startFrame: argNumber(args, "startFrame") } : {}),
             ...(argNumber(args, "endFrame") !== undefined ? { endFrame: argNumber(args, "endFrame") } : {}),
-          }, context?.signal);
+          }, context?.signal));
           return jsonResult({ ok: true, docId, action: "doc_render_export", mode: "export", format: "png", profile: "animation_frames_png", outputDir: plan.directory, pattern: plan.pattern, source: "bridge", ...data });
         }
-        const binary = await requireKritaBinary(runtime), targetPath = materializePattern(plan.directory, plan.pattern);
-        const safeTarget = safeOutput(runtime, targetPath, true);
-        ensureDir(path.dirname(safeTarget.absolutePath));
-        const result = await runCliExport(runtime, binary, session.workingPath, safeTarget.absolutePath, { exportSequence: true, format: "png", ...(context?.signal ? { signal: context.signal } : {}) });
-        const frames = collectSequenceFrames(runtime, plan.directory, plan.pattern, safeTarget.absolutePath);
-        const primary = frames.find((frame) => frame.outputPath === safeTarget.absolutePath) ?? frames[0];
+        const { primary, frames, result } = await exportSequenceWithCli(runtime, plan, session.workingPath, context?.signal);
         const frameList = frames.map((frame, index) => ({ frame: (argNumber(args, "startFrame") ?? 0) + index, ...frame }));
         return jsonResult({
           ok: true, docId, action: "doc_render_export", mode: "export", format: "png", profile: "animation_frames_png",
@@ -325,10 +361,10 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
         if (!bridge?.running) throw new Error('Export profile "layers_png" requires the running Krita live bridge.');
         const params: JsonObject = {
           document: session.workingPath, mode: "export", format: "png", profile: "layers_png",
-          outputDir: plan.directory, pattern: plan.pattern, ...(quality !== undefined ? { quality } : {}),
+          pattern: plan.pattern, ...(quality !== undefined ? { quality } : {}),
           ...(maxDimension !== undefined ? { maxDimension } : {}), ...(region ? { region } : {}),
         };
-        const data = await callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_render_export", params, context?.signal);
+        const data = await exportThroughStage(runtime, plan, (stageDir) => callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_render_export", { ...params, outputDir: stageDir }, context?.signal));
         const rawOutputs: unknown[] = Array.isArray(data.outputs) ? data.outputs : Array.isArray(data.files) ? data.files : [];
         const entries: Record<string, unknown>[] = [];
         for (const item of rawOutputs) {
@@ -343,21 +379,23 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
           ok: true, docId, action: "doc_render_export", mode: "export", format: "png", profile: "layers_png",
           outputDir: plan.directory, pattern: plan.pattern, verified: true, outputs: entries,
           files: entries.map((entry) => entry.outputPath), relativePaths: entries.map((entry) => entry.relativePath),
-          count: entries.length, overwrite: true, ...(maxDimension !== undefined ? { maxDimension } : {}), region: region ?? null,
+          count: entries.length, overwrite: plan.overwrite, ...(maxDimension !== undefined ? { maxDimension } : {}), region: region ?? null,
           ...(quality !== undefined ? { quality } : {}), ...(data.layers !== undefined ? { layers: data.layers } : {}),
         });
       }
       const extension = format === "jpeg" ? "jpg" : format, defaultName = `${session.id}.${extension}`;
       const safe = resolveSingleOutput(runtime, rawTarget, outputDirArg, filenameArg, defaultName, overwrite), outPath = safe.absolutePath;
-      const params: JsonObject = { document: session.workingPath, mode: "export", format, ...(quality !== undefined ? { quality } : {}), ...(maxDimension !== undefined ? { maxDimension } : {}), ...(region ? { region } : {}), ...(profileArg ? { profile: profileArg } : {}), ...(profile?.dpi ? { dpi: profile.dpi } : {}) };
+      const params: JsonObject = { document: session.workingPath, mode: "export", format, ...(quality !== undefined ? { quality } : {}), ...(maxDimension !== undefined ? { maxDimension } : {}), ...(region ? { region } : {}), ...(profileArg ? { profile: profileArg } : {}), ...(profile?.dpi ? { dpi: profile.dpi } : {}), ...visibility };
       let source = "bridge", bridgeWarning: string | undefined, exported = false;
       const verified = await withStagedOutput(outPath, async (staged, discard) => {
         if (bridge?.running) {
-          try { await callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_render_export", { ...params, outputPath: staged }, context?.signal); if (existsSync(staged)) exported = true; else bridgeWarning = "Krita bridge export did not create the output file."; }
-          catch (error) { if (context?.signal?.aborted) throw error; bridgeWarning = errorMessage(error).split(staged).join(outPath); }
+          try { assertHidden(await callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_render_export", { ...params, outputPath: staged }, context?.signal)); if (existsSync(staged)) exported = true; else bridgeWarning = "Krita bridge export did not create the output file."; }
+          catch (error) { if (context?.signal?.aborted || hideLayers.length > 0) throw error; bridgeWarning = errorMessage(error).split(staged).join(outPath); }
         }
         if (!exported) {
           discard();
+          if (hideLayers.length > 0) throw new Error("The Krita bridge did not create the export, and hideLayers cannot be applied offline.");
+          if (format !== "kra") assertNoGuideLayers(session.workingPath);
           if (format === "kra") {
             const content = readFileSync(session.workingPath); if (content.length === 0) throw new Error("Working .kra is empty; cannot export KRA.");
             writeFileSync(staged, content, { mode: 0o600 }); source = "local-copy";

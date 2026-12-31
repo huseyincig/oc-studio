@@ -31,24 +31,37 @@ Load only the companion skill(s) matching the current task and stage, never all 
 | "headline", "wordmark", "font", "multilingual copy" | [`oc-inkscape-typography`](../oc-inkscape-typography/SKILL.md) |
 | "depth", "gradient", "effect", "polish", "critique", "vector illustration", "organic form", "reference redraw" | [`oc-inkscape-visual-polish`](../oc-inkscape-visual-polish/SKILL.md) |
 
-## The 14 tools at a glance
+## The 16 tools at a glance
 
 | Tool | Purpose |
 | --- | --- |
 | `inkscape_status` | Preflight: Inkscape version/binary, environment readiness; `includeFonts: true` (plus optional `fontQuery`, `glyphSet`, `checkText`) lists installed fonts |
 | `doc_create` | Create a new SVG with an exact canvas preset or explicit size/viewBox |
 | `doc_open` | Open an existing SVG as the working document |
-| `doc_inspect` | Read layer tree, IDs, text nodes; `includeGeometry: true` runs Inkscape `--query-all` internally, `checkFonts: true` + `glyphSet` verify glyph coverage |
+| `doc_inspect` | Read layer tree, IDs, text nodes, pages; `includeGeometry: true` runs Inkscape `--query-all` internally, `checkFonts: true` + `glyphSet` verify glyph coverage, `measure: [idA, idB]` returns distance, angle and gaps |
 | `doc_save` | Persist the editable Inkscape SVG master |
 | `doc_history` | Inspect, compare, and restore snapshots / undo checkpoints |
 | `doc_open_in_inkscape` | Open the current document in the desktop Inkscape application |
 | `doc_edit_batch` | Apply multiple targeted DOM edits in one batch; supports `$0`/`$1` references |
 | `doc_write_svg` | Replace a document with complete authored SVG markup |
 | `doc_align_distribute` | Align/distribute explicit `targetIds` against `canvas`, `safe_zone`, `selection`, or `target` |
-| `doc_path_ops` | Boolean ops, `object_to_path`, inset/outset, simplify, `trace_bitmap` |
-| `doc_lpe` | Apply, update, or remove DOM Live Path Effects on `<path>` targets (18 accepted `lpe` kinds; see `../oc-inkscape-visual-polish/SKILL.md`) |
-| `doc_render_preview` | Render PNG previews with grid, safe zones, region zoom, backdrop control |
-| `doc_export` | Export SVG, PDF, and PNG via 5 profiles, layer exports, and `textToPath` |
+| `doc_path_ops` | Boolean ops (incl. `fracture`/`flatten`/`split`), `object_to_path`, inset/outset, simplify, `trace_bitmap` |
+| `doc_path_inspect` | Read a `<path>`: nodes, handles, winding, self-intersections, micro slivers, bbox |
+| `doc_path_edit` | Edit Bezier nodes and handles numerically; pure-TS `offset_path` |
+| `doc_lpe` | Apply, update, or remove DOM Live Path Effects on `<path>` targets (19 accepted `lpe` kinds; geometry is not recomputed headlessly; see `../oc-inkscape-visual-polish/SKILL.md`) |
+| `doc_render_preview` | Render PNG previews with grid, safe zones, region zoom, backdrop control; `proofMode` and `referencePath` comparisons |
+| `doc_export` | Export SVG, PDF, PNG, EPS and DXF via formats or 5 profiles, layer exports, and `textToPath` |
+
+`doc_edit_batch` also covers local raster placement (`place_image`), symbols (`create_symbol`),
+technical drawing (`project_isometric`, `create_dimension`, `create_callout`, `create_guide`) and
+multi-page sheets (`add_page`, `resize_page`, `delete_page`). Details:
+[technical, isometric, path and LPE craft](../oc-inkscape-visual-polish/references/technical-isometric-lpe-craft.md).
+
+`place_image { filePath, x?, y?, width?, height?, preserveAspectRatio?, id?, parentId? }` embeds a
+workspace PNG/JPEG/WebP (max 4 MiB; defaults to `02-artwork`) for tracing or compositing.
+
+**Headless limits:** no interactive node dragging, Shape Builder or freehand drawing, and no
+`text-convert-to-glyphs`.
 
 ## The 5-Stage Human Vector Design Loop
 
@@ -63,7 +76,7 @@ Treat each stage as a gate. Do not skip visual review or rely on a command's exi
    Record the real version (Windows 1.4.x and 1.5+ differ in CLI behavior).
    - **If `installed` is `false`:** Proactively inform the user that Inkscape is not installed on
      this machine, explain which pure-SVG tools still work (`doc_create`, `doc_open`, `doc_edit_batch`,
-     `doc_write_svg`, `doc_align_distribute`, `doc_lpe`, `doc_save`, `doc_history`, and `doc_inspect`
+     `doc_write_svg`, `doc_align_distribute`, `doc_path_inspect`, `doc_path_edit`, `doc_lpe`, `doc_save`, `doc_history`, and `doc_inspect`
      DOM/cmap font audit) versus which require Inkscape (`doc_render_preview`, `doc_export`,
      `doc_path_ops`, `doc_inspect` with `includeGeometry: true`, `doc_open_in_inkscape`), and
      **offer to install Inkscape using `installGuidance.recommendedCommand` only after explicit

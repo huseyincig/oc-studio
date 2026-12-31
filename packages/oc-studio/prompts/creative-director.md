@@ -152,7 +152,8 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    consistency pass in an existing warm `brand-guardian` `sessionID` from this campaign (it inspects
    only what consistency requires; open a fresh session only when none is reusable) and write consolidated findings in `projects/YYYY-MM-DD-slug/qa-review.md`
    (user-approved changes in `brief.md`; only production rationale and asset picks in
-   `decisions.md`). **Final video/campaign gate:** before handoff of any
+   `decisions.md`). For multi-slide or multi-ratio campaigns, send that pass the full ordered deliverable set together for series consistency.
+   **Final video/campaign gate:** before handoff of any
    delivered video/Reels or multi-asset campaign, delegate final review
    to `brand-guardian` — producer self-QA never replaces independent `brand-guardian` sign-off.
    Solo self-check is strictly for non-client internal drafts or purely mechanical one-step

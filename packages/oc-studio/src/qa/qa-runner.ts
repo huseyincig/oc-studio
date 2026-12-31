@@ -14,6 +14,9 @@ import {
   ALPHA_PIX_FMT, PLAYLIST_PATTERN, alphaArgs, blocker, decodeArgs, detectionFindings, expectationFindings,
   hasTransparency, imageDecodeArgs, isAnimatedImage, mediaKindOf, parseProbe, probeArgs, warning,
 } from "./qa-media.js";
+import {
+  canMeasureFlat, dimensionFindings, flatPngFindings, flatStatsArgs, flatStatsFindings, printFindings,
+} from "./qa-still.js";
 import type { QaCheckInput, QaExpect, QaFileResult, QaFinding, QaResult } from "./qa-types.js";
 
 const PROBE_LIMITS = { timeoutMs: 30_000, maxBytes: 1024 * 1024 };
@@ -39,7 +42,7 @@ export interface QaRunnerDeps {
   onProof?: (absPath: string, stat: Stats, sha256: string) => void;
 }
 
-interface Target { absPath: string; path: string; }
+export interface Target { absPath: string; path: string; }
 interface Checked { file: QaFileResult; findings: QaFinding[]; incomplete: boolean; }
 
 /** Native absolute and workspace-relative POSIX forms of a contained path; throws on escapes. */
@@ -50,7 +53,7 @@ export function workspaceTarget(workspaceRoot: string, input: string): Target {
   return { absPath, path: relative(resolve(workspaceRoot), absPath).split(sep).join("/") };
 }
 
-function resolveTarget(workspaceRoot: string, input: string): Target {
+export function resolveTarget(workspaceRoot: string, input: string): Target {
   if (input.includes("%")) throw new Error(`File names containing % are not accepted: ${input}`);
   const target = workspaceTarget(workspaceRoot, input);
   if (lstatSync(target.absPath, { throwIfNoEntry: false })?.isSymbolicLink()) {
@@ -121,9 +124,24 @@ async function analyze(
     const message = `ffmpeg could not decode this ${image ? "image" : "file"}.`;
     return done([...findings, blocker(file.path, "decode-failed", message)]);
   }
+  let unverified = false;
+  if (image) {
+    const print = printFindings(file.path, target.absPath, expected);
+    findings.push(...print.findings);
+    unverified = print.incomplete;
+    if (!isAnimatedImage(probe.stdout)) {
+      const direct = /\.png$/i.test(file.path) ? flatPngFindings(file.path, target.absPath) : undefined;
+      if (direct) findings.push(...direct);
+      else if (canMeasureFlat(file.path, info.pixFmt)) {
+        // Advisory: a run that cannot finish adds nothing.
+        const stats = await run("ffmpeg", flatStatsArgs(realPath), PROBE_LIMITS);
+        if (!("file" in stats) && stats.ok) findings.push(...flatStatsFindings(file.path, stats.stderr));
+      }
+    }
+  }
   const wanted = expected?.alpha;
   if (wanted === undefined || file.kind === "audio" || !info.hasVideo) {
-    return done(image ? findings : [...findings, ...detectionFindings(file.path, decode.stderr)]);
+    return done(image ? findings : [...findings, ...detectionFindings(file.path, decode.stderr)], unverified);
   }
   if (!image) {
     findings.push(...detectionFindings(file.path, decode.stderr));
@@ -145,7 +163,7 @@ async function analyze(
     const message = wanted ? "Expected transparency, but every pixel is opaque." : "Expected no transparency.";
     findings.push(blocker(file.path, "alpha", message));
   }
-  return done(findings);
+  return done(findings, unverified);
 }
 
 const sameStat = (a: Stats, b: Stats): boolean =>
@@ -212,7 +230,7 @@ async function checkFile(
 }
 
 /** A service daemon's PATH often omits where FFmpeg lives, so the doctor's folders are searched too. */
-function hostFinder({ host, signal }: QaRunnerDeps): (name: string) => Promise<string | undefined> {
+export function hostFinder({ host, signal }: Pick<QaRunnerDeps, "host" | "signal">): (name: string) => Promise<string | undefined> {
   const doctor = createDoctorDeps(host);
   const { platform, env, existsSync } = doctor;
   const extraDirs = extraPathDirs(doctor);
@@ -261,6 +279,9 @@ export async function runQaCheck(input: QaCheckInput, deps: QaRunnerDeps): Promi
       : check.incomplete ? "incomplete" : "pass";
   }
   const files = checks.map((check) => check.file);
+  for (const { path, finding } of dimensionFindings(files)) {
+    checks.find((check) => check.file.path === path)!.findings.push(finding);
+  }
   const status = files.some((file) => file.status === "fail") ? "fail"
     : files.some((file) => file.status === "incomplete") ? "incomplete" : "pass";
   return { status, files, findings: checks.flatMap((check) => check.findings) };

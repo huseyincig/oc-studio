@@ -14,6 +14,7 @@ import { registerIconsTool } from "./icons/icons-tool.js";
 import type { IconsToolEditorLike } from "./icons/icons-tool.js";
 import { registerInfographicTool } from "./infographic/infographic-tool.js";
 import type { InfographicToolEditorLike } from "./infographic/infographic-tool.js";
+import { registerQaProofTool } from "./qa/proof-tool.js";
 import { registerQaTool } from "./qa/qa-tool.js";
 import type { SessionWorkspaceContextLike } from "./session-workspace.js";
 
@@ -72,6 +73,7 @@ export function registerStudioTools(editor: unknown, deps: StudioToolDeps): void
     ctx: ctx as SessionWorkspaceContextLike,
   });
   registerQaTool(editor, { workspaceDir, ctx, config, ...(deps.getConfig ? { getConfig: deps.getConfig } : {}) });
+  registerQaProofTool(editor, { workspaceDir, ctx, config });
   if (deps.cleanup) {
     registerCleanupTool(editor as CleanupToolEditorLike, {
       ctx: ctx as SessionWorkspaceContextLike,

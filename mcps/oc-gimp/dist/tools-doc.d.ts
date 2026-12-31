@@ -1,4 +1,4 @@
-import type { GimpBinary, ToolDefinition } from "./types.js";
+import type { GimpBinary, SnapshotRecord, ToolDefinition } from "./types.js";
 import { buildGimpInstallGuidance } from "./gimp-discovery.js";
 import { type GimpRunOptions, type LaunchGimpGuiResult } from "./gimp-runner.js";
 import { type SessionStore } from "./session-store.js";
@@ -21,6 +21,7 @@ export interface OcGimpRuntime {
     fontDirs?: string[];
     logger?: (message: string) => void;
 }
+export declare function snapshotMatch(snapshots: SnapshotRecord[], reference: string): SnapshotRecord;
 /** Resolve a GIMP 3.x binary or fail with actionable gimp_status/install guidance. */
 export declare function requireGimpBinary(runtime: OcGimpRuntime): Promise<GimpBinary>;
 /** Build the seven document tools bound to one runtime. */

@@ -8,6 +8,8 @@ import {
   cloneSvgNode, createElement, createTextNode, ensureDefs, findById, formatStyle, generateUniqueId,
   parseSvg, serializeSvg, setNodeAttrs, setStyleProp, type SvgNode,
 } from "./svg-xml.js";
+import { computePathBounds } from "./svg-path-bounds.js";
+import { formatOffsetPoints, lpeDefaults, lpeEffectKey } from "./lpe-effects.js";
 export type BuiltInPresetName = Exclude<CanvasPresetName, "custom">;
 export type CanvasPresetInput = CanvasPresetName | "logo_1024" | "fb_ad" | "a4_print" | string;
 /** Exact canvas presets used across social, print and HD workflows. */
@@ -165,6 +167,9 @@ export interface TextNodeOptions {
   id?: string; x: number; y: number; text: string; fontFamily?: string; fontSize?: number; fontWeight?: string | number; fontStyle?: string;
   fill?: string; textAnchor?: "start" | "middle" | "end"; letterSpacing?: string | number; lineHeight?: number; paintOrder?: string;
   stroke?: string; strokeWidth?: string | number; style?: StyleMap; attrs?: AttrMap; transform?: TransformSpec | string;
+  textLength?: number; lengthAdjust?: "spacing" | "spacingAndGlyphs";
+  /** SVG2 flowed text: id of the shape the copy wraps inside. */
+  shapeInside?: string;
 }
 export interface TextOnPathOptions {
   id?: string; text: string; pathId: string; startOffset?: string | number; fontFamily?: string; fontSize?: number; fill?: string;
@@ -202,7 +207,12 @@ export function resolveLineHeight(fontSize: number, lineHeight?: number): number
 export function createText(opts: TextNodeOptions): SvgNode {
   const style = textStyleOf(opts), node = createElement("text", { x: fmtNum(opts.x), y: fmtNum(opts.y) });
   applyStyleMap(node, style);
-  const lines = opts.text.split("\n");
+  if (opts.textLength !== undefined) {
+    if (!(opts.textLength > 0)) throw new Error("textLength must be a positive number.");
+    setNodeAttrs(node, { textLength: fmtNum(opts.textLength), lengthAdjust: opts.lengthAdjust ?? "spacing" });
+  }
+  if (opts.shapeInside) applyStyleMap(node, { "shape-inside": `url(#${opts.shapeInside})`, "white-space": "pre-wrap" });
+  const lines = opts.shapeInside ? [opts.text] : opts.text.split("\n");
   if (lines.length === 1) addChild(node, createTextNode(lines[0]));
   else {
     const step = resolveLineHeight(opts.fontSize ?? 16, opts.lineHeight);
@@ -367,18 +377,13 @@ export function applyMarkerToNode(node: SvgNode, markerId: string, position: "st
   else setStyleProp(node, `marker-${position}`, url);
   return node;
 }
-export interface UseNodeOptions { id?: string; sourceId: string; x?: number; y?: number; transform?: TransformSpec | string; style?: StyleMap; attrs?: AttrMap; }
+export interface UseNodeOptions { id?: string; sourceId: string; x?: number; y?: number; width?: number; height?: number; transform?: TransformSpec | string; style?: StyleMap; attrs?: AttrMap; }
 export function createUseNode(opts: UseNodeOptions): SvgNode {
   const node = createElement("use", { href: `#${opts.sourceId}`, "xlink:href": `#${opts.sourceId}` });
-  setNums(node, { x: opts.x, y: opts.y });
+  setNums(node, { x: opts.x, y: opts.y, width: opts.width, height: opts.height });
   return applyNodeOptions(node, opts);
 }
 export const createUse = createUseNode;
-/** Minimal defaults merged before explicit LPE parameters. */
-export const LPE_DEFAULTS: Partial<Record<LpeKind, Record<string, string | number | boolean>>> = {
-  fillet_chamfer: { radius: 8, unit: "px" }, roughen: { roughness: 1, iterations: 2 },
-  offset: { offset: 4, unit: "px" }, power_stroke: { start_offset: 0, end_offset: 0 },
-};
 /** Attach a genuine `<inkscape:path-effect>` DOM node in `<defs>` to a `<path>` target, chaining existing LPEs. */
 export function applyLpeToElement(root: SvgNode, targetId: string, lpeKind: LpeKind, params: Record<string, unknown> = {}): SvgNode {
   const target = findById(root, targetId);
@@ -386,12 +391,21 @@ export function applyLpeToElement(root: SvgNode, targetId: string, lpeKind: LpeK
   if ((target.name.split(":").pop() ?? target.name).toLowerCase() !== "path") {
     throw new Error(`LPE target "${targetId}" must be a <path> element (found <${target.name}>). Run doc_path_ops { op: "object_to_path" } first.`);
   }
+  const given: Record<string, unknown> = {};
+  for (const [rawKey, rawValue] of Object.entries(params)) {
+    if (rawValue !== undefined && rawValue !== null) given[rawKey.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase()] = rawValue;
+  }
+  if (lpeKind === "power_stroke") {
+    if ("start_offset" in given || "end_offset" in given) throw new Error("powerstroke has no start_offset/end_offset; set offset_points [[position, width], ...].");
+    if (given.offset_points !== undefined) given.offset_points = formatOffsetPoints(given.offset_points);
+  }
+  const bounds = computePathBounds(target.attrs["inkscape:original-d"] ?? target.attrs.d ?? "");
+  const merged: Record<string, unknown> = { ...lpeDefaults(lpeKind, bounds), ...given };
+  if (lpeKind === "rotate_copies" && merged.rotation_angle === undefined) merged.rotation_angle = 360 / (Number(merged.num_copies) || 1);
   const defs = ensureDefs(root), effectId = generateUniqueId(root, "path-effect");
-  const attrs: Record<string, string | number | boolean | null | undefined> = { id: effectId, effect: lpeKind, is_visible: "true", lpeversion: "1" };
-  for (const [rawKey, rawValue] of Object.entries({ ...(LPE_DEFAULTS[lpeKind] ?? {}), ...params })) {
-    if (rawValue === undefined || rawValue === null) continue;
-    const key = rawKey.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
-    attrs[key] = typeof rawValue === "number" ? fmtNum(rawValue) : typeof rawValue === "boolean" ? (rawValue ? "true" : "false") : String(rawValue);
+  const attrs: Record<string, string | number | boolean | null | undefined> = { id: effectId, effect: lpeEffectKey(lpeKind), is_visible: "true", lpeversion: "1" };
+  for (const [key, value] of Object.entries(merged)) {
+    attrs[key] = typeof value === "number" ? fmtNum(value) : typeof value === "boolean" ? (value ? "true" : "false") : String(value);
   }
   const effect = createElement("inkscape:path-effect", attrs);
   addChild(defs, effect);

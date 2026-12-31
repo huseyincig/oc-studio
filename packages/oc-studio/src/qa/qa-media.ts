@@ -18,7 +18,7 @@ const FORMATS = [
 export const mediaKindOf = (path: string): QaMediaKind =>
   KINDS[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? "other";
 
-const inputArgs = (absPath: string): string[] => ["-protocol_whitelist", "file,pipe", "-format_whitelist", FORMATS, "-i", `file:${absPath}`];
+export const inputArgs = (absPath: string): string[] => ["-protocol_whitelist", "file,pipe", "-format_whitelist", FORMATS, "-i", `file:${absPath}`];
 
 export const probeArgs = (absPath: string): string[] => [
   "-v", "error", "-print_format", "json", "-show_format", "-show_streams", ...inputArgs(absPath),

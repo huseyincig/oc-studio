@@ -25,6 +25,8 @@ export const ASSET_EXTENSIONS = {
     kra: "image",
     psd: "image",
     ai: "image",
+    fig: "image",
+    pen: "image",
     mp4: "video",
     webm: "video",
     mov: "video",

@@ -166,7 +166,8 @@ preservation.
 - **Iterative filter loop:** `list_filters` → `edit_filter { layer, index | filterName, props?,
   opacity?, visible? }` → `doc_render_preview`. Duplicate filter names require `index`.
 - **NDE on text and masked layers:** keep filters live. If an effect is clipped at the layer
-  bounds, pad with a layer group created in desktop GIMP (no tool creates groups) and filter it.
+  bounds, pad by wrapping the layer with `doc_edit_batch` `add_group_layer` (the op also
+  accepts `passThrough`) and filter the group.
 - **Unified filename stem:** `sources/campaign_v01.xcf` → `exports/campaign_v01.png`; ratio
   variants are `campaign_v01-1080x1920.png`.
 

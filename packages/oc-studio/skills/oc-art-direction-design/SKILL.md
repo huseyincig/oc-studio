@@ -16,7 +16,7 @@ decisions into `brand/`. Keep campaign work inside `projects/YYYY-MM-DD-slug/` (
 ASCII-safe slug for chronological sorting and OS-safe names; UTF-8 content in DE/TR/EN), creating
 only the folders the job needs: `brief.md`, `research/`, `assets/` (campaign media, cutouts, copied
 shared/stock assets), `sources/` (editable masters: `.svg`, `.xcf`, `.kra`), `exports/` (drafts and
-alternatives), and `deliverables/` (approved finals). Legacy top-level `assets/`, `exports/`, and
+alternatives), and `deliverables/` (approved finals). A `.fig` in `sources/` is an editable master too. Legacy top-level `assets/`, `exports/`, and
 `deliverables/` remain accepted for simple workspaces.
 
 When a user-configured shared media library (`sharedLibraryDir`, for example
@@ -52,7 +52,7 @@ When the subject needs to look real, check the shared library, then licensed sto
 constructing it. A recorded, deliberate type-led or finished-illustration concept is exempt; a
 missing photo or fictional client is not a reason for one. Work the user explicitly asked for as
 typography, logo, icon, diagram or flat/cartoon illustration is also exempt. Editable masters
-(`.xcf`, `.pen`, `.svg`) can embed or composite real photography: editability never requires drawing
+(`.xcf`, `.fig`, `.svg`) can embed or composite real photography: editability never requires drawing
 hero subjects as flat vector shapes.
 
 Never silently substitute crude hand-coded SVG primitives, generic silhouettes or flat clipart where
@@ -100,6 +100,9 @@ and task, never all of them:
   ([`references/static-design-recipes.md`](references/static-design-recipes.md), Typst section).
   PDF/A and PDF/UA are not CMYK or PDF/X press proofs.
 - Lit/layered motion or rich editorial frames: HyperFrames HTML/CSS + web fonts.
+
+When a deliverable needs more than one tool, read
+[`references/cross-tool-handoffs.md`](references/cross-tool-handoffs.md) for ownership and handoffs.
 
 Once a production engine or tool route is chosen, load its owning skill(s), or its guide reference
 where it has none, before scripting raw output for it.
@@ -187,7 +190,7 @@ Inkscape; use `oc-inkscape` for custom or editable SVG infographics.
 **Tool ownership (one owner per asset):** Inkscape for vector/logo and vector-led print work;
 GIMP for photo retouch, packshots, masking, and color grading; Krita for original
 illustration, painting, and concept art; OpenPencil for multi-artboard component layouts
-and `.fig`/`.pen` handoff; Typst for paginated multi-page documents; G'MIC only for targeted
+and `.fig` handoff (`.fig` is its master; `.pen` is input-only); Typst for paginated multi-page documents; G'MIC only for targeted
 photo repair before GIMP; `oc_infographic` for data infographics (discover
 templates live with `{ action: "templates" }`); `oc_fonts` / `oc_icons` for type and icon
 assets; `realesrgan` / `rembg` via `oc-local-image-prep` for upscale/cutout prep; Pixabay for

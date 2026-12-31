@@ -61,7 +61,18 @@ function toPosix(value: string): string { return value.split(path.sep).join("/")
 function describeSnapshot(snapshot: SnapshotRecord): JsonObject {
   return { id: snapshot.id, number: snapshot.number, fileName: snapshot.fileName, path: snapshot.path, label: snapshot.label, createdAt: snapshot.createdAt, sizeBytes: snapshot.sizeBytes };
 }
-function snapshotMatch(snapshots: SnapshotRecord[], reference: string): SnapshotRecord {
+function parseRegions(value: unknown): { x: number; y: number; width: number; height: number }[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length > 16) throw new Error("`regions` must be an array of at most 16 rectangles.");
+  return value.map((region, index) => {
+    const { x, y, width, height } = isObject(region) ? region : {} as JsonObject;
+    if (![x, y, width, height].every((item) => typeof item === "number" && Number.isFinite(item)) || (width as number) <= 0 || (height as number) <= 0) {
+      throw new Error(`regions[${index}] requires finite x, y and positive width, height.`);
+    }
+    return { x: x as number, y: y as number, width: width as number, height: height as number };
+  });
+}
+export function snapshotMatch(snapshots: SnapshotRecord[], reference: string): SnapshotRecord {
   const needle = reference.trim(), lower = needle.toLowerCase();
   if (lower === "latest") { const latest = [...snapshots].sort((a, b) => a.number - b.number).pop(); if (!latest) throw new Error("No snapshots available for diff."); return latest; }
   const match = snapshots.find((snapshot) => snapshot.id === needle || snapshot.fileName === needle || String(snapshot.number) === needle || `snapshot-${snapshot.id}` === lower || `snapshot-${snapshot.number}` === lower);
@@ -223,11 +234,11 @@ export function createDocTools(runtime: OcGimpRuntime): ToolDefinition[] {
 
   const inspect: ToolDefinition = {
     name: "doc_inspect",
-    description: "Inspect dimensions, DPI, precision, color profile, layers, masks, TextLayers, NDE filters and selection; optionally sample sRGB pixel colors, verify font cmap coverage, German Komposita warnings and PNG histogram diagnostics.",
-    inputSchema: { type: "object", properties: { docId: { type: "string" }, checkFonts: { type: "boolean" }, glyphSet: { type: "string", enum: GLYPH_SET_NAMES }, includeHistogram: { type: "boolean" }, samples: { type: "array", maxItems: 16, items: { type: "object", properties: { x: { type: "integer" }, y: { type: "integer" }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, radius: { type: "number", minimum: 0, maximum: 50 } }, required: ["x", "y"] } } }, required: ["docId"] },
+    description: "Inspect dimensions, DPI, precision, color profile, layers, masks, TextLayers, NDE filters and selection; optionally sample sRGB pixel colors, verify font cmap coverage, German Komposita warnings and PNG histogram diagnostics (mean RGB, 32-bin per-channel histogram, and per-region mean RGB/luma for color matching).",
+    inputSchema: { type: "object", properties: { docId: { type: "string" }, checkFonts: { type: "boolean" }, glyphSet: { type: "string", enum: GLYPH_SET_NAMES }, includeHistogram: { type: "boolean" }, regions: { type: "array", maxItems: 16, description: "Canvas-pixel rectangles to report mean RGB/luma for (transparent pixels excluded).", items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" } }, required: ["x", "y", "width", "height"] } }, samples: { type: "array", maxItems: 16, items: { type: "object", properties: { x: { type: "integer" }, y: { type: "integer" }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, radius: { type: "number", minimum: 0, maximum: 50 } }, required: ["x", "y"] } } }, required: ["docId"] },
     async handler(args, context) {
       const docId = reqString(args, "docId"), session = runtime.store.getSession(docId), glyphSet = parseGlyphSet(argString(args, "glyphSet"));
-      const samples = parseSamples(args.samples);
+      const samples = parseSamples(args.samples), regions = parseRegions(args.regions);
       const shouldCheckFonts = argBool(args, "checkFonts") === true || glyphSet !== undefined, binary = await requireGimpBinary(runtime);
       const data = await executeJob(runtime, binary, { action: "inspect", workingXcfPath: session.workingPath, params: samples ? { samples } : {} }, context?.signal);
       const payload: Record<string, unknown> = { ...data, docId, workingPath: session.workingPath, inspect: data, snapshotCount: session.snapshotCount, snapshots: session.snapshots.map(describeSnapshot) };
@@ -236,11 +247,11 @@ export function createDocTools(runtime: OcGimpRuntime): ToolDefinition[] {
         payload.fontChecks = audit.fontChecks; payload.warnings = audit.warnings;
         if (glyphSet) payload.glyphSet = glyphSet;
       }
-      if (argBool(args, "includeHistogram") === true) {
+      if (argBool(args, "includeHistogram") === true || regions) {
         const tempPath = path.join(session.sessionDir, `.inspect-${process.pid}-${Date.now()}-${++tempSequence}.png`);
         try {
           await executeJob(runtime, binary, { action: "render_preview", workingXcfPath: session.workingPath, outputPath: tempPath, params: { format: "png" } }, context?.signal);
-          payload.histogram = inspectPngFile(tempPath);
+          payload.histogram = inspectPngFile(tempPath, { histogram: argBool(args, "includeHistogram") === true, ...(regions ? { regions } : {}) });
         } finally { try { unlinkSync(tempPath); } catch { /* temporary preview may not exist */ } }
       }
       return jsonResult(payload);

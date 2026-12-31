@@ -123,8 +123,8 @@ describe("generated Python behavior", () => {
     expectOk(run);
     expect(callsOf(run.calls, "layer_add_alpha")).toHaveLength(added);
     expect(callsOf(run.calls, "filter_new").map((call) => call.operation)).toEqual(["gegl:color-to-alpha"]);
-    const order = run.calls.map((call) => call.kind).filter((kind) => kind === "layer_add_alpha" || kind === "filter_append");
-    expect(order).toEqual(added ? ["layer_add_alpha", "filter_append"] : ["filter_append"]);
+    const order = run.calls.map((call) => call.kind).filter((kind) => ["layer_add_alpha", "filter_append", "filter_merge"].includes(kind));
+    expect(order).toEqual(added ? ["layer_add_alpha", "filter_merge"] : ["filter_merge"]);
   });
 
   it.each([

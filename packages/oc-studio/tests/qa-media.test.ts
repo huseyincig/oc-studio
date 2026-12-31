@@ -149,8 +149,18 @@ describe.skipIf(!installed)("expect alpha with real ffmpeg", () => {
 
   const alpha = async (name: string, expected: boolean) => {
     const result = await runQaCheck({ files: [name], expect: { alpha: expected } }, { workspaceRoot: root });
-    return { codes: result.findings.map((f) => f.code), hasAlpha: result.files[0]!.hasAlpha, status: result.status };
+    // The fixtures are single colours on purpose; their advisory is asserted below.
+    const codes = result.findings.map((f) => f.code).filter((code) => code !== "flat-image");
+    return { codes, hasAlpha: result.files[0]!.hasAlpha, status: result.status };
   };
+
+  it.each(["flat.png", "empty.png", "flat.jpg", "flat.webp"])("warns that %s is a flat colour", async (name) => {
+    if (!name.endsWith(".png")) {
+      execFileSync("ffmpeg", ["-v", "error", "-nostdin", "-y", "-i", join(root, "flat.png"), join(root, name)], { stdio: "pipe" });
+    }
+    const result = await runQaCheck({ files: [name] }, { workspaceRoot: root });
+    expect(result.findings.map((f) => f.code)).toEqual(["flat-image"]);
+  }, 60_000);
 
   it.each(["clear.png", "empty.png", "nearly.png", "late.apng"])("passes transparent %s", async (name) => {
     expect(await alpha(name, true)).toEqual({ codes: [], hasAlpha: true, status: "pass" });

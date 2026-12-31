@@ -1,4 +1,6 @@
 import { cloneSvgNode, createElement, createTextNode, ensureDefs, findById, formatStyle, generateUniqueId, parseSvg, serializeSvg, setNodeAttrs, setStyleProp, } from "./svg-xml.js";
+import { computePathBounds } from "./svg-path-bounds.js";
+import { formatOffsetPoints, lpeDefaults, lpeEffectKey } from "./lpe-effects.js";
 /** Exact canvas presets used across social, print and HD workflows. */
 export const CANVAS_PRESETS = {
     ig_post_4x5: { name: "ig_post_4x5", label: "Instagram Feed 4:5", width: 1080, height: 1350, ratio: "4:5", dpi: 96, safeMarginPx: 54, description: "Instagram portrait feed ad / post" },
@@ -220,7 +222,14 @@ export function resolveLineHeight(fontSize, lineHeight) {
 export function createText(opts) {
     const style = textStyleOf(opts), node = createElement("text", { x: fmtNum(opts.x), y: fmtNum(opts.y) });
     applyStyleMap(node, style);
-    const lines = opts.text.split("\n");
+    if (opts.textLength !== undefined) {
+        if (!(opts.textLength > 0))
+            throw new Error("textLength must be a positive number.");
+        setNodeAttrs(node, { textLength: fmtNum(opts.textLength), lengthAdjust: opts.lengthAdjust ?? "spacing" });
+    }
+    if (opts.shapeInside)
+        applyStyleMap(node, { "shape-inside": `url(#${opts.shapeInside})`, "white-space": "pre-wrap" });
+    const lines = opts.shapeInside ? [opts.text] : opts.text.split("\n");
     if (lines.length === 1)
         addChild(node, createTextNode(lines[0]));
     else {
@@ -409,15 +418,10 @@ export function applyMarkerToNode(node, markerId, position = "end") {
 }
 export function createUseNode(opts) {
     const node = createElement("use", { href: `#${opts.sourceId}`, "xlink:href": `#${opts.sourceId}` });
-    setNums(node, { x: opts.x, y: opts.y });
+    setNums(node, { x: opts.x, y: opts.y, width: opts.width, height: opts.height });
     return applyNodeOptions(node, opts);
 }
 export const createUse = createUseNode;
-/** Minimal defaults merged before explicit LPE parameters. */
-export const LPE_DEFAULTS = {
-    fillet_chamfer: { radius: 8, unit: "px" }, roughen: { roughness: 1, iterations: 2 },
-    offset: { offset: 4, unit: "px" }, power_stroke: { start_offset: 0, end_offset: 0 },
-};
 /** Attach a genuine `<inkscape:path-effect>` DOM node in `<defs>` to a `<path>` target, chaining existing LPEs. */
 export function applyLpeToElement(root, targetId, lpeKind, params = {}) {
     const target = findById(root, targetId);
@@ -426,13 +430,25 @@ export function applyLpeToElement(root, targetId, lpeKind, params = {}) {
     if ((target.name.split(":").pop() ?? target.name).toLowerCase() !== "path") {
         throw new Error(`LPE target "${targetId}" must be a <path> element (found <${target.name}>). Run doc_path_ops { op: "object_to_path" } first.`);
     }
+    const given = {};
+    for (const [rawKey, rawValue] of Object.entries(params)) {
+        if (rawValue !== undefined && rawValue !== null)
+            given[rawKey.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase()] = rawValue;
+    }
+    if (lpeKind === "power_stroke") {
+        if ("start_offset" in given || "end_offset" in given)
+            throw new Error("powerstroke has no start_offset/end_offset; set offset_points [[position, width], ...].");
+        if (given.offset_points !== undefined)
+            given.offset_points = formatOffsetPoints(given.offset_points);
+    }
+    const bounds = computePathBounds(target.attrs["inkscape:original-d"] ?? target.attrs.d ?? "");
+    const merged = { ...lpeDefaults(lpeKind, bounds), ...given };
+    if (lpeKind === "rotate_copies" && merged.rotation_angle === undefined)
+        merged.rotation_angle = 360 / (Number(merged.num_copies) || 1);
     const defs = ensureDefs(root), effectId = generateUniqueId(root, "path-effect");
-    const attrs = { id: effectId, effect: lpeKind, is_visible: "true", lpeversion: "1" };
-    for (const [rawKey, rawValue] of Object.entries({ ...(LPE_DEFAULTS[lpeKind] ?? {}), ...params })) {
-        if (rawValue === undefined || rawValue === null)
-            continue;
-        const key = rawKey.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
-        attrs[key] = typeof rawValue === "number" ? fmtNum(rawValue) : typeof rawValue === "boolean" ? (rawValue ? "true" : "false") : String(rawValue);
+    const attrs = { id: effectId, effect: lpeEffectKey(lpeKind), is_visible: "true", lpeversion: "1" };
+    for (const [key, value] of Object.entries(merged)) {
+        attrs[key] = typeof value === "number" ? fmtNum(value) : typeof value === "boolean" ? (value ? "true" : "false") : String(value);
     }
     const effect = createElement("inkscape:path-effect", attrs);
     addChild(defs, effect);

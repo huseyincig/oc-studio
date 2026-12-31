@@ -34,7 +34,8 @@ Concepts/Colors, Flat Coloring, Clipping/Alpha Inheritance, and Animation.
 1. `doc_create` with a compact `custom` canvas (for example 600 x 400 or 480 x 854 matching the
    target aspect ratio) or work on a dedicated thumbnail document; use RGBA U8 for fast iterations.
 2. On `01-background`, set a neutral mid-value field with `doc_paint_ops { op: "gradient_fill" }` or
-   `flood_fill`, then block the primary masses on `03-flats` using 2-4 broad programmatic
+   `flood_fill`, then block the primary masses on `03-flats` (inside the `04-shading` group; do not
+   paint on the group) using 2-4 broad programmatic
    `paint_stroke` passes (or interactive GUI presets; see
    [Illustration & Painting](../oc-krita-illustration-painting/SKILL.md)).
 3. Ignore lineart, texture, and typography at this stage; judge the value read in a
@@ -49,14 +50,15 @@ Reduce the scene to **dark / mid / light** before introducing hue:
 | --- | --- | --- |
 | Dark | Silhouette, foreground framing, contact shadow | `03-flats` dark pass |
 | Mid | Supporting forms, secondary masses, environment | `01-background` / `03-flats` mid pass |
-| Light | Focal accent, lit plane, negative-space breathing room | `04-shading` light child or `03-flats` highlight |
+| Light | Focal accent, lit plane, negative-space breathing room | clipped light child of `04-shading` or `03-flats` highlight |
 
 - Place the focal point on a deliberate hierarchy: primary silhouette reads first, secondary shapes
   point toward it, and light value is reserved for the area that must attract the eye.
 - Preview at small scale with `doc_render_export { mode: "preview" }`; if the subject or focal
   gesture collapses, correct value grouping before adding any color.
-- For silhouette clarity, temporarily apply `doc_filter_color { op: "desaturate" }` on a duplicate
-  and compare; restore from `doc_history` or discard the duplicate after review.
+- Check values with `doc_render_export { mode: "preview", previewMode: "grayscale" }`, outline with
+  `previewMode: "silhouette"` plus `hideLayers: ["01-background"]`, and balance with
+  `"flip_horizontal"`; none of these changes the document.
 - Check rule-of-thirds / golden-path balance and edge contact with the frame; adjust via
   `doc_layer_ops { op: "reorder_layer" }` or new strokes rather than non-uniform scaling.
 
@@ -65,9 +67,9 @@ Reduce the scene to **dark / mid / light** before introducing hue:
 Keep key, fill, and rim light physically and graphically separated on layers so each mood can be
 tested without repainting the whole image:
 
-1. Create `04-shading` as a group layer with `doc_layer_ops { op: "add_group_layer" }` and add child
-   layers `key-light`, `fill-light`, `rim-light`, and `ambient-shadow` with `inheritAlpha: true`
-   (Alpha Inheritance clips them to the underlying mass).
+1. In the default `04-shading` group (masses on `03-flats`), add `key-light`, `fill-light`,
+   `rim-light`, and `ambient-shadow` with
+   `doc_layer_ops { op: "add_paint_layer", parent: "04-shading", inheritAlpha: true }`.
 2. Paint the **key light** on its own `Screen`/`Normal` child with the dominant direction and warm or
    cool temperature; paint **fill** at low opacity on a separate child so shadow planes retain
    readable form; reserve **rim light** for a thin high-contrast edge that separates silhouette from
@@ -83,15 +85,17 @@ tested without repainting the whole image:
 6. **Haze:** push distant planes toward lighter, lower-contrast, softer-edged values (a low-opacity
    fill-light or `07-effects` pass) so atmosphere separates depth without repainting the focal
    subject; keep the focal area the darkest-to-lightest contrast anchor.
-7. **Greyscale value check:** before accepting a mood variant, preview a temporary desaturated
-   duplicate at thumbnail scale and confirm two or three clear value groups still read; if the
+7. **Greyscale value check:** before accepting a mood variant, preview with
+   `previewMode: "grayscale"` at thumbnail scale (`maxDimension`) and confirm two or three clear value groups still read; if the
    lighting mood collapses in greyscale, fix value grouping before adding color back.
 
 ## 4. Variation & turnaround sheets
 
 1. `doc_create` a wide sheet (for example `hd_16x9` 1920 x 1080 or an explicit multi-column `custom`
-   canvas) and define a consistent ground line, eye line, and scale grid on a clearly named guide
-   layer; lower its opacity via `doc_layer_ops { op: "set_layer_props" }`.
+   canvas) and define a consistent ground line, eye line, and scale grid with
+   `doc_layer_ops { op: "add_guide_layer", guide: "head_proportions" | "grid" }` (locked `[guide]`
+   layers, excluded from exports). Load sources with `import_reference_layer`. Model-sheet
+   discipline: [Character, lighting and brush craft](../oc-krita-illustration-painting/references/character-lighting-brush-craft.md).
 2. Build each angle or design variation on its own named group or paint layer (`add_group_layer` /
    `add_paint_layer`) so alternatives can be reordered, hidden, or compared without merging.
 3. Keep proportions locked across views: reuse the same silhouette proportions, landmark spacing,

@@ -1,5 +1,6 @@
 import { findById, getCanvasMetrics, getEffectiveStyle, parseSvg, serializeSvg } from "./svg-xml.js";
 import { formatNumber as fmt, getSafeZoneRect, resolveCanvasPreset } from "./svg-builders.js";
+import { ancestorMatrix, invertMatrix } from "./svg-matrix.js";
 function fail(message) {
     throw new Error(message);
 }
@@ -29,6 +30,14 @@ function boxMapFrom(boxes) {
         }
     }
     return map;
+}
+/** Root-space delta expressed in the node's parent coordinate system. */
+function toParentSpace(node, dx, dy) {
+    const parent = ancestorMatrix(node);
+    if (parent.a === 1 && parent.b === 0 && parent.c === 0 && parent.d === 1)
+        return [dx, dy];
+    const inverse = invertMatrix({ ...parent, e: 0, f: 0 });
+    return [inverse.a * dx + inverse.c * dy, inverse.b * dx + inverse.d * dy];
 }
 function prependTranslate(node, dx, dy) {
     const existing = node.attrs.transform?.trim() ?? "";
@@ -98,7 +107,7 @@ export function applyAlignDistribute(svgXml, boxes, options) {
         if (Math.abs(dx) <= 1e-6 && Math.abs(dy) <= 1e-6)
             return;
         const node = findById(root, id) ?? fail(`applyAlignDistribute: element "${id}" not found`);
-        prependTranslate(node, dx, dy);
+        prependTranslate(node, ...toParentSpace(node, dx, dy));
         moves.push({ id, dx, dy });
     };
     if (mode === "horizontal" || mode === "vertical") {

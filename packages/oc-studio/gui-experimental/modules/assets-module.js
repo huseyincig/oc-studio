@@ -15,6 +15,7 @@ var assetPaths = require("../shell/asset-paths.js");
 var assetsEmpty = require("./assets-empty.js");
 var media = require("./media-quick-actions.js");
 var pager = require("./assets-pager.js");
+var masterThumbSource = require("./master-thumb.js").masterThumbSource;
 var ASSET_GROUP = "oc-studio-assets";
 /** @type {Record<string, number>} */
 var IMAGE_EXTS = { png: 1, jpg: 1, jpeg: 1, gif: 1, webp: 1, svg: 1, avif: 1, bmp: 1, ico: 1, tif: 1, tiff: 1, heic: 1, heif: 1 };
@@ -101,7 +102,7 @@ function roleOf(asset) {
       folder === "outputs" || folder.indexOf("outputs/") === 0) return "";
   var ext = extensionOf(assetPath(asset));
   if (ext === "svg" && (isIcon(asset) || inDir(asset, "capture"))) return "";
-  if (ext === "xcf" || ext === "kra" || ext === "svg") return "master";
+  if (ext === "xcf" || ext === "kra" || ext === "svg" || ext === "fig" || ext === "pen") return "master";
   var path = assetPath(asset).replace(/\\/g, "/").toLowerCase();
   return path.indexOf("brand/") === 0 || inChannelArea(path, "brand") ? "brand" : "";
 }
@@ -125,8 +126,9 @@ function thumbHandle(host, path) {
 }
 /** @param {any} host @param {any} asset @returns {any} */
 function thumbnailNode(host, asset) {
-  var master = roleOf(asset) === "master";
-  var source = master ? companionPathOf(asset) : asset && (asset.kind === "image" || IMAGE_EXTS[extensionOf(asset.path)]) ? assetPath(asset) : "";
+  // roleOf, not the raw role: library icons and captured SVGs are shown as pictures.
+  var source = masterThumbSource(host && host.state, { assetRole: roleOf(asset), companionPreview: asset && asset.companionPreview }, assetPath(asset));
+  if (source === null) source = asset && (asset.kind === "image" || IMAGE_EXTS[extensionOf(asset.path)]) ? assetPath(asset) : "";
   var handle = source ? thumbHandle(host, source) : assetsGroups.posterHandle(host, asset);
   if (handle) {
     var name = String((asset && (asset.label || asset.path)) || "");

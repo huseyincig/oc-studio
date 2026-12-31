@@ -19,7 +19,7 @@ var ROLE_I18N_KEYS = {
 /** @type {Record<string, number>} */
 var IMAGE_EXTS = {
   png: 1, jpg: 1, jpeg: 1, gif: 1, webp: 1, svg: 1, avif: 1, bmp: 1, ico: 1,
-  tif: 1, tiff: 1, heic: 1, heif: 1, xcf: 1, kra: 1, psd: 1, ai: 1
+  tif: 1, tiff: 1, heic: 1, heif: 1, xcf: 1, kra: 1, psd: 1, ai: 1, fig: 1, pen: 1
 };
 /** @type {Record<string, number>} */
 var VIDEO_EXTS = {
@@ -33,7 +33,7 @@ var AUDIO_EXTS = { mp3: 1, wav: 1, ogg: 1, m4a: 1, flac: 1, aac: 1, opus: 1 };
 /** @type {Record<string, number>} */
 var WEB_EXTS = { html: 1, htm: 1 };
 /** @type {Record<string, number>} */
-var MASTER_EXTS = { xcf: 1, kra: 1, psd: 1, ai: 1 };
+var MASTER_EXTS = { xcf: 1, kra: 1, psd: 1, ai: 1, fig: 1, pen: 1 };
 /** @type {Record<string, number>} */
 var DOCUMENT_EXTS = {
   pdf: 1, txt: 1, md: 1, doc: 1, docx: 1, xls: 1, xlsx: 1, ppt: 1, pptx: 1,

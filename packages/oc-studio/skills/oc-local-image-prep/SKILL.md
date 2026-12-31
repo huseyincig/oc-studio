@@ -71,7 +71,7 @@ show the concrete low-VRAM `-t 128` form.
 # Photos: 4x reconstruction
 realesrgan-ncnn-vulkan \
   -i projects/YYYY-MM-DD-slug/assets/raw/product.jpg \
-  -o projects/YYYY-MM-DD-slug/assets/work/product_up.jpg \
+  -o projects/YYYY-MM-DD-slug/assets/work/product_up.png \
   -n realesrgan-x4plus -t 128
 
 # Flat illustrations, packs, or line art
@@ -99,24 +99,29 @@ error at `-t 64`, retry on a smaller input crop, or fall back to GIMP 3 high-qua
 ### Step 3: Remove background with `rembg`
 
 Run this step only when the layout needs a cutout. If Step 2 ran, use the **upscaled** image; if it
-was skipped, use the original from `assets/raw/` in place of the `work/*_up.jpg` paths below. Never
+was skipped, use the original from `assets/raw/` in place of the `work/*_up.png` paths below. Never
 remove the background first and upscale the cutout afterwards.
 
 ```bash
 # General products and clean subjects (ONNX CPU, 0 VRAM, typically ~1-3 s)
 rembg i -m isnet-general-use \
-  projects/YYYY-MM-DD-slug/assets/work/product_up.jpg \
+  projects/YYYY-MM-DD-slug/assets/work/product_up.png \
   projects/YYYY-MM-DD-slug/assets/clean/product.png
 
 # Hair, fur, glass, or fine translucent edges: alpha matting + color decontamination
 rembg i -m isnet-general-use -a \
-  projects/YYYY-MM-DD-slug/assets/work/portrait_up.jpg \
+  projects/YYYY-MM-DD-slug/assets/work/portrait_up.png \
   projects/YYYY-MM-DD-slug/assets/clean/portrait.png
 
 # Fallback model when isnet-general-use misses the subject
 rembg i -m u2net \
-  projects/YYYY-MM-DD-slug/assets/work/product_up.jpg \
+  projects/YYYY-MM-DD-slug/assets/work/product_up.png \
   projects/YYYY-MM-DD-slug/assets/clean/product.png
+
+# Mask only, to refine in GIMP instead of baking the cutout
+rembg i -om -m isnet-general-use \
+  projects/YYYY-MM-DD-slug/assets/work/product_up.png \
+  projects/YYYY-MM-DD-slug/assets/work/product_mask.png
 ```
 
 - `isnet-general-use` is the default general-purpose model for products and most subjects.
@@ -185,8 +190,9 @@ If `realesrgan-ncnn-vulkan` or `rembg` is missing or fails:
 
 Use the `gmic` CLI path reported by `oc_doctor` only for a specific defect: removing a small
 distraction by masked inpaint, or matching one photo's color to a reference. It is not a default
-pipeline stage, and GIMP (`oc-gimp`) stays the owner of the XCF master and the masks: paint and export
-the mask there, then bring the result back as a new layer.
+pipeline stage, and GIMP (`oc-gimp`) stays the owner of the XCF master and the masks: paint the mask
+there, export it with `doc_mask_ops` `export_mask`, then bring the result back as a new layer. A
+`rembg -om` mask enters GIMP through `mask_from_file` (same size as the layer or canvas).
 
 ```bash
 # Non-zero mask pixels are filled; input and mask share the same dimensions

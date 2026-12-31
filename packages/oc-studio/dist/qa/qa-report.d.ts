@@ -1,6 +1,8 @@
 import type { QaBaselineEntry, QaFileHash, QaMediaMetadata, QaReportStatus, QaResult } from "./qa-types.js";
 export declare const QA_REPORT_NAME = "qa-report.json";
 export declare const MAX_QA_REPORT_BYTES: number;
+/** `projects/<slug>/`, at the top or under client folders; no `.` or `..` segments up to it. */
+export declare const PROJECT_ROOT: RegExp;
 export declare const isRecord: (value: unknown) => value is Record<string, unknown>;
 export declare const checkedOf: (report: Record<string, unknown>) => string[];
 export declare const proofsOf: (report: Record<string, unknown>) => QaFileHash[];

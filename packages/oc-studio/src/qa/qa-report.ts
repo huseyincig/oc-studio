@@ -15,7 +15,7 @@ const BASELINE_NAMES = ["brief.md", "concepts.md", "storyboard.md"];
 const MAX_BASELINE_BYTES = 1024 * 1024;
 const MAX_BASELINE_ENTRIES = 48;
 /** `projects/<slug>/`, at the top or under client folders; no `.` or `..` segments up to it. */
-const PROJECT_ROOT = /^(?:(?!\.\.?\/)[^/]+\/)*?projects\/(?!\.\.?\/)[^/]+\//;
+export const PROJECT_ROOT = /^(?:(?!\.\.?\/)[^/]+\/)*?projects\/(?!\.\.?\/)[^/]+\//;
 /** Any of these marks a report a reviewer has judged. */
 const REVIEWER_KEYS = ["pass", "status", "verdict", "checks"];
 const FILE_REVIEWER_KEYS = [...REVIEWER_KEYS, "notes"];

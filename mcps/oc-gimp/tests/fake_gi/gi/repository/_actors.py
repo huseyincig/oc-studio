@@ -4,7 +4,7 @@ import struct
 import zlib
 
 from ._base import (
-    Buffer, ColorProfile, Config, Filter, Font, IMAGE_BASE_TYPE, LAYER_MODE, Mask, PickedColor,
+    Buffer, Channel, ColorProfile, Config, Filter, Font, IMAGE_BASE_TYPE, LAYER_MODE, Mask, PickedColor,
     _env_int, _env_offsets, _log,
 )
 
@@ -39,8 +39,30 @@ class Layer:
         _log("layer_new", name=str(name), width=int(width), height=int(height))
         return Layer(img, name, width, height, with_filter=False)
 
+    @staticmethod
+    def new_from_drawable(drawable, img):
+        _log("layer_new_from_drawable", source=drawable.get_name())
+        return Layer(img, drawable.get_name() + " copy", drawable.get_width(), drawable.get_height(), with_filter=False)
+
     def get_id(self):
         return self.id
+
+    def transform_perspective(self, *points):
+        _log("transform_perspective", target=self.name, points=list(points))
+        return self
+
+    def transform_shear(self, orientation, magnitude):
+        _log("transform_shear", target=self.name, orientation=str(orientation), magnitude=magnitude)
+        return self
+
+    def set_composite_mode(self, value):
+        _log("layer_set_composite_mode", target=self.name, value=str(value))
+
+    def set_lock_alpha(self, value):
+        _log("layer_set_lock_alpha", target=self.name, value=value)
+
+    def delete(self):
+        _log("layer_delete", target=self.name)
 
     def get_width(self):
         return self.width
@@ -128,7 +150,9 @@ class Layer:
         return Buffer("layer:%s" % self.name)
 
     def copy(self):
-        return Layer(self.img, self.name, self.width, self.height, self.offsets)
+        clone = Layer(self.img, self.name, self.width, self.height, self.offsets)
+        clone.mask = self.mask
+        return clone
 
     def edit_fill(self, fill_type):
         _log("edit_fill", target=self.name, fill_type=str(fill_type))
@@ -171,8 +195,8 @@ class Layer:
         _log("drawable_hue_saturation", target=self.name, args=[a if isinstance(a, float) else str(a) for a in args])
         return self._status("hue_saturation")
 
-    def invert(self, *args):
-        _log("drawable_invert", target=self.name)
+    def invert(self, linear):
+        _log("drawable_invert", target=self.name, linear=linear)
         return self._status("invert")
 
     def auto_white_balance(self, *args):
@@ -245,8 +269,20 @@ class TextLayer(Layer):
 
 
 class GroupLayer(Layer):
+    def __init__(self, img, name, width=1, height=1):
+        super().__init__(img, name, width, height, with_filter=False)
+        self.children = []
+
+    @staticmethod
+    def new(img, name):
+        _log("group_new", name=str(name))
+        return GroupLayer(img, name)
+
     def is_group(self):
         return True
+
+    def get_children(self):
+        return list(self.children)
 
 
 class Image:
@@ -254,6 +290,8 @@ class Image:
         self.width = int(width)
         self.height = int(height)
         self.layers = []
+        self.channels = []
+        self.selected = os.environ.get("FAKE_SELECTION") == "1"
         self.resolution = (72.0, 72.0)
         self.base_type = IMAGE_BASE_TYPE.RGB
         self.precision = "u8"
@@ -264,6 +302,8 @@ class Image:
             layer_w = _env_int("FAKE_LAYER_W", self.width)
             layer_h = _env_int("FAKE_LAYER_H", self.height)
             self.layers.append(Layer(self, "base", layer_w, layer_h, (offset_x, offset_y)))
+            if os.environ.get("FAKE_BASE_MASK") == "1":
+                self.layers[0].mask = Mask(self.layers[0])
             if os.environ.get("FAKE_EXTRA_LAYER") == "1":
                 self.layers.append(Layer(self, "overlay", layer_w, layer_h, (offset_x, offset_y), with_filter=False))
 
@@ -330,7 +370,30 @@ class Image:
     def delete(self):
         _log("image_delete")
 
+    def select_item(self, operation, item):
+        self.selected = True
+        _log("select_item", operation=str(operation), item=type(item).__name__, name=item.get_name())
+        return True
+
+    def get_channels(self):
+        return list(self.channels)
+
+    def remove_channel(self, channel):
+        self.channels.remove(channel)
+
+    def reorder_item(self, item, parent, position):
+        _log("image_reorder_item", name=item.get_name(), parent=None if parent is None else parent.get_name(), position=position)
+        if isinstance(parent, GroupLayer) and item in self.layers:
+            self.layers.remove(item)
+            parent.children.insert(position, item)
+        return True
+
+    def convert_color_profile(self, profile, intent, bpc):
+        _log("image_convert_color_profile", profile=profile.get_label(), intent=str(intent), bpc=bpc)
+        return True
+
     def select_rectangle(self, operation, x, y, width, height):
+        self.selected = True
         _log("select_rectangle", x=int(x), y=int(y), width=int(width), height=int(height))
 
     def select_ellipse(self, operation, x, y, width, height):
@@ -396,7 +459,24 @@ class Pdb:
 class Selection:
     @staticmethod
     def is_empty(img):
+        return not img.selected
+
+    @staticmethod
+    def border(img, radius):
+        _log("selection_border", radius=radius)
         return True
+
+    @staticmethod
+    def feather(img, radius):
+        _log("selection_feather", radius=radius)
+        return True
+
+    @staticmethod
+    def save(img):
+        channel = Channel("Selection Mask copy")
+        img.channels.append(channel)
+        _log("selection_save")
+        return channel
 
     @staticmethod
     def all(img):
@@ -404,6 +484,7 @@ class Selection:
 
     @staticmethod
     def none(img):
+        img.selected = False
         _log("selection_none")
 
     @staticmethod

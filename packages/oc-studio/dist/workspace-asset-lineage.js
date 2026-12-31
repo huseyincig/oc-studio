@@ -1,5 +1,6 @@
 import { isChannelSegment, isWorkPath, parseProjectId, parseProjectPath } from "./asset-priority.js";
-const IMAGE_MASTER_EXTENSIONS = new Set(["svg", "xcf", "kra"]);
+const OPENPENCIL_MASTER_EXTENSIONS = new Set(["fig", "pen"]);
+const IMAGE_MASTER_EXTENSIONS = new Set(["svg", "xcf", "kra", ...OPENPENCIL_MASTER_EXTENSIONS]);
 const TIMELINE_MASTER_EXTENSIONS = new Set([
     "fcpxml",
     "xml",
@@ -12,7 +13,9 @@ const TIMELINE_MASTER_EXTENSIONS = new Set([
     "edl",
     "otio",
 ]);
-const IMAGE_EXPORT_PRIORITY = { png: 0, webp: 1, pdf: 2, jpg: 3 };
+const IMAGE_EXPORT_PRIORITY = { png: 0, webp: 1, pdf: 2, jpg: 3, jpeg: 3 };
+/** An SVG is normally a master itself; only OpenPencil also exports to it. */
+const OPENPENCIL_EXPORT_PRIORITY = { ...IMAGE_EXPORT_PRIORITY, svg: 4 };
 const VIDEO_EXPORT_PRIORITY = { mp4: 0, webm: 1, mov: 2 };
 const IMAGE_DERIVATIVE_EXTENSIONS = new Set([
     "png",
@@ -102,7 +105,8 @@ function pairMastersWithExports(assets, bySlot) {
     const claimed = new Set();
     for (const master of masters) {
         const stem = stemOf(master.path);
-        const exportPriority = isVideoMaster(master) ? VIDEO_EXPORT_PRIORITY : IMAGE_EXPORT_PRIORITY;
+        const exportPriority = isVideoMaster(master) ? VIDEO_EXPORT_PRIORITY
+            : OPENPENCIL_MASTER_EXTENSIONS.has(extensionOf(master.path)) ? OPENPENCIL_EXPORT_PRIORITY : IMAGE_EXPORT_PRIORITY;
         const candidates = [];
         for (const dir of exportSearchDirs(master.directory ?? ".", master.project)) {
             for (const candidate of bySlot.get(`${dir}\0${stem}`) ?? []) {
@@ -184,12 +188,14 @@ function linkDerivatives(assets, masters) {
             continue;
         const extension = extensionOf(asset.path);
         const video = typeof VIDEO_EXPORT_PRIORITY[extension] === "number";
-        if (!video && !IMAGE_DERIVATIVE_EXTENSIONS.has(extension))
+        const svg = extension === "svg";
+        if (!video && !svg && !IMAGE_DERIVATIVE_EXTENSIONS.has(extension))
             continue;
         const stem = stemOf(asset.path);
         const reachable = [...new Set([stem, stem.replace(VARIANT_SUFFIX, "")])]
             .flatMap((candidate) => byStem.get(`${asset.project ?? ""}\0${candidate}`) ?? [])
-            .filter(({ master, dirs }) => isVideoMaster(master) === video && dirs.has(asset.directory ?? "."));
+            .filter(({ master, dirs }) => isVideoMaster(master) === video && dirs.has(asset.directory ?? "."))
+            .filter(({ master }) => !svg || OPENPENCIL_MASTER_EXTENSIONS.has(extensionOf(master.path)));
         // A work copy of a master must not make the final one ambiguous.
         const final = reachable.filter(({ master }) => !isWorkPath(master.path));
         const matches = final.length > 0 ? final : reachable;

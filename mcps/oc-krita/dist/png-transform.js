@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { deflateSync, inflateSync } from "node:zlib";
 import { PNG_SIGNATURE } from "./png-inspect.js";
+export const PREVIEW_MODES = ["normal", "grayscale", "silhouette", "flip_horizontal"];
 function pngHeaderDimensions(buffer) {
     if (buffer.length < 24 || !PNG_SIGNATURE.every((value, index) => buffer[index] === value))
         return null;
@@ -65,12 +66,13 @@ function decodePreviewPng(input) {
         }
         offset = start + length + 4;
     }
-    if (!width || !height || bitDepth !== 8 || interlace !== 0) {
-        throw new Error("Unsupported PNG for preview transform (requires 8-bit non-interlaced PNG).");
+    if (!width || !height || (bitDepth !== 8 && bitDepth !== 16) || interlace !== 0) {
+        throw new Error("Unsupported PNG for preview transform (requires 8/16-bit non-interlaced PNG).");
     }
-    const bpp = colorType === 0 ? 1 : colorType === 2 ? 3 : colorType === 4 ? 2 : colorType === 6 ? 4 : 0;
-    if (!bpp)
+    const channels = colorType === 0 ? 1 : colorType === 2 ? 3 : colorType === 4 ? 2 : colorType === 6 ? 4 : 0;
+    if (!channels)
         throw new Error(`Unsupported PNG color type ${colorType}.`);
+    const sample = bitDepth / 8, bpp = channels * sample;
     const stride = width * bpp;
     const raw = inflateSync(Buffer.concat(idat), { maxOutputLength: height * (stride + 1) });
     const rgba = new Uint8Array(width * height * 4);
@@ -105,29 +107,27 @@ function decodePreviewPng(input) {
             }
             row[x] = recon;
         }
+        // 16-bit samples are big-endian, so the first byte is the 8-bit preview value.
         for (let x = 0; x < width; x += 1) {
-            const di = (y * width + x) * 4;
+            const di = (y * width + x) * 4, si = x * bpp;
             if (colorType === 6) {
-                const si = x * 4;
                 rgba[di] = row[si];
-                rgba[di + 1] = row[si + 1];
-                rgba[di + 2] = row[si + 2];
-                rgba[di + 3] = row[si + 3];
+                rgba[di + 1] = row[si + sample];
+                rgba[di + 2] = row[si + 2 * sample];
+                rgba[di + 3] = row[si + 3 * sample];
             }
             else if (colorType === 2) {
-                const si = x * 3;
                 rgba[di] = row[si];
-                rgba[di + 1] = row[si + 1];
-                rgba[di + 2] = row[si + 2];
+                rgba[di + 1] = row[si + sample];
+                rgba[di + 2] = row[si + 2 * sample];
                 rgba[di + 3] = 255;
             }
             else if (colorType === 4) {
-                const si = x * 2;
                 rgba[di] = rgba[di + 1] = rgba[di + 2] = row[si];
-                rgba[di + 3] = row[si + 1];
+                rgba[di + 3] = row[si + sample];
             }
             else {
-                rgba[di] = rgba[di + 1] = rgba[di + 2] = row[x];
+                rgba[di] = rgba[di + 1] = rgba[di + 2] = row[si];
                 rgba[di + 3] = 255;
             }
         }
@@ -154,8 +154,27 @@ function encodePreviewPng(width, height, rgba) {
         pngChunk("IEND", Buffer.alloc(0)),
     ]);
 }
-/** Crop and/or downscale an 8-bit PNG preview in place; report transformed state and actual dimensions. */
-export function transformPngPreview(filePath, region, maxDimension) {
+/** Inspection views: value check, alpha coverage on white, and mirrored composition. */
+function applyPreviewMode(pixels, width, height, mode) {
+    if (mode === "flip_horizontal") {
+        for (let y = 0; y < height; y += 1) {
+            const row = pixels.subarray(y * width * 4, (y + 1) * width * 4), source = row.slice();
+            for (let x = 0; x < width; x += 1)
+                row.set(source.subarray((width - 1 - x) * 4, (width - x) * 4), x * 4);
+        }
+        return;
+    }
+    for (let i = 0; i < pixels.length; i += 4) {
+        if (mode === "grayscale")
+            pixels[i] = pixels[i + 1] = pixels[i + 2] = Math.round(0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2]);
+        else if (mode === "silhouette") {
+            pixels[i] = pixels[i + 1] = pixels[i + 2] = 255 - pixels[i + 3];
+            pixels[i + 3] = 255;
+        }
+    }
+}
+/** Crop, downscale and/or apply an inspection mode to a PNG preview in place; report state and dimensions. */
+export function transformPngPreview(filePath, region, maxDimension, mode = "normal") {
     const buffer = readFileSync(filePath), header = pngHeaderDimensions(buffer);
     if (!header)
         return { transformed: false, width: 0, height: 0, reason: "Input is not a PNG with valid IHDR dimensions." };
@@ -183,7 +202,7 @@ export function transformPngPreview(filePath, region, maxDimension) {
         targetW = Math.max(1, Math.round(cropW * scale));
         targetH = Math.max(1, Math.round(cropH * scale));
     }
-    if (cropX === 0 && cropY === 0 && targetW === decoded.width && targetH === decoded.height) {
+    if (mode === "normal" && cropX === 0 && cropY === 0 && targetW === decoded.width && targetH === decoded.height) {
         return { transformed: false, width: decoded.width, height: decoded.height, reason: "Requested region/maxDimension does not change image dimensions." };
     }
     const pixels = new Uint8Array(targetW * targetH * 4);
@@ -199,6 +218,7 @@ export function transformPngPreview(filePath, region, maxDimension) {
             pixels[di + 3] = decoded.rgba[si + 3];
         }
     }
+    applyPreviewMode(pixels, targetW, targetH, mode);
     writeFileSync(filePath, encodePreviewPng(targetW, targetH, pixels), { mode: 0o600 });
     return { transformed: true, width: targetW, height: targetH };
 }

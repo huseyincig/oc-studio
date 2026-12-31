@@ -1,6 +1,9 @@
 import { GIMP_PYTHON_GRADE } from "./gimp-python-grade.js";
 import { GIMP_PYTHON_INSPECT } from "./gimp-python-inspect.js";
+import { GIMP_PYTHON_MASKS } from "./gimp-python-masks.js";
 import { GIMP_PYTHON_OPS } from "./gimp-python-ops.js";
+import { GIMP_PYTHON_PREVIEW } from "./gimp-python-preview.js";
+import { GIMP_PYTHON_RETOUCH } from "./gimp-python-retouch.js";
 
 /** Static core harness for GIMP 3.x Python-Fu batch execution (no user data is interpolated). */
 export const GIMP_PYTHON_CORE = String.raw`import json
@@ -238,7 +241,6 @@ def _export_image(image, file_path, fmt, options=None):
             _cfg_set(cfg, "compression", int(max(0, min(9, int(opts.get("compression") if opts.get("compression") is not None else 6)))))
             _cfg_set(cfg, "interlaced", bool(opts.get("interlaced", False)))
             _cfg_set(cfg, "phys", True)
-            _cfg_set(cfg, "save-color-profile", True)
         elif fmt == "jpg":
             _cfg_set(cfg, "quality", _quality_value(opts.get("quality"), 0.9))
             _cfg_set(cfg, "optimize", bool(opts.get("optimize", True)))
@@ -249,6 +251,10 @@ def _export_image(image, file_path, fmt, options=None):
             _cfg_set(cfg, "alpha-quality", int(opts.get("alphaQuality", 90)))
         elif fmt == "tiff" and opts.get("compression") is not None:
             _cfg_set(cfg, "compression", opts.get("compression"))
+        if fmt in ("png", "jpg", "webp", "tiff"):
+            # The option name differs between GIMP releases; unknown keys are ignored.
+            _cfg_set(cfg, "include-color-profile", True)
+            _cfg_set(cfg, "save-color-profile", True)
         if not _pdb_success(proc.run(cfg)):
             raise RuntimeError("PDB export procedure failed: " + proc_name)
         if not os.path.isfile(str(file_path)) or os.path.getsize(str(file_path)) <= 0:
@@ -312,5 +318,5 @@ _main()
 
 /** Build the complete static GIMP 3.x Python-Fu script. */
 export function buildGimpPythonScript(): string {
-  return `${GIMP_PYTHON_CORE}\n${GIMP_PYTHON_INSPECT}\n${GIMP_PYTHON_GRADE}\n${GIMP_PYTHON_OPS}\n${GIMP_PYTHON_MAIN}`;
+  return `${GIMP_PYTHON_CORE}\n${GIMP_PYTHON_INSPECT}\n${GIMP_PYTHON_GRADE}\n${GIMP_PYTHON_MASKS}\n${GIMP_PYTHON_RETOUCH}\n${GIMP_PYTHON_PREVIEW}\n${GIMP_PYTHON_OPS}\n${GIMP_PYTHON_MAIN}`;
 }

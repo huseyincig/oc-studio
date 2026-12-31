@@ -16,12 +16,14 @@ export interface QaRunnerDeps {
     /** Called for each file whose bytes stayed the same throughout the check. */
     onProof?: (absPath: string, stat: Stats, sha256: string) => void;
 }
-interface Target {
+export interface Target {
     absPath: string;
     path: string;
 }
 /** Native absolute and workspace-relative POSIX forms of a contained path; throws on escapes. */
 export declare function workspaceTarget(workspaceRoot: string, input: string): Target;
+export declare function resolveTarget(workspaceRoot: string, input: string): Target;
+/** A service daemon's PATH often omits where FFmpeg lives, so the doctor's folders are searched too. */
+export declare function hostFinder({ host, signal }: Pick<QaRunnerDeps, "host" | "signal">): (name: string) => Promise<string | undefined>;
 export declare function runQaCheck(input: QaCheckInput, deps: QaRunnerDeps): Promise<QaResult>;
-export {};
 //# sourceMappingURL=qa-runner.d.ts.map

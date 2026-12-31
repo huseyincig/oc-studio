@@ -14,20 +14,23 @@ import {
   longGermanCompounds, mergeGlyphTarget, parseGlyphSet, persistBridgeWorkingCopy, reqString,
   requireRunningBridge, throwIfAborted, type OcKritaRuntime,
 } from "./tools-doc.js";
+import { assertImportableRaster } from "./image-header.js";
+import { FILTER_PROPERTIES, LAYER_PROPERTIES, PAINT_PROPERTIES, normalizeBlendMode, validateBrushParams } from "./tool-schemas.js";
 
 const LAYER_OP_KINDS: KritaLayerOpKind[] = [
   "add_paint_layer", "add_vector_layer", "add_group_layer", "add_filter_layer", "add_transparency_mask",
   "add_filter_mask", "import_file_layer", "duplicate_layer", "delete_layer", "reorder_layer", "set_layer_props",
-  "merge_down", "flatten", "crop_canvas", "resize_canvas",
+  "merge_down", "flatten", "crop_canvas", "resize_canvas", "add_clipping_group", "mask_from_selection", "mask_gradient",
+  "transform_layer", "import_reference_layer", "add_guide_layer",
 ];
 const PAINT_OP_KINDS: KritaPaintOpKind[] = [
   "list_brush_presets", "set_brush", "paint_stroke", "paint_shape", "flood_fill", "gradient_fill", "erase_stroke",
-  "clear_layer", "set_selection", "clear_selection", "invert_selection", "grow_selection", "shrink_selection",
+  "smudge", "clear_layer", "set_selection", "clear_selection", "invert_selection", "grow_selection", "shrink_selection",
   "feather_selection",
 ];
 const FILTER_OP_KINDS: KritaFilterColorOpKind[] = [
   "levels", "curves", "hsv_adjustment", "color_balance", "gaussian_blur", "unsharp_mask", "sharpen",
-  "desaturate", "invert", "convert_color_space", "list_filters", "describe_filter",
+  "desaturate", "invert", "gradientmap", "noise", "convert_color_space", "list_filters", "describe_filter",
 ];
 const COLOR_DEPTHS = ["U8", "U16", "F16", "F32"];
 const OP_KEYS = ["op", "operation", "action", "opKind", "type", "kind"] as const;
@@ -85,11 +88,12 @@ function enrichBatchFailure(
 }
 function resolveImportLayerPaths(runtime: OcKritaRuntime, op: JsonObject, prefix: string): JsonObject {
   const copy: JsonObject = { ...op }, keys = ["path", "sourcePath", "file"].filter((key) => typeof copy[key] === "string" && (copy[key] as string).trim().length > 0);
-  if (keys.length === 0) throw new Error(`${prefix}import_file_layer requires a workspace-confined path/sourcePath/file.`);
+  if (keys.length === 0) throw new Error(`${prefix}${String(op.op)} requires a workspace-confined path/sourcePath/file.`);
   const resolved = keys.map((key) => ({ key, absolutePath: resolveWorkspacePath(runtime.workspaceRoot, copy[key] as string).absolutePath }));
   const primary = resolved[0].absolutePath;
-  if (!existsSync(primary)) throw new Error(`${prefix}import_file_layer source file not found: ${primary}`);
-  if (!statSync(primary).isFile()) throw new Error(`${prefix}import_file_layer source is not a regular file: ${primary}`);
+  if (!existsSync(primary)) throw new Error(`${prefix}${String(op.op)} source file not found: ${primary}`);
+  if (!statSync(primary).isFile()) throw new Error(`${prefix}${String(op.op)} source is not a regular file: ${primary}`);
+  for (const item of resolved) if (existsSync(item.absolutePath)) assertImportableRaster(item.absolutePath);
   for (const item of resolved) copy[item.key] = item.absolutePath;
   copy.path = primary;
   return copy;
@@ -115,7 +119,8 @@ function validatePaintParams(op: JsonObject, prefix: string): void {
     value.forEach((point, index) => validatePoint(point, `${prefix}${key}[${index}]`));
     hasPoints = hasPoints || value.length > 0;
   }
-  if ((kind === "paint_stroke" || kind === "erase_stroke") && !hasPoints) throw new Error(`${prefix}${kind} requires 1..${MAX_STROKE_POINTS} stroke points.`);
+  if ((kind === "paint_stroke" || kind === "erase_stroke" || kind === "smudge") && !hasPoints) throw new Error(`${prefix}${kind} requires 1..${MAX_STROKE_POINTS} stroke points.`);
+  validateBrushParams(op, prefix);
   if (kind === "set_brush") { const preset = argString(op, "name") ?? argString(op, "preset") ?? argString(op, "brush"); if (!preset || !preset.trim()) throw new Error(`${prefix}set_brush requires a brush preset name/preset/brush.`); }
   for (const key of ["size", "brushSize", "strokeWidth", "lineWidth"]) { const value = argNumber(op, key); if (value !== undefined && !(value > 0)) throw new Error(`${prefix}\`${key}\` must be a positive number.`); }
   for (const key of ["opacity", "flow"]) { const value = argNumber(op, key); if (value !== undefined && (value < 0 || value > 1)) throw new Error(`${prefix}\`${key}\` must be between 0 and 1.`); }
@@ -207,13 +212,14 @@ function buildVectorFontCheck(runtime: OcKritaRuntime, families: string[], text:
 
 /** Build the four editing tools bound to one runtime. */
 export function createEditTools(runtime: OcKritaRuntime): ToolDefinition[] {
-  const layerOps: ToolDefinition = { name: "doc_layer_ops", description: "Apply one layer operation or 1..64 operation batch: paint/vector/group/filter layers, masks, confined file import, duplicate, delete, reorder, properties (opacity 0..1), merge_down, flatten, crop_canvas/resize_canvas {x,y,width,height}. add_filter_layer/add_filter_mask honor explicit `filter` (for example gaussian_blur, unsharp_mask, or libkis IDs \"gaussian blur\"/\"unsharp\"). Snapshots before mutation.",
-    inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: LAYER_OP_KINDS }, ops: { type: "array", maxItems: 64, items: { type: "object" } }, filter: { type: "string", description: "Explicit filter ID/name for add_filter_layer and add_filter_mask (gaussian_blur/gaussian blur, unsharp_mask/unsharp, levels, curves, ...)." }, x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" }, label: { type: "string" } }, required: ["docId"] },
+  const layerOps: ToolDefinition = { name: "doc_layer_ops", description: "Apply one layer operation or 1..64 operation batch: paint/vector/group/filter layers, clipping groups (base + inheritAlpha children), transparency masks (from selection or gradient), confined file import, duplicate, delete, reorder, properties, merge_down, flatten, crop_canvas/resize_canvas {x,y,width,height}, transform_layer (position/scale/rotate/flip/fit), and locked non-exportable import_reference_layer / add_guide_layer (perspective, head proportions, grid, thirds). Snapshots before mutation.",
+    inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: LAYER_OP_KINDS }, ops: { type: "array", maxItems: 64, items: { type: "object", properties: { op: { type: "string", enum: LAYER_OP_KINDS }, ...LAYER_PROPERTIES } } }, ...LAYER_PROPERTIES, label: { type: "string" } }, required: ["docId"] },
     async handler(args, context) {
       const docId = reqString(args, "docId"), ops = normalizeOps(args, LAYER_OP_KINDS, "layer operation");
       throwIfAborted(context?.signal);
       ops.forEach((op, index) => validateCanvasParams(op, ops.length > 1 ? `ops[${index}] ` : ""));
-      const normalized = ops.map((op, index) => op.op === "import_file_layer" ? resolveImportLayerPaths(runtime, op, ops.length > 1 ? `ops[${index}] ` : "") : op);
+      for (const op of ops) for (const key of ["blendMode", "blend_mode"]) if (op[key] !== undefined) op[key] = normalizeBlendMode(op[key]);
+      const normalized = ops.map((op, index) => op.op === "import_file_layer" || op.op === "import_reference_layer" ? resolveImportLayerPaths(runtime, op, ops.length > 1 ? `ops[${index}] ` : "") : op);
       const label = argString(args, "label") ?? `doc_layer_ops:${normalized.length === 1 ? String(normalized[0].op) : "batch"}`;
       const { client } = await requireRunningBridge(runtime, context?.signal), snapshot = runtime.store.snapshotWorkingCopy(docId, label);
       let current: DocumentSession = runtime.store.getSession(docId); const results: JsonObject[] = []; let mutated = false;
@@ -237,8 +243,8 @@ export function createEditTools(runtime: OcKritaRuntime): ToolDefinition[] {
       return jsonResult({ ok: true, docId, action: "doc_layer_ops", ...(normalized.length === 1 ? { op: normalized[0].op } : {}), applied: results.length, opCount: normalized.length, results, snapshotId: snapshot.id, snapshot: describeSnapshot(snapshot), workingPath: current.workingPath, snapshotCount: current.snapshotCount });
     } };
 
-  const paintOps: ToolDefinition = { name: "doc_paint_ops", description: "List brush presets (read-only) or run 1..64 paint operations: set_brush, paint_stroke, paint_shape, flood_fill, gradient_fill, erase_stroke, clear_layer, set_selection (bounds, ellipse or polygon points; mode replace|add|subtract|intersect), clear_selection, invert_selection, grow_selection/shrink_selection/feather_selection (radius 1..500). Omit `preset` for raster strokes; native brush strokes (`preset`) are disabled by default and fail unless fallback=\"raster\". Strokes are capped at 4096 points; mutations snapshot first.",
-    inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: PAINT_OP_KINDS }, ops: { type: "array", maxItems: 64, items: { type: "object" } }, brush: { type: "string" }, preset: { type: "string" }, size: { type: "number" }, opacity: { type: "number" }, flow: { type: "number" }, color: { type: "string" }, points: { type: "array", maxItems: MAX_STROKE_POINTS }, shape: { type: "string" }, rect: {}, ellipse: {}, bounds: {}, mode: { type: "string", enum: SELECTION_MODES }, radius: { type: "number" }, fallback: { type: "string", enum: ["raster"] }, query: { type: "string" }, limit: { type: "number" }, label: { type: "string" } }, required: ["docId"] },
+  const paintOps: ToolDefinition = { name: "doc_paint_ops", description: "List brush presets (read-only) or run 1..64 paint operations: set_brush, paint_stroke (raster stamp brush: tips, pressure taper, hardness, spacing, scatter, grain, mirror), smudge (raster approximation, not Krita's Color Smudge engine), paint_shape, flood_fill (seeded by x/y with tolerance, sampleLayer, gapClose), gradient_fill (multi-stop), erase_stroke, clear_layer, set_selection (bounds, ellipse or polygon points; mode replace|add|subtract|intersect), clear_selection, invert_selection, grow_selection/shrink_selection/feather_selection (radius 1..500). Omit `preset` for raster strokes; native brush strokes (`preset`) are disabled by default and fail unless fallback=\"raster\". Strokes are capped at 4096 points; mutations snapshot first.",
+    inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: PAINT_OP_KINDS }, ops: { type: "array", maxItems: 64, items: { type: "object", properties: { op: { type: "string", enum: PAINT_OP_KINDS }, ...PAINT_PROPERTIES } } }, ...PAINT_PROPERTIES, label: { type: "string" } }, required: ["docId"] },
     async handler(args, context) {
       const docId = reqString(args, "docId"), ops = normalizeOps(args, PAINT_OP_KINDS, "paint operation");
       throwIfAborted(context?.signal);
@@ -298,8 +304,8 @@ export function createEditTools(runtime: OcKritaRuntime): ToolDefinition[] {
       return jsonResult({ ok: true, docId, action: "doc_vector_text", op: "addShapesFromSvg", ...(layerName ? { layerName } : {}), svgLength: clean.length, normalized: true, ...(typeof data.shapeCount === "number" ? { shapeCount: data.shapeCount } : {}), result: data, fontCheck, snapshotId: snapshot.id, snapshot: describeSnapshot(snapshot), workingPath: updated.workingPath, snapshotCount: updated.snapshotCount });
     } };
 
-  const filterColor: ToolDefinition = { name: "doc_filter_color", description: "Apply allowlisted color/filter ops (levels, curves, HSV, color balance, blur, unsharp mask, sharpen, desaturate, invert, explicit color-space conversion), or read-only list_filters and describe_filter {filter}. Snapshots before mutation; nonDestructive defaults true for filter layer/mask workflows.",
-    inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: FILTER_OP_KINDS }, layer: { type: "string" }, filter: { type: "string", description: "Filter name for describe_filter." }, nonDestructive: { type: "boolean" }, levels: {}, curves: {}, hsv: {}, balance: {}, blur: {}, sharpen: {}, colorSpace: {}, colorModel: { type: "string" }, colorDepth: { type: "string", enum: COLOR_DEPTHS }, colorProfile: { type: "string" }, label: { type: "string" } }, required: ["docId", "op"] },
+  const filterColor: ToolDefinition = { name: "doc_filter_color", description: "Apply allowlisted color/filter ops (levels, curves, HSV, color balance, blur, unsharp mask, sharpen, desaturate, invert, gradientmap, noise, explicit color-space conversion), or read-only list_filters and describe_filter {filter}. Snapshots before mutation; nonDestructive defaults true for filter layer/mask workflows.",
+    inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: FILTER_OP_KINDS }, ...FILTER_PROPERTIES, colorModel: { type: "string" }, colorDepth: { type: "string", enum: COLOR_DEPTHS }, colorProfile: { type: "string" }, label: { type: "string" } }, required: ["docId", "op"] },
     async handler(args, context) {
       const docId = reqString(args, "docId"), op = reqString(args, "op").trim();
       throwIfAborted(context?.signal);

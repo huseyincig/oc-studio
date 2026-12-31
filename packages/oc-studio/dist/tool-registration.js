@@ -5,6 +5,7 @@ import { registerDoctorTools } from "./doctor/doctor-tools.js";
 import { registerFontsTool } from "./fonts/fonts-tool.js";
 import { registerIconsTool } from "./icons/icons-tool.js";
 import { registerInfographicTool } from "./infographic/infographic-tool.js";
+import { registerQaProofTool } from "./qa/proof-tool.js";
 import { registerQaTool } from "./qa/qa-tool.js";
 /** Adds every studio tool to the host editor. Synchronous: it runs inside `tool.transform`. */
 export function registerStudioTools(editor, deps) {
@@ -43,6 +44,7 @@ export function registerStudioTools(editor, deps) {
         ctx: ctx,
     });
     registerQaTool(editor, { workspaceDir, ctx, config, ...(deps.getConfig ? { getConfig: deps.getConfig } : {}) });
+    registerQaProofTool(editor, { workspaceDir, ctx, config });
     if (deps.cleanup) {
         registerCleanupTool(editor, {
             ctx: ctx,

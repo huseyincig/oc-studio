@@ -1,0 +1,239 @@
+import { parseColor } from "./svg-color.js";
+import { nodeRootBox } from "./svg-boxes.js";
+import { ancestorMatrix, applyMatrix, multiplyMatrix, parseTransform, unionBoxes } from "./svg-matrix.js";
+import { describeNode, nodeCountOf, parsePathData, segmentStart } from "./svg-path-model.js";
+import { cloneSvgNode, createElement, getCanvasMetrics, getEffectiveStyle, setStyleProp, walkNodes } from "./svg-xml.js";
+export const PROOF_MODES = ["normal", "silhouette", "wireframe", "logo_sheet"];
+const SHAPES = new Set(["path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "tspan", "textpath", "image"]);
+const OPAQUE_SKIP = new Set(["clippath", "mask", "pattern", "filter", "lineargradient", "radialgradient", "style", "title", "desc", "metadata", "namedview"]);
+const UNRENDERED = new Set([...OPAQUE_SKIP, "defs", "symbol", "marker"]);
+const MAX_ANCHORS = 4000;
+const localName = (node) => (node.name.split(":").pop() ?? node.name).toLowerCase();
+const fmt = (value) => String(Math.round(value * 1000) / 1000 || 0);
+function adopt(parent, child) { child.parent = parent; parent.children.push(child); return child; }
+const isBackground = (node) => node.attrs.id === "background-rect" || node.attrs.id === "layer-01-background" || node.attrs["inkscape:label"] === "01-background";
+const isWhitePaint = (value) => {
+    const color = parseColor(value);
+    return color !== null && color.r >= 242 && color.g >= 242 && color.b >= 242;
+};
+/** Knockouts only make sense when the art also carries non-white paint; an all-white mark is ink. */
+function hasDarkPaint(root) {
+    let found = false;
+    const inherited = (node, prop) => {
+        for (let current = node; current; current = current.parent) {
+            const value = getEffectiveStyle(current, prop);
+            if (value !== undefined && value !== "inherit")
+                return value;
+        }
+        return undefined;
+    };
+    const dark = (paint) => paint !== "none" && !isWhitePaint(paint);
+    walkNodes(root, (node) => {
+        if (found || node.type !== "element" || !SHAPES.has(localName(node)))
+            return;
+        for (let current = node; current; current = current.parent) {
+            if (OPAQUE_SKIP.has(localName(current)) || isBackground(current) || getEffectiveStyle(current, "display") === "none")
+                return;
+        }
+        const stroked = Number.parseFloat(inherited(node, "stroke-width") ?? "1") !== 0 && Number.parseFloat(inherited(node, "stroke-opacity") ?? "1") !== 0;
+        found = dark(inherited(node, "fill") ?? "#000000") || (stroked && dark(inherited(node, "stroke") ?? "none"));
+    });
+    return found;
+}
+/** Flatten paint to solid black (silhouette) or hairlines (wireframe) and hide the background layer. */
+function repaint(root, mode, knockouts = false) {
+    const ink = (paint) => (knockouts && isWhitePaint(paint) ? "#ffffff" : "#000000");
+    const visit = (node, fill, stroke) => {
+        if (node.type !== "element")
+            return;
+        const tag = localName(node);
+        if (OPAQUE_SKIP.has(tag))
+            return;
+        if (isBackground(node)) {
+            setStyleProp(node, "display", "none");
+            return;
+        }
+        const nextFill = getEffectiveStyle(node, "fill") ?? fill, nextStroke = getEffectiveStyle(node, "stroke") ?? stroke;
+        for (const prop of ["filter", "mask", "opacity", "fill-opacity", "stroke-opacity", "mix-blend-mode", "fill", "stroke"]) {
+            setStyleProp(node, prop, null);
+            delete node.attrs[prop];
+        }
+        if (tag === "image") {
+            const rect = node.attrs;
+            node.name = "rect";
+            node.attrs = Object.fromEntries(Object.entries(rect).filter(([key]) => ["id", "x", "y", "width", "height", "transform", "style"].includes(key)));
+        }
+        if (SHAPES.has(tag)) {
+            if (mode === "silhouette") {
+                setStyleProp(node, "fill", nextFill === "none" && tag !== "image" ? "none" : ink(nextFill));
+                setStyleProp(node, "stroke", nextStroke === "none" ? "none" : ink(nextStroke));
+            }
+            else {
+                setStyleProp(node, "fill", "none");
+                setStyleProp(node, "stroke", "#333333");
+                setStyleProp(node, "stroke-width", "1");
+                setStyleProp(node, "vector-effect", "non-scaling-stroke");
+                setStyleProp(node, "marker", "none");
+            }
+        }
+        for (const child of node.children)
+            visit(child, nextFill, nextStroke);
+    };
+    for (const child of root.children)
+        visit(child, "#000000", "none");
+}
+function anchorsOf(node) {
+    const n = (key) => Number.parseFloat(node.attrs[key] ?? "") || 0, tag = localName(node);
+    const points = [], handles = [];
+    if (tag === "path") {
+        let subpaths = [];
+        try {
+            subpaths = parsePathData(node.attrs.d ?? "").subpaths;
+        }
+        catch { /* unparseable path: outline only */ }
+        for (const subpath of subpaths) {
+            for (let i = 0; i < nodeCountOf(subpath); i += 1)
+                points.push(describeNode(subpath, i).point);
+            subpath.segments.forEach((segment, i) => {
+                if (segment.c1)
+                    handles.push([segmentStart(subpath, i), segment.c1]);
+                if (segment.type === "C" || segment.type === "Q")
+                    handles.push([segment.end, segment.c2 ?? segment.c1]);
+            });
+        }
+    }
+    else if (tag === "rect" || tag === "image") {
+        const x = n("x"), y = n("y"), w = n("width"), h = n("height");
+        points.push({ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h });
+    }
+    else if (tag === "circle" || tag === "ellipse") {
+        const cx = n("cx"), cy = n("cy"), rx = n("rx") || n("r"), ry = n("ry") || n("r");
+        points.push({ x: cx + rx, y: cy }, { x: cx, y: cy + ry }, { x: cx - rx, y: cy }, { x: cx, y: cy - ry });
+    }
+    else if (tag === "line")
+        points.push({ x: n("x1"), y: n("y1") }, { x: n("x2"), y: n("y2") });
+    else if (tag === "polygon" || tag === "polyline") {
+        const values = (node.attrs.points ?? "").split(/[\s,]+/).filter(Boolean).map(Number);
+        for (let i = 0; i + 1 < values.length; i += 2)
+            points.push({ x: values[i], y: values[i + 1] });
+    }
+    return { points, handles };
+}
+function addAnchorOverlay(root, source, report) {
+    const metrics = getCanvasMetrics(source), radius = Math.max(metrics.viewBoxWidth, metrics.viewBoxHeight) / 200;
+    const lines = [], dots = [];
+    /** One budget for handle lines and dots together. */
+    const fits = (count) => {
+        if (lines.length + dots.length + count <= MAX_ANCHORS)
+            return true;
+        report.truncated = true;
+        return false;
+    };
+    const dot = (p, className, color, r) => { dots.push(createElement("circle", { class: className, cx: fmt(p.x), cy: fmt(p.y), r: fmt(r), style: `fill: ${color}; stroke: none` })); };
+    walkNodes(source, (node) => {
+        if (node.type !== "element" || report.truncated)
+            return;
+        for (let current = node; current && current !== source; current = current.parent) {
+            if (UNRENDERED.has(localName(current)) || isBackground(current) || getEffectiveStyle(current, "display") === "none")
+                return;
+        }
+        const matrix = multiplyMatrix(ancestorMatrix(node), parseTransform(node.attrs.transform)), anchors = anchorsOf(node);
+        for (const [from, to] of anchors.handles) {
+            if (!fits(2))
+                break;
+            const a = applyMatrix(matrix, from), b = applyMatrix(matrix, to);
+            lines.push(createElement("line", { class: "oc-handle", x1: fmt(a.x), y1: fmt(a.y), x2: fmt(b.x), y2: fmt(b.y), style: `stroke: #2563eb; stroke-width: ${fmt(radius / 3)}` }));
+            dot(b, "oc-handle-end", "#2563eb", radius * 0.6);
+        }
+        for (const p of anchors.points) {
+            if (!fits(1))
+                break;
+            dot(applyMatrix(matrix, p), "oc-anchor", "#dc2626", radius);
+        }
+    });
+    const overlay = adopt(root, createElement("g", { id: "__oc_proof_overlay" }));
+    for (const node of [...lines, ...dots])
+        adopt(overlay, node);
+}
+function contentBounds(root) {
+    const boxes = root.children
+        .filter((child) => child.type === "element" && !isBackground(child) && getEffectiveStyle(child, "display") !== "none")
+        .map((child) => nodeRootBox(root, child)).filter((box) => box !== null && box.width > 0 && box.height > 0);
+    return unionBoxes(boxes);
+}
+/** Black-on-white, white-on-black and true 16/32/64 px proofs of the artwork (background layer excluded). */
+function logoSheet(source) {
+    const flat = cloneSvgNode(source);
+    repaint(flat, "silhouette", hasDarkPaint(source));
+    const metrics = getCanvasMetrics(source);
+    const bounds = contentBounds(source) ?? { x: metrics.viewBoxX, y: metrics.viewBoxY, width: metrics.viewBoxWidth, height: metrics.viewBoxHeight };
+    const pad = Math.max(bounds.width, bounds.height) * 0.04;
+    const sheet = createElement("svg", {
+        xmlns: "http://www.w3.org/2000/svg", "xmlns:xlink": "http://www.w3.org/1999/xlink",
+        "xmlns:inkscape": "http://www.inkscape.org/namespaces/inkscape", "xmlns:sodipodi": "http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd",
+        width: "680", height: "440", viewBox: "0 0 680 440",
+    });
+    const defs = adopt(sheet, createElement("defs"));
+    const symbol = createElement("symbol", { id: "oc-proof-art", viewBox: `${fmt(bounds.x - pad)} ${fmt(bounds.y - pad)} ${fmt(bounds.width + pad * 2)} ${fmt(bounds.height + pad * 2)}` });
+    for (const child of flat.children) {
+        if (child.type !== "element" || localName(child) === "namedview" || localName(child) === "title")
+            continue;
+        if (localName(child) === "defs" || localName(child) === "style")
+            adopt(sheet, child);
+        else
+            adopt(symbol, child);
+    }
+    adopt(defs, symbol);
+    const white = adopt(defs, createElement("filter", { id: "oc-proof-white", "color-interpolation-filters": "sRGB" }));
+    adopt(white, createElement("feColorMatrix", { type: "matrix", values: "-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0" }));
+    const rect = (x, y, size, color) => { adopt(sheet, createElement("rect", { x, y, width: size, height: size, style: `fill: ${color}` })); };
+    const use = (x, y, size, extra = {}) => {
+        adopt(sheet, createElement("use", { href: "#oc-proof-art", "xlink:href": "#oc-proof-art", x, y, width: size, height: size, ...extra }));
+    };
+    rect(10, 10, 320, "#ffffff");
+    use(30, 30, 280, { class: "oc-proof-positive" });
+    rect(350, 10, 320, "#000000");
+    use(370, 30, 280, { class: "oc-proof-reversed", style: "filter: url(#oc-proof-white)" });
+    let x = 40;
+    for (const size of [16, 32, 64]) {
+        use(x, 350 + (64 - size), size, { class: "oc-proof-size", "data-size": size });
+        const label = adopt(sheet, createElement("text", { x, y: 432, style: "font-size: 11px; font-family: sans-serif; fill: #444444" }));
+        adopt(label, { type: "text", name: "#text", attrs: {}, children: [], text: `${size}px`, parent: null });
+        x += size + 56;
+    }
+    return sheet;
+}
+export function buildProof(source, mode, report = {}) {
+    if (mode === "logo_sheet")
+        return logoSheet(source);
+    const root = cloneSvgNode(source);
+    if (mode === "normal")
+        return root;
+    repaint(root, mode);
+    if (mode === "wireframe")
+        addAnchorOverlay(root, source, report);
+    return root;
+}
+/** Place a reference raster next to the artwork, or translucently over it. */
+export function addReference(root, image, mode, opacity) {
+    const metrics = getCanvasMetrics(root);
+    const { viewBoxX: x, viewBoxY: y, viewBoxWidth: width, viewBoxHeight: height } = metrics;
+    const picture = (left, top) => createElement("image", {
+        href: image.dataUri, x: fmt(left), y: fmt(top), width: fmt(width), height: fmt(height), preserveAspectRatio: "xMidYMid meet",
+    });
+    if (mode === "overlay") {
+        const overlay = picture(x, y);
+        setStyleProp(overlay, "opacity", fmt(opacity));
+        adopt(root, overlay);
+        return root;
+    }
+    const gap = width * 0.04, total = width * 2 + gap;
+    const art = createElement("svg", { x: 0, y: 0, width: fmt(width), height: fmt(height), viewBox: `${fmt(x)} ${fmt(y)} ${fmt(width)} ${fmt(height)}` });
+    for (const child of root.children)
+        adopt(art, child);
+    const sheet = createElement("svg", { ...root.attrs, width: fmt(total), height: fmt(height), viewBox: `0 0 ${fmt(total)} ${fmt(height)}` });
+    adopt(sheet, art);
+    adopt(sheet, picture(width + gap, 0));
+    return sheet;
+}
+//# sourceMappingURL=svg-proof.js.map

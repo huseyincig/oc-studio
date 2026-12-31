@@ -1,30 +1,47 @@
 /** Layer, mask, selection, color-grading and GEGL filter editing MCP tools for oc-gimp with pre-mutation snapshots and atomic XCF commits. */
-import { chmodSync, copyFileSync, unlinkSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, renameSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { MAX_DIM } from "./types.js";
+import { assertImportableImage } from "./image-input.js";
 import { isObject, textResult } from "./mcp-stdio.js";
 import { runGimpJob } from "./gimp-runner.js";
-import { resolveWorkspacePath } from "./session-store.js";
+import { resolveSafeOutputPath, resolveWorkspacePath } from "./session-store.js";
+import { inspectPngFile } from "./png-inspect.js";
 import { requireGimpBinary } from "./tools-doc.js";
+import { stagedExportPath } from "./tools-export.js";
 const EDIT_OP_KINDS = [
     "add_layer", "import_layer", "duplicate_layer", "delete_layer", "reorder_layer", "set_layer_props", "merge_down",
     "flatten", "crop", "resize_canvas", "scale_image", "scale_layer", "rotate_layer", "flip_layer", "trim_to_content",
     "add_text_layer", "edit_text_layer", "fill_layer", "gradient_fill",
+    "add_group_layer", "transform_perspective", "shear_layer", "heal_spot", "clone_stroke",
 ];
+const POINT_LIST = { type: "array", maxItems: 1024, items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" } }, required: ["x", "y"] } };
+const EDIT_OP_PROPERTIES = {
+    kind: { type: "string", enum: EDIT_OP_KINDS }, lineSpacing: { type: "number" }, justification: { type: "string", enum: ["left", "right", "center", "fill"] }, letterSpacing: { type: "number" },
+    compositeMode: { type: "string", enum: ["auto", "union", "clip_to_backdrop", "clip_to_layer", "intersection"] }, lockAlpha: { type: "boolean" },
+    passThrough: { type: "boolean", description: "add_group_layer: pass-through blending." }, layers: { type: "array", description: "add_group_layer: layer names/ids to move in, top first." },
+    x0: { type: "number", description: "transform_perspective canvas corners: (x0,y0) top-left, (x1,y1) top-right, (x2,y2) bottom-left, (x3,y3) bottom-right." },
+    y0: { type: "number" }, x1: { type: "number" }, y1: { type: "number" }, x2: { type: "number" }, y2: { type: "number" }, x3: { type: "number" }, y3: { type: "number" },
+    axis: { type: "string", description: "shear_layer / flip_layer: horizontal or vertical." }, magnitude: { type: "number", description: "shear_layer offset in pixels." },
+    sourceLayer: { oneOf: [{ type: "string" }, { type: "number" }] }, sourceX: { type: "number", description: "heal_spot/clone_stroke source point, canvas pixels." }, sourceY: { type: "number" },
+    points: { ...POINT_LIST, description: "heal_spot/clone_stroke target stroke, canvas pixels (or a single x/y)." },
+    brushSize: { type: "number", minimum: 1, maximum: 1000 }, hardness: { type: "number", minimum: 0, maximum: 1 }, opacity: { type: "number", description: "0-100." },
+};
 const MASK_OP_KINDS = [
     "add_mask", "apply_mask", "remove_mask", "invert_mask", "feather_mask", "levels_mask", "knockout_color",
-    "luminosity_lights", "luminosity_midtones", "luminosity_darks",
+    "luminosity_lights", "luminosity_midtones", "luminosity_darks", "mask_from_file", "export_mask", "gradient_mask",
 ];
 const MASK_TYPES = ["white", "black", "alpha", "selection", "grayscale_copy"];
 const THRESHOLD_SCALE = "Accepts 0–1 normalized (1.0 = 100%, so 1 is the maximum, not one 8-bit level) or >1–255 on the 8-bit scale, divided by 255. Use ~0.004 for 1/255.";
 const SELECTION_OP_KINDS = [
     "select_rect", "select_ellipse", "select_by_color", "select_contiguous", "select_polygon", "select_all", "select_none", "invert",
     "grow", "shrink", "feather", "sharpen", "clear_selection", "fill_selection", "mask_from_selection",
+    "selection_from", "selection_border", "save_channel", "load_channel",
 ];
 const COLOR_GRADE_OPS = [
     "levels", "curves", "exposure", "brightness_contrast", "hue_saturation", "color_balance", "color_temperature",
-    "desaturate", "auto_white_balance", "stretch_contrast", "invert",
+    "desaturate", "auto_white_balance", "stretch_contrast", "invert", "convert_color_profile",
 ];
 const FILTER_OPS = ["add_filter", "list_filters", "edit_filter", "remove_filter", "merge_filters", "smart_sharpen"];
 export const ALLOWED_FILTERS = [
@@ -33,6 +50,7 @@ export const ALLOWED_FILTERS = [
     "gegl:motion-blur-linear", "gegl:pixelize", "gegl:oilify", "gegl:ripple", "gegl:exposure", "gegl:levels",
     "gegl:color-temperature", "gegl:stretch-contrast", "gegl:invert-gamma", "gimp:levels", "gimp:curves",
     "gimp:brightness-contrast", "gimp:hue-saturation", "gimp:color-balance", "gimp:desaturate",
+    "gegl:shadows-highlights", "gegl:long-shadow", "gegl:displace", "gegl:variable-blur", "gegl:noise-cie-lch", "gegl:bilateral-filter",
 ];
 const FORBIDDEN_FILTER_PROP_RE = /(?:path|file|uri|url|output|input|dir|folder)/i;
 const BLOCKED_SINGLE_OP_KEYS = new Set(["docId", "ops", "operations", "actions", "steps"]);
@@ -129,7 +147,7 @@ function validateFilterEdit(args) {
     if (visible !== undefined && typeof visible !== "boolean")
         throw new Error("`visible` must be a boolean.");
     const hasProps = ["props", "properties", "settings"].some((key) => isObject(args[key]) && Object.keys(args[key]).length > 0);
-    if (!hasProps && opacity === undefined && visible === undefined)
+    if (!hasProps && opacity === undefined && visible === undefined && args.blendMode === undefined)
         throw new Error("edit_filter requires `props`, `opacity` or `visible`.");
 }
 async function listFilters(runtime, docId, params, context) {
@@ -196,12 +214,64 @@ function mutationResult(docId, action, outcome, extra = {}) {
         snapshotCount: outcome.updated.snapshotCount, inspect: outcome.data.inspect ?? outcome.data,
     });
 }
+function resolveMaskFile(runtime, value) {
+    if (typeof value !== "string" || !value.trim())
+        throw new Error("mask_from_file requires a workspace-relative PNG `path`.");
+    const resolved = resolveWorkspacePath(runtime.workspaceRoot, value).absolutePath;
+    if (path.extname(resolved).toLowerCase() !== ".png")
+        throw new Error("mask_from_file only accepts .png files.");
+    assertImportableImage(resolved, ["png"]);
+    return resolved;
+}
+const IMPORT_SOURCE_KEYS = ["path", "sourcePath", "file"];
+/** Python must only ever see the one validated source, under `path`. */
+function canonicalizeImportSource(runtime, op, label) {
+    for (const key of IMPORT_SOURCE_KEYS) {
+        if (op[key] !== undefined && typeof op[key] !== "string")
+            throw new Error(`${label}.${key} must be a string.`);
+    }
+    const source = IMPORT_SOURCE_KEYS.map((key) => op[key]).find((value) => value?.trim());
+    if (!source)
+        throw new Error(`${label} import_layer requires a workspace-relative path/sourcePath/file.`);
+    const resolved = resolveWorkspacePath(runtime.workspaceRoot, source).absolutePath;
+    assertImportableImage(resolved);
+    for (const key of IMPORT_SOURCE_KEYS)
+        delete op[key];
+    op.path = resolved;
+}
+async function exportMask(runtime, docId, args, context) {
+    const binary = await requireGimpBinary(runtime), session = runtime.store.getSession(docId);
+    const requested = argString(args, "outputPath") ?? argString(args, "path") ?? path.join("exports", `${session.id}-mask.png`);
+    if (path.extname(requested).toLowerCase() !== ".png")
+        throw new Error("export_mask writes .png files only.");
+    const target = resolveSafeOutputPath(runtime.workspaceRoot, runtime.store.sessionsDir, requested, { overwrite: argBool(args, "overwrite") === true });
+    mkdirSync(path.dirname(target.absolutePath), { recursive: true });
+    const staged = stagedExportPath(target.absolutePath, ".png");
+    const options = runtime.runOptions ? runtime.runOptions(context?.signal) : (context?.signal ? { signal: context.signal } : {});
+    try {
+        const result = await runGimpJob(binary, { action: "export_mask", workingXcfPath: session.workingPath, outputPath: staged, params: paramRecord(args) }, options);
+        if (!result.ok)
+            throw new Error(result.error ?? "GIMP export_mask failed.");
+        const { width, height, sizeBytes } = inspectPngFile(staged);
+        renameSync(staged, target.absolutePath);
+        return jsonResult({
+            ...result.data, docId, action: "mask_ops", op: "export_mask", ok: true, outputPath: target.absolutePath,
+            relativePath: target.relativePath.split(path.sep).join("/"), width, height, sizeBytes,
+        });
+    }
+    finally {
+        try {
+            unlinkSync(staged);
+        }
+        catch { /* renamed or never created */ }
+    }
+}
 /** Build the five editing tools bound to one runtime. */
 export function createEditTools(runtime) {
     const editBatch = {
         name: "doc_edit_batch",
         description: "Apply 1..64 typed layer, canvas, transform, fill and text operations in one GIMP batch with snapshot rollback and workspace-confined imports.",
-        inputSchema: { type: "object", properties: { docId: { type: "string" }, ops: { type: "array", items: { type: "object", properties: { kind: { type: "string", enum: EDIT_OP_KINDS }, lineSpacing: { type: "number" }, justification: { type: "string", enum: ["left", "right", "center", "fill"] }, letterSpacing: { type: "number" } } } }, label: { type: "string" } }, required: ["docId", "ops"] },
+        inputSchema: { type: "object", properties: { docId: { type: "string" }, ops: { type: "array", items: { type: "object", properties: EDIT_OP_PROPERTIES } }, label: { type: "string" } }, required: ["docId", "ops"] },
         async handler(args, context) {
             const docId = reqString(args, "docId");
             if (!Array.isArray(args.ops))
@@ -216,13 +286,8 @@ export function createEditTools(runtime) {
                 if (!kind || !EDIT_OP_KINDS.includes(kind))
                     throw new Error(`ops[${index}] has unsupported edit operation: ${kind ?? "(missing)"}`);
                 assertDimensions(copy, `ops[${index}]`);
-                if (kind === "import_layer") {
-                    const sourceKeys = ["path", "sourcePath", "file"].filter((key) => typeof copy[key] === "string" && copy[key].trim().length > 0);
-                    if (sourceKeys.length === 0)
-                        throw new Error(`ops[${index}] import_layer requires a workspace-relative path/sourcePath/file.`);
-                    for (const key of sourceKeys)
-                        copy[key] = resolveWorkspacePath(runtime.workspaceRoot, copy[key]).absolutePath;
-                }
+                if (kind === "import_layer")
+                    canonicalizeImportSource(runtime, copy, `ops[${index}]`);
                 return copy;
             });
             const label = argString(args, "label") ?? "doc_edit_batch";
@@ -233,8 +298,8 @@ export function createEditTools(runtime) {
     };
     const maskOps = {
         name: "doc_mask_ops",
-        description: "Add, invert, feather, levels-adjust, apply or remove layer masks; create luminosity masks or knockout a uniform background color.",
-        inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: MASK_OP_KINDS }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, maskType: { type: "string", enum: MASK_TYPES }, color: { type: "string" }, threshold: { type: "number", description: `knockout_color transparency threshold. ${THRESHOLD_SCALE}` }, feather: { type: "number" }, levels: { type: "object" }, merge: { type: "boolean", description: "Bake GEGL-backed mask effects into the layer instead of keeping them non-destructive (knockout_color defaults to true)." }, label: { type: "string" } }, required: ["docId", "op"] },
+        description: "Add, invert, feather, levels-adjust, gradient-paint, apply or remove layer masks; load a mask from a PNG or export it as grayscale PNG; create luminosity masks or knockout a uniform background color.",
+        inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: MASK_OP_KINDS }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, maskType: { type: "string", enum: MASK_TYPES }, color: { type: "string" }, threshold: { type: "number", description: `knockout_color transparency threshold. ${THRESHOLD_SCALE}` }, feather: { type: "number" }, levels: { type: "object" }, merge: { type: "boolean", description: "Bake GEGL-backed mask effects into the layer instead of keeping them non-destructive (knockout_color defaults to true)." }, replaceExisting: { type: "boolean", description: "Default true; false refuses to discard an existing mask." }, intersectAlpha: { type: "boolean", description: "Luminosity masks: multiply by the layer alpha and any existing mask." }, path: { type: "string", description: "mask_from_file: workspace PNG sized like the layer or canvas. export_mask: output PNG (or outputPath)." }, maskChannel: { type: "string", enum: ["auto", "alpha", "luminance"] }, outputPath: { type: "string" }, overwrite: { type: "boolean" }, gradientType: { type: "string", enum: ["linear", "radial"] }, x1: { type: "number", description: "gradient_mask endpoints in canvas pixels; default top to bottom of the layer." }, y1: { type: "number" }, x2: { type: "number" }, y2: { type: "number" }, startColor: { type: "string", description: "gradient_mask, default white (visible)." }, endColor: { type: "string", description: "gradient_mask, default black (hidden)." }, label: { type: "string" } }, required: ["docId", "op"] },
         async handler(args, context) {
             const docId = reqString(args, "docId"), op = requireOp(reqString(args, "op"), MASK_OP_KINDS, "mask operation");
             const params = paramRecord(args);
@@ -250,6 +315,10 @@ export function createEditTools(runtime) {
             if (op === "knockout_color" && params.transparencyThreshold === undefined && params.threshold !== undefined)
                 params.transparencyThreshold = params.threshold;
             assertDimensions(params, "mask");
+            if (op === "export_mask")
+                return exportMask(runtime, docId, args, context);
+            if (op === "mask_from_file")
+                params.path = resolveMaskFile(runtime, args.path);
             const label = argString(args, "label") ?? `doc_mask_ops:${op}`;
             const outcome = await executeMutation(runtime, docId, "mask_ops", params, label, context);
             return mutationResult(docId, "mask_ops", outcome, { op, label });
@@ -257,8 +326,8 @@ export function createEditTools(runtime) {
     };
     const selectionOps = {
         name: "doc_selection_ops",
-        description: "Create geometric, polygon or color selections, grow/shrink/feather/sharpen them, clear or fill selections, and convert selections to layer masks.",
-        inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: SELECTION_OP_KINDS }, x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" }, geometry: { type: "object" }, region: { type: "object" }, points: { type: "array", minItems: 3, maxItems: 1024, items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" } }, required: ["x", "y"] } }, color: { type: "string" }, threshold: { type: "number", description: `select_by_color/select_contiguous tolerance (default 15 on the 8-bit scale). ${THRESHOLD_SCALE}` }, sampleMerged: { type: "boolean" }, selectTransparent: { type: "boolean" }, diagonal: { type: "boolean" }, antialias: { type: "boolean" }, radius: { type: "number" }, steps: { type: "number" }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, operation: { type: "string" }, fillType: { type: "string" }, label: { type: "string" } }, required: ["docId", "op"] },
+        description: "Create geometric, polygon or color selections (or from alpha, mask or a saved channel), grow/shrink/feather/border/sharpen them, save/load channels, clear or fill selections, and convert selections to layer masks.",
+        inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: SELECTION_OP_KINDS }, x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" }, geometry: { type: "object" }, region: { type: "object" }, points: { type: "array", minItems: 3, maxItems: 1024, items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" } }, required: ["x", "y"] } }, color: { type: "string" }, threshold: { type: "number", description: `select_by_color/select_contiguous tolerance (default 15 on the 8-bit scale). ${THRESHOLD_SCALE}` }, sampleMerged: { type: "boolean" }, selectTransparent: { type: "boolean" }, diagonal: { type: "boolean" }, antialias: { type: "boolean" }, radius: { type: "number" }, steps: { type: "number" }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, operation: { type: "string" }, fillType: { type: "string" }, source: { type: "string", enum: ["alpha", "mask", "channel"], description: "selection_from source (default alpha)." }, channelName: { type: "string" }, feather: { type: "number", description: "selection_border: feather radius after bordering." }, replaceExisting: { type: "boolean" }, label: { type: "string" } }, required: ["docId", "op"] },
         async handler(args, context) {
             const docId = reqString(args, "docId"), op = requireOp(reqString(args, "op"), SELECTION_OP_KINDS, "selection operation");
             const params = paramRecord(args);
@@ -275,8 +344,8 @@ export function createEditTools(runtime) {
     };
     const colorGrade = {
         name: "doc_color_grade",
-        description: "Grade tone and color with levels, curves, exposure, brightness/contrast, hue/saturation, color balance, temperature, desaturate, auto white balance, stretch contrast or invert; non-destructive DrawableFilter by default.",
-        inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: COLOR_GRADE_OPS }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, merge: { type: "boolean" }, channel: { type: "string" }, levels: { type: "object" }, curves: { description: "curves control points (at least 2) as [x1, y1, x2, y2, ...], [[x, y], ...], [{x, y}, ...] or {points, channel}. Use 0–1, or 0–255: if any value is > 1, every value is divided by 255; results are clamped to 0–1." }, exposure: {}, balance: { type: "object" }, temp: {}, brightness: { type: "number" }, contrast: { type: "number" }, hue: { type: "number", description: "Degrees, -180..180." }, saturation: { type: "number", description: "-100..100." }, lightness: { type: "number", description: "-100..100." }, shadow: { type: "number" }, shadows: { type: "object", description: "color_balance {cyanRed, magentaGreen, yellowBlue}, each -100..100." }, midtones: { description: "color_balance object, same units as shadows." }, highlights: { description: "color_balance object, same units as shadows." }, preserveLuminosity: { type: "boolean" }, mode: { type: "string" }, label: { type: "string" } }, required: ["docId", "op"] },
+        description: "Grade tone and color with levels, curves, exposure, brightness/contrast, hue/saturation, color balance, temperature, desaturate, auto white balance, stretch contrast or invert; non-destructive DrawableFilter by default (curves is destructive). convert_color_profile converts the whole image to sRGB.",
+        inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: COLOR_GRADE_OPS }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, merge: { type: "boolean" }, channel: { type: "string" }, levels: { type: "object" }, curves: { description: "curves control points (at least 2) as [x1, y1, x2, y2, ...], [[x, y], ...], [{x, y}, ...] or {points, channel}. Use 0–1, or 0–255: if any value is > 1, every value is divided by 255; results are clamped to 0–1." }, exposure: {}, balance: { type: "object" }, temp: {}, brightness: { type: "number" }, contrast: { type: "number" }, hue: { type: "number", description: "Degrees, -180..180." }, saturation: { type: "number", description: "-100..100." }, lightness: { type: "number", description: "-100..100." }, shadow: { type: "number" }, shadows: { type: "object", description: "color_balance {cyanRed, magentaGreen, yellowBlue}, each -100..100." }, midtones: { description: "color_balance object, same units as shadows." }, highlights: { description: "color_balance object, same units as shadows." }, preserveLuminosity: { type: "boolean" }, mode: { type: "string" }, profile: { type: "string", enum: ["srgb"] }, label: { type: "string" } }, required: ["docId", "op"] },
         async handler(args, context) {
             const docId = reqString(args, "docId"), op = requireOp(reqString(args, "op"), COLOR_GRADE_OPS, "color grade operation");
             const params = paramRecord(args);
@@ -312,8 +381,8 @@ export function createEditTools(runtime) {
     };
     const filterOps = {
         name: "doc_filter_ops",
-        description: "Manage non-destructive GEGL DrawableFilter stacks and run luminosity-focused smart_sharpen using validated gegl:* or gimp:* operation names only. list_filters is read-only; edit_filter changes props/opacity/visible in place, selected by index or a unique filterName.",
-        inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: FILTER_OPS }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, filter: { type: "string", enum: [...ALLOWED_FILTERS] }, filterName: { type: "string" }, index: { type: "integer", minimum: 0 }, opacity: { type: "number", minimum: 0, maximum: 1 }, visible: { type: "boolean" }, props: { type: "object" }, radius: { type: "number" }, amount: { type: "number" }, threshold: { type: "number" }, label: { type: "string" } }, required: ["docId", "op"] },
+        description: "Manage non-destructive GEGL DrawableFilter stacks and run luminosity-focused smart_sharpen using validated gegl:* or gimp:* operation names only. list_filters is read-only; edit_filter changes props/opacity/visible/blendMode in place, selected by index or a unique filterName. gimp:curves (points) and aux-input filters are applied destructively.",
+        inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: FILTER_OPS }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, filter: { type: "string", enum: [...ALLOWED_FILTERS] }, filterName: { type: "string" }, index: { type: "integer", minimum: 0 }, opacity: { type: "number", minimum: 0, maximum: 1 }, visible: { type: "boolean" }, props: { type: "object" }, radius: { type: "number" }, amount: { type: "number" }, threshold: { type: "number" }, blendMode: { type: "string", description: "Filter blend mode, e.g. overlay for non-destructive high-pass sharpening." }, merge: { type: "boolean" }, auxInputLayer: { oneOf: [{ type: "string" }, { type: "number" }], description: "Second input for gegl:displace / gegl:variable-blur (required) and gegl:lens-blur; forces merge." }, points: { type: "array", description: "gimp:curves control points [x1,y1,...] or [{x,y}]; 0-1 or 0-255." }, channel: { type: "string", description: "gimp:curves channel (default value)." }, label: { type: "string" } }, required: ["docId", "op"] },
         async handler(args, context) {
             const docId = reqString(args, "docId"), op = requireOp(reqString(args, "op"), FILTER_OPS, "filter operation");
             if (args.filter !== undefined && typeof args.filter !== "string")

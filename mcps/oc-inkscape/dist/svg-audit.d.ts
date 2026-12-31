@@ -2,6 +2,7 @@
 import type { AuditReport, BoundingBox, BoxRect, CanvasPresetName, GlyphCheckResult, NamedGlyphSet } from "./types.js";
 import { type SvgNode } from "./svg-xml.js";
 export { computeContrastRatio } from "./svg-color.js";
+export { multiplyMatrix, parseTransform, transformRect } from "./svg-matrix.js";
 export type AuditBoxesInput = Record<string, BoundingBox> | Map<string, BoundingBox> | Array<{
     id: string;
 } & BoundingBox>;
@@ -46,17 +47,6 @@ export interface DocumentSummary {
     texts: SummaryText[];
     textEntries: SummaryText[];
 }
-interface Matrix {
-    a: number;
-    b: number;
-    c: number;
-    d: number;
-    e: number;
-    f: number;
-}
-export declare function multiplyMatrix(a: Matrix, b: Matrix): Matrix;
-export declare function parseTransform(attr: string | undefined): Matrix;
-export declare function transformRect(rect: BoxRect, m: Matrix): BoxRect;
 export declare function fallbackTextBox(node: SvgNode, fontSize: number, anchor: string): BoxRect | null;
 export declare function fallbackShapeBox(tag: string, node: SvgNode): BoxRect | null;
 /** Audit an SVG document for structure, multilingual type, layout, contrast and missing fonts. */

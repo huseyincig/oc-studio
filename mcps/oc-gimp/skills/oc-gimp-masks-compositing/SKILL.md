@@ -34,7 +34,13 @@ so every decision remains reversible (GIMP Layer Masks tutorial).
 | `apply_mask` | **Destructive:** bake the mask into layer alpha; snapshot first, use only on a copy |
 | `remove_mask` | Discard the mask and restore full layer opacity; snapshot first |
 | `knockout_color` | Remove a uniform background color via `gegl:color-to-alpha`; defaults `merge: true` (baked onto the layer), pass `merge: false` to keep a non-destructive GEGL filter |
-| `luminosity_lights` / `luminosity_midtones` / `luminosity_darks` | Derive tonal-range masks from the image's luminance |
+| `luminosity_lights` / `luminosity_midtones` / `luminosity_darks` | Derive tonal-range masks from the image's luminance; `intersectAlpha: true` also multiplies by layer alpha and any existing mask |
+| `mask_from_file` | Load a workspace PNG `path` sized like the layer or canvas; `maskChannel: "auto" \| "alpha" \| "luminance"` |
+| `export_mask` | Write the layer mask as a layer-sized grayscale PNG (`outputPath`, `overwrite`); reports `offsetX`/`offsetY` |
+| `gradient_mask` | Paint a `linear`/`radial` `gradientType` fade into the mask (`x1,y1,x2,y2` canvas px; `startColor` white, `endColor` black); creates the mask if absent and overwrites it if present |
+
+For light-wrap, shadows, de-spill, frequency separation, plate matching and GEGL gotchas, read
+[Compositing and GEGL craft](references/compositing-gegl-craft.md).
 
 **`maskType` contract:** `doc_mask_ops` strictly validates `maskType` against
 `white | black | alpha | selection | grayscale_copy` for `add_mask`. Use only those values; the
@@ -95,13 +101,26 @@ For products on white or uniform studio backgrounds, prefer a mask over pixel er
 3. For complex or non-uniform backgrounds, build a selection with `doc_selection_ops`
    (`select_by_color`, `select_contiguous`, `select_rect`/`select_ellipse` for rough limits), then
    `grow`/`shrink`/`feather` and `mask_from_selection`.
-4. **Edge de-fringing and choke:** remove color spill with `doc_color_grade` on a masked duplicate
-   (desaturate or neutralize the fringe only), use `shrink` + `feather_mask` to choke a haloed
-   edge inward, and `feather` modestly so the edge sits naturally on the new backdrop. Never apply
-   heavy `sharpen` to the selection edge — it creates bright/dark outlines.
-5. Inspect at **100% region zoom** in `doc_render_preview` against both the final background and a
-   contrasting test backdrop; check for white mattes, dark fringes, and jagged stairs.
-6. Export the cutout with `doc_export` and `flatten: false`: PNG, WebP, and TIFF preserve full
+4. **Edge de-fringing and choke**, on a duplicate:
+   - Choke: `selection_from { source: "alpha" }` → `shrink` → `feather` → `mask_from_selection`.
+   - Isolate the rim: `selection_from` → `selection_border { radius, feather }` →
+     `save_channel { channelName: "edge-band" }`; reuse it later with `load_channel`, turn it into a
+     mask, `select_none`, then desaturate or neutralize only that band with `doc_color_grade`.
+   - Repaint spill: put a colour layer and the product in `add_group_layer` (not pass-through) and
+     set the colour layer's `compositeMode: "clip_to_backdrop"` with `set_layer_props`, or set
+     `lockAlpha: true` on a copy before a fill.
+   - Never apply heavy `sharpen` to the selection edge; it creates bright/dark outlines.
+5. **Semantic or hair cutouts:** interactive Foreground Select is not available headless. Use
+   `rembg`; `rembg i -om` writes a mask only, which `mask_from_file` loads onto the unscaled source
+   layer so it stays editable.
+6. **Content-aware removal:** there is no Heal Selection tool. Mask the distraction,
+   `export_mask`, run the `gmic` CLI (`inpaint_matchpatch`; confirm with
+   `gmic help inpaint_matchpatch`, else `inpaint`) on a PNG copy of the same size, and `import_layer`
+   the result. `heal_spot` / `clone_stroke` handle small spots.
+7. Inspect at **100% region zoom** in `doc_render_preview` against both the final background and a
+   contrasting test backdrop (`backdrop`, `viewMode: "mask"`); check for white mattes, dark fringes,
+   and jagged stairs.
+8. Export the cutout with `doc_export` and `flatten: false`: PNG, WebP, and TIFF preserve full
    alpha. `flatten: true` composites against white and discards transparency, so keep it off for
    transparent deliverables and never flatten the XCF master.
 
@@ -133,19 +152,16 @@ duplicate layer so nothing is baked until export:
 1. **Clean sweep:** build the backdrop on `01-background` with `fill_layer` or a soft
    `gradient_fill` (linear or radial) in a neutral studio color, then place the product cutout
    from the Product cutouts section on `02-artwork`.
-2. **Contact shadow:** put a soft dark silhouette layer beneath the product: `duplicate_layer`
-   the cutout, call `doc_mask_ops { op: "add_mask", maskType: "alpha" }` on the duplicate first
-   (a `knockout_color` cutout defaults to `merge: true` and has no mask, so filling without one
-   would fill a solid rectangle), then darken it with `doc_color_grade` `curves` or `fill_layer`,
-   feather its mask, and set `blendMode` to Multiply with low `opacity` via `set_layer_props` so
-   it grounds the product without a heavy black blur baked into the cutout.
-3. **Reflection:** `duplicate_layer` the product, mirror the duplicate with `flip_layer`
-   (`axis: "vertical"`), scale it to the reflection zone with `scale_layer`, and call
-   `doc_mask_ops { op: "add_mask", maskType: "alpha" }` on the duplicate before any fill or
-   feathering. Lower its opacity with `set_layer_props`, then build the downward fade from a
-   feathered rectangular selection: `doc_selection_ops` `select_rect` over the reflection zone,
-   `feather` the selection, and `doc_selection_ops { op: "mask_from_selection" }`, tuned with
-   `feather_mask` / `levels_mask` so the reflection dissolves instead of ending in a hard edge.
+2. **Contact shadow:** on a new layer beneath the product, `selection_from` the product's alpha
+   (or mask), `feather`, `fill_selection` with a dark tone, `select_none`, then Multiply at low
+   `opacity`. Cast shadows use `shear_layer` or `transform_perspective`; full recipe in the
+   [craft reference](references/compositing-gegl-craft.md).
+3. **Reflection:** `duplicate_layer` the product; if the cutout is a mask, `apply_mask` **on the
+   duplicate only** so the next step cannot lose its shape. `select_none`, `flip_layer`
+   (`axis: "vertical"`), then `set_layer_props { y }` so it starts at the contact line. Fade it with
+   `doc_mask_ops { op: "gradient_mask", x1, y1: <contact line>, x2: <same as x1>, y2: <fade end> }`
+   and lower `opacity`. Layer alpha still shapes the reflection; do not use `mask_from_selection`
+   here, which would replace the fade mask with a flat selection.
 4. **Surface mockup:** for a printed-on mockup, import the surface or backdrop with `import_layer`,
    place the artwork on its own layer above it, and set `blendMode` to Multiply via
    `set_layer_props` so the artwork takes the surface texture; keep product shadows on the separate
@@ -166,6 +182,13 @@ Composite assembly also relies on `doc_selection_ops` and `doc_edit_batch` helpe
 | `doc_edit_batch` `rotate_layer` | `angle` (or `degrees`); rotate a duplicated element or its contact shadow to match the key light |
 | `doc_edit_batch` `flip_layer` | `axis: "horizontal" \| "vertical"`; mirror a duplicate element |
 | `doc_edit_batch` `trim_to_content` | Crops the whole image to its non-empty content bounds; snapshot before use and re-check UI safe margins after trimming |
+| `doc_edit_batch` `add_group_layer` | `name`, `layers` (names/ids, top first), `position`, `opacity`, and `passThrough: true` **or** `blendMode`; pass-through lets member adjustments reach layers below, a normal group isolates clipping |
+| `doc_edit_batch` `transform_perspective` | Canvas corners `x0..x3`, `y0..y3` (top-left, top-right, bottom-left, bottom-right); convex quad; destructive, needs `select_none` |
+| `doc_edit_batch` `shear_layer` | `axis: "horizontal" \| "vertical"`, `magnitude` px; destructive, needs `select_none` |
+| `doc_edit_batch` `set_layer_props` | Also `compositeMode` (`auto`, `union`, `clip_to_backdrop`, `clip_to_layer`, `intersection`) and `lockAlpha` |
+| `doc_selection_ops` `selection_from` | `source: "alpha" \| "mask" \| "channel"` (`channelName`); `operation: "replace" \| "add" \| "subtract" \| "intersect"` |
+| `doc_selection_ops` `selection_border` / `save_channel` / `load_channel` | `radius` 1-1000 plus `feather`; store and recall a selection by `channelName` |
+| `doc_selection_ops` `select_polygon` | `points: [{ x, y }, ...]`, 3-1024 points |
 
 ## Failure modes and fixes
 

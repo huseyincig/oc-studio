@@ -136,8 +136,9 @@ def _edit_filter(layer, op):
     flt, index = _select_filter(layer, op)
     props = _validate_filter_props(op.get("properties", op.get("props", op.get("settings"))))
     opacity, visible = op.get("opacity"), op.get("visible")
-    if not props and opacity is None and visible is None:
-        raise ValueError("edit_filter requires props, opacity or visible")
+    blend = None if op.get("blendMode") is None else _require_mode(op.get("blendMode"))
+    if not props and opacity is None and visible is None and blend is None:
+        raise ValueError("edit_filter requires props, opacity, visible or blendMode")
     if opacity is not None and (isinstance(opacity, bool) or not isinstance(opacity, (int, float)) or not 0 <= opacity <= 1 or not hasattr(flt, "set_opacity")):
         raise ValueError("Filter opacity must be a supported number from 0 to 1")
     if visible is not None and (not isinstance(visible, bool) or not hasattr(flt, "set_visible")):
@@ -157,6 +158,8 @@ def _edit_filter(layer, op):
         flt.set_opacity(float(opacity))
     if visible is not None:
         flt.set_visible(visible)
+    if blend is not None:
+        flt.set_blend_mode(blend)
     flt.update()
     return _filter_detail(flt, index)
 `;

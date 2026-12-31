@@ -35,6 +35,8 @@ export const OC_QA_CHECK_INPUT_SCHEMA = object({
             codec: { type: "string", minLength: 1 },
             pixFmt: { type: "string", minLength: 1 },
             alpha: { ...boolean, description: "Images: require or forbid non-opaque pixels." },
+            dpi: { type: "number", exclusiveMinimum: 0, description: "PNG/JPEG: minimum stored DPI." },
+            colorProfile: { type: "string", minLength: 1, description: "PNG/JPEG: embedded profile name contains this." },
         }),
         description: "Delivery requirements; a mismatch is a blocker.",
     },
@@ -71,6 +73,7 @@ const isName = (entry) => typeof entry === "string" && entry.trim() !== "";
 const EXPECT_CHECKS = {
     width: isSize, height: isSize, minDurationSec: isDuration, maxDurationSec: isDuration, audio: isFlag,
     fps: (entry) => isDuration(entry) && entry !== 0, codec: isName, pixFmt: isName, alpha: isFlag,
+    dpi: (entry) => isDuration(entry) && entry !== 0, colorProfile: isName,
 };
 function parseExpect(value) {
     if (!isRecord(value))
@@ -112,11 +115,11 @@ function isInInputArea(reportPath) {
     return prefix === 0 && first !== "qa" && isChannelSegment(first) && INPUT_AREAS.has(second);
 }
 /** Matches the context hook's visibility: the director, Brand Guardian, or a direct host call. */
-function assertCaller(config, agent) {
+export function assertQaCaller(config, agent, toolName) {
     const directorId = config.global.directorId?.trim() || "creative-director";
     if (!agent || agent === directorId || agent === "brand-guardian")
         return;
-    throw new Error(`oc_qa_check is restricted to "${directorId}" and "brand-guardian" (got "${agent}").`);
+    throw new Error(`${toolName} is restricted to "${directorId}" and "brand-guardian" (got "${agent}").`);
 }
 export function registerQaTool(editor, deps) {
     editor.add({
@@ -127,7 +130,7 @@ export function registerQaTool(editor, deps) {
         // Direct-only: Code Mode would bypass the context hook's role restriction.
         options: { codemode: false },
         execute: async (input, context) => {
-            assertCaller(deps.config, String(context?.agent ?? "").trim());
+            assertQaCaller(deps.config, String(context?.agent ?? "").trim(), OC_QA_CHECK_TOOL_NAME);
             const request = parseInput(input);
             const signal = context?.signal;
             signal?.throwIfAborted();

@@ -14,6 +14,11 @@ import {
 import { createTileClones } from "./svg-tile-clones.js";
 import { allocateId, rewriteFragmentRefs } from "./svg-id-refs.js";
 import { estimateContentBounds } from "./svg-align.js";
+import { nodeRootBox } from "./svg-boxes.js";
+import { unionBoxes } from "./svg-matrix.js";
+import { addGuide, addPage, deletePage, resizePage, syncFirstPage } from "./svg-pages.js";
+import { createCallout, createDimension, projectIsometric } from "./svg-technical.js";
+import type { EmbeddedImage } from "./image-source.js";
 export {
   applyAlignDistribute,
   type AlignDistributeMode,
@@ -24,14 +29,15 @@ export {
   type BoxesInput,
   type DistributeMode,
 } from "./svg-align.js";
-export interface EditBatchOptions { maxOps?: number; pruneDefs?: boolean; }
-export interface EditOpResult { index: number; op: EditOpKind; ok: boolean; id?: string; changed: boolean; created: string[]; modified: string[]; deleted: string[]; message?: string; }
+export interface EditBatchOptions { maxOps?: number; pruneDefs?: boolean; loadImage?: (filePath: string) => EmbeddedImage; }
+export interface EditOpResult { index: number; op: EditOpKind; ok: boolean; id?: string; changed: boolean; created: string[]; modified: string[]; deleted: string[]; message?: string; data?: Record<string, unknown>; }
 export interface EditBatchResult { svg: string; changed: boolean; created: string[]; modified: string[]; deleted: string[]; opResults: EditOpResult[]; beforeHash: string; afterHash: string; }
-interface StageResult { created: string[]; modified: string[]; deleted: string[]; }
-type OpHandler<K extends EditOpKind> = (root: SvgNode, op: Extract<EditOp, { op: K }>, stage: StageResult) => void;
+interface StageResult { created: string[]; modified: string[]; deleted: string[]; data?: Record<string, unknown>; }
+type OpHandler<K extends EditOpKind> = (root: SvgNode, op: Extract<EditOp, { op: K }>, stage: StageResult, options: EditBatchOptions) => void;
 type IdResolver = (index: number) => string | undefined;
 const MAX_BATCH_OPS = 64;
-const NO_REF_KEYS = new Set(["text", "label", "svg", "svgFragment", "content", "pathData", "d", "from", "to", "id"]);
+const NO_REF_KEYS = new Set(["text", "label", "svg", "svgFragment", "content", "pathData", "d", "from", "to", "id", "filePath"]);
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 const COLOR_PROPS = new Set(["fill", "stroke", "stop-color", "flood-color", "color", "solid-color", "background-color"]);
 const SHAPE_BUILDERS: Record<ShapeKind, (opts: ShapeNodeOptions) => SvgNode> = { rect: createRect, circle: createCircle, ellipse: createEllipse, line: createLine, polyline: createPolyline, polygon: createPolygon, path: createPath, star: createStar, spiral: createSpiral };
 function fail(message: string): never { throw new Error(message); }
@@ -86,7 +92,7 @@ function lineStepOf(node: SvgNode): string {
 function replaceTextContent(node: SvgNode, text: string): void {
   const step = lineStepOf(node);
   node.children.forEach((child) => { child.parent = null; }); node.children = [];
-  if (node.type === "element" && node.name === "text" && text.includes("\n")) {
+  if (node.type === "element" && node.name === "text" && text.includes("\n") && !getEffectiveStyle(node, "shape-inside")) {
     const x = node.attrs.x ?? "0";
     text.split("\n").forEach((line, index) => { const tspan = createElement("tspan", { x, dy: index === 0 ? "0" : step }), leaf = createTextNode(line); leaf.parent = tspan; tspan.children.push(leaf); tspan.parent = node; node.children.push(tspan); });
   } else { const leaf = createTextNode(text); leaf.parent = node; node.children.push(leaf); }
@@ -121,11 +127,22 @@ const HANDLERS: { [K in EditOpKind]: OpHandler<K> } = {
   },
   create_shape: (root, op, stage) => {
     const builder = SHAPE_BUILDERS[op.shape] ?? fail(`Unsupported shape kind: ${op.shape}`), id = ensureUniqueId(root, op.id, op.shape), { op: _k, shape: _s, ...rest } = op;
-    insertChild(parentFor(root, op.parentId, "02-artwork", op.op), builder({ ...rest, id } as ShapeNodeOptions)); stage.created.push(id);
+    const node = builder({ ...rest, id } as ShapeNodeOptions);
+    for (const [prop, value] of [["fill-rule", op.fillRule], ["clip-rule", op.clipRule]] as const) {
+      if (value === undefined) continue;
+      if (value !== "nonzero" && value !== "evenodd") fail(`${prop} must be "nonzero" or "evenodd"`);
+      setStyleProp(node, prop, value);
+    }
+    insertChild(parentFor(root, op.parentId, "02-artwork", op.op), node); stage.created.push(id);
   },
   create_text: (root, op, stage) => {
     const id = ensureUniqueId(root, op.id, "text"), { op: _k, parentId: _p, ...rest } = op;
-    insertChild(parentFor(root, op.parentId, "03-typography", op.op), createText({ ...rest, id })); stage.created.push(id);
+    let { x, y } = op;
+    if (op.shapeInside) {
+      const box = nodeRootBox(root, mustFind(root, op.shapeInside, op.op));
+      x ??= box?.x ?? 0; y ??= (box?.y ?? 0) + (op.fontSize ?? 16);
+    }
+    insertChild(parentFor(root, op.parentId, "03-typography", op.op), createText({ ...rest, x, y, id })); stage.created.push(id);
   },
   create_text_on_path: (root, op, stage) => {
     mustFind(root, op.pathId, op.op);
@@ -134,7 +151,12 @@ const HANDLERS: { [K in EditOpKind]: OpHandler<K> } = {
   },
   create_gradient: (root, op, stage) => {
     const id = ensureUniqueId(root, op.id, op.type === "radial" ? "radial-gradient" : "linear-gradient"), { op: _k, targetId, applyTo, ...rest } = op;
-    insertChild(ensureDefs(root), createGradient({ ...rest, id })); stage.created.push(id);
+    const { spreadMethod, ...gradientOptions } = rest, gradient = createGradient({ ...gradientOptions, id });
+    if (spreadMethod !== undefined) {
+      if (!["pad", "reflect", "repeat"].includes(spreadMethod)) fail('spreadMethod must be "pad", "reflect" or "repeat"');
+      gradient.attrs.spreadMethod = spreadMethod;
+    }
+    insertChild(ensureDefs(root), gradient); stage.created.push(id);
     targetId && (setStyleProp(mustFind(root, targetId, op.op), applyTo === "stroke" ? "stroke" : "fill", `url(#${id})`), stage.modified.push(targetId));
   },
   create_filter: (root, op, stage) => {
@@ -166,9 +188,46 @@ const HANDLERS: { [K in EditOpKind]: OpHandler<K> } = {
   },
   create_clone: (root, op, stage) => {
     const source = mustFind(root, op.sourceId, op.op), id = ensureUniqueId(root, op.id, "clone");
-    const node = createUseNode({ id, sourceId: op.sourceId, x: op.x, y: op.y, transform: op.transform, style: op.style, attrs: op.attrs });
-    insertChild(op.parentId ? mustFind(root, op.parentId, op.op) : (source.parent ?? root), node); stage.created.push(id);
+    const node = createUseNode({ id, sourceId: op.sourceId, x: op.x, y: op.y, width: op.width, height: op.height, transform: op.transform, style: op.style, attrs: op.attrs });
+    const unrendered = localName(source.name) === "symbol" || localName(source.parent?.name ?? "") === "defs";
+    insertChild(op.parentId ? mustFind(root, op.parentId, op.op) : unrendered ? layerFor(root, "02-artwork") : (source.parent ?? root), node); stage.created.push(id);
   },
+  create_symbol: (root, op, stage) => {
+    const id = ensureUniqueId(root, op.id, "symbol"), sources = (op.sourceIds ?? []).map((sourceId) => mustFind(root, sourceId, op.op));
+    const fragment = op.content ? parseSvg(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${op.content}</svg>`).children : [];
+    const children = [...sources.map(stripNodeIds), ...fragment.filter((child) => child.type === "element").map(cloneSvgNode)];
+    if (!children.length) fail("create_symbol needs sourceIds or content");
+    const bounds = unionBoxes(sources.map((source) => nodeRootBox(root, source)).filter((box) => box !== null));
+    const viewBox = op.viewBox ?? (bounds ? [bounds.x, bounds.y, bounds.width, bounds.height].map((value) => fmt(value)).join(" ") : undefined);
+    insertChild(ensureDefs(root), createElement("symbol", { id, viewBox, preserveAspectRatio: op.preserveAspectRatio }, children)); stage.created.push(id);
+  },
+  place_image: (root, op, stage, options) => {
+    const load = options.loadImage ?? fail("place_image is only available through doc_edit_batch"), image = load(op.filePath);
+    for (const value of [op.x, op.y, op.width, op.height]) value === undefined || Number.isFinite(value) || fail("place_image geometry must be finite numbers");
+    const width = op.width ?? (op.height !== undefined ? (op.height * image.width) / image.height : image.width);
+    const height = op.height ?? (op.width !== undefined ? (op.width * image.height) / image.width : image.height);
+    width > 0 && height > 0 || fail("place_image width and height must be positive");
+    const id = ensureUniqueId(root, op.id, "image"), ratio = op.preserveAspectRatio ?? "xMidYMid meet";
+    /^(none|x(Min|Mid|Max)Y(Min|Mid|Max))( (meet|slice))?$/.test(ratio) || fail(`Invalid preserveAspectRatio "${ratio}"`);
+    insertChild(parentFor(root, op.parentId, "02-artwork", op.op), createElement("image", { id, x: fmt(op.x ?? 0), y: fmt(op.y ?? 0), width: fmt(width), height: fmt(height), preserveAspectRatio: ratio, href: image.dataUri }));
+    stage.created.push(id);
+    stage.data = { naturalWidth: image.width, naturalHeight: image.height, mimeType: image.mimeType, sizeBytes: image.sizeBytes, ...(image.mimeType === "image/webp" ? { note: "WebP rendering depends on the local Inkscape image loaders; verify with doc_render_preview or use PNG/JPEG." } : {}) };
+  },
+  project_isometric: (root, op, stage) => { projectIsometric(root, mustFind(root, op.targetId, op.op), op); stage.modified.push(op.targetId); },
+  create_dimension: (root, op, stage) => {
+    const id = ensureUniqueId(root, op.id, "dimension"), markerId = generateUniqueId(root, `${id}-arrow`);
+    const { group, marker, value } = createDimension(op, id, markerId);
+    insertChild(ensureDefs(root), marker); insertChild(parentFor(root, op.parentId, "04-accents", op.op), group);
+    stage.created.push(id, markerId); stage.data = { value };
+  },
+  create_callout: (root, op, stage) => {
+    const id = ensureUniqueId(root, op.id, "callout");
+    insertChild(parentFor(root, op.parentId, "04-accents", op.op), createCallout(op, id)); stage.created.push(id);
+  },
+  create_guide: (root, op, stage) => { const id = ensureUniqueId(root, op.id, "guide"); addGuide(root, op, id); stage.created.push(id); },
+  add_page: (root, op, stage) => { stage.created.push(...addPage(root, op)); },
+  resize_page: (root, op, stage) => { resizePage(root, op); stage.modified.push(op.pageId); },
+  delete_page: (root, op, stage) => { deletePage(root, op); stage.deleted.push(op.pageId); },
   create_tile_clones: (root, op, stage) => {
     const id = ensureUniqueId(root, op.id, "tiles");
     createTileClones(root, op, id, layerFor(root, "02-artwork")); stage.created.push(id);
@@ -281,6 +340,7 @@ const HANDLERS: { [K in EditOpKind]: OpHandler<K> } = {
       });
     }
     setNodeAttrs(root, { width: fmt(newWidth), height: fmt(newHeight), viewBox: `${fmt(viewX)} ${fmt(viewY)} ${fmt(newWidth)} ${fmt(newHeight)}` });
+    syncFirstPage(root);
     let bg = findById(root, "background-rect");
     if (!bg && op.background) { bg = createElement("rect", { id: "background-rect" }); insertChild(layerFor(root, "01-background"), bg); }
     if (bg) {
@@ -340,12 +400,12 @@ export function applyEditBatch(svgXml: string, ops: EditOp[], options: EditBatch
       };
       const op = resolveRefsDeep(rawOp, undefined, resolveRef) as EditOp, beforeOp = serializeSvg(root), stage: StageResult = { created: [], modified: [], deleted: [] };
       const handler = Object.prototype.hasOwnProperty.call(HANDLERS, op.op)
-        ? (HANDLERS[op.op] as (root: SvgNode, op: EditOp, stage: StageResult) => void)
+        ? (HANDLERS[op.op] as (root: SvgNode, op: EditOp, stage: StageResult, options: EditBatchOptions) => void)
         : undefined;
       if (!handler) fail(`Unsupported edit op "${String(op.op)}". Valid ops: ${Object.keys(HANDLERS).join(", ")}`);
-      handler(root, op, stage);
+      handler(root, op, stage, options);
       const changed = beforeOp !== serializeSvg(root);
-      const result: EditOpResult = { index, op: op.op, ok: true, id: stage.created[0], changed, created: changed ? stage.created : [], modified: changed ? stage.modified : [], deleted: changed ? stage.deleted : [] };
+      const result: EditOpResult = { index, op: op.op, ok: true, id: stage.created[0], changed, created: changed ? stage.created : [], modified: changed ? stage.modified : [], deleted: changed ? stage.deleted : [], ...(stage.data ? { data: stage.data } : {}) };
       stage.created.forEach((id) => { pushUnique(created, id); createdOrder.includes(id) || createdOrder.push(id); });
       result.modified.forEach((id) => pushUnique(modified, id)); result.deleted.forEach((id) => pushUnique(deleted, id));
       opResults.push(result); createdByIndex[index] = result.created[0] ?? result.id;
@@ -353,5 +413,6 @@ export function applyEditBatch(svgXml: string, ops: EditOp[], options: EditBatch
   }
   options.pruneDefs && pruneUnusedDefs(root);
   const canonicalAfter = serializeSvg(root), afterHash = sha256(canonicalAfter), changed = beforeHash !== afterHash;
+  Buffer.byteLength(canonicalAfter, "utf8") <= MAX_DOCUMENT_BYTES || fail("Edit batch would grow the document past the 10 MiB limit; embed smaller images.");
   return { svg: changed ? canonicalAfter : svgXml, changed, created, modified, deleted, opResults, beforeHash, afterHash };
 }

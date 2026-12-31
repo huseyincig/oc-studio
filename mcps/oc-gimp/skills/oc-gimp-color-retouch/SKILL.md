@@ -42,7 +42,12 @@ Never grade by eye from a thumbnail. Establish the numeric baseline before any a
 
 `doc_color_grade` exposes `levels`, `curves`, `exposure`, `brightness_contrast`,
 `stretch_contrast`, `hue_saturation`, `color_balance`, `color_temperature`, `desaturate`,
-`auto_white_balance`, and `invert`.
+`auto_white_balance`, `invert`, and `convert_color_profile`.
+
+**sRGB normalization:** `doc_color_grade { op: "convert_color_profile", profile: "srgb" }` converts
+the whole image (relative colorimetric, destructive; only `srgb`). Run it before grading or
+compositing mixed sources; check `colorProfile` in `doc_inspect`. PNG, JPG, WebP and TIFF exports
+request embedding of the ICC profile.
 
 By default (`merge: false`), GEGL-backed ops — `levels`, `exposure`, `brightness_contrast`,
 `hue_saturation`, `color_balance`, `color_temperature`, `desaturate`, `stretch_contrast`, and
@@ -69,6 +74,11 @@ These are tool units. `doc_filter_ops { op: "edit_filter" }` takes the filter's 
 Sample critical colors (skin, neutral gray, brand swatches) with
 `doc_inspect { samples: [{ x, y, radius?, layer? }] }`; it returns sRGB `rgba` (0–255) and `hex`
 plus the image `colorProfile`, without modifying the document.
+
+**Plate matching:** `doc_inspect { regions: [{ x, y, width, height }], includeHistogram: true }`
+returns per-region `meanRgb`/`meanLuma` (up to 16 rectangles) and a 32-bin per-channel histogram.
+Measure the plate and the inserted element, correct, and measure again; recipe in
+[Compositing and GEGL craft](../oc-gimp-masks-compositing/references/compositing-gegl-craft.md).
 
 Follow the Basic Color Curves and Tone Mapping with Exposure tutorials:
 
@@ -107,9 +117,12 @@ Follow the Basic Color Curves and Tone Mapping with Exposure tutorials:
 
 - **`duplicate_layer` before every retouch pass** (local tonal grading and edge de-fringing on the
   copy only); give the copy a descriptive name and keep the untouched source plate hidden below.
-  Brush-based spot retouch is outside the `oc-gimp` MCP operations: do that work interactively in
-  Krita or in the desktop GIMP GUI (`doc_open_in_gimp`), then bring the result back as a new plate
-  copy for grading and export here.
+  Spot retouch uses `doc_edit_batch` `heal_spot` or `clone_stroke`: `layer`, `sourceX`, `sourceY`
+  (canvas px), a target `x`/`y` or `points` stroke, optional `sourceLayer`, `brushSize` (1-1000,
+  default 20), `hardness` (0-1), `opacity` (0-100). Both are destructive. `heal_spot` blends
+  surrounding tone for blemishes and dust; `clone_stroke` copies pixels for edges and patterns. Pick
+  a source with matching light and texture, work in short strokes, and vary sources to avoid
+  repeats. Freehand, pressure-driven retouch needs desktop GIMP or Krita.
 - Use `doc_selection_ops` (`select_rect`, `select_ellipse`, `feather`) to isolate a local work area
   and `doc_mask_ops` plus `doc_color_grade` on the duplicate to blend the graded copy into the
   original non-destructively under a mask.
@@ -123,8 +136,14 @@ Follow the Basic Color Curves and Tone Mapping with Exposure tutorials:
 Following the GIMP Smart Sharpening tutorial, sharpen **luminance only** so detail returns without
 amplifying color noise, chroma fringes, or sky grain:
 
-1. Snapshot with `doc_history` and `duplicate_layer` the image (or add a sharpening NDE filter).
-2. Run `doc_filter_ops { op: "smart_sharpen" }` on the duplicate at restrained radius/amount.
+`smart_sharpen` is **destructive**: it merges an unsharp-masked luminance copy into the target
+layer. For a live alternative, use the NDE High-Pass Overlay:
+`doc_filter_ops { op: "add_filter", filter: "gegl:high-pass", props: { "std-dev": 3 },
+blendMode: "overlay", opacity: 0.6 }` on the duplicate, then tune with `edit_filter`.
+
+1. Snapshot with `doc_history` and `duplicate_layer` the image.
+2. Run `doc_filter_ops { op: "smart_sharpen", radius, amount, threshold }` on the duplicate at
+   restrained values.
 3. Restrict the effect to luminance: mask the duplicate with `luminosity_midtones` /
    `luminosity_lights` (or lower its `opacity` via `set_layer_props`), so flat sky and deep shadow
    noise stay untouched while edges and texture gain definition.
@@ -156,10 +175,10 @@ GIMP 3.x attaches **non-destructive `DrawableFilter`s** to layers. Manage them t
 | --- | --- |
 | `list_filters` | Read-only (no snapshot, no save): `index`, `name`, `operation`, `visible`, `opacity`, `props` |
 | `add_filter` | Append a GEGL operation non-destructively |
-| `edit_filter` | Change `props`, `opacity` (0–1), or `visible` in place; stack size and order are kept |
+| `edit_filter` | Change `props`, `opacity` (0–1), `visible`, or `blendMode` in place; stack size and order are kept |
 | `remove_filter` | Drop a filter that causes artifacts or is no longer needed |
 | `merge_filters` | **Destructive:** bake the stack into pixels; snapshot first and only on a copy |
-| `smart_sharpen` | Luminance-focused detail recovery |
+| `smart_sharpen` | Luminance-focused detail recovery (**destructive**) |
 
 - `doc_inspect` reports `layers[].filters` (`name`, `operation`, `visible`) so you can verify stack
   order; toggle individual filters with `edit_filter { visible }` before exporting.
@@ -168,19 +187,24 @@ GIMP 3.x attaches **non-destructive `DrawableFilter`s** to layers. Manage them t
   Select by `index` (or a unique `filterName`; duplicate names require `index`).
 - **Text and masked layers:** keep effects non-destructive (do not `merge_filters` or
   `apply_mask`). If a drop shadow or blur is clipped at the layer bounds, pad by wrapping the layer
-  in a layer group in desktop GIMP (`doc_open_in_gimp`; no tool creates groups) and apply the
-  filter to the group by name. Confirm the result in a preview.
+  with `doc_edit_batch` `add_group_layer` and apply the filter to the group by name. Confirm the
+  result in a preview.
 - Keep filters live in the XCF master; call `merge_filters` only on a handoff copy when a
   downstream consumer cannot read GIMP 3.x NDE filters.
 - Verify after each `add_filter` with `doc_render_preview`; a filter that produces halos, banding,
   or unexpected color shifts should be removed rather than compensated with more filters.
 
-**Exact `add_filter` allowlist (26 operations):** `doc_filter_ops { op: "add_filter" }` accepts only
-these operation names, read from the allowlist in `mcps/oc-gimp/src/tools-edit.ts`. Any other
-`gegl:` or `gimp:` name is rejected — never guess an unsupported GEGL operation; pick the closest
-allowlisted operation, or use `doc_color_grade` for tonal work instead.
+**Exact `add_filter` allowlist (32 operations):** `doc_filter_ops { op: "add_filter", filter }`
+accepts only these operation names. Any other `gegl:` or `gimp:` name is rejected — never guess an
+unsupported GEGL operation; pick the closest allowlisted operation, or use `doc_color_grade` for
+tonal work instead. `props` sets parameters; `blendMode` and `opacity` (0–1) composite the filter
+itself. `auxInputLayer` is required by `gegl:displace` and `gegl:variable-blur`, optional for
+`gegl:lens-blur`, and forces a destructive merge. `gimp:curves` takes `points` (and `channel`) and is
+destructive. Property gotchas:
+[Compositing and GEGL craft](../oc-gimp-masks-compositing/references/compositing-gegl-craft.md).
 
-- `gegl:` operations (20): `gegl:gaussian-blur`, `gegl:unsharp-mask`, `gegl:dropshadow`,
+- `gegl:` operations (26): `gegl:shadows-highlights`, `gegl:long-shadow`, `gegl:displace`,
+  `gegl:variable-blur`, `gegl:noise-cie-lch`, `gegl:bilateral-filter`, `gegl:gaussian-blur`, `gegl:unsharp-mask`, `gegl:dropshadow`,
   `gegl:vignette`, `gegl:noise-reduction`, `gegl:high-pass`, `gegl:bloom`, `gegl:emboss`,
   `gegl:lens-blur`, `gegl:color-to-alpha`, `gegl:median-blur`, `gegl:motion-blur-linear`,
   `gegl:pixelize`, `gegl:oilify`, `gegl:ripple`, `gegl:exposure`, `gegl:levels`,

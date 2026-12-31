@@ -7,6 +7,7 @@ var projectScope = require("../shell/project-scope.js");
 var media = require("./media-quick-actions.js");
 var mediaCache = require("../shell/media-cache.js");
 var seriesName = require("../shell/series-name.js");
+var masterThumbSource = require("./master-thumb.js").masterThumbSource;
 
 var MAX_TILES = 12;
 var VARIANT = /[-_ .](v\d{1,3}|raw|clean|final)$/i;
@@ -115,19 +116,6 @@ async function open(host, sessionId, path) {
     if (typeof host.requestOpen === "function") await host.requestOpen({ sessionId: sessionId, path: path, mode: "studio" });
     else if (typeof host.setPreviewPath === "function") host.setPreviewPath(path);
   } catch (ignored) { /* host reports open errors */ }
-}
-/**
- * The host rasterizes vector and native masters ignoring maxSize, so a master is only shown through its raster companion.
- * @param {any} state @param {any} asset @param {string} path @returns {string | null} null when not a master, "" without a raster companion
- */
-function masterThumbSource(state, asset, path) {
-  var master = String((asset && asset.assetRole) || "").toLowerCase() === "master" || helpers.isMasterFile(path)
-    || /(^|\/)sources\/.*\.(svg|xcf|kra)$/i.test(path);
-  if (!master) return null;
-  var value = asset && asset.companionPreview;
-  var raw = String((typeof value === "string" ? value : value && value.path) || "").trim();
-  var companion = raw ? projectScope.relativizePath(state || {}, raw) : "";
-  return /\.svg$/i.test(companion) || helpers.isMasterFile(companion) ? "" : companion;
 }
 /** @param {any} host @param {any} item @returns {any} thumbnail tier only, so tiles never churn the full-size cache */
 function thumbnail(host, item) {

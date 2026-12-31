@@ -11,13 +11,20 @@ except Exception:
 BRIDGE_VERSION = "1.0.0"
 _ACTIVE = {"doc": None}
 _OWNED_DOCS = []
-FILTER_IDS = {"levels": "levels", "curves": "curves", "hsv_adjustment": "hsvadjustment", "color_balance": "colorbalance", "gaussian_blur": "gaussian blur", "unsharp_mask": "unsharp", "sharpen": "sharpen", "desaturate": "desaturate", "invert": "invert", "convert_color_space": "colorspaceconversion"}
+FILTER_IDS = {"gradientmap": "gradientmap", "noise": "noise", "levels": "levels", "curves": "perchannel", "hsv_adjustment": "hsvadjustment", "color_balance": "colorbalance", "gaussian_blur": "gaussian blur", "unsharp_mask": "unsharp", "sharpen": "sharpen", "desaturate": "desaturate", "invert": "invert", "convert_color_space": "colorspaceconversion"}
 MAX_CANVAS_DIMENSION = 16384
 MAX_CANVAS_PIXELS = 64000000
 MAX_STROKE_POINTS = 4096
 MAX_FPS = 120
 MAX_FRAME = 10000
-SEMANTIC_LAYERS = ("01-background", "02-sketch", "03-flats", "04-shading", "05-lineart", "06-vector-text", "07-effects")
+SEMANTIC_LAYERS = ("01-background", "02-sketch", "04-shading", "05-lineart", "06-vector-text", "07-effects")
+# KoCompositeOpRegistry ids accepted by setBlendingMode.
+BLEND_MODES = ("normal", "multiply", "screen", "overlay", "soft_light_svg", "soft_light", "hard_light", "dodge", "burn", "add", "darken", "lighten", "color", "hue", "saturation", "luminize", "erase")
+BLEND_ALIASES = {"addition": "add", "linear_dodge": "add", "color_dodge": "dodge", "color_burn": "burn", "luminosity": "luminize", "softlight": "soft_light", "hardlight": "hard_light"}
+def _blend_mode(value):
+    name = str(value).strip().lower().replace("-", "_").replace(" ", "_"); name = BLEND_ALIASES.get(name, name)
+    if name not in BLEND_MODES: raise OpError("Unknown blendMode \"%s\". Use one of: %s." % (value, ", ".join(BLEND_MODES)), "INVALID_ARGUMENT")
+    return name
 def _qt_enum(owner, enum_name, member):
     holder = getattr(owner, enum_name, None)
     if holder is not None and hasattr(holder, member): return getattr(holder, member)
@@ -133,6 +140,8 @@ def _node_info(node):
     for key in ("inheritAlpha", "alphaLocked", "locked", "animated"):
         value = _call(node, key)
         if value is not None: info[key] = bool(value)
+    pass_through = _call(node, "passThroughMode")
+    if pass_through is not None: info["passThrough"] = bool(pass_through)
     children = _call(node, "childNodes", default=[]) or []
     if children: info["children"] = [_node_info(child) for child in children if child is not None]
     return info
@@ -202,10 +211,6 @@ def _qt():
     except ImportError:
         from PyQt6 import QtCore, QtGui
     return QtCore, QtGui
-def _require_rgba_u8(doc):
-    model = str(_call(doc, "colorModel", default="")).strip().upper(); depth = str(_call(doc, "colorDepth", default="")).strip().upper()
-    if model != "RGBA" or depth != "U8":
-        raise OpError("Pixel operations require an RGBA/U8 document (current: %s/%s)." % (model or "unknown", depth or "unknown"), "UNSUPPORTED_COLOR_DEPTH")
 def _image_size_bytes(image):
     for name in ("sizeInBytes", "byteCount"):
         fn = getattr(image, name, None)
@@ -239,41 +244,20 @@ def _rect_value(rect, name, default=0):
         except Exception: value = default
     try: return _int_round(value)
     except Exception: return default
-def _canvas_image(doc, node):
-    _require_rgba_u8(doc); core, gui = _qt(); width, height = int(doc.width()), int(doc.height()); fmt = _qt_enum(gui.QImage, "Format", "Format_ARGB32"); expected = width * height * 4
-    raw = _node_pixel_bytes(node, (0, 0, width, height))
-    if len(raw) >= expected: return core, gui, gui.QImage(raw[:expected], width, height, fmt).copy()
-    bounds = _call(node, "bounds", default=None)
-    if bounds is None: raise OpError("Layer pixel buffer is shorter than the canvas and layer bounds are unavailable.", "OP_FAILED")
-    if isinstance(bounds, dict): bx, by, bw, bh = int(bounds.get("x", 0)), int(bounds.get("y", 0)), int(bounds.get("width", 0)), int(bounds.get("height", 0))
-    elif isinstance(bounds, (list, tuple)) and len(bounds) >= 4: bx, by, bw, bh = int(bounds[0]), int(bounds[1]), int(bounds[2]), int(bounds[3])
-    else: bx, by, bw, bh = _rect_value(bounds, "x"), _rect_value(bounds, "y"), _rect_value(bounds, "width"), _rect_value(bounds, "height")
-    if bw <= 0 or bh <= 0: raise OpError("Layer pixel buffer is corrupted or has empty bounds.", "OP_FAILED")
-    region = b""
-    for rect in ((bx, by, bw, bh), (0, 0, bw, bh)):
-        candidate = _node_pixel_bytes(node, rect)
-        if len(candidate) >= bw * bh * 4: region = candidate[:bw * bh * 4]; break
-    if len(region) < bw * bh * 4: raise OpError("Layer pixel buffer is corrupted or shorter than layer bounds.", "OP_FAILED")
-    canvas = bytearray(width * height * 4); src_x = max(0, -bx); src_y = max(0, -by); dst_x = max(0, bx); dst_y = max(0, by)
-    copy_w = min(bw - src_x, width - dst_x); copy_h = min(bh - src_y, height - dst_y)
-    if copy_w > 0 and copy_h > 0:
-        for row in range(copy_h):
-            src = ((src_y + row) * bw + src_x) * 4; dst = ((dst_y + row) * width + dst_x) * 4
-            canvas[dst:dst + copy_w * 4] = region[src:src + copy_w * 4]
-    return core, gui, gui.QImage(bytes(canvas), width, height, fmt).copy()
-def _commit_image(doc, node, image):
-    _require_rgba_u8(doc); core, _gui = _qt(); raw = _image_raw(image, core); setter = getattr(node, "setPixelData", None)
-    if not callable(setter): raise OpError("Krita node cannot receive pixel data.", "OP_FAILED")
-    try: result = setter(core.QByteArray(raw), 0, 0, image.width(), image.height())
-    except Exception as exc: raise OpError("Krita setPixelData failed: %s" % exc, "OP_FAILED") from exc
-    if result is False: raise OpError("Krita setPixelData returned false.", "OP_FAILED")
-    _refresh(doc)
 def _create_semantic_layers(doc):
     for name in SEMANTIC_LAYERS:
         if name == "06-vector-text": node = _call(doc, "createVectorLayer", name, default=None) or _call(doc, "createNode", name, "vectorlayer", default=None)
         elif name == "04-shading": node = _call(doc, "createGroupLayer", name, default=None) or _call(doc, "createNode", name, "grouplayer", default=None)
         else: node = _call(doc, "createNode", name, "paintlayer", default=None)
-        if node is not None: _attach_node(doc, node)
+        if node is None: continue
+        _attach_node(doc, node)
+        if name != "04-shading": continue
+        # inheritAlpha clips to the layers below inside the same non-pass-through group.
+        for child_name, clipped in (("03-flats", False), ("04-shade", True)):
+            child = _call(doc, "createNode", child_name, "paintlayer", default=None)
+            if child is None: continue
+            _attach_node(doc, child, node)
+            if clipped: _call(child, "setInheritAlpha", True)
 def _op_doc_create(args, allowed_root=None):
     width = _int_arg(args, ("width",), 1080); height = _int_arg(args, ("height",), 1080); name = str(_arg(args, "name", "title", default="Untitled")); model = str(_arg(args, "colorModel", "color_model", default="RGBA")); depth = str(_arg(args, "colorDepth", "color_depth", default="U8")); profile = str(_arg(args, "colorProfile", "color_profile", "profile", default="")); dpi = _float_arg(args, ("dpi", "resolution"), 72.0)
     if width <= 0 or height <= 0 or width > MAX_CANVAS_DIMENSION or height > MAX_CANVAS_DIMENSION or width * height > MAX_CANVAS_PIXELS: raise OpError("Canvas dimensions must be 1..%d per side and <= %d total pixels." % (MAX_CANVAS_DIMENSION, MAX_CANVAS_PIXELS), "INVALID_ARGUMENT")
@@ -340,7 +324,11 @@ def _layer_props(node, args):
         if value is not None and hasattr(node, setter): _call(node, setter, _bool_arg(value))
     opacity = _arg(args, "opacity"); blend = _arg(args, "blendMode", "blend_mode"); new_name = _arg(args, "newName")
     if opacity is not None: _set_opacity(node, opacity)
-    if blend is not None: _set_blend_mode(node, str(blend))
+    if blend is not None: _set_blend_mode(node, _blend_mode(blend))
+    pass_through = _arg(args, "passThrough")
+    if pass_through is not None:
+        try: node.setPassThroughMode(_bool_arg(pass_through))
+        except Exception as exc: raise OpError("Krita setPassThroughMode failed: %s" % exc, "OP_FAILED") from exc
     if new_name is not None: _call(node, "setName", str(new_name))
 def _filter_by_id(filter_id):
     filt = _call(_krita(), "filter", str(filter_id), default=None)
@@ -379,9 +367,19 @@ def _op_doc_paint(args, allowed_root=None):
     except Exception:
         import ops_paint
     return ops_paint._op_doc_paint(args)
-def _op_doc_layer(args, allowed_root=None): return _extra_module()._op_doc_layer(args, allowed_root)
+def _op_doc_layer(args, allowed_root=None):
+    try:
+        from . import ops_layers
+    except Exception:
+        import ops_layers
+    return ops_layers._op_doc_layer(args, allowed_root)
 def _op_doc_vector(args, allowed_root=None): return _extra_module()._op_doc_vector(args, allowed_root)
-def _op_doc_filter(args, allowed_root=None): return _extra_module()._op_doc_filter(args, allowed_root)
+def _op_doc_filter(args, allowed_root=None):
+    try:
+        from . import ops_filters
+    except Exception:
+        import ops_filters
+    return ops_filters._op_doc_filter(args, allowed_root)
 def _op_doc_animation(args, allowed_root=None): return _extra_module()._op_doc_animation(args, allowed_root)
 def _op_doc_render_export(args, allowed_root=None): return _extra_module()._op_doc_render_export(args, allowed_root)
 OPS = {"ping": _op_ping, "doc_create": _op_doc_create, "doc_open": _op_doc_open, "doc_inspect": _op_doc_inspect, "doc_save": _op_doc_save, "reload_document": _op_reload_document, "doc_layer_ops": _op_doc_layer, "doc_paint_ops": _op_doc_paint, "doc_vector_text": _op_doc_vector, "doc_filter_color": _op_doc_filter, "doc_animation_ops": _op_doc_animation, "doc_render_export": _op_doc_render_export}

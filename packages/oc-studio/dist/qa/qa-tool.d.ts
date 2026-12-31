@@ -11,5 +11,7 @@ export interface QaToolDeps {
     getConfig?: () => OcStudioConfig;
     runner?: Pick<QaRunnerDeps, "exec" | "find">;
 }
+/** Matches the context hook's visibility: the director, Brand Guardian, or a direct host call. */
+export declare function assertQaCaller(config: OcStudioConfig, agent: string, toolName: string): void;
 export declare function registerQaTool(editor: unknown, deps: QaToolDeps): void;
 //# sourceMappingURL=qa-tool.d.ts.map

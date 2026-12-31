@@ -3,11 +3,14 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync, unlinkSyn
 import path from "node:path";
 import process from "node:process";
 import { imageResult, textResult } from "./mcp-stdio.js";
-import { exportWithInkscape } from "./inkscape-runner.js";
+import { exportWithInkscape, PNG_COLOR_MODES } from "./inkscape-runner.js";
 import { NEAR_WHITE_RATIO_THRESHOLD, PNG_SIGNATURE, buildPreviewOverlaySvg, inspectPngFile } from "./png-inspect.js";
 import { resolveSafeOutputPath, resolveWorkspacePath } from "./session-store.js";
 import { lstatConfined } from "./session-guard.js";
-import { cloneSvgNode, getCanvasMetrics, getEffectiveStyle, isLayerNode, parseSvg, pruneUnusedDefs, serializeSvg } from "./svg-xml.js";
+import { cloneSvgNode, getCanvasMetrics, getEffectiveStyle, isLayerNode, parseSvg, pruneUnusedDefs, serializeSvg, walkNodes } from "./svg-xml.js";
+import { isolateLayer } from "./svg-layer-isolate.js";
+import { addReference, buildProof, PROOF_MODES } from "./svg-proof.js";
+import { loadWorkspaceImage } from "./image-source.js";
 const EXPORT_FORMATS = ["png", "pdf", "svg", "plain-svg", "eps", "dxf"];
 const PROFILES = {
     social_png_2x: { format: "png", dpi: 192 }, web_svg: { format: "plain-svg", pruneDefs: true },
@@ -107,6 +110,18 @@ function inspectPreviewPng(filePath) {
     }
 }
 function isHiddenNode(node) { return (getEffectiveStyle(node, "display") ?? "").toLowerCase() === "none" || (getEffectiveStyle(node, "visibility") ?? "").toLowerCase() === "hidden"; }
+/** After `textToPath`, report text or font resources that survived in the delivered file. */
+function outlineWarning(filePath, format) {
+    if (format === "svg" || format === "plain-svg") {
+        let count = 0;
+        walkNodes(parseSvg(readFileSync(filePath, "utf8")), (node) => { if (node.type === "element" && localName(node.name) === "text")
+            count += 1; });
+        return count > 0 ? `textToPath was requested but ${count} <text> element(s) remain in the export; outline them with doc_path_ops { op: "text_to_path" }.` : undefined;
+    }
+    if (format === "pdf" && /\/Type\s*\/Font\b/.test(readFileSync(filePath, "latin1")))
+        return "textToPath was requested but the PDF still declares a font resource; verify that all text was outlined.";
+    return undefined;
+}
 function assertNotAborted(signal) { if (signal?.aborted)
     throw new Error("Operation aborted: request was cancelled."); }
 function expectedSingleDims(width, height) {
@@ -240,13 +255,24 @@ function prunePreviews(workspaceRoot, currentPath) {
 export function createExportTools(runtime) {
     const renderPreview = {
         name: "doc_render_preview",
-        description: "Render PNG previews of page, object or region with optional grid/safe-zone guides, auto-dark backdrop and inline image return.",
-        inputSchema: { type: "object", properties: { docId: { type: "string" }, objectId: { type: "string" }, region: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" } } }, grid: { type: "boolean" }, minorGrid: { type: "boolean" }, majorStep: { type: "number" }, minorStep: { type: "number" }, safeZone: { oneOf: [{ type: "boolean" }, { type: "string" }] }, preset: { type: "string" }, safeMarginRatio: { type: "number" }, background: { type: "string" }, backgroundOpacity: { type: "number" }, dpi: { type: "number" }, width: { type: "number" }, height: { type: "number" }, autoDarkBackdrop: { type: "boolean" }, inlineImage: { type: "boolean" }, outputPath: { type: "string" }, path: { type: "string" }, overwrite: { type: "boolean" } }, required: ["docId"] },
+        description: "Render PNG previews of page, object or region with optional grid/safe-zone guides, auto-dark backdrop and inline image return. proofMode (document is not modified): silhouette (solid black on white), wireframe (hairlines, red anchors, blue Bezier handles), logo_sheet (black-on-white, white-on-black, 16/32/64 px). referencePath compares a workspace PNG/JPEG/WebP side_by_side or as overlay.",
+        inputSchema: { type: "object", properties: { docId: { type: "string" }, proofMode: { type: "string", enum: PROOF_MODES }, referencePath: { type: "string" }, referenceMode: { type: "string", enum: ["side_by_side", "overlay"] }, referenceOpacity: { type: "number" }, objectId: { type: "string" }, region: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" } } }, grid: { type: "boolean" }, minorGrid: { type: "boolean" }, majorStep: { type: "number" }, minorStep: { type: "number" }, safeZone: { oneOf: [{ type: "boolean" }, { type: "string" }] }, preset: { type: "string" }, safeMarginRatio: { type: "number" }, background: { type: "string" }, backgroundOpacity: { type: "number" }, dpi: { type: "number" }, width: { type: "number" }, height: { type: "number" }, autoDarkBackdrop: { type: "boolean" }, inlineImage: { type: "boolean" }, outputPath: { type: "string" }, path: { type: "string" }, overwrite: { type: "boolean" } }, required: ["docId"] },
         async handler(args, context) {
             const docId = reqString(args, "docId"), session = runtime.store.getSession(docId), svg = runtime.store.readWorkingCopy(docId);
             const root = parseSvg(svg), metrics = getCanvasMetrics(root), region = parseRegion(args.region), objectId = argString(args, "objectId");
             if (region && objectId)
                 throw new Error("Specify either `region` or `objectId`, not both.");
+            const proofMode = (argString(args, "proofMode") ?? "normal"), referencePath = argString(args, "referencePath");
+            const referenceMode = (argString(args, "referenceMode") ?? "side_by_side"), referenceOpacity = argNumber(args, "referenceOpacity") ?? 0.5;
+            if (!PROOF_MODES.includes(proofMode))
+                throw new Error(`Unsupported proofMode: ${proofMode}. Use ${PROOF_MODES.join(", ")}.`);
+            if (referenceMode !== "side_by_side" && referenceMode !== "overlay")
+                throw new Error('`referenceMode` must be "side_by_side" or "overlay".');
+            if (referenceOpacity < 0 || referenceOpacity > 1)
+                throw new Error("`referenceOpacity` must be between 0 and 1.");
+            const reframed = proofMode === "logo_sheet" || (referencePath !== undefined && referenceMode === "side_by_side");
+            if (reframed && (region || objectId))
+                throw new Error("`region`/`objectId` cannot be combined with logo_sheet or a side_by_side reference.");
             const majorStep = positiveStepArg(args, "majorStep"), minorStep = positiveStepArg(args, "minorStep"), safeMarginRatio = safeMarginRatioArg(args);
             const binary = await runtime.resolveBinary();
             if (!binary)
@@ -272,12 +298,24 @@ export function createExportTools(runtime) {
                     }
                     renderSvgPath = writeTempSvg(session.sessionDir, "preview-guides", serializeSvg(root), tempFiles);
                 }
+                let sheetWidth;
+                const proofReport = {};
+                if (proofMode !== "normal" || referencePath !== undefined) {
+                    let proof = buildProof(root, proofMode, proofReport);
+                    if (referencePath !== undefined)
+                        proof = addReference(proof, loadWorkspaceImage(runtime.workspaceRoot, referencePath), referenceMode, referenceOpacity);
+                    // The logo sheet must render 1:1 so its small-size proofs are true pixel sizes.
+                    if (proofMode === "logo_sheet" && referencePath === undefined)
+                        sheetWidth = Number(proof.attrs.width);
+                    renderSvgPath = writeTempSvg(session.sessionDir, "preview-proof", serializeSvg(proof), tempFiles);
+                }
                 const requested = argString(args, "outputPath") ?? argString(args, "path"), overwrite = argBool(args, "overwrite") === true;
                 const previewPath = requested
                     ? resolveSafe(runtime, requested, overwrite).absolutePath
                     : resolveSafe(runtime, path.join(runtime.workspaceRoot, ".oc-inkscape", "previews", `${session.id}-${Date.now()}-${++tempSequence}.png`), overwrite).absolutePath;
                 ensureDir(path.dirname(previewPath));
-                const background = argString(args, "background"), opacity = argNumber(args, "backgroundOpacity"), dpi = argNumber(args, "dpi"), width = argNumber(args, "width"), height = argNumber(args, "height"), outputOptions = runtime.runOptions(context?.signal);
+                const flattened = proofMode !== "normal", background = argString(args, "background") ?? (flattened ? "#ffffff" : undefined), opacity = argNumber(args, "backgroundOpacity") ?? (flattened ? 1 : undefined), outputOptions = runtime.runOptions(context?.signal);
+                const dpi = sheetWidth === undefined ? argNumber(args, "dpi") : undefined, width = sheetWidth ?? argNumber(args, "width"), height = sheetWidth === undefined ? argNumber(args, "height") : undefined;
                 const spec = { format: "png", ...(region ? { area: region } : objectId ? {} : { area: "page" }), ...(objectId ? { exportId: objectId, exportIdOnly: true } : {}), ...(dpi !== undefined ? { dpi } : {}), ...(width !== undefined ? { width } : {}), ...(height !== undefined ? { height } : {}), ...(background !== undefined ? { background } : {}), ...(opacity !== undefined ? { backgroundOpacity: opacity } : {}) };
                 await exportWithInkscape(binary, renderSvgPath, previewPath, { ...spec, ...outputOptions });
                 let inspection = inspectPreviewPng(previewPath), autoDark = false, finalBackground = background;
@@ -294,6 +332,7 @@ export function createExportTools(runtime) {
                     autoDarkBackdrop: autoDark, region: region ?? null, ...(objectId ? { objectId } : {}), sizeBytes: inspection.sizeBytes, bitDepth: inspection.bitDepth,
                     colorType: inspection.colorType, background: finalBackground ?? null, grid, safeZone: typeof safeZone === "string" ? safeZone : safeZone === true,
                     ...(inspection.warning ? { warning: inspection.warning } : {}),
+                    ...(proofMode !== "normal" ? { proofMode } : {}), ...(proofReport.truncated ? { overlayTruncated: true } : {}), ...(referencePath !== undefined ? { referencePath, referenceMode } : {}),
                 };
                 const text = JSON.stringify(metadata, null, 2);
                 if (argBool(args, "inlineImage") === false)
@@ -313,7 +352,7 @@ export function createExportTools(runtime) {
     const exportTool = {
         name: "doc_export",
         description: "Export verified SVG, PDF, PNG, EPS or DXF deliverables, agency profiles, icon packs and per-layer PNGs with safe paths.",
-        inputSchema: { type: "object", properties: { docId: { type: "string" }, format: { type: "string", enum: EXPORT_FORMATS }, profile: { type: "string", enum: Object.keys(PROFILES) }, outputPath: { type: "string" }, path: { type: "string" }, outputDir: { type: "string" }, filename: { type: "string" }, overwrite: { type: "boolean" }, textToPath: { type: "boolean" }, text_to_path: { type: "boolean" }, dpi: { type: "number" }, area: { oneOf: [{ type: "string" }, { type: "object" }] }, objectId: { type: "string" }, exportId: { type: "string" }, exportIdOnly: { type: "boolean" }, pruneDefs: { type: "boolean" }, background: { type: "string" }, backgroundOpacity: { type: "number" }, width: { type: "number" }, height: { type: "number" }, sizes: { type: "array", items: { type: "number" } } }, required: ["docId"] },
+        inputSchema: { type: "object", properties: { docId: { type: "string" }, format: { type: "string", enum: EXPORT_FORMATS }, profile: { type: "string", enum: Object.keys(PROFILES) }, outputPath: { type: "string" }, path: { type: "string" }, outputDir: { type: "string" }, filename: { type: "string" }, overwrite: { type: "boolean" }, textToPath: { type: "boolean" }, text_to_path: { type: "boolean" }, dpi: { type: "number" }, area: { oneOf: [{ type: "string" }, { type: "object" }] }, objectId: { type: "string" }, exportId: { type: "string" }, exportIdOnly: { type: "boolean" }, pruneDefs: { type: "boolean" }, background: { type: "string" }, backgroundOpacity: { type: "number" }, width: { type: "number" }, height: { type: "number" }, sizes: { type: "array", items: { type: "number" } }, page: { oneOf: [{ type: "integer", minimum: 1 }, { type: "string", enum: ["all"] }], description: "1-based page number, or \"all\" (pdf only)" }, margin: { type: "number" }, pdfVersion: { type: "string", enum: ["1.4", "1.5"] }, pngColorMode: { type: "string", enum: PNG_COLOR_MODES }, pngAntialias: { type: "integer", minimum: 0, maximum: 3 }, ignoreFilters: { type: "boolean" } }, required: ["docId"] },
         async handler(args, context) {
             const docId = reqString(args, "docId"), session = runtime.store.getSession(docId), binary = await runtime.resolveBinary();
             if (!binary)
@@ -344,6 +383,10 @@ export function createExportTools(runtime) {
                 ...(objectId ? { exportId: objectId, exportIdOnly: argBool(args, "exportIdOnly") !== false } : {}), ...(background !== undefined ? { background } : {}),
                 ...(backgroundOpacity !== undefined ? { backgroundOpacity } : {}), ...(width !== undefined ? { width } : {}), ...(height !== undefined ? { height } : {}),
                 ...(format === "plain-svg" ? { plainSvg: true } : {}),
+                ...(args.page !== undefined ? { page: args.page === "all" ? "all" : Number(args.page) } : {}),
+                ...(args.margin !== undefined ? { margin: Number(args.margin) } : {}), ...(args.pdfVersion !== undefined ? { pdfVersion: String(args.pdfVersion) } : {}),
+                ...(args.pngColorMode !== undefined ? { pngColorMode: String(args.pngColorMode) } : {}), ...(args.pngAntialias !== undefined ? { pngAntialias: Number(args.pngAntialias) } : {}),
+                ...(argBool(args, "ignoreFilters") === true ? { ignoreFilters: true } : {}),
             };
             const originalSvg = runtime.store.readWorkingCopy(docId), tempFiles = [];
             try {
@@ -371,15 +414,7 @@ export function createExportTools(runtime) {
                     const outputs = [];
                     for (const item of planned) {
                         assertNotAborted(context?.signal);
-                        const clone = cloneSvgNode(layerRoot);
-                        clone.children = clone.children.filter((child) => {
-                            if (child.type !== "element")
-                                return false;
-                            const tag = localName(child.name).toLowerCase();
-                            return tag === "defs" || tag === "metadata" || child.attrs.id === item.layerId;
-                        });
-                        for (const child of clone.children)
-                            child.parent = clone;
+                        const clone = isolateLayer(layerRoot, item.layerId);
                         const layerSvgPath = writeTempSvg(session.sessionDir, `layer-${item.layerId}`, serializeSvg(clone), tempFiles), outPath = item.safe.absolutePath;
                         await exportWithInkscape(binary, layerSvgPath, outPath, { ...baseSpec, area: "page", exportId: item.layerId, exportIdOnly: false, ...outputOptions });
                         const verified = verifyOutput(outPath, "png");
@@ -415,7 +450,9 @@ export function createExportTools(runtime) {
                 await exportWithInkscape(binary, sourceSvgPath, outPath, { ...baseSpec, ...outputOptions });
                 const verified = verifyOutput(outPath, format, format === "png" ? expectedSingleDims(width, height) : {});
                 const entry = { outputPath: outPath, relativePath: relativePathOf(runtime, outPath), ...verified };
+                const warning = textToPath ? outlineWarning(outPath, format) : undefined;
                 return jsonResult({
+                    ...(warning ? { warnings: [warning] } : {}),
                     docId, ok: true, format, ...(profileArg ? { profile: profileArg } : {}), outputPath: outPath, path: outPath, relativePath: entry.relativePath,
                     sizeBytes: verified.sizeBytes, ...(verified.width !== undefined ? { width: verified.width, height: verified.height } : {}), verified: true,
                     outputs: [entry], files: [outPath], ...(textToPath ? { textToPath: true } : {}), ...(dpi !== undefined ? { dpi } : {}),

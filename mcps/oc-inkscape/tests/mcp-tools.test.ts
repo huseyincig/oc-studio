@@ -129,7 +129,7 @@ function data<T = Record<string, any>>(result: ToolResult): T {
 
 const TOOL_NAMES = [
   "doc_align_distribute", "doc_create", "doc_edit_batch", "doc_export", "doc_history", "doc_inspect",
-  "doc_lpe", "doc_open", "doc_open_in_inkscape", "doc_path_ops", "doc_render_preview", "doc_save",
+  "doc_lpe", "doc_open", "doc_open_in_inkscape", "doc_path_edit", "doc_path_inspect", "doc_path_ops", "doc_render_preview", "doc_save",
   "doc_write_svg", "inkscape_status",
 ];
 const BINARY: InkscapeInfo = {
@@ -173,14 +173,14 @@ function createHarness() {
 }
 
 describe("oc-inkscape MCP tools", () => {
-  it("exercises all 14 tools end-to-end with a mock Inkscape runner", async () => {
+  it("exercises all 16 tools end-to-end with a mock Inkscape runner", async () => {
     const { workspaceRoot, calls, server } = createHarness();
 
     const initialized = await request(server, "initialize", { protocolVersion: "2025-03-26" });
     expect(initialized.instructions).toEqual(expect.stringContaining("closed loop"));
     expect(initialized.serverInfo).toMatchObject({ name: "oc-inkscape", version: "0.2.9" });
     const listed = await request(server, "tools/list");
-    expect(listed.tools).toHaveLength(14);
+    expect(listed.tools).toHaveLength(16);
     expect(listed.tools.map((tool: { name: string }) => tool.name).sort()).toEqual(TOOL_NAMES);
 
     const status = data(await callTool(server, "inkscape_status", {
@@ -256,7 +256,7 @@ describe("oc-inkscape MCP tools", () => {
     expect(previewMeta).toMatchObject({
       width: 16, height: 16, autoDarkBackdrop: true, background: "#333333", grid: true, safeZone: true,
     });
-    const previewCalls = calls.filter((call) => call.args.some((arg) => arg.includes("story-preview.png")));
+    const previewCalls = calls.filter((call) => call.args.some((arg) => arg.includes("story-preview-png")));
     expect(previewCalls).toHaveLength(2);
     expect(previewCalls[0].args).not.toContain("--export-background=#333333");
     expect(previewCalls[1].args).toContain("--export-background=#333333");
@@ -375,7 +375,7 @@ describe("oc-inkscape MCP tools", () => {
     const byId = new Map(responses.map((response) => [response.id, response]));
     expect(byId.get(1).result.instructions).toEqual(expect.stringContaining("closed loop"));
     expect(byId.get(2).result).toEqual({});
-    expect(byId.get(3).result.tools).toHaveLength(14);
+    expect(byId.get(3).result.tools).toHaveLength(16);
     expect(byId.get(3).result.tools.map((tool: { name: string }) => tool.name).sort()).toEqual(TOOL_NAMES);
     const created = JSON.parse(byId.get(4).result.content[0].text);
     expect(byId.get(4).result.isError).toBeUndefined();

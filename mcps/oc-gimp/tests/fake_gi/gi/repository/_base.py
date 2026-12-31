@@ -53,7 +53,12 @@ FILL_TYPE = _enum("Gimp.FillType", ["FOREGROUND", "BACKGROUND", "TRANSPARENT", "
 CHANNEL_OPS = _enum("Gimp.ChannelOps", ["REPLACE", "ADD", "SUBTRACT", "INTERSECT"])
 IMAGE_TYPE = _enum("Gimp.ImageType", ["RGBA_IMAGE", "RGB_IMAGE", "GRAY_IMAGE"])
 IMAGE_BASE_TYPE = _enum("Gimp.ImageBaseType", ["RGB", "GRAY", "INDEXED"])
-LAYER_MODE = _enum("Gimp.LayerMode", ["NORMAL", "MULTIPLY", "SCREEN", "OVERLAY", "SOFTLIGHT", "LCH_LIGHTNESS", "LUMINANCE"])
+LAYER_MODE = _enum("Gimp.LayerMode", ["NORMAL", "MULTIPLY", "SCREEN", "OVERLAY", "SOFTLIGHT", "LCH_LIGHTNESS", "LUMINANCE", "PASS_THROUGH"])
+COMPOSITE_MODE = _enum("Gimp.LayerCompositeMode", ["AUTO", "UNION", "CLIP_TO_BACKDROP", "CLIP_TO_LAYER", "INTERSECTION"])
+ORIENTATION_TYPE = _enum("Gimp.OrientationType", ["HORIZONTAL", "VERTICAL"])
+TRANSFORM_RESIZE = _enum("Gimp.TransformResize", ["ADJUST", "CLIP"])
+CLONE_TYPE = _enum("Gimp.CloneType", ["IMAGE", "PATTERN"])
+RENDERING_INTENT = _enum("Gimp.ColorRenderingIntent", ["RELATIVE_COLORIMETRIC"])
 MERGE_TYPE = _enum("Gimp.MergeType", ["EXPAND_AS_NECESSARY", "CLIP_TO_IMAGE"])
 ADD_MASK_TYPE = _enum("Gimp.AddMaskType", ["WHITE", "BLACK", "ALPHA_TRANSFER", "COPY", "SELECTION"])
 MASK_APPLY_MODE = _enum("Gimp.MaskApplyMode", ["DISCARD", "APPLY"])
@@ -97,38 +102,65 @@ class Buffer:
 
     def get(self, rect, *args):
         _log("buffer_get", role=self.role, x=rect.x, y=rect.y, width=rect.width, height=rect.height, args=[str(a) for a in args])
-        count = int(rect.width) * int(rect.height) * 4
-        data = bytearray(count)
-        for index in range(0, count, 4):
-            data[index] = 180
-            data[index + 1] = 120
-            data[index + 2] = 60
-            data[index + 3] = 255
-        return bytes(data)
+        pixels = int(rect.width) * int(rect.height)
+        if any(isinstance(a, str) and a.startswith("Y") for a in args):
+            return bytes([_env_int("FAKE_GRAY", 128)]) * pixels
+        return bytes((180, 120, 60, _env_int("FAKE_ALPHA", 255))) * pixels
 
     def set(self, rect, *args):
-        _log("buffer_set", role=self.role, x=rect.x, y=rect.y, width=rect.width, height=rect.height, args=[str(a) for a in args])
+        data = args[-1]
+        _log("buffer_set", role=self.role, x=rect.x, y=rect.y, width=rect.width, height=rect.height,
+             format=str(args[-2]), length=len(data), sample=list(data[:8]))
 
     def flush(self):
         _log("buffer_flush", role=self.role)
 
 
-class Mask:
+class Channel:
+    _counter = 1000
+
+    def __init__(self, name="channel"):
+        Channel._counter += 1
+        self.id = Channel._counter
+        self.name = str(name)
+
+    def get_id(self):
+        return self.id
+
+    def get_name(self):
+        return self.name
+
+    def set_name(self, value):
+        self.name = str(value)
+        _log("channel_set_name", name=self.name)
+
+
+class Mask(Channel):
     _counter = 0
 
     def __init__(self, layer):
         Mask._counter += 1
         self.id = Mask._counter
+        self.name = "mask"
         self.layer = layer
 
     def get_buffer(self):
         return Buffer("mask")
 
     def append_filter(self, flt):
-        _log("filter_append", target="mask", name=flt.name)
+        # Real GIMP 3.0 only allows non-destructive filters on layers.
+        raise RuntimeError("Only layers accept non-destructive filters")
 
     def merge_filter(self, flt):
         _log("filter_merge", target="mask", name=flt.name)
+
+    def edit_gradient_fill(self, *args):
+        _log("edit_gradient_fill", target="mask", count=len(args), args=list(args))
+        return True
+
+    def invert(self, linear):
+        _log("drawable_invert", target="mask", linear=linear)
+        return True
 
     def get_id(self):
         return self.id
@@ -153,6 +185,9 @@ class Config:
         return self._values[name]
 
     def set_property(self, name, value):
+        # libgimp exposes GEGL enums as string choices and rejects integers.
+        if str(name) in ("abyss-policy", "range") and not isinstance(value, str):
+            raise TypeError("could not convert %r to GimpChoice for %s" % (value, name))
         low, high = self._ranges.get(str(name), (None, None))
         if low is not None and not low <= value <= high:
             # GObject only warns on out-of-range values and keeps the old one.
@@ -171,7 +206,7 @@ _FILTER_DEFAULTS = {
     "gimp:levels": {"low-input": 0.0, "high-input": 1.0, "gamma": 1.0, "low-output": 0.0, "high-output": 1.0,
                     "clamp-input": False, "clamp-output": False, "channel": 0},
     "gimp:hue-saturation": {"range": 0, "hue": 0.0, "saturation": 0.0, "lightness": 0.0, "overlap": 0.0},
-    "gimp:color-balance": {"range": 1, "cyan-red": 0.0, "magenta-green": 0.0, "yellow-blue": 0.0,
+    "gimp:color-balance": {"range": "midtones", "cyan-red": 0.0, "magenta-green": 0.0, "yellow-blue": 0.0,
                            "preserve-luminosity": True},
 }
 _FILTER_RANGES = {
@@ -214,6 +249,12 @@ class Filter:
     def set_opacity(self, value):
         self.opacity = float(value)
         _log("filter_set_opacity", name=self.name, value=self.opacity)
+
+    def set_blend_mode(self, value):
+        _log("filter_set_blend_mode", name=self.name, value=str(value))
+
+    def set_aux_input(self, pad, drawable):
+        _log("filter_set_aux_input", name=self.name, pad=str(pad), source=drawable.get_name())
 
     def get_name(self):
         return self.name

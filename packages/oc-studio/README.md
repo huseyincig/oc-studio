@@ -312,7 +312,7 @@ capabilities:
 | Pre-edit scene boundaries, shot rhythm, reference keyframes | PySceneDetect (`scenedetect-headless`) via bundled `oc-scene-analysis`; outputs in `research/scenes/<video-slug>/` or `assets/scenes/<video-slug>/` |
 | Talking-head / multi-source video editing, transcript edits, silence/retake removal, J/L-cuts, word-highlighted captions, NLE XML | MakeMyClip Editor (`@makemyclip/editor`, upstream `editor` skill / `makemyclip-editor` MCP, Node >= 24) with `clip ui` browser timeline; system FFmpeg and central `whisper.cpp` reuse |
 | Programmatic motion graphics, kinetic typography, Reels scenes | Upstream HyperFrames CLI + upstream skills |
-| Multi-artboard carousels and multi-ratio ads, `.pen`/`.fig` masters | OpenPencil CLI (doctor target `"openpencil"`) |
+| Multi-artboard carousels and multi-ratio ads, `.fig` authoring masters (`.pen` is input-only) | OpenPencil CLI (doctor target `"openpencil"`) |
 | Targeted photo inpaint and reference color match (GIMP keeps the XCF) | G'MIC CLI (doctor target `"gmic"`) |
 | Multi-page editorial, catalog and multilingual PDF layout | Typst CLI (doctor target `"typst"`) |
 | Offline 3D product, science and spatial motion | Three.js + glTF Transform inside HyperFrames (doctor targets `"three"`, `"gltf-transform"`) |

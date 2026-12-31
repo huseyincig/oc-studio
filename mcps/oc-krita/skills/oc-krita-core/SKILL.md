@@ -49,10 +49,10 @@ Load only the companion skill(s) matching the current task and stage, never all 
 | `doc_save` | Save the editable `.kra` master and a snapshot checkpoint |
 | `doc_history` | `list`, `snapshot`, `undo`, `restore`, `diff` on document history snapshots |
 | `doc_open_in_krita` | Open the working document in the desktop Krita application |
-| `doc_layer_ops` | Paint/vector/group/filter layers (filter layers/masks honor explicit `filter`, using fixed libkis IDs `gaussian blur`/`unsharp`), transparency and filter masks, import, duplicate, delete, reorder, properties, `merge_down`, `flatten`, `crop_canvas`, `resize_canvas`; `04-shading` via `add_group_layer` |
-| `doc_paint_ops` | `list_brush_presets`, `set_brush`, `paint_stroke`, `paint_shape`, `flood_fill`, `gradient_fill`, `erase_stroke`, `clear_layer`, `set_selection`, `clear_selection`, `invert_selection`, `grow_selection`, `shrink_selection`, `feather_selection` |
+| `doc_layer_ops` | Paint/vector/group/filter layers (filter layers/masks honor explicit `filter`, using fixed libkis IDs `gaussian blur`/`unsharp`), transparency and filter masks, import, duplicate, delete, reorder, properties, `merge_down`, `flatten`, `crop_canvas`, `resize_canvas`, `add_clipping_group`, `mask_from_selection`, `mask_gradient`, `transform_layer`, `import_reference_layer`, `add_guide_layer` |
+| `doc_paint_ops` | `list_brush_presets`, `set_brush`, `paint_stroke`, `smudge`, `paint_shape`, `flood_fill`, `gradient_fill`, `erase_stroke`, `clear_layer`, `set_selection`, `clear_selection`, `invert_selection`, `grow_selection`, `shrink_selection`, `feather_selection` |
 | `doc_vector_text` | `addShapesFromSvg` for editable SVG vector shapes and text on vector layers |
-| `doc_filter_color` | `levels`, `curves`, `hsv_adjustment`, `color_balance`, `gaussian_blur`, `unsharp_mask`, `sharpen`, `desaturate`, `invert`, `convert_color_space`, `list_filters`, `describe_filter` |
+| `doc_filter_color` | `levels`, `curves`, `hsv_adjustment`, `color_balance`, `gaussian_blur`, `unsharp_mask`, `sharpen`, `desaturate`, `invert`, `gradientmap`, `noise`, `convert_color_space`, `list_filters`, `describe_filter` |
 | `doc_animation_ops` | `configure_timeline`, `set_current_frame`, `export_frame_sequence` |
 | `doc_render_export` | `mode: "preview"` PNG previews with diagnostics, and delivery exports via formats/profiles |
 
@@ -70,7 +70,7 @@ rendered PNG returned by `doc_render_export { mode: "preview" }`.
 3. Call `doc_create` with an exact preset (`ig_post_4x5`, `ig_square_1x1`, `ig_story_9x16`,
    `hd_16x9`, `concept_landscape_4k`, `print_a4_300dpi`, `anim_1080p_12fps`, or `custom`) or
    `doc_open` on a **copy** of a client `.kra` master. `doc_create` defaults `semanticLayers: true`
-   and already creates all seven semantic layers below; confirm with `doc_inspect` and do **not**
+   and already creates the semantic layout below; confirm with `doc_inspect` and do **not**
    duplicate them via `doc_layer_ops`. Never mutate an original master in place.
 4. Establish the baseline with `doc_inspect` (dimensions, DPI, `colorModel`, `colorDepth`,
    `colorProfile`, layer tree) and a blank `doc_render_export { mode: "preview" }`.
@@ -79,16 +79,17 @@ rendered PNG returned by `doc_render_export { mode: "preview" }`.
 
 When the brief needs thumbnails, value or lighting studies, or storyboards, load
 [Concept Art](../oc-krita-concept-art/SKILL.md).
-Block in large shapes, values, and focal hierarchy before rendering detail. The seven-layer
-semantic stack is created automatically by `doc_create`; verify its order with `doc_inspect` and
-adjust only if the brief needs extra layers:
+Block in large shapes, values, and focal hierarchy before rendering detail. The semantic stack is
+created automatically by `doc_create`; verify it with `doc_inspect` and adjust only if the brief
+needs extra layers:
 
-| Layer | Contains |
+| Layer (bottom first) | Contains |
 | --- | --- |
 | `01-background` | Backdrop fields, gradients, atmosphere, base color |
 | `02-sketch` | Loose construction and gesture studies; lower opacity or hidden before delivery |
-| `03-flats` | Flat color blocking and color key |
-| `04-shading` | Group layer (created with `add_group_layer` / Krita `createGroupLayer`) holding clipped light, shadow, and form-modeling passes |
+| `04-shading` | Non-pass-through group; never paint on the group itself |
+| `04-shading` > `03-flats` | Flat color blocking and color key (group base) |
+| `04-shading` > `04-shade` | Shading clipped to the flats (`inheritAlpha`) |
 | `05-lineart` | Inking, contours, and interior detail lines |
 | `06-vector-text` | Editable vector shapes, speech bubbles, callouts, and SVG text |
 | `07-effects` | Non-destructive filter layers/masks, glow, grain, final grading |
@@ -97,10 +98,10 @@ Save a `doc_history` checkpoint before structural layer edits.
 
 ### Stage 3 — Flats, Shading & Lineart
 
-Work in Krita's classic flat-coloring order: paint flat color fields on `03-flats`, build
-Alpha-Inherited shading inside `04-shading`, and keep `05-lineart` above the flats. Use
+Work in Krita's classic flat-coloring order: fill flat color on the unlocked `03-flats`, then shade
+on `04-shade`, and keep `05-lineart` above the group. Use
 `doc_paint_ops` (`paint_stroke`, `paint_shape`, `flood_fill`, `gradient_fill`) for programmatic
-raster passes on `RGBA U8` layers (see Programmatic raster painting depth below); see
+raster passes on `RGBA` `U8`/`U16` layers (see Programmatic raster painting depth below); see
 [Illustration & Painting](../oc-krita-illustration-painting/SKILL.md) for brush presets and
 engine-specific interactive painting.
 
@@ -143,6 +144,8 @@ and color-space conversion.
 
 - **`.kra` master** (`doc_save`): layered, editable source of truth with paint/vector/group layers,
   masks, filter layers, and live vector text. Never `flatten` or `merge_down` the master.
+- `layers_png` and frame-sequence exports default to `overwrite: false`; pass `overwrite: true` when
+  re-exporting into an existing folder.
 - **Export** (`doc_render_export`): a derived flattened deliverable (`png`, `jpg`, `jpeg`, `webp`,
   `tiff`, `psd`, `pdf`, `kra`) or a layer/frame set (`layers_png`, `animation_frames_png`) at a
   distinct path. Bake or flatten only on a duplicate or export copy.
@@ -156,27 +159,52 @@ Krita's Alpha Inheritance (`inheritAlpha` on child layers inside a `add_group_la
 clips each child's painting to the group's combined alpha without creating a destructive mask — the
 core technique for shading flats and lighting passes.
 
-1. Create a group layer (for example `04-shading`), set its children's `inheritAlpha: true` via
-   `doc_layer_ops { op: "set_layer_props" }`, and paint on the children with blend modes such as
-   Multiply, Screen, or Overlay.
+1. The default `04-shading` group already works. For another stack use
+   `doc_layer_ops { op: "add_clipping_group", name, layer: "<base>", children: [...] }`, or set
+   children's `inheritAlpha: true` with `set_layer_props`; blend with `multiply`, `screen`, or
+   `overlay`. `passThrough` (group layers only) disables group clipping.
 2. Verify with `doc_inspect` that `children[]` report `inheritAlpha`, `blendMode`, `opacity`, and
-   `visible` as intended; keep `alphaLocked: true` on a flats layer when filling contained areas.
-3. Use `add_transparency_mask` instead of Alpha Inheritance when a child needs an independent
-   painted falloff or when clipping to a single specific layer rather than the whole group.
+   `visible`. Fill flats while unlocked, then set `alphaLocked: true` for interior shading; a fill on
+   an empty alpha-locked layer fails.
+3. Use transparency masks for an independent falloff: `mask_from_selection` (needs an active
+   selection), `mask_gradient`, or `add_transparency_mask`. Masks are paintable with
+   `doc_paint_ops` (light reveals, dark hides).
 
-## Programmatic raster painting depth (`RGBA U8`)
+## Programmatic raster painting depth (`RGBA U8` / `U16`)
 
-Programmatic raster painting through `doc_paint_ops` (`paint_stroke`, `paint_shape`, `flood_fill`,
-`gradient_fill`, `erase_stroke`, `clear_layer`, `set_selection`) targets **`RGBA U8` layers**: the
-bridge reads and commits 4-byte-per-pixel 8-bit `ARGB32` data. On 16-bit or float print canvases
-(`U16`, `F16`, `F32`, such as `print_a4_300dpi` and `concept_landscape_4k`), use vector, filter, and
-color operations (`doc_vector_text`, `doc_filter_color`, `doc_layer_ops` filter layers/masks) or paint
-directly in the Krita GUI via `doc_open_in_krita`. `set_brush` sets the preset of the Krita view
+Programmatic raster painting through `doc_paint_ops` (`paint_stroke`, `smudge`, `paint_shape`,
+`flood_fill`, `gradient_fill`, `erase_stroke`, `clear_layer`) supports **`RGBA` `U8` and `U16`**
+paint layers (including `print_a4_300dpi` and `concept_landscape_4k`) plus transparency masks.
+Brush and gradient sources are 8-bit even on U16. On `F16`/`F32` or non-RGBA documents, use vector,
+filter, and color operations or paint in the Krita GUI. `paint_stroke` is a raster stamp brush and
+`smudge` a raster approximation, not Krita's native brush preset engine. `set_brush` sets the preset of the Krita view
 and does not change raster strokes. Omit `preset` on `paint_stroke`: native `paintLine` strokes are
 deferred (opt-in `OC_KRITA_EXPERIMENTAL_NATIVE_STROKE=1`) because Krita 6.0.x segfaulted on them in
 the background bridge. `list_brush_presets`, `set_brush`, selections, opacity, blend modes, canvas
-ops and `describe_filter` are live-verified on Krita 6.x. For brush texture, paint in the Krita GUI;
-see [Illustration & Painting](../oc-krita-illustration-painting/SKILL.md).
+ops and `describe_filter` are live-verified on Krita 6.x. The newer painting, mask, transform,
+guide and preview operations are covered by tests against a fake Krita only; verify their results in
+a preview. For native brush engines, paint in the Krita GUI; see
+[Illustration & Painting](../oc-krita-illustration-painting/SKILL.md).
+
+## References, guides, transforms and preview modes
+
+- `doc_layer_ops { op: "transform_layer", layer, x?, y?, scaleX?, scaleY?, rotate?, flipH?, flipV?, fit?: "contain" | "cover" }`:
+  one paint layer, destructive; its masks are not transformed.
+- `import_reference_layer { path, ... }` adds a locked `[ref] <file>` layer (default `fit: "contain"`,
+  opacity 0.5).
+- `add_guide_layer { guide }` adds a locked `[guide] <kind>` layer: `perspective_1pt`
+  (`vanishingPoint`, `horizonY`, `rays`), `perspective_2pt` (`vanishingPoints`, `rays`),
+  `head_proportions` (`heads`, `x`, `y`, `height`), `grid` (`columns`, `rows`), `thirds`; plus
+  `color`, `strokeWidth`, `opacity`.
+- **Export guards:** `[guide]`/`[ref]` layers are hidden from live renders and exports; offline
+  renderers refuse while a visible one exists. `flatten` and `merge_down` refuse to bake them in;
+  delete them first.
+- `doc_render_export { mode: "preview", previewMode: "normal" | "grayscale" | "silhouette" | "flip_horizontal", hideLayers: [...], includeReferences: true }`
+  never changes the document. `previewMode` and `includeReferences` are preview-only; `hideLayers`
+  needs the live bridge and is not supported by layer or frame-sequence profiles.
+- **Bridge update:** if a new op is unsupported or `hideLayers` is not applied, the installed plugin
+  is outdated. With user approval run `krita_bridge_setup { action: "install", confirmInstall: true }`
+  and have the user restart Krita if it is open.
 
 ## Snapshot & undo discipline (critical)
 
@@ -252,7 +280,7 @@ authoritative undo mechanism.
 
 1. `krita_status` first; follow the mandatory missing-app and bridge workflows with explicit user
    approval before any installation.
-2. Seven semantic layers, live vector text, Alpha Inheritance groups, and `.kra` master vs export
+2. The semantic layer layout, live vector text, Alpha Inheritance groups, and `.kra` master vs export
    separation on every document.
 3. `doc_history` snapshots before direct pixel writes and destructive operations; Krita native undo
    does not cover them.

@@ -12,6 +12,7 @@ var assetPaths = require("../shell/asset-paths.js");
 var studioUi = require("../shell/studio-ui.js");
 var specSheet = require("./preview-spec-sheet.js");
 var seriesName = require("../shell/series-name.js");
+var masterThumbSource = require("./master-thumb.js").masterThumbSource;
 
 var tr = media.tr;
 // Same name discipline as preview-filmstrip.js, so an opened group shows the same series.
@@ -228,10 +229,9 @@ function renderBrandCard(host, sessionId, state, ops) {
 }
 /** A master is never rasterized (the host ignores maxSize for SVG), only its raster companion. @param {any} host @param {any} frame @param {any} ops @returns {string} */
 function frameSource(host, frame, ops) {
-  if (!ops.roleOf || ops.roleOf(frame.asset) !== "master") return frame.path;
-  var companion = ops.companionPathOf ? ops.companionPathOf(frame.asset) : "";
-  if (!companion) return "";
-  return ops.relativize ? ops.relativize(host && host.state, companion) : companion;
+  var role = ops.roleOf ? ops.roleOf(frame.asset) : "";
+  var source = masterThumbSource(host && host.state, { assetRole: role, companionPreview: frame.asset && frame.asset.companionPreview }, frame.path);
+  return source === null ? frame.path : source;
 }
 /** 2×2 collage card; pressing it previews the first frame, where the filmstrip lists the series. @param {any} host @param {string} sessionId @param {any} group @param {any} ops @returns {any} */
 function renderGroupCard(host, sessionId, group, ops) {

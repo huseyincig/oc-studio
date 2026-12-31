@@ -113,6 +113,7 @@ Never approximate ratios or non-uniformly scale a finished layout.
 | `facebook_feed_ad` | 1200 x 628 | 144 | 60 | Reserve space for platform ad copy |
 | `youtube_thumb` | 1280 x 720 | 144 | 64 | Keep focal point away from bottom-right duration stamp |
 | `a4_print_300dpi` | 2480 x 3508 | 300 | 118 | A4 print at 300 DPI; use print export profiles |
+| `print_a4_300dpi_bleed` | 2551 x 3579 | 300 | 153 | A4 plus 3 mm bleed |
 | `hd_16x9` | 1920 x 1080 | 144 | 96 | Full HD 16:9 landscape |
 
 Accepted aliases: `fb_ad` → `facebook_feed_ad`, `a4_portrait` / `a4_print` → `a4_print_300dpi`,

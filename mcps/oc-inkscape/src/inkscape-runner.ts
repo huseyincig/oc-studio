@@ -4,6 +4,8 @@ import { rename, unlink, readFile } from "node:fs/promises";
 import { checkFreshOutput, snapshotOutputFile } from "./output-freshness.js";
 import { killProcessGroup, trackProcessGroup } from "./process-tree.js";
 import { comparePathOpGeometry } from "./svg-geometry-digest.js";
+import { listPages } from "./svg-pages.js";
+import { parseSvg } from "./svg-xml.js";
 import path from "node:path";
 import process from "node:process";
 import { StringDecoder } from "node:string_decoder";
@@ -26,6 +28,35 @@ export interface ExportSpec extends InkscapeRunOptions {
   format?: ExportFormat; type?: ExportFormat; dpi?: number; area?: "page" | "drawing" | BoxRect | string;
   areaPage?: boolean; areaDrawing?: boolean; exportId?: string; id?: string; exportIdOnly?: boolean;
   textToPath?: boolean; plainSvg?: boolean; background?: string; backgroundOpacity?: number; width?: number; height?: number;
+  page?: number | "all"; margin?: number; pdfVersion?: "1.4" | "1.5"; pngColorMode?: string; pngAntialias?: number; ignoreFilters?: boolean;
+}
+export const PNG_COLOR_MODES = ["Gray_1", "Gray_2", "Gray_4", "Gray_8", "Gray_16", "RGB_8", "RGB_16", "GrayAlpha_8", "GrayAlpha_16", "RGBA_8", "RGBA_16"];
+/** Validated Inkscape 1.4 page, print and rasterizer flags. */
+function printExportArgs(spec: ExportSpec, format: ExportFormat): string[] {
+  const args: string[] = [];
+  if (spec.page !== undefined) {
+    const valid = spec.page === "all" ? format === "pdf" : Number.isInteger(spec.page) && spec.page >= 1 && spec.page <= 10_000;
+    if (!valid) throw new Error('Export page must be a positive integer, or "all" for pdf only.');
+    args.push(`--export-page=${spec.page}`);
+  }
+  if (spec.margin !== undefined) {
+    if (!Number.isFinite(spec.margin) || spec.margin < 0) throw new Error("Export margin must be a non-negative number.");
+    args.push(`--export-margin=${clampRange(spec.margin, 0, 10_000, "Export margin")}`);
+  }
+  if (spec.pdfVersion !== undefined) {
+    if (spec.pdfVersion !== "1.4" && spec.pdfVersion !== "1.5") throw new Error('Export pdfVersion must be "1.4" or "1.5".');
+    args.push(`--export-pdf-version=${spec.pdfVersion}`);
+  }
+  if (spec.pngColorMode !== undefined) {
+    if (!PNG_COLOR_MODES.includes(spec.pngColorMode)) throw new Error(`Export pngColorMode must be one of ${PNG_COLOR_MODES.join(", ")}.`);
+    args.push(`--export-png-color-mode=${spec.pngColorMode}`);
+  }
+  if (spec.pngAntialias !== undefined) {
+    if (!Number.isInteger(spec.pngAntialias) || spec.pngAntialias < 0 || spec.pngAntialias > 3) throw new Error("Export pngAntialias must be an integer 0..3.");
+    args.push(`--export-png-antialias=${spec.pngAntialias}`);
+  }
+  if (spec.ignoreFilters === true) args.push("--export-ignore-filters");
+  return args;
 }
 export interface ExportResult { outputPath: string; format: ExportFormat; sizeBytes: number; stdout: string; stderr: string; }
 export interface LaunchGuiOptions { env?: NodeJS.ProcessEnv; spawnImpl?: typeof spawn; }
@@ -278,10 +309,10 @@ export async function queryAllGeometry(binary: InkscapeBinary, svgPath: string, 
   }
   return geometry;
 }
-const BOOLEAN_OPS: Partial<Record<PathOpKind, string>> = { union: "path-union", difference: "path-difference", intersection: "path-intersection", division: "path-division", exclusion: "path-exclusion" };
+const BOOLEAN_OPS: Partial<Record<PathOpKind, string>> = { union: "path-union", difference: "path-difference", intersection: "path-intersection", division: "path-division", exclusion: "path-exclusion", fracture: "path-fracture", flatten: "path-flatten", split: "path-split" };
 const SIMPLE_PATH_ACTIONS: Partial<Record<PathOpKind, string>> = {
   object_to_path: "object-to-path", combine: "path-combine", break_apart: "path-break-apart", simplify: "path-simplify",
-  inset: "path-inset", outset: "path-outset", stroke_to_path: "object-stroke-to-path", text_to_path: "object-to-path", trace_bitmap: "object-trace",
+  stroke_to_path: "object-stroke-to-path", text_to_path: "object-to-path", trace_bitmap: "object-trace",
 };
 /** `object-trace` settings: scans, smooth, stack, remove_background, speckles, smooth_corners, optimize. */
 const TRACE_SETTINGS = ["8", "true", "true", "true", "2", "1.0", "0.2"];
@@ -331,6 +362,12 @@ export async function runPathOps(binary: InkscapeBinary, svgPath: string, op: Pa
     throw error;
   }
 }
+/** Validate the page against the document; a document without `<inkscape:page>` is one implicit page. */
+async function withoutImplicitPage(args: string[], page: number | "all", svgPath: string): Promise<string[]> {
+  const count = listPages(parseSvg(await readFile(svgPath, "utf8"))).length;
+  if (typeof page === "number" && page > Math.max(1, count)) throw new InkscapeRunnerError(`Export page ${page} does not exist; the document has ${Math.max(1, count)} page(s).`);
+  return count === 0 ? args.filter((arg) => !arg.startsWith("--export-page=")) : args;
+}
 function resolveExportFormat(spec: ExportSpec, outPath: string): ExportFormat {
   const requested = spec.format ?? spec.type;
   if (requested) return requested;
@@ -342,7 +379,9 @@ function resolveExportFormat(spec: ExportSpec, outPath: string): ExportFormat {
 export async function exportWithInkscape(binary: InkscapeBinary, svgPath: string, outPath: string, spec: ExportSpec = {}): Promise<ExportResult> {
   assertAbsoluteSvgPath(svgPath);
   const format = resolveExportFormat(spec, outPath), exportType = format === "plain-svg" ? "svg" : format;
-  const tempPath = path.join(path.dirname(outPath), `.${path.basename(outPath)}.oc-${process.pid}-${++tempSequence}.tmp.${exportType}`);
+  // The extension must be the only dot: with --export-page, Inkscape 1.4.3 drops the dotted segment before it.
+  const tempName = `oc-tmp-${path.basename(outPath).replace(/\./g, "-")}-${process.pid}-${++tempSequence}.${exportType}`;
+  const tempPath = path.join(path.dirname(outPath), tempName);
   const args = [`--export-filename=${tempPath}`, `--export-type=${exportType}`];
   if (spec.dpi !== undefined) {
     if (!Number.isFinite(spec.dpi) || spec.dpi <= 0) throw new Error("Export dpi must be a positive number.");
@@ -370,7 +409,8 @@ export async function exportWithInkscape(binary: InkscapeBinary, svgPath: string
   (spec.plainSvg === true || format === "plain-svg") && args.push("--export-plain-svg");
   spec.background !== undefined && args.push(`--export-background=${spec.background}`);
   spec.backgroundOpacity !== undefined && args.push(`--export-background-opacity=${clampRange(spec.backgroundOpacity, 0, 1, "Export backgroundOpacity")}`);
-  args.push(svgPath);
+  const printArgs = printExportArgs(spec, format);
+  args.push(...(spec.page === undefined ? printArgs : await withoutImplicitPage(printArgs, spec.page, svgPath)), svgPath);
   try {
     const runOptions: ExportSpec = spec.timeoutMs === undefined ? { ...spec, timeoutMs: DEFAULT_INKSCAPE_EXPORT_TIMEOUT_MS } : spec;
     const beforeSnapshot = await snapshotOutputFile(tempPath);

@@ -4,6 +4,7 @@ import json
 import math
 import os
 import secrets
+import socket
 import socketserver
 import sys
 import threading
@@ -293,6 +294,10 @@ class _BridgeHTTPServer(ThreadingHTTPServer):
     allow_reuse_address = True
 
     def server_bind(self):
+        # On Windows SO_REUSEADDR lets another process bind the same port and intercept tokens.
+        if sys.platform == "win32":
+            self.allow_reuse_address = False
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         # HTTPServer.server_bind() calls socket.getfqdn(), blocking 20+ seconds on macOS.
         socketserver.TCPServer.server_bind(self)
         host, port = self.server_address[:2]

@@ -9,6 +9,10 @@ export interface QaExpect {
   pixFmt?: string;
   /** Require (or forbid) at least one decoded pixel that is not fully opaque. */
   alpha?: boolean;
+  /** Minimum stored resolution of PNG and JPEG stills. */
+  dpi?: number;
+  /** Text the embedded colour profile name of a PNG or JPEG must contain. */
+  colorProfile?: string;
 }
 
 export interface QaCheckInput {

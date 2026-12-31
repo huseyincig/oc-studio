@@ -154,6 +154,34 @@ Record any check you cannot read directly as unverified; an essential unverified
 approval (unavailable audio-only playback follows **Audio-only delivery checks**). For video, never re-extract frames from raw source clips once deliverable frames are
 inspected, unless one named defect needs a single batched source comparison.
 
+**Senior art direction pass (always on for visual work):** during that same look, judge light and
+grounding, final-composite edges, typography craft, the named 1st/2nd/3rd read, perspective and
+series cohesion with [senior critique](references/senior-critique.md), applying only what the
+deliverable has. Taste alone is never a Blocker.
+
+### Visual evidence and still checks
+
+Where `oc_qa_proof` is exposed, use it when a row's need applies; it is a managed tool, not a custom
+script. Every call takes `mode` and `deliverable` (`projectDir` only when inputs span projects);
+image modes take stills (`svg_audit` takes SVG; `print_meta` also reads PDF). It writes evidence, gives no verdict and does not change `qa-report.json`: read
+the returned image or metrics.
+
+| Need | `mode` and its parameters |
+| --- | --- |
+| Series, carousel, multi-ratio set | `contact_sheet`: `files` (1-16, swipe order), optional `feedStrip` |
+| Reference fidelity, revision, before/after | `compare_sheet`: `referencePath`, `candidatePath` (difference is diagnostic, not a score) |
+| Composite edges, small type at 100-200% | `detail_crops`: `files` (one), `crops` (1-12 of `x`, `y`, `width`, `height`, optional `label`, `zoom` 1-2) |
+| Cutout edges | `alpha_matte`: `files` (one) |
+| Grayscale hierarchy | `value_proof`: `files` (one) |
+| Text contrast areas | `region_contrast`: `files` (one), `regions` (1-24 of `x`, `y`, `width`, `height`, optional `label`) |
+| Platform UI or bleed zones | `safe_zone_overlay`: `files` (one) and either `preset` (`instagram_4x5`, `reels_9x16`, `youtube_16x9`, `print_a4_bleed`) or `margins` (`top`, `right`, `bottom`, `left`) |
+| Print metadata | `print_meta`: `files` (one PNG, JPEG or PDF) |
+| Vector master | `svg_audit`: `files` (one `.svg`) |
+
+`oc_qa_check` still expectations go in `expect`: `width`, `height`, `alpha`, `dpi` (PNG/JPEG minimum)
+and `colorProfile` (PNG/JPEG embedded profile name contains it). Pass a same-size series in one call:
+a `dimension-mismatch` warning marks the odd sizes. Confirm a `flat-image` warning by eye.
+
 ### Static, carousel, and infographic checks
 
 - **Evidence pack:** every number, quote, and claim traces to a real source and is marked `verified`,
