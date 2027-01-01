@@ -166,7 +166,7 @@ what the deliverable has. Taste alone is never a Blocker.
 
 Where `oc_qa_proof` is exposed, use it when a row's need applies; it is a managed tool, not a custom
 script. Every call takes `mode` and `deliverable` (`projectDir` only when inputs span projects);
-image modes take stills (`svg_audit` takes SVG; `print_meta` also reads PDF). It writes evidence, gives no verdict and does not change `qa-report.json`: read
+image modes (`contact_sheet`, `detail_crops`, `value_proof`, `region_contrast`, `compare_sheet`, `safe_zone_overlay`, `alpha_matte`) require still PNG/JPEG/WebP inputs (for video, extract frame PNGs first via FFmpeg / `hyperframes measure` — `oc_qa_check` inspects metadata/decode only and does not extract frames); `svg_audit` takes SVG and `print_meta` also reads PDF. It writes evidence, gives no verdict and does not change `qa-report.json`: read
 the returned image or metrics.
 
 For reference-led visuals, inspect the supplied or forwarded reference images and run `compare_sheet`
@@ -182,16 +182,16 @@ with `references` and no recorded comparison, is downgraded to `incomplete`.
 | --- | --- |
 | Series, carousel, multi-ratio set | `contact_sheet`: `files` (1-16, swipe order), optional `feedStrip` |
 | Reference fidelity, revision, before/after | `compare_sheet`: `referencePath`, `candidatePath` (difference is diagnostic, not a score) |
-| Composite edges, small type at 100-200% | `detail_crops`: `files` (one), `crops` (1-12 of `x`, `y`, `width`, `height`, optional `label`, `zoom` 1-2) |
+| Composite edges, small type at 100-200% | `detail_crops`: `files` (one), `crops` (1-12 of `x`, `y`, `width`, `height`, optional `label`, `zoom` 1-2; `<= 4 MP` zoomed per crop: `width * height * zoom^2 <= 4,000,000`, so `<= 1 MP` source crop at `zoom: 2`) |
 | Cutout edges | `alpha_matte`: `files` (one) |
 | Grayscale hierarchy | `value_proof`: `files` (one) |
-| Text contrast areas | `region_contrast`: `files` (one), `regions` (1-24 of `x`, `y`, `width`, `height`, optional `label`) |
+| Text contrast areas | `region_contrast`: `files` (one), `regions` (1-24 of `x`, `y`, `width`, `height`, optional `label`; capped at `4 MP` each / `16 MP` total) |
 | Platform UI or bleed zones | `safe_zone_overlay`: `files` (one) and either `preset` (`instagram_4x5`, `reels_9x16`, `youtube_16x9`, `print_a4_bleed`) or `margins` (`top`, `right`, `bottom`, `left`) |
 | Print metadata | `print_meta`: `files` (one PNG, JPEG or PDF) |
 | Vector master | `svg_audit`: `files` (one `.svg`) |
 
 `oc_qa_check` still expectations go in `expect`: `width`, `height`, `alpha`, `dpi` (PNG/JPEG minimum)
-and `colorProfile` (PNG/JPEG embedded profile name contains it). Pass a same-size series in one call:
+and `colorProfile` (PNG/JPEG embedded profile name contains it). Omit image-only `expect.dpi` / `expect.alpha` for standard video checks. Pass a same-size series in one call:
 a `dimension-mismatch` warning marks the odd sizes. Confirm a `flat-image` warning by eye.
 
 ### Static, carousel, and infographic checks

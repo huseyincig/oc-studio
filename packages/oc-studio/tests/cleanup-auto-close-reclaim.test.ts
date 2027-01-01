@@ -23,6 +23,20 @@ describe("automatic project-close reclamation", () => {
     expect(existsSync(join(env.project, ".oc-work"))).toBe(false);
   });
 
+  it("leaves nothing behind for dot-prefixed scratch files and folders", async () => {
+    const env = await setup();
+    const files = [
+      write(env.project, `${env.scratchRel}/.hyperframes-export.json`, "{}"),
+      write(env.project, `${env.scratchRel}/.render-raw.hf-transaction-ab12/.state`, "123"),
+    ];
+
+    expect(await env.close("root")).toEqual({
+      ran: true, reclaimedCount: 2, reclaimedBytes: 5, skipped: [], errors: [], blockers: [], busy: false,
+    });
+    for (const file of files) expect(existsSync(file)).toBe(false);
+    expect(existsSync(join(env.project, ".oc-work"))).toBe(false);
+  });
+
   it("never touches project folders or QA evidence", async () => {
     const env = await setup();
     const kept = [

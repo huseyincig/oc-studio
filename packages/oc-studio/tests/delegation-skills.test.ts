@@ -407,6 +407,32 @@ describe("skill reference discovery", () => {
     expect(existsSync(path)).toBe(true);
   });
 
+  it("adds the shared visual-sourcing guide to a fresh motion-designer delegation", async () => {
+    const shared = slash(join(packageRoot, "skills", ART, "references", "real-visual-sourcing.md"));
+    expect(existsSync(shared)).toBe(true);
+    const [line] = linesOf(await promptOf({ agent: "motion-designer" }, { packageRoot }));
+    expect(line).toContain("oc-motion-video-production: ");
+    expect(line).toContain(shared);
+
+    const named = await promptOf(
+      { agent: "motion-designer", prompt: "Follow real-visual-sourcing.md." }, { packageRoot },
+    );
+    expect(linesOf(named)).toHaveLength(1);
+    expect(linesOf(named)[0]).not.toContain("real-visual-sourcing.md");
+  });
+
+  it("lists a shared guide once, and only when its file exists", () => {
+    const motion = "oc-motion-video-production";
+    const lineFor = (files: string[], explicitSkills: string[] = []) =>
+      taskReferenceLine({
+        agent: "motion-designer", explicitSkills,
+        packageRoot: fakePackage({ [`skills/${motion}`]: ["own.md"], [`skills/${ART}`]: files }),
+      });
+    expect(lineFor(["other.md"])).not.toContain(ART);
+    const both = lineFor(["real-visual-sourcing.md"], [ART]);
+    expect(both.match(/real-visual-sourcing\.md/g)).toHaveLength(1);
+  });
+
   it("is added when the reuse gate replaces the child", async () => {
     const prompt = await promptOf({ sessionID: "child-1" }, { ctx: childCtx("art-director"), packageRoot });
     expect(linesOf(prompt)).toHaveLength(1);

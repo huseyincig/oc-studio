@@ -6,6 +6,8 @@ export interface CleanupHost {
     homeDir?: string;
 }
 export declare function isSafeName(name: string): boolean;
+/** `isSafeName` for files inside a scratch folder, where tools write dotfiles. `.` and `..` end in a dot. */
+export declare function isScratchName(name: string): boolean;
 export declare function lstatBig(path: string): BigIntStats | undefined;
 /** Refuses roots too broad or too sensitive to clean inside. */
 export declare function assertCleanupWorkspace(root: string, host?: CleanupHost): void;

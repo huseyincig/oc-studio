@@ -13,7 +13,7 @@ import { hashFileAsync } from "../src/cleanup/cleanup-hash.js";
 import { removeStaleLock, withProjectLock } from "../src/cleanup/cleanup-lock.js";
 import type { CleanupEngineOptions } from "../src/cleanup/cleanup-engine.js";
 import {
-  assertCleanupWorkspace, resolveProjectTarget, resolveStrictCleanupWorkspaceRoot,
+  assertCleanupWorkspace, isSafeName, isScratchName, resolveProjectTarget, resolveStrictCleanupWorkspaceRoot,
 } from "../src/cleanup/cleanup-paths.js";
 import { cleanupStorageKey, createProvenanceStore } from "../src/cleanup/cleanup-provenance.js";
 import { assignedScratchId, createScratchTracker, registerScratchRoot } from "../src/cleanup/cleanup-scratch.js";
@@ -124,6 +124,51 @@ describe("cleanup happy path", () => {
     mkdirSync(join(env.workspace, "projects/p2"), { recursive: true });
     const { planId } = await env.plan();
     await expect(env.engine.apply(env.workspace, "p2", planId)).rejects.toThrow(/planId/);
+  });
+});
+
+describe("cleanup of dot-prefixed scratch names", () => {
+  it("quarantines them, keeps provenance readable and restores or purges them", async () => {
+    const env = await setup();
+    const rels = [
+      `${env.scratchRel}/snapshots/.hyperframes-export.json`,
+      `${env.scratchRel}/.render-raw.hf-transaction-ab12/frame.png`,
+    ];
+    for (const rel of rels) {
+      write(env.project, rel);
+      expect(await env.classOf(rel)).toBe("QUARANTINE");
+    }
+
+    const applied = await env.apply();
+    expect(applied).toMatchObject({ quarantinedCount: 2, reviewCount: 0, errors: [] });
+    const entries = (await env.record()).roots.flatMap((root) => root.quarantineEntries);
+    expect(entries.map((entry) => entry.originRel).sort()).toEqual([...rels].sort());
+    expect(entries.map((entry) => entry.name)).toContain(".hyperframes-export.json");
+    expect((await env.plan()).readOnly).toEqual([]);
+
+    for (const { quarantineId } of applied.quarantine) {
+      expect(await env.engine.restore(env.workspace, "p1", quarantineId)).toMatchObject({ restored: true });
+    }
+    for (const rel of rels) expect(readFileSync(join(env.project, rel), "utf8")).toBe("data");
+  });
+
+  it.each([" lead", "trail.", "trail ", "bad\u0001name"])("still holds %j for review", async (name) => {
+    const env = await setup();
+    const rel = `${env.scratchRel}/${name}`;
+    write(env.project, rel);
+    expect(await env.classOf(rel)).toBe("REVIEW");
+  });
+});
+
+describe("scratch name rule", () => {
+  it("allows a leading dot and nothing else isSafeName refuses", () => {
+    for (const name of [".hyperframes-export.json", ".render-raw.hf-transaction-1", "a.txt"]) {
+      expect(isScratchName(name)).toBe(true);
+    }
+    for (const name of ["", ".", "..", "...", " a", "\ta", "a ", "a.", "a/b", "a\\b", "a\u0000b"]) {
+      expect(isScratchName(name)).toBe(false);
+    }
+    expect(isSafeName(".hidden")).toBe(false);
   });
 });
 

@@ -144,7 +144,11 @@ export function detailCrops(source, crops) {
             throw new Error(`oc_qa_proof crops[${index}] lies outside the ${source.width}x${source.height} image.`);
         }
         if (width * zoom * height * zoom > 4_000_000) {
-            throw new Error(`oc_qa_proof crops[${index}] is larger than 4 MP when zoomed; crop a smaller area.`);
+            const pixels = width * zoom * height * zoom;
+            throw new Error(`oc_qa_proof crops[${index}] is larger than 4 MP when zoomed: ${Math.round(width * zoom)}x${Math.round(height * zoom)} `
+                + `(${Number((pixels / 1_000_000).toFixed(3))} MP). The cap is width * height * zoom^2 <= 4,000,000; got `
+                + `${width} x ${height} x ${zoom}^2 = ${Math.round(pixels)}. Crop a smaller area: at most a `
+                + `${Math.floor(400 / (zoom * zoom)) / 100} MP source crop at zoom ${zoom}.`);
         }
         const image = resize(crop(source, x, y, width, height), Math.round(width * zoom), Math.round(height * zoom));
         return { image, label: `${index + 1}. ${entry.label ?? ""} ${x},${y} ${Math.round(zoom * 100)}%` };

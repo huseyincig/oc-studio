@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { collectEvidence, normalizeEvidencePath } from "./cleanup-evidence.js";
 import { readIdentity } from "./cleanup-hash.js";
-import { isInside, isSafeName, lstatBig, realDirectory } from "./cleanup-paths.js";
+import { isInside, isScratchName, lstatBig, realDirectory } from "./cleanup-paths.js";
 import { CLEANUP_LIMITS, endedUnsuccessfully, LOCK_NAME, QUARANTINE_DIR, WORK_DIR } from "./cleanup-types.js";
 import { walk } from "./cleanup-walk.js";
 const LEGACY_AREAS = new Set(["sources", "qa", "exports"]);
@@ -66,7 +66,7 @@ export async function scanProject(project, record, options) {
         if (!rootStat || String(rootStat.dev) !== root.rootDev || String(rootStat.ino) !== root.rootIno) {
             return candidate("REVIEW", "scratch folder does not match its provenance");
         }
-        if (!parts.slice(2).every(isSafeName))
+        if (!parts.slice(2).every(isScratchName))
             return candidate("REVIEW", "unsafe file name");
         if (stat.nlink !== 1n)
             return candidate("REVIEW", "hard link");

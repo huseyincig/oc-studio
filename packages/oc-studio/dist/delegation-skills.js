@@ -1,5 +1,5 @@
 /** Which skills a delegation asks the child to load first, and which references they carry. */
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DEFAULT_ROLES } from "./default-roles.js";
 import { loadAllBundledSkills } from "./skills.js";
@@ -13,6 +13,10 @@ const CORE_SKILLS = {
     "art-director": "oc-art-direction-design",
     "motion-designer": "oc-motion-video-production",
     "brand-guardian": "oc-brand-guardian-qa",
+};
+/** Guides another skill owns that a skill also needs; listed only when the file exists. */
+const SHARED_SKILL_REFERENCES = {
+    "oc-motion-video-production": [{ skillId: "oc-art-direction-design", file: "real-visual-sourcing.md" }],
 };
 /** Names are interpolated into the child prompt, so anything but a plain skill id is rejected. */
 export function readTaskSkills(value, maxSkills) {
@@ -55,11 +59,19 @@ function referencesBySkill(packageRoot) {
     if (cached)
         return cached;
     cached = new Map();
-    for (const skill of loadAllBundledSkills(packageRoot)) {
-        const dir = join(dirname(skill.path), "references");
-        const paths = markdownFiles(dir).map((file) => join(dir, file).replace(/\\/g, "/"));
+    const skills = loadAllBundledSkills(packageRoot);
+    const referencePath = (skillPath, file) => join(dirname(skillPath), "references", file).replace(/\\/g, "/");
+    for (const skill of skills) {
+        const id = canonicalSkillId(skill.id);
+        const paths = markdownFiles(join(dirname(skill.path), "references")).map((file) => referencePath(skill.path, file));
+        for (const shared of SHARED_SKILL_REFERENCES[id] ?? []) {
+            const owner = skills.find((entry) => canonicalSkillId(entry.id) === shared.skillId);
+            const path = owner && referencePath(owner.path, shared.file);
+            if (path && existsSync(path))
+                paths.push(path);
+        }
         if (paths.length > 0)
-            cached.set(canonicalSkillId(skill.id), { id: skill.id, paths });
+            cached.set(id, { id: skill.id, paths });
     }
     referenceCache.set(packageRoot, cached);
     return cached;
@@ -75,9 +87,12 @@ export function taskReferenceLine(request) {
     const core = coreSkillOf(config, agent);
     const inventory = referencesBySkill(packageRoot);
     const groups = [];
+    const listed = new Set();
     for (const id of new Set((core ? [core, ...explicitSkills] : explicitSkills).map(canonicalSkillId))) {
         const skill = inventory.get(id);
-        const paths = skill?.paths.filter((path) => !namesFile(existingPrompt, path)) ?? [];
+        const paths = skill?.paths.filter((path) => !listed.has(path) && !namesFile(existingPrompt, path)) ?? [];
+        for (const path of paths)
+            listed.add(path);
         if (paths.length > 0)
             groups.push(`${skill.id}: ${paths.join(", ")}`);
     }

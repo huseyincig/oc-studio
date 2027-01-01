@@ -254,6 +254,66 @@ describe("findings and status", () => {
     expect(deps.calls).toHaveLength(2);
   });
 
+  const alphaOnVideo = (alpha: boolean, over: Record<string, unknown>, name = "a.mp4") =>
+    runQaCheck(
+      { files: [put(name)], expect: { alpha } },
+      { workspaceRoot: root, ...fake({}, {}, [{ ...video, codec_name: "h264", ...over }, audio]) },
+    );
+
+  it.each(["yuv420p", "yuvj420p", "yuv422p", "yuv444p", "yuv420p10le", "nv12", "rgb24", "bgr24"])(
+    "accepts alpha: false on an opaque %s video",
+    async (pix_fmt) => {
+      const result = await alphaOnVideo(false, { pix_fmt });
+      expect(result.status).toBe("pass");
+      expect(result.findings).toEqual([]);
+      expect(result.files[0]!.hasAlpha).toBe(false);
+    },
+  );
+
+  it.each([
+    [true, { pix_fmt: "yuv420p" }],
+    [false, { pix_fmt: "yuva444p10le" }],
+    [false, { pix_fmt: "pal8" }],
+    [false, {}],
+    // VP8/VP9 keep alpha in a side stream: ffprobe still says yuv420p.
+    [false, { pix_fmt: "yuv420p", tags: { alpha_mode: "1" } }],
+    [false, { pix_fmt: "yuv420p", tags: { ALPHA_MODE: "1" } }],
+  ] as const)("leaves video alpha: %s unverified for %o", async (alpha, over) => {
+    const result = await alphaOnVideo(alpha, over);
+    expect(result.status).toBe("incomplete");
+    expect(result.findings).toEqual([expect.objectContaining({
+      code: "alpha-unverified", severity: "warning",
+      message: "Transparency is only verified for images (omit expect.alpha for standard video files).",
+    })]);
+    expect(result.files[0]).not.toHaveProperty("hasAlpha");
+  });
+
+  const videoStreams = (streams: unknown[]) =>
+    runQaCheck(
+      { files: [put("a.mov")], expect: { alpha: false } },
+      { workspaceRoot: root, ...fake({}, {}, streams) },
+    );
+  const opaque = { ...video, codec_name: "h264", pix_fmt: "yuv420p" };
+
+  it.each([
+    // Apple HEVC-with-alpha looks opaque to ffprobe and carries no tag.
+    ["HEVC yuv420p", [{ ...opaque, codec_name: "hevc" }, audio]],
+    ["HEVC yuv420p10le", [{ ...opaque, codec_name: "hevc", pix_fmt: "yuv420p10le" }, audio]],
+    ["a secondary gray track", [opaque, { ...opaque, pix_fmt: "gray" }, audio]],
+  ] as const)("fails closed on alpha: false for %s", async (_name, streams) => {
+    const result = await videoStreams([...streams]);
+    expect(result.status).toBe("incomplete");
+    expect(result.findings).toEqual([expect.objectContaining({ code: "alpha-unverified", severity: "warning" })]);
+    expect(result.files[0]).not.toHaveProperty("hasAlpha");
+  });
+
+  it("does not count cover art as a second video stream", async () => {
+    const cover = { ...video, codec_name: "mjpeg", pix_fmt: "yuvj420p", disposition: { attached_pic: 1 } };
+    const result = await videoStreams([opaque, cover, audio]);
+    expect(result.status).toBe("pass");
+    expect(result.files[0]!.hasAlpha).toBe(false);
+  });
+
   it("passes an AVIF without an alpha expectation", async () => {
     const deps = fake({}, {}, [{ ...video, pix_fmt: "yuv420p" }]);
     expect((await runQaCheck({ files: [put("a.avif")] }, { workspaceRoot: root, ...deps })).status).toBe("pass");

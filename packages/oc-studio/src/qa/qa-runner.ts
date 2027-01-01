@@ -27,6 +27,28 @@ const MIN_FILE_BUDGET_MS = 5_000;
 const MAX_HASH_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_IMAGE_PIXELS = 64_000_000;
 const UNSUPPORTED_DECODE = /skipping unsupported chunk|not implemented|unknown decoder|decoder .* not found|unsupported/i;
+const OPAQUE_VIDEO_PIX_FMT =
+  /^(?:yuvj?4(?:20|22|44|40|11|10)p(?:(?:9|10|12|14|16)(?:le|be))?|nv(?:12|16|21|24|42)|p[024](?:10|12|16)(?:le|be)|rgb24|bgr24)$/;
+
+interface ProbedStream {
+  codec_type?: string;
+  codec_name?: string;
+  pix_fmt?: string;
+  disposition?: { attached_pic?: number };
+  tags?: Record<string, unknown>;
+}
+
+/**
+ * Whether an opaque pixel format can be trusted. It cannot for VP8/VP9 tagged `alpha_mode`, for HEVC
+ * (Apple's alpha layer is untagged) or when a second video track could hold the matte.
+ */
+function provablyOpaque(probe: string): boolean {
+  const { streams } = JSON.parse(probe) as { streams: ProbedStream[] };
+  const videos = streams.filter((stream) => stream.codec_type === "video" && !stream.disposition?.attached_pic);
+  const [video] = videos;
+  return videos.length === 1 && video!.codec_name !== "hevc" && OPAQUE_VIDEO_PIX_FMT.test(video!.pix_fmt ?? "")
+    && !Object.entries(video!.tags ?? {}).some(([key, value]) => key.toLowerCase() === "alpha_mode" && String(value) === "1");
+}
 
 export interface QaRunnerDeps {
   workspaceRoot: string;
@@ -146,7 +168,11 @@ async function analyze(
   }
   if (!image) {
     findings.push(...detectionFindings(file.path, decode.stderr));
-    return skipped("alpha-unverified", "Transparency is only verified for images.");
+    if (!wanted && provablyOpaque(probe.stdout)) {
+      file.hasAlpha = false;
+      return done(findings);
+    }
+    return skipped("alpha-unverified", "Transparency is only verified for images (omit expect.alpha for standard video files).");
   }
   const alphaCapable = ALPHA_PIX_FMT.test(info.pixFmt ?? "");
   if (!alphaCapable && /\.avif$/i.test(file.path)) {

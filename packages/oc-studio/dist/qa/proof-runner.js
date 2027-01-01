@@ -31,7 +31,8 @@ function checkType(target, mode) {
             fail(`print_meta reads PNG, JPEG and PDF only: ${target.path}`);
     }
     else if (mediaKindOf(target.path) !== "image") {
-        fail(`${mode} needs a still image (export SVG or layered masters to PNG first): ${target.path}`);
+        fail(`${mode} needs a still image (PNG/JPEG/WebP — export SVG/layered masters or extract video frame PNGs `
+            + `first via FFmpeg or hyperframes measure): ${target.path}`);
     }
 }
 /** `qa/<deliverable>/proofs` below the one project the inputs belong to, else at the workspace top. */

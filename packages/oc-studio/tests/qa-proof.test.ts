@@ -257,6 +257,25 @@ describe("sheet modes", () => {
       .rejects.toThrow(/zoom/);
   });
 
+  it("says how to get stills when a contact sheet is given a video", async () => {
+    put("v.mp4", "x");
+    await expect(run({ mode: "contact_sheet", files: ["v.mp4"] }))
+      .rejects.toThrow(/still image \(PNG\/JPEG\/WebP.*extract video frame PNGs first via FFmpeg or hyperframes measure/);
+  });
+
+  it("shows the cap arithmetic when a zoomed crop is too large", async () => {
+    const file = put("big.png", solid(1001, 1000, RED));
+    await expect(run({ mode: "detail_crops", files: [file], crops: [{ x: 0, y: 0, width: 1001, height: 1000 }] }))
+      .rejects.toThrow(/2002x2000.*4\.004 MP.*4,000,000.*1001 x 1000 x 2\^2.*1 MP source crop at zoom 2/);
+  });
+
+  it("documents still-only input and the zoom cap in the schema", () => {
+    const { mode, files, crops } = tool().input.properties;
+    expect(mode.description).toMatch(/still images/i);
+    expect(files.description).toMatch(/still images/i);
+    expect(crops.description).toMatch(/4 MP.*1 MP/);
+  });
+
   it("tints only the unsafe margins of a proof copy", async () => {
     const source = solid(100, 100, WHITE);
     const file = put("a.png", source);

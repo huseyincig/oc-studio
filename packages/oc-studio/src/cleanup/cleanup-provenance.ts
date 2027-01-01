@@ -1,7 +1,7 @@
 /** Host-storage provenance. Nothing an agent can write is ever trusted here. */
 import { createHash } from "node:crypto";
 import type { StorageLike } from "../effort-state.js";
-import { isSafeName } from "./cleanup-paths.js";
+import { isSafeName, isScratchName } from "./cleanup-paths.js";
 import { CleanupRefusal, WORK_DIR } from "./cleanup-types.js";
 import type { PendingIntent, ProjectRecord, QuarantineEntry, ScratchRoot } from "./cleanup-types.js";
 
@@ -29,21 +29,21 @@ const numbers = (value: Record<string, unknown>, keys: string[]): boolean =>
 function isOrigin(path: unknown, callId: string): boolean {
   if (typeof path !== "string") return false;
   const [work, root, ...rest] = path.split("/");
-  return work === WORK_DIR && root === callId && rest.length > 0 && rest.every(isSafeName);
+  return work === WORK_DIR && root === callId && rest.length > 0 && rest.every(isScratchName);
 }
 
 const isId = (value: unknown): boolean => typeof value === "string" && /^[a-f0-9]{8,64}$/.test(value);
 
 function isEntry(value: unknown, callId: string): value is QuarantineEntry {
   return isRecord(value) && isId(value.id) && isOrigin(value.originRel, callId)
-    && typeof value.name === "string" && isSafeName(value.name)
+    && typeof value.name === "string" && isScratchName(value.name)
     && strings(value, ["dev", "ino", "sha256"]) && numbers(value, ["size", "quarantinedAt"]);
 }
 
 function isIntent(value: unknown, callId: string): value is PendingIntent {
   if (!isRecord(value) || !["quarantine", "restore", "purge"].includes(String(value.op))) return false;
   const name = String(value.quarantineName).split("/");
-  return isId(value.quarantineId) && name.length === 2 && name[0] === value.quarantineId && isSafeName(name[1]!)
+  return isId(value.quarantineId) && name.length === 2 && name[0] === value.quarantineId && isScratchName(name[1]!)
     && isOrigin(value.originRel, callId) && strings(value, ["dev", "ino", "sha256"]) && numbers(value, ["size", "at"]);
 }
 

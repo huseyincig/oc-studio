@@ -29,18 +29,22 @@ export const OC_QA_PROOF_INPUT_SCHEMA = object({
     description:
       "contact_sheet: up to 16 files in swipe order. compare_sheet: referencePath + candidatePath. detail_crops: crops. " +
       "svg_audit: one .svg. safe_zone_overlay: preset or margins. alpha_matte: cutout edges. value_proof: grayscale " +
-      "hierarchy. region_contrast: regions. print_meta: PNG/JPEG/PDF metadata.",
+      "hierarchy. region_contrast: regions. print_meta: PNG/JPEG/PDF metadata. All but svg_audit and print_meta take " +
+      "still images only (extract video frames first).",
   },
   deliverable: { ...string, description: "Deliverable name; evidence goes to qa/<deliverable>/proofs/ in the project." },
   projectDir: { ...string, description: "projects/<slug> folder, only needed when inputs span several projects." },
   files: {
     type: "array", items: { type: "string", minLength: 1 }, minItems: 1, maxItems: MAX_FILES,
-    description: "Workspace files. Every mode except compare_sheet; only contact_sheet takes more than one.",
+    description:
+      "Workspace files. Every mode except compare_sheet; only contact_sheet takes more than one. Image modes need " +
+      "still images, not video or SVG.",
   },
   referencePath: string,
   candidatePath: string,
   crops: {
     type: "array", minItems: 1, maxItems: MAX_CROPS,
+    description: "Each zoomed crop is at most 4 MP (zoom 2: source crop at most 1 MP).",
     items: object({ ...box, zoom: { type: "number", minimum: 1, maximum: 2, description: "Default 2 (200%)." } }, BOX_REQUIRED),
   },
   regions: { type: "array", minItems: 1, maxItems: MAX_REGIONS, items: object(box, BOX_REQUIRED) },

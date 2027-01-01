@@ -23,6 +23,11 @@ export function isSafeName(name: string): boolean {
   return name !== "" && !/[\\/\p{Cc}]/u.test(name) && !/^[\s.]|[\s.]$/.test(name);
 }
 
+/** `isSafeName` for files inside a scratch folder, where tools write dotfiles. `.` and `..` end in a dot. */
+export function isScratchName(name: string): boolean {
+  return name !== "" && !/[\\/\p{Cc}]/u.test(name) && !/^\s|[\s.]$/.test(name);
+}
+
 export function lstatBig(path: string): BigIntStats | undefined {
   try {
     return lstatSync(path, { bigint: true });
