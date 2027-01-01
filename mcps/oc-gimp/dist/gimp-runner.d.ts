@@ -32,6 +32,7 @@ export interface GimpRunOptions {
     executor?: GimpCommandExecutor;
     signal?: AbortSignal;
     script?: string;
+    rcCacheDir?: string;
 }
 export interface LaunchGimpGuiOptions {
     filePath?: string;

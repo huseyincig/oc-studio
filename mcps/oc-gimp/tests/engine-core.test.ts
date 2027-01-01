@@ -299,6 +299,7 @@ describe("gimp-runner", () => {
     const root = makeTempDir(); const calls: GimpCommandInvocation[] = [];
     const result = await runGimpJob(winBinary, { action: "inspect", workingXcfPath: path.join(root, "work.xcf"), params: {} }, {
       timeoutMs: 4321, cwd: root, env: { CUSTOM_FLAG: "1", LANG: "de_DE", LC_ALL: "C", MY_TOKEN: "secret" },
+      rcCacheDir: path.join(root, "rc"),
       executor: (invocation) => {
         calls.push(invocation);
         writeFileSync(String(invocation.env.OC_GIMP_RESULT_FILE), JSON.stringify({ ok: true, data: { width: 10, height: 20 }, error: null, failedStep: null, steps: [], traceback: null }));
@@ -308,9 +309,10 @@ describe("gimp-runner", () => {
     expect(result).toMatchObject({ ok: true, data: { width: 10, height: 20 }, stdout: "ok", stderr: "" });
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({
-      command: winBinary.cliPath, args: buildGimpBatchArgs(winBinary, { gimprcPath: path.join(path.dirname(String(calls[0].env.OC_GIMP_JOB_FILE)), "gimprc") }), cwd: root, timeoutMs: 4321,
+      command: winBinary.cliPath, args: buildGimpBatchArgs(winBinary, { gimprcPath: calls[0].args[calls[0].args.indexOf("-g") + 1] }), cwd: root, timeoutMs: 4321,
       platform: "win32", shell: false, windowsHide: true,
     });
+    expect(calls[0].args[calls[0].args.indexOf("-g") + 1]).toMatch(/gimprc-\d+\.rc$/);
     expect(calls[0].env.CUSTOM_FLAG).toBe("1"); expect(calls[0].env.LANG).toBeUndefined();
     expect(calls[0].env.LC_ALL).toBeUndefined(); expect(calls[0].env.MY_TOKEN).toBeUndefined();
     expect(calls[0].env.OC_GIMP_JOB_FILE).toBeTruthy(); expect(calls[0].env.OC_GIMP_RESULT_FILE).toBeTruthy();

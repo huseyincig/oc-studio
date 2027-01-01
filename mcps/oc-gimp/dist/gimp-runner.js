@@ -1,7 +1,8 @@
 /** Headless batch execution and GUI launch for oc-gimp (zero runtime dependencies). */
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
@@ -279,6 +280,45 @@ async function invokeExecutor(executor, invocation) {
         return { exitCode: null, stdout: "", stderr: "", errorMessage: error instanceof Error ? error.message : String(error) };
     }
 }
+function defaultRcCacheDir() {
+    const userTag = process.getuid?.() ?? os.userInfo().username.replace(/[^A-Za-z0-9_-]/g, "_");
+    return path.join(os.tmpdir(), `oc-gimp-rc-${userTag}`);
+}
+/**
+ * GIMP rebuilds its plug-in cache (7-25 s) whenever the -g path or mtime changes, so the file is kept
+ * across runs and only rewritten when its content differs. Returns undefined if it cannot be used safely.
+ */
+async function cachedGimprc(content, numProcessors, cacheDir) {
+    try {
+        const dir = cacheDir ?? defaultRcCacheDir();
+        await mkdir(dir, { recursive: true, mode: 0o700 });
+        // The temp directory can be shared: reject a link, or a directory another user owns or can write to.
+        const info = await lstat(dir), uid = process.getuid?.();
+        if (!info.isDirectory() || (uid !== undefined && (info.uid !== uid || (info.mode & 0o022) !== 0)))
+            return undefined;
+        const file = path.join(dir, `gimprc-${numProcessors}.rc`);
+        const isCurrent = async () => await readFile(file, "utf8").catch(() => undefined) === content;
+        if (await isCurrent())
+            return file;
+        const staged = `${file}.${randomUUID()}.tmp`;
+        try {
+            await writeFile(staged, content, { encoding: "utf8", mode: 0o600, flag: "wx" });
+            await rename(staged, file);
+        }
+        catch {
+            // A concurrent run may have published it first.
+            if (!await isCurrent())
+                return undefined;
+        }
+        finally {
+            await rm(staged, { force: true });
+        }
+        return file;
+    }
+    catch {
+        return undefined;
+    }
+}
 export async function runGimpJob(binary, job, options = {}) {
     if (options.signal?.aborted)
         throw createAbortError(options.signal);
@@ -295,8 +335,12 @@ export async function runGimpJob(binary, job, options = {}) {
             OC_GIMP_JOB_FILE: jobFile, OC_GIMP_RESULT_FILE: resultFile,
         });
         const script = options.script ?? buildGimpPythonScript();
-        const gimprcPath = path.join(tempDir, "gimprc");
-        await writeFile(gimprcPath, buildGimpBatchRcContent(resolveGimpProcessorCount({ env })), { encoding: "utf8", mode: 0o600 });
+        const numProcessors = resolveGimpProcessorCount({ env }), rcContent = buildGimpBatchRcContent(numProcessors);
+        let gimprcPath = await cachedGimprc(rcContent, numProcessors, options.rcCacheDir);
+        if (!gimprcPath) {
+            gimprcPath = path.join(tempDir, "gimprc");
+            await writeFile(gimprcPath, rcContent, { encoding: "utf8", mode: 0o600 });
+        }
         const invocation = {
             command: binary.cliPath, args: buildGimpBatchArgs(binary, { gimprcPath }), ...(options.cwd ? { cwd: options.cwd } : {}),
             env, timeoutMs: options.timeoutMs ?? 120000, shell: false, windowsHide: true, platform,
