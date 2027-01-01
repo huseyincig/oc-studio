@@ -1,11 +1,14 @@
-"""Transparency masks and clipping groups."""
+"""Transparency masks, transform masks and clipping groups."""
+import math
+
 try:
-    from . import ops as core, budget, fill, raster
+    from . import ops as core, budget, fill, raster, transform
 except Exception:
     import ops as core
     import budget
     import fill
     import raster
+    import transform
 
 MASK_OPS = ("add_transparency_mask", "mask_from_selection", "mask_gradient")
 MAX_CLIP_CHILDREN = 32
@@ -42,6 +45,51 @@ def add_mask(doc, op, name, args, parent):
     core._layer_props(node, args); core._refresh(doc)
     result["layer"] = core._node_info(node)
     return result
+
+
+AFFINE_ARGS = ("scaleX", "scaleY", "rotateDeg", "rotate", "translateX", "translateY", "shearX", "shearY")
+
+
+def add_transform_mask(doc, name, args, parent):
+    target_name = core._arg(args, "layer", "layerName")
+    target = core._find_node(doc, str(target_name)) if target_name else (parent or core._call(doc, "activeNode", default=None))
+    if target is None: raise core.OpError("No layer to mask.", "NO_ACTIVE_LAYER")
+    xml = _transform_xml(doc, target, args) if any(core._arg(args, key) is not None for key in AFFINE_ARGS) else None
+    create = getattr(doc, "createTransformMask", None)
+    if not callable(create): raise core.OpError("This Krita version has no createTransformMask.", "UNSUPPORTED_OP")
+    node = create(name)
+    if node is None: raise core.OpError("Krita could not create the transform mask.", "LAYER_CREATE_FAILED")
+    # Configure before attaching so a rejected transform leaves the document untouched.
+    if xml is not None:
+        load = getattr(node, "fromXML", None)
+        if not callable(load) or load(xml) is False: raise core.OpError("Krita could not apply the transform mask parameters.", "UNSUPPORTED_OP")
+    core._attach_node(doc, node, target); core._layer_props(node, args); core._refresh(doc)
+    return {"op": "add_transform_mask", "layer": core._node_info(node)}
+
+
+def _transform_xml(doc, target, args):
+    def value(key, default, low, high): return transform._number(args, key, default, low, high)
+    limit = 2.0 * core.MAX_CANVAS_DIMENSION
+    sx, sy = value("scaleX", 1.0, 0.001, 100.0), value("scaleY", 1.0, 0.001, 100.0)
+    angle = math.radians(value("rotateDeg" if core._arg(args, "rotateDeg") is not None else "rotate", 0.0, -3600.0, 3600.0))
+    tx, ty = value("translateX", 0.0, -limit, limit), value("translateY", 0.0, -limit, limit)
+    shear_x, shear_y = value("shearX", 0.0, -10.0, 10.0), value("shearY", 0.0, -10.0, 10.0)
+    bounds = core._call(target, "bounds", default=None)
+    bx, by, bw, bh = (core._rect_value(bounds, key) for key in ("x", "y", "width", "height"))
+    if bw <= 0 or bh <= 0: bx, by, bw, bh = 0, 0, int(doc.width()), int(doc.height())
+    cx, cy = bx + bw / 2.0, by + bh / 2.0
+
+    def point(tag, x, y): return '<%s type="pointf" x="%r" y="%r"/>' % (tag, x, y)
+    def scalar(tag, number): return '<%s type="value" value="%r"/>' % (tag, number)
+    body = "".join([
+        point("transformedCenter", cx + tx, cy + ty), point("originalCenter", cx, cy), point("rotationCenterOffset", 0.0, 0.0),
+        scalar("transformAroundRotationCenter", 0), scalar("aX", 0.0), scalar("aY", 0.0), scalar("aZ", angle),
+        '<cameraPos type="vector3d" x="0" y="0" z="1024"/>',
+        scalar("scaleX", sx), scalar("scaleY", sy), scalar("shearX", shear_x), scalar("shearY", shear_y), scalar("keepAspectRatio", 0),
+        '<flattenedPerspectiveTransform type="transform" m11="1" m12="0" m13="0" m21="0" m22="1" m23="0" m31="0" m32="0" m33="1"/>',
+        '<filterId type="value" value="Bicubic"/>',
+    ])
+    return '<!DOCTYPE transform_params><transform_params><main id="tooltransformparams"/><data mode="0"><free_transform>%s</free_transform></data></transform_params>' % body
 
 
 def _write_gradient(doc, node, args):

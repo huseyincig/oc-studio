@@ -1,6 +1,6 @@
 export const BLEND_MODES = ["normal", "multiply", "screen", "overlay", "soft_light_svg", "soft_light", "hard_light", "dodge", "burn", "add", "darken", "lighten", "color", "hue", "saturation", "luminize", "erase"];
 const BLEND_ALIASES = { addition: "add", linear_dodge: "add", color_dodge: "dodge", color_burn: "burn", luminosity: "luminize", softlight: "soft_light", hardlight: "hard_light" };
-export const BRUSH_TIPS = ["round", "soft", "chalk", "bristle"];
+export const BRUSH_TIPS = ["round", "soft", "chalk", "bristle", "charcoal", "watercolor", "dry_brush", "ink"];
 export const MIRROR_MODES = ["x", "y", "both"];
 export const GUIDE_KINDS = ["perspective_1pt", "perspective_2pt", "head_proportions", "grid", "thirds"];
 const num = (description, extra = {}) => ({ type: "number", ...(description ? { description } : {}), ...extra });
@@ -29,7 +29,9 @@ export const LAYER_PROPERTIES = {
     x: num("Canvas x. transform_layer/import_reference_layer: new left edge; head_proportions: centre line."),
     y: num("Canvas y. transform_layer/import_reference_layer: new top edge; head_proportions: top of head."),
     width: num("crop_canvas/resize_canvas width."), height: num("Canvas op height; head_proportions figure height."),
-    scaleX: num("transform_layer / reference scale."), scaleY: num(), rotate: num("Degrees clockwise."), flipH: bool(), flipV: bool(),
+    scaleX: num("transform_layer / transform mask / reference scale."), scaleY: num(), rotate: num("Degrees clockwise."), flipH: bool(), flipV: bool(),
+    rotateDeg: num("add_transform_mask: degrees clockwise."), translateX: num("add_transform_mask offset px."), translateY: num(),
+    shearX: num("add_transform_mask shear factor."), shearY: num(),
     fit: str("Scale to the canvas.", { enum: ["contain", "cover"] }),
     guide: str("add_guide_layer kind.", { enum: GUIDE_KINDS }),
     vanishingPoint: point("perspective_1pt vanishing point"), vanishingPoints: list("perspective_2pt: two points."),
@@ -43,7 +45,7 @@ export const PAINT_PROPERTIES = {
     points: list("Stroke/shape points [x, y, pressure?] or {x, y, pressure?}; pressure 0..1.", { maxItems: 4096 }),
     size: num("Brush diameter in px."), color: str("#rrggbb"), opacity: unit("Applied once to the whole stroke/fill/shape."), flow: unit(),
     hardness: unit("Dab edge: 1 crisp, 0 fully soft."), spacing: num("Dab spacing as a fraction of size (0.01..10)."), scatter: num("Random offset as a fraction of size (0..5)."),
-    tip: str(undefined, { enum: BRUSH_TIPS }), grain: unit("Seeded paper texture."), seed: num("Makes scatter/grain/bristle repeatable."),
+    tip: str(undefined, { enum: BRUSH_TIPS }), wetEdge: unit("watercolor dark pigment rim (default 0.8)."), grain: unit("Seeded paper texture."), seed: num("Makes scatter/grain/bristle repeatable."),
     mirror: str("Symmetry painting.", { enum: MIRROR_MODES }), axis: { description: "Mirror axis coordinate, or {x, y}; default canvas centre." },
     sizePressure: unit("How much pressure drives size (default 1)."), opacityPressure: unit("How much pressure drives opacity (default 0)."),
     minSize: unit("Smallest size as a fraction of size at pressure 0."), smoothing: bool("Spline through points (default true)."),
@@ -77,7 +79,7 @@ export function validateBrushParams(op, prefix) {
         if (op[key] !== undefined && !allowed.includes(op[key]))
             throw new Error(`${prefix}\`${key}\` must be one of: ${allowed.join(", ")}.`);
     }
-    for (const key of ["hardness", "grain", "sizePressure", "opacityPressure", "minSize", "strength"]) {
+    for (const key of ["hardness", "grain", "sizePressure", "opacityPressure", "minSize", "strength", "wetEdge"]) {
         const value = op[key];
         if (value !== undefined && (typeof value !== "number" || !(value >= 0 && value <= 1)))
             throw new Error(`${prefix}\`${key}\` must be between 0 and 1.`);

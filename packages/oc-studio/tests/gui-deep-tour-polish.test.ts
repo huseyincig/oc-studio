@@ -337,3 +337,96 @@ describe("7. graph node model names", () => {
     expect(byKey(card, "team-graph-node-art-director-worker")).toBeUndefined();
   });
 });
+
+describe("8. graph node cards never clip effort or status (Turkish)", () => {
+  const tr: Record<string, string> = JSON.parse(readFileSync(join(guiDir, "locales", "tr.json"), "utf8"));
+  // card width -> pane width; 123 is the band grid, 168 and 200 are the layered columns.
+  const SIZES = [[123, 320], [168, 640], [200, 960]] as const;
+
+  const open = (pane: number, state: Record<string, any>, scale = 1) => {
+    const env = makeEnv({ ...state, ...(pane >= 560 ? { teamGraphCamera: { scale, x: 0, y: 0 } } : {}) });
+    env.host.t = (key: string, params?: Record<string, unknown>) =>
+      (tr[key] ?? key).replace(/\{\{(\w+)\}\}/g, (match, name) => String(params?.[name] ?? match));
+    return env.graph(pane);
+  };
+  const done = (extra: Record<string, unknown> = {}) => ({
+    workerDetails: [worker("a", "completed", { roleId: "art-director", label: "Art Lead", variant: "high", ...extra })]
+  });
+  const busyDirector = () => ({
+    appliedModel: MODEL, resolvedDirectorVariant: "max",
+    workerDetails: [worker("a", "running"), worker("b", "running", { roleId: "art-director" })]
+  });
+  const rowsOf = (card: any) => card.children as any[];
+  const rowWith = (card: any, key: string) => rowsOf(card).findIndex((row) => keysOf(row).includes(key));
+  // Badges are about 18pt tall, single text lines about 14pt.
+  const heightOf = (card: any) => rowsOf(card).reduce((sum, row) => sum + (findAll(row, (n) => n.kind === "badge").length ? 18 : 14), 0)
+    + card.props.gap * (rowsOf(card).length - 1) + card.props.pad * 2;
+
+  const expectSplit = (card: any, id: string) => {
+    const key = "team-graph-node-" + id;
+    const status = rowWith(card, key + "-status");
+    const model = rowWith(card, "team-graph-model-" + id);
+    const effort = rowWith(card, "team-graph-variant-" + id);
+    expect(status).toBeGreaterThanOrEqual(0);
+    expect(model).toBeGreaterThan(status);
+    expect(effort).toBe(model);
+    expect(byKey(card, key + "-model-box").props).toMatchObject({ grow: 1, shrink: true, minW: 0, clip: true });
+    expect(keysOf(byKey(card, key + "-model-box"))).toContain("team-graph-model-" + id);
+    expect(byKey(card, "team-graph-variant-" + id).props.shrink).toBe(false);
+    for (const row of rowsOf(card)) expect(row.props).toMatchObject({ w: "full", minW: 0 });
+    expect(card.props).toMatchObject({ minW: 0, clip: true });
+    expect(heightOf(card)).toBeLessThanOrEqual(card.props.h);
+  };
+
+  it.each(SIZES)("keeps a completed worker's effort beside the model at %ipt", (width, pane) => {
+    const card = byKey(open(pane, done()), "team-graph-node-art-director");
+    expect(card.props.w).toBe(width);
+    expectSplit(card, "art-director");
+    expect(byKey(card, "team-graph-node-art-director-status").props.text).toBe("Tamamlandı");
+    expect(byKey(card, "team-graph-variant-art-director").props.text).toBe("high");
+  });
+
+  it.each(SIZES)("keeps a busy Director's status, model, effort and active count at %ipt", (width, pane) => {
+    const card = byKey(open(pane, busyDirector()), "team-graph-node-director");
+    expect(card.props.w).toBe(width);
+    expectSplit(card, "director");
+    expect(byKey(card, "team-graph-variant-director").props.text).toBe("max");
+    expect(byKey(card, "team-graph-active-summary").props.text).toBe("2 aktif");
+    expect(byKey(card, "team-graph-active-summary-box").props).toMatchObject({ shrink: true, minW: 0, clip: true });
+  });
+
+  it.each(SIZES)("drops the redundant status icon only below 168pt (%ipt)", (width, pane) => {
+    const status = byKey(open(pane, done()), "team-graph-node-art-director-status");
+    expect(Boolean(status.props.icon)).toBe(width >= 168);
+  });
+
+  it.each(SIZES)("moves effort off the status row without a model at %ipt", (_width, pane) => {
+    const card = byKey(open(pane, done({ model: "" })), "team-graph-node-art-director");
+    const status = rowWith(card, "team-graph-node-art-director-status");
+    expect(rowWith(card, "team-graph-variant-art-director")).toBeGreaterThan(status);
+    expect(byKey(card, "team-graph-variant-art-director").props.shrink).toBe(false);
+    expect(heightOf(card)).toBeLessThanOrEqual(card.props.h);
+  });
+
+  it.each([[640, 53.2], [960, 58.8]])("fits a zoomed-out custom role with 2 concurrent runs (%ipt pane, %fpt card)", (pane, height) => {
+    const run = (id: string) => worker(id, "running", { roleId: "sound-designer", label: "Sound Lead", variant: "high" });
+    const card = byKey(open(pane, { workerDetails: [run("a"), run("b")] }, 0.7), "team-graph-node-custom-0");
+    expect(card.props.h).toBeCloseTo(height);
+    expect(byKey(card, "team-graph-running-custom-0")).toMatchObject({ kind: "text", props: { text: "2×", shrink: false, help: "2 aktif" } });
+    expect(byKey(card, "team-graph-node-custom-0-role")).toMatchObject({ kind: "text", props: { text: "sound-designer", truncate: true } });
+    expect(byKey(card, "team-graph-node-custom-0-role-box").props).toMatchObject({ shrink: true, minW: 0, clip: true });
+    expect(findAll(card, (node) => node.kind === "badge")).toEqual([]);
+    expect(heightOf(card)).toBeLessThanOrEqual(card.props.h);
+  });
+
+  it.each([[640, 0.7], [640, 0.85], [960, 0.7], [960, 0.8]])("fits every row in a zoomed-out card (%ipt pane, %f)", (pane, scale) => {
+    for (const [state, id] of [[done(), "art-director"], [busyDirector(), "director"]] as const) {
+      const card = byKey(open(pane, state, scale), "team-graph-node-" + id);
+      for (const key of ["team-graph-node-" + id + "-status", "team-graph-model-" + id, "team-graph-variant-" + id]) {
+        expect(byKey(card, key)).toBeTruthy();
+      }
+      expect(byKey(card, "team-graph-variant-" + id).props.shrink).toBe(false);
+      expect(heightOf(card)).toBeLessThanOrEqual(card.props.h);
+    }
+  });
+});

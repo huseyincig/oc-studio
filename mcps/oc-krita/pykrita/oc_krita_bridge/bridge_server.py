@@ -63,7 +63,7 @@ try:
 except Exception:
     import ops as bridge_ops
 
-BRIDGE_VERSION = "1.0.0"
+BRIDGE_VERSION = "1.1.0"
 PORT_START = 19797
 PORT_END = 19820
 MAX_REQUEST_BYTES = 16 * 1024 * 1024

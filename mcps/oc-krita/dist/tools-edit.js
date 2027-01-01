@@ -10,7 +10,7 @@ import { assertImportableRaster } from "./image-header.js";
 import { FILTER_PROPERTIES, LAYER_PROPERTIES, PAINT_PROPERTIES, normalizeBlendMode, validateBrushParams } from "./tool-schemas.js";
 const LAYER_OP_KINDS = [
     "add_paint_layer", "add_vector_layer", "add_group_layer", "add_filter_layer", "add_transparency_mask",
-    "add_filter_mask", "import_file_layer", "duplicate_layer", "delete_layer", "reorder_layer", "set_layer_props",
+    "add_filter_mask", "add_transform_mask", "import_file_layer", "duplicate_layer", "delete_layer", "reorder_layer", "set_layer_props",
     "merge_down", "flatten", "crop_canvas", "resize_canvas", "add_clipping_group", "mask_from_selection", "mask_gradient",
     "transform_layer", "import_reference_layer", "add_guide_layer",
 ];
@@ -288,7 +288,7 @@ function buildVectorFontCheck(runtime, families, text, glyphSet) {
 }
 /** Build the four editing tools bound to one runtime. */
 export function createEditTools(runtime) {
-    const layerOps = { name: "doc_layer_ops", description: "Apply one layer operation or 1..64 operation batch: paint/vector/group/filter layers, clipping groups (base + inheritAlpha children), transparency masks (from selection or gradient), confined file import, duplicate, delete, reorder, properties, merge_down, flatten, crop_canvas/resize_canvas {x,y,width,height}, transform_layer (position/scale/rotate/flip/fit), and locked non-exportable import_reference_layer / add_guide_layer (perspective, head proportions, grid, thirds). Snapshots before mutation.",
+    const layerOps = { name: "doc_layer_ops", description: "Apply one layer operation or 1..64 operation batch: paint/vector/group/filter layers, clipping groups (base + inheritAlpha children), transparency masks (from selection or gradient), non-destructive transform masks, confined file import, duplicate, delete, reorder, properties, merge_down, flatten, crop_canvas/resize_canvas {x,y,width,height}, transform_layer (position/scale/rotate/flip/fit), and locked non-exportable import_reference_layer / add_guide_layer (perspective, head proportions, grid, thirds). Snapshots before mutation.",
         inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: LAYER_OP_KINDS }, ops: { type: "array", maxItems: 64, items: { type: "object", properties: { op: { type: "string", enum: LAYER_OP_KINDS }, ...LAYER_PROPERTIES } } }, ...LAYER_PROPERTIES, label: { type: "string" } }, required: ["docId"] },
         async handler(args, context) {
             const docId = reqString(args, "docId"), ops = normalizeOps(args, LAYER_OP_KINDS, "layer operation");
@@ -323,7 +323,7 @@ export function createEditTools(runtime) {
             }
             return jsonResult({ ok: true, docId, action: "doc_layer_ops", ...(normalized.length === 1 ? { op: normalized[0].op } : {}), applied: results.length, opCount: normalized.length, results, snapshotId: snapshot.id, snapshot: describeSnapshot(snapshot), workingPath: current.workingPath, snapshotCount: current.snapshotCount });
         } };
-    const paintOps = { name: "doc_paint_ops", description: "List brush presets (read-only) or run 1..64 paint operations: set_brush, paint_stroke (raster stamp brush: tips, pressure taper, hardness, spacing, scatter, grain, mirror), smudge (raster approximation, not Krita's Color Smudge engine), paint_shape, flood_fill (seeded by x/y with tolerance, sampleLayer, gapClose), gradient_fill (multi-stop), erase_stroke, clear_layer, set_selection (bounds, ellipse or polygon points; mode replace|add|subtract|intersect), clear_selection, invert_selection, grow_selection/shrink_selection/feather_selection (radius 1..500). Omit `preset` for raster strokes; native brush strokes (`preset`) are disabled by default and fail unless fallback=\"raster\". Strokes are capped at 4096 points; mutations snapshot first.",
+    const paintOps = { name: "doc_paint_ops", description: "List brush presets (read-only) or run 1..64 paint operations: set_brush, paint_stroke (raster stamp brush: tips incl. charcoal/watercolor/dry_brush/ink, pressure taper, hardness, spacing, scatter, grain, mirror), smudge (raster approximation, not Krita's Color Smudge engine), paint_shape, flood_fill (seeded by x/y with tolerance, sampleLayer, gapClose), gradient_fill (multi-stop), erase_stroke, clear_layer, set_selection (bounds, ellipse or polygon points; mode replace|add|subtract|intersect), clear_selection, invert_selection, grow_selection/shrink_selection/feather_selection (radius 1..500). Omit `preset` for raster strokes; native brush strokes (`preset`) are disabled by default and fail unless fallback=\"raster\". Strokes are capped at 4096 points; mutations snapshot first.",
         inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: PAINT_OP_KINDS }, ops: { type: "array", maxItems: 64, items: { type: "object", properties: { op: { type: "string", enum: PAINT_OP_KINDS }, ...PAINT_PROPERTIES } } }, ...PAINT_PROPERTIES, label: { type: "string" } }, required: ["docId"] },
         async handler(args, context) {
             const docId = reqString(args, "docId"), ops = normalizeOps(args, PAINT_OP_KINDS, "paint operation");

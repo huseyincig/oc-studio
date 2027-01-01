@@ -192,7 +192,7 @@ describe("oc-krita MCP tools", () => {
     const skills = readdirSync(path.join(root, "skills"), { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".md"));
     expect(skills.length).toBeGreaterThan(0);
     const stale = ["README.md", ...skills.map((file) => path.join("skills", file))]
-      .filter((file) => /add_blank_frame|duplicate_frame|remove_frame|toggle_onion_skin/.test(readFileSync(path.join(root, file), "utf8")));
+      .filter((file) => /add_blank_frame|\bduplicate_frame\b|\bremove_frame\b|cannot add, duplicate/i.test(readFileSync(path.join(root, file), "utf8")));
     expect(stale).toEqual([]);
   });
 
@@ -256,8 +256,8 @@ describe("oc-krita MCP tools", () => {
     const seek = data(await callTool(server, "doc_animation_ops", { docId, op: "set_current_frame", frame: 5 }));
     expect(seek).toMatchObject({ ok: true, op: "set_current_frame", frame: 5, applied: true }); expect(seek.snapshotId).toBeUndefined();
     const animationSchema = listed.tools.find((tool: { name: string }) => tool.name === "doc_animation_ops").inputSchema.properties.op.enum;
-    expect(animationSchema).toEqual(["configure_timeline", "set_current_frame", "export_frame_sequence"]);
-    for (const gone of ["add_blank_frame", "duplicate_frame", "remove_frame", "toggle_onion_skin"]) {
+    expect(animationSchema).toEqual(["configure_timeline", "set_current_frame", "export_frame_sequence", "add_keyframe", "duplicate_keyframe", "remove_keyframe", "toggle_onion_skin"]);
+    for (const gone of ["add_blank_frame", "duplicate_frame", "remove_frame"]) {
       expect((await callTool(server, "doc_animation_ops", { docId, op: gone })).isError).toBe(true);
     }
     const frames = data(await callTool(server, "doc_animation_ops", { docId, op: "export_frame_sequence", outputDir: "anim/frames", pattern: "frame-%04d.png" }));

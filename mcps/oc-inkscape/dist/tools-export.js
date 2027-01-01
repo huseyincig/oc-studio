@@ -15,11 +15,14 @@ import { loadWorkspaceImage } from "./image-source.js";
 import { auditExport, inferPreset } from "./export-audit.js";
 import { summarizeAudits, writeExportAuditReceipt } from "./export-audit-receipt.js";
 import { removeGuides } from "./svg-guide.js";
+import { listPages } from "./svg-pages.js";
+import { pageFileNames, publishStaged } from "./export-pages.js";
 const EXPORT_FORMATS = ["png", "pdf", "svg", "plain-svg", "eps", "dxf"];
 const PROFILES = {
     social_png_2x: { format: "png", dpi: 192 }, web_svg: { format: "plain-svg", pruneDefs: true },
     print_pdf_text_to_paths: { format: "pdf", textToPath: true, dpi: 300 },
     icon_pack: { format: "png", multi: "icon_pack", sizes: [32, 64, 180, 512, 1024] }, layers_png: { format: "png", multi: "layers_png" },
+    pages_png: { format: "png", multi: "pages_png" },
 };
 const MAX_PREVIEW_FILES = 25, MAX_ICON_SIZES = 32, MAX_ICON_PX = 4096, MAX_EXPORT_DIM = 16384, MAX_EXPORT_PIXELS = 64_000_000;
 let tempSequence = 0;
@@ -405,8 +408,8 @@ export function createExportTools(runtime) {
     };
     const exportTool = {
         name: "doc_export",
-        description: "Export verified SVG, PDF, PNG, EPS or DXF deliverables, agency profiles, icon packs and per-layer PNGs with safe paths. Returns an `audit` summary; a failed audit does not block the export.",
-        inputSchema: { type: "object", properties: { docId: { type: "string" }, format: { type: "string", enum: EXPORT_FORMATS }, profile: { type: "string", enum: Object.keys(PROFILES) }, outputPath: { type: "string" }, path: { type: "string" }, outputDir: { type: "string" }, filename: { type: "string" }, overwrite: { type: "boolean" }, textToPath: { type: "boolean" }, text_to_path: { type: "boolean" }, dpi: { type: "number" }, area: { oneOf: [{ type: "string" }, { type: "object" }] }, objectId: { type: "string" }, exportId: { type: "string" }, exportIdOnly: { type: "boolean" }, pruneDefs: { type: "boolean" }, background: { type: "string" }, backgroundOpacity: { type: "number" }, width: { type: "number" }, height: { type: "number" }, sizes: { type: "array", items: { type: "number" } }, page: { oneOf: [{ type: "integer", minimum: 1 }, { type: "string", enum: ["all"] }], description: "1-based page number, or \"all\" (pdf only)" }, margin: { type: "number" }, pdfVersion: { type: "string", enum: ["1.4", "1.5"] }, pngColorMode: { type: "string", enum: PNG_COLOR_MODES }, pngAntialias: { type: "integer", minimum: 0, maximum: 3 }, ignoreFilters: { type: "boolean" } }, required: ["docId"] },
+        description: "Export verified SVG, PDF, PNG, EPS or DXF deliverables, agency profiles, icon packs, per-layer PNGs and per-page PNGs (pages_png: every page into outputDir, named by `pattern`, default page-{page}.png) with safe paths. Returns an `audit` summary; a failed audit does not block the export.",
+        inputSchema: { type: "object", properties: { docId: { type: "string" }, format: { type: "string", enum: EXPORT_FORMATS }, profile: { type: "string", enum: Object.keys(PROFILES) }, outputPath: { type: "string" }, path: { type: "string" }, outputDir: { type: "string" }, filename: { type: "string" }, pattern: { type: "string", description: "pages_png file name with {page}" }, overwrite: { type: "boolean" }, textToPath: { type: "boolean" }, text_to_path: { type: "boolean" }, dpi: { type: "number" }, area: { oneOf: [{ type: "string" }, { type: "object" }] }, objectId: { type: "string" }, exportId: { type: "string" }, exportIdOnly: { type: "boolean" }, pruneDefs: { type: "boolean" }, background: { type: "string" }, backgroundOpacity: { type: "number" }, width: { type: "number" }, height: { type: "number" }, sizes: { type: "array", items: { type: "number" } }, page: { oneOf: [{ type: "integer", minimum: 1 }, { type: "string", enum: ["all"] }], description: "1-based page number, or \"all\" (pdf only)" }, margin: { type: "number" }, pdfVersion: { type: "string", enum: ["1.4", "1.5"] }, pngColorMode: { type: "string", enum: PNG_COLOR_MODES }, pngAntialias: { type: "integer", minimum: 0, maximum: 3 }, ignoreFilters: { type: "boolean" } }, required: ["docId"] },
         async handler(args, context) {
             const docId = reqString(args, "docId"), session = runtime.store.getSession(docId), binary = await runtime.resolveBinary();
             if (!binary)
@@ -484,6 +487,31 @@ export function createExportTools(runtime) {
                         outputs.push({ layerId: item.layerId, label: item.layer.attrs["inkscape:label"] ?? item.layer.attrs.label ?? item.layerId, outputPath: outPath, relativePath: relativePathOf(runtime, outPath), ...verified, ...(audited ? { audit: { ...summarizeAudits([audited]) } } : {}) });
                     }
                     return jsonResult({ docId, ok: true, format: "png", profile: "layers_png", outputs, layers: outputs, files: outputs.map((entry) => entry.outputPath), count: outputs.length, ...(prunedDefs !== undefined ? { prunedDefs } : {}), ...auditFields(audits, warnings) });
+                }
+                if (profile?.multi === "pages_png") {
+                    if (args.page !== undefined || area !== undefined || objectId || filenameArg)
+                        throw new Error("pages_png exports whole pages: omit `page`, `area`, `objectId` and `filename` (use `pattern`).");
+                    if (rawTarget && (outputDir || path.extname(rawTarget)))
+                        throw new Error("pages_png writes into `outputDir`; name the files with `pattern`.");
+                    const pageCount = listPages(root).length, names = pageFileNames(argString(args, "pattern"), Math.max(1, pageCount));
+                    const dir = safeBaseDir(runtime, outputDir || rawTarget || "exports");
+                    const plan = () => names.map((name) => plannedOutput(runtime, dir, name, overwrite));
+                    const targets = plan().map((item) => item.absolutePath);
+                    const pages = await publishStaged(targets, async (index, stagedPath) => {
+                        assertNotAborted(context?.signal);
+                        const pageSpec = { ...baseSpec, ...(pageCount === 0 ? { area: "page" } : { page: index + 1 }) };
+                        const audited = await audit(root, sourceSvg, sourceSvgPath, pageSpec);
+                        await exportWithInkscape(binary, sourceSvgPath, stagedPath, { ...pageSpec, ...outputOptions });
+                        embedPngSrgbChunk(stagedPath);
+                        return { audited, verified: verifyOutput(stagedPath, "png", expectedSingleDims(width, height)) };
+                    }, () => { assertNotAborted(context?.signal); plan(); }, overwrite);
+                    const warnings = [];
+                    const outputs = pages.map(({ audited, verified }, index) => {
+                        const outPath = targets[index];
+                        warnings.push(receipt(outPath, audited));
+                        return { page: index + 1, outputPath: outPath, relativePath: relativePathOf(runtime, outPath), ...verified, ...(audited ? { audit: { ...summarizeAudits([audited]) } } : {}) };
+                    });
+                    return jsonResult({ docId, ok: true, format: "png", profile: "pages_png", outputs, files: targets, count: outputs.length, ...(prunedDefs !== undefined ? { prunedDefs } : {}), ...auditFields(pages.map((page) => page.audited), warnings) });
                 }
                 if (profile?.multi === "icon_pack") {
                     const requested = Array.isArray(args.sizes) ? args.sizes.map(Number).filter((value) => Number.isFinite(value) && value > 0) : [];

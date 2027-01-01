@@ -68,6 +68,8 @@ export interface RunningBridge {
     status: KritaBridgeStatus;
 }
 export declare function requireRunningBridge(runtime: OcKritaRuntime, signal?: AbortSignal): Promise<RunningBridge>;
+/** Replace the live document with the on-disk working copy; false when the bridge cannot confirm it. */
+export declare function restoreLiveDocument(runtime: OcKritaRuntime, client: OcKritaBridgeClient, workingPath: string): Promise<boolean>;
 export declare function callBridgeChecked(runtime: OcKritaRuntime, client: OcKritaBridgeClient, op: string, args: JsonObject, signal?: AbortSignal): Promise<JsonObject>;
 export declare function callLiveBridge(runtime: OcKritaRuntime, op: string, args: JsonObject, signal?: AbortSignal): Promise<JsonObject>;
 export declare function persistBridgeWorkingCopy(runtime: OcKritaRuntime, client: OcKritaBridgeClient, session: DocumentSession, signal?: AbortSignal): Promise<DocumentSession>;

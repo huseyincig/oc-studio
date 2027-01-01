@@ -123,6 +123,10 @@ Follow the Basic Color Curves and Tone Mapping with Exposure tutorials:
   surrounding tone for blemishes and dust; `clone_stroke` copies pixels for edges and patterns. Pick
   a source with matching light and texture, work in short strokes, and vary sources to avoid
   repeats. Freehand, pressure-driven retouch needs desktop GIMP or Krita.
+- Brush passes in `doc_edit_batch` (destructive; same `points`/`x`,`y`, `brushSize`, `hardness`,
+  `opacity`): `dodge_burn` (`mode: "dodge" | "burn"`, `range: "shadows" | "midtones" | "highlights"`,
+  `exposure` 0-100), `smudge_stroke` (2+ points, `pressure` 0-100) and `airbrush_stroke` (`color`,
+  `pressure`). Start at low exposure or pressure and check a 100% crop.
 - Use `doc_selection_ops` (`select_rect`, `select_ellipse`, `feather`) to isolate a local work area
   and `doc_mask_ops` plus `doc_color_grade` on the duplicate to blend the graded copy into the
   original non-destructively under a mask.

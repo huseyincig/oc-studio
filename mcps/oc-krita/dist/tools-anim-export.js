@@ -1,6 +1,7 @@
 /** Animation timeline, frame-sequence and verified preview/export MCP tools for oc-krita. */
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { createAnimTools, framePayload, validateFrameValue } from "./tools-anim.js";
 import { extractKraMergedPreview, inspectKraFile } from "./kra-inspect.js";
 import { errorMessage, imageResult, isObject, textResult } from "./mcp-stdio.js";
 import { inspectPngFile, PNG_SIGNATURE } from "./png-inspect.js";
@@ -9,16 +10,14 @@ import { PREVIEW_MODES, transformPngPreview } from "./png-transform.js";
 import { exportWithKritaCli } from "./krita-runner.js";
 import { canonicalizeWorkspaceRoot, resolveSafeOutputPath, resolveWorkspacePath, } from "./session-store.js";
 import { lstatConfined } from "./session-guard.js";
-import { argBool, argNumber, argString, bridgeStatus, callBridgeChecked, describeSnapshot, getRuntimeBridge, jsonResult, persistBridgeWorkingCopy, reqString, requireKritaBinary, requireRunningBridge, toPosix, } from "./tools-doc.js";
-const ANIMATION_OP_KINDS = ["configure_timeline", "set_current_frame", "export_frame_sequence"];
-const MUTATING_ANIMATION_OPS = new Set(["configure_timeline"]);
+import { argBool, argNumber, argString, bridgeStatus, callBridgeChecked, getRuntimeBridge, jsonResult, reqString, requireKritaBinary, toPosix, } from "./tools-doc.js";
 const EXPORT_FORMATS = ["png", "jpg", "jpeg", "webp", "tiff", "psd", "pdf", "kra"];
 const EXPORT_PROFILES = {
     social_png_2x: { format: "png", scale: 2 }, web_jpg: { format: "jpg" }, print_tiff_300dpi: { format: "tiff", dpi: 300 },
     layers_png: { format: "png" }, animation_frames_png: { format: "png" },
 };
 const CLI_EXPORT_FORMATS = new Set(["png", "jpg", "jpeg", "webp", "pdf", "tiff", "psd"]);
-const MAX_DIMENSION = 16384, MAX_PIXELS = 64_000_000, MAX_FRAME = 10000, MAX_PREVIEW_FILES = 40;
+const MAX_DIMENSION = 16384, MAX_PIXELS = 64_000_000, MAX_PREVIEW_FILES = 40;
 const IMAGE_EXT_RE = /^\.(?:png|jpe?g|webp|tiff?)$/i;
 let previewSequence = 0, stageSequence = 0;
 /** Offline renderers composite every visible layer, so they must never run over guide or reference layers. */
@@ -46,12 +45,6 @@ function safeOutput(runtime, targetPath, overwrite) {
     return resolveSafeOutputPath(root, sessionsDir, targetPath, { overwrite });
 }
 function normalizeFormat(value) { const lower = value.toLowerCase(); return lower === "jpeg" ? "jpg" : lower === "tif" ? "tiff" : lower; }
-function validateFrameValue(value, key) {
-    if (value === undefined)
-        return;
-    if (!Number.isInteger(value) || value < 0 || value > MAX_FRAME)
-        throw new Error(`\`${key}\` must be an integer between 0 and ${MAX_FRAME}.`);
-}
 function parseRegion(value) {
     if (value === undefined || value === null)
         return undefined;
@@ -300,9 +293,6 @@ async function withStagedOutput(finalPath, produce) {
         discard();
     }
 }
-function framePayload(docId, op, data, extra = {}) {
-    return jsonResult({ ok: true, docId, action: "doc_animation_ops", op, ...data, ...extra });
-}
 function escapeRegExp(value) { return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
 /** The bridge measures files before they are tagged, so its reported sizes must be refreshed. */
 function tagStagedPngs(data, stage, names, workingPath) {
@@ -390,50 +380,19 @@ function prunePreviews(workspaceRoot, currentPath) {
 }
 /** Build the two animation and render/export tools bound to one runtime. */
 export function createAnimExportTools(runtime) {
-    const animationOps = { name: "doc_animation_ops", description: "Configure timeline FPS/frame range, set current frame, or export a workspace-confined numbered frame sequence via bridge or headless CLI --export-sequence fallback. Cannot add, duplicate or remove keyframes or toggle onion skin.",
-        inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: ANIMATION_OP_KINDS }, fps: { type: "number" }, frame: { type: "number" }, startFrame: { type: "number" }, endFrame: { type: "number" }, currentFrame: { type: "number" }, outputDir: { type: "string" }, outputPath: { type: "string" }, path: { type: "string" }, pattern: { type: "string" }, fileName: { type: "string" }, overwrite: { type: "boolean", description: "Replace existing frame files (default false)." } }, required: ["docId", "op"] },
-        async handler(args, context) {
-            const docId = reqString(args, "docId"), op = reqString(args, "op").trim();
-            if (!ANIMATION_OP_KINDS.includes(op))
-                throw new Error(`Unsupported doc_animation_ops operation: ${op}. Allowed: ${ANIMATION_OP_KINDS.join(", ")}.`);
-            const animationOp = op, session = runtime.store.getSession(docId), fps = argNumber(args, "fps");
-            if (fps !== undefined && (!Number.isFinite(fps) || fps < 1 || fps > 120))
-                throw new Error("`fps` must be between 1 and 120.");
-            const startFrame = argNumber(args, "startFrame"), endFrame = argNumber(args, "endFrame");
-            validateFrameValue(argNumber(args, "frame"), "frame");
-            validateFrameValue(argNumber(args, "currentFrame"), "currentFrame");
-            validateFrameValue(startFrame, "startFrame");
-            validateFrameValue(endFrame, "endFrame");
-            if (startFrame !== undefined && endFrame !== undefined && endFrame < startFrame)
-                throw new Error("`endFrame` must be greater than or equal to `startFrame`.");
-            if (animationOp === "export_frame_sequence") {
-                const plan = planSequenceOutput(runtime, args), bridge = await bridgeStatus(runtime, context?.signal);
-                if (bridge?.running) {
-                    const bridgeArgs = { ...args, document: session.workingPath, op: animationOp, pattern: plan.pattern };
-                    delete bridgeArgs.docId;
-                    const data = await exportThroughStage(runtime, plan, session.workingPath, (stageDir) => callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_animation_ops", { ...bridgeArgs, outputDir: stageDir }, context?.signal));
-                    return framePayload(docId, animationOp, data, { mode: "bridge", outputDir: plan.directory, pattern: plan.pattern, workingPath: session.workingPath });
-                }
-                const { primary, frames, result } = await exportSequenceWithCli(runtime, plan, session.workingPath, context?.signal);
-                const frameList = frames.map((frame, index) => ({ frame: (startFrame ?? 0) + index, ...frame }));
-                return framePayload(docId, animationOp, { outputPath: primary.outputPath, relativePath: primary.relativePath, sizeBytes: primary.sizeBytes, ...(primary.width !== undefined ? { width: primary.width } : {}), ...(primary.height !== undefined ? { height: primary.height } : {}), exportSequence: result.sequence, cliArgs: result.args }, { mode: "krita-cli", outputDir: plan.directory, pattern: plan.pattern, workingPath: session.workingPath, verified: true, frames: frameList, count: frameList.length, outputs: frameList, files: frameList.map((frame) => frame.outputPath), relativePaths: frameList.map((frame) => frame.relativePath) });
-            }
-            const { client } = await requireRunningBridge(runtime, context?.signal), mutating = MUTATING_ANIMATION_OPS.has(animationOp);
-            const snapshot = mutating ? runtime.store.snapshotWorkingCopy(docId, argString(args, "label") ?? `doc_animation_ops:${animationOp}`) : undefined;
-            let data, updated, mutated = false;
-            try {
-                data = await callBridgeChecked(runtime, client, "doc_animation_ops", { ...args, document: session.workingPath, op: animationOp }, context?.signal);
-                if (mutating)
-                    mutated = true;
-                updated = mutating ? await persistBridgeWorkingCopy(runtime, client, session, context?.signal) : session;
-            }
-            catch (error) {
-                if (snapshot && !mutated)
-                    runtime.store.deleteSnapshot(docId, snapshot.id);
-                throw error;
-            }
-            return framePayload(docId, animationOp, data, { ...(snapshot ? { snapshotId: snapshot.id, snapshot: describeSnapshot(snapshot) } : {}), workingPath: updated.workingPath, snapshotCount: updated.snapshotCount });
-        } };
+    const exportFrameSequence = async (args, context, session) => {
+        const docId = reqString(args, "docId"), animationOp = "export_frame_sequence", startFrame = argNumber(args, "startFrame");
+        const plan = planSequenceOutput(runtime, args), bridge = await bridgeStatus(runtime, context?.signal);
+        if (bridge?.running) {
+            const bridgeArgs = { ...args, document: session.workingPath, op: animationOp, pattern: plan.pattern };
+            delete bridgeArgs.docId;
+            const data = await exportThroughStage(runtime, plan, session.workingPath, (stageDir) => callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_animation_ops", { ...bridgeArgs, outputDir: stageDir }, context?.signal));
+            return framePayload(docId, animationOp, data, { mode: "bridge", outputDir: plan.directory, pattern: plan.pattern, workingPath: session.workingPath });
+        }
+        const { primary, frames, result } = await exportSequenceWithCli(runtime, plan, session.workingPath, context?.signal);
+        const frameList = frames.map((frame, index) => ({ frame: (startFrame ?? 0) + index, ...frame }));
+        return framePayload(docId, animationOp, { outputPath: primary.outputPath, relativePath: primary.relativePath, sizeBytes: primary.sizeBytes, ...(primary.width !== undefined ? { width: primary.width } : {}), ...(primary.height !== undefined ? { height: primary.height } : {}), exportSequence: result.sequence, cliArgs: result.args }, { mode: "krita-cli", outputDir: plan.directory, pattern: plan.pattern, workingPath: session.workingPath, verified: true, frames: frameList, count: frameList.length, outputs: frameList, files: frameList.map((frame) => frame.outputPath), relativePaths: frameList.map((frame) => frame.relativePath) });
+    };
     const renderExport = { name: "doc_render_export", description: "Render a workspace PNG preview (live bridge, offline mergedimage.png extraction or headless Krita CLI fallback) with PngInspectionResult diagnostics and inline base64 image, or export verified png/jpg/webp/tiff/psd/pdf/kra deliverables confined inside the workspace.",
         inputSchema: { type: "object", properties: { docId: { type: "string" }, mode: { type: "string", enum: ["preview", "export"] }, format: { type: "string", enum: EXPORT_FORMATS }, profile: { type: "string", enum: Object.keys(EXPORT_PROFILES) }, outputPath: { type: "string" }, path: { type: "string" }, outputDir: { type: "string" }, filename: { type: "string" }, pattern: { type: "string" }, overwrite: { type: "boolean" }, maxDimension: { type: "number" }, region: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" } } }, quality: { type: "number" }, dpi: { type: "number", description: "Export DPI applied temporarily by the live bridge (for example 300 for print_tiff_300dpi)." }, scale: { type: "number", description: "PNG export scale factor applied by the live bridge after export (2 for social_png_2x)." }, inlineImage: { type: "boolean" }, previewMode: { type: "string", enum: PREVIEW_MODES, description: "Preview-only inspection view: grayscale value check, alpha silhouette, or mirrored." }, hideLayers: { type: "array", items: { type: "string" }, description: "Layer names hidden for this render only (live bridge)." }, includeReferences: { type: "boolean", description: "Preview only: show guide/reference layers." } }, required: ["docId"] },
         async handler(args, context) {
@@ -715,6 +674,6 @@ export function createAnimExportTools(runtime) {
             }), entry = { outputPath: outPath, path: outPath, relativePath: toPosix(safe.relativePath), ...verified };
             return jsonResult({ ok: true, docId, action: "doc_render_export", mode: "export", format, ...(profileArg ? { profile: profileArg } : {}), ...(effectiveDpi !== undefined ? { dpi: effectiveDpi } : {}), ...(effectiveScale !== undefined ? { scale: effectiveScale } : {}), ...entry, source, verified: true, outputs: [entry], files: [outPath], relativePaths: [entry.relativePath], ...(quality !== undefined ? { quality } : {}), ...(maxDimension !== undefined ? { maxDimension } : {}), region: region ?? null, overwrite, ...(bridgeWarning ? { bridgeWarning } : {}) });
         } };
-    return [animationOps, renderExport];
+    return [...createAnimTools(runtime, exportFrameSequence), renderExport];
 }
 //# sourceMappingURL=tools-anim-export.js.map

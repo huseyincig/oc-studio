@@ -9,6 +9,25 @@ from ._base import (
 )
 
 
+class Path:
+    _counter = 2000
+
+    def __init__(self, name):
+        Path._counter += 1
+        self.id = Path._counter
+        self.name = str(name)
+
+    def get_id(self):
+        return self.id
+
+    def get_name(self):
+        return self.name
+
+    def set_name(self, value):
+        self.name = str(value)
+        _log("path_set_name", name=self.name)
+
+
 class Layer:
     _counter = 0
 
@@ -157,6 +176,10 @@ class Layer:
     def edit_fill(self, fill_type):
         _log("edit_fill", target=self.name, fill_type=str(fill_type))
 
+    def edit_stroke_item(self, item):
+        _log("edit_stroke_item", target=self.name, item=type(item).__name__, name=item.get_name())
+        return self._status("edit_stroke_item")
+
     def edit_clear(self):
         _log("edit_clear", target=self.name)
         return self._status("edit_clear")
@@ -291,6 +314,7 @@ class Image:
         self.height = int(height)
         self.layers = []
         self.channels = []
+        self.paths = [Path(item) for item in os.environ.get("FAKE_PATHS", "").split(",") if item]
         self.selected = os.environ.get("FAKE_SELECTION") == "1"
         self.resolution = (72.0, 72.0)
         self.base_type = IMAGE_BASE_TYPE.RGB
@@ -374,6 +398,28 @@ class Image:
         self.selected = True
         _log("select_item", operation=str(operation), item=type(item).__name__, name=item.get_name())
         return True
+
+    def get_paths(self):
+        return list(self.paths)
+
+    def get_path_by_name(self, name):
+        return next((item for item in self.paths if item.name == str(name)), None)
+
+    def _add_paths(self, svg_text, merge):
+        count = svg_text.count("<path")
+        added = [Path("Imported Path" if index == 0 else "Imported Path #%d" % index)
+                 for index in range(min(count, 1) if merge else count)]
+        self.paths.extend(added)
+        return (True, added)
+
+    def import_paths_from_string(self, svg_text, length, merge, scale):
+        _log("import_paths_from_string", svg=svg_text, length=length, merge=merge, scale=scale)
+        return self._add_paths(svg_text, merge)
+
+    def import_paths_from_file(self, vectors_first, file_obj, merge, scale):
+        _log("import_paths_from_file", path=file_obj.path, merge=merge, scale=scale)
+        with open(file_obj.path, "r", encoding="utf-8") as handle:
+            return self._add_paths(handle.read(), merge)
 
     def get_channels(self):
         return list(self.channels)

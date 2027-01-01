@@ -73,6 +73,8 @@ INTERPOLATION_TYPE = _enum("Gimp.InterpolationType", ["CUBIC", "NONE"])
 PDB_STATUS_TYPE = _enum("Gimp.PDBStatusType", ["SUCCESS", "EXECUTION_ERROR"])
 REPEAT_MODE = _enum("Gimp.RepeatMode", ["NONE"])
 ABYSS_POLICY = _enum("Gegl.AbyssPolicy", ["NONE"])
+DODGE_BURN_TYPE = _enum("Gimp.DodgeBurnType", ["DODGE", "BURN"])
+STROKE_METHOD = _enum("Gimp.StrokeMethod", ["LINE", "PAINT_METHOD"])
 
 
 class Color:

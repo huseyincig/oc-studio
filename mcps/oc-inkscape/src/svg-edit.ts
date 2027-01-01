@@ -16,7 +16,8 @@ import { allocateId, rewriteFragmentRefs } from "./svg-id-refs.js";
 import { estimateContentBounds } from "./svg-align.js";
 import { nodeRootBox } from "./svg-boxes.js";
 import { unionBoxes } from "./svg-matrix.js";
-import { addGuide, addPage, deletePage, resizePage, syncFirstPage } from "./svg-pages.js";
+import { addGuide, addPage, deletePage, reorderPage, resizePage, syncFirstPage } from "./svg-pages.js";
+import { createMeshGradient } from "./svg-mesh.js";
 import { createCallout, createDimension, projectIsometric } from "./svg-technical.js";
 import type { EmbeddedImage } from "./image-source.js";
 export {
@@ -159,6 +160,12 @@ const HANDLERS: { [K in EditOpKind]: OpHandler<K> } = {
     insertChild(ensureDefs(root), gradient); stage.created.push(id);
     targetId && (setStyleProp(mustFind(root, targetId, op.op), applyTo === "stroke" ? "stroke" : "fill", `url(#${id})`), stage.modified.push(targetId));
   },
+  create_mesh_gradient: (root, op, stage) => {
+    const id = ensureUniqueId(root, op.id, "mesh-gradient"), target = op.applyTo ? mustFind(root, op.applyTo, op.op) : undefined;
+    insertChild(ensureDefs(root), createMeshGradient(root, op, id, target)); stage.created.push(id);
+    if (target) { setStyleProp(target, "fill", `url(#${id})`); stage.modified.push(op.applyTo!); }
+    stage.data = { paint: `url(#${id})` };
+  },
   create_filter: (root, op, stage) => {
     const id = ensureUniqueId(root, op.id, "filter"), { op: _k, targetId, applyTo, ...rest } = op;
     root.attrs["xmlns:inkscape"] ??= "http://www.inkscape.org/namespaces/inkscape";
@@ -230,6 +237,7 @@ const HANDLERS: { [K in EditOpKind]: OpHandler<K> } = {
   add_page: (root, op, stage) => { stage.created.push(...addPage(root, op)); },
   resize_page: (root, op, stage) => { resizePage(root, op); stage.modified.push(op.pageId); },
   delete_page: (root, op, stage) => { deletePage(root, op); stage.deleted.push(op.pageId); },
+  reorder_page: (root, op, stage) => { const moved = reorderPage(root, op); moved && stage.modified.push(moved); },
   create_tile_clones: (root, op, stage) => {
     const id = ensureUniqueId(root, op.id, "tiles");
     createTileClones(root, op, id, layerFor(root, "02-artwork")); stage.created.push(id);

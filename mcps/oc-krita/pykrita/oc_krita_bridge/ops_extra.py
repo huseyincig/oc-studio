@@ -2,10 +2,11 @@
 import math, os, sys, time, unicodedata
 
 try:
-    from . import ops as core, guides
+    from . import ops as core, guides, ops_keyframes
 except Exception:
     import ops as core
     import guides
+    import ops_keyframes
 
 
 def _op_doc_vector(args, allowed_root=None):
@@ -89,6 +90,7 @@ def _export_frame_sequence(doc, args, allowed_root):
 
 def _op_doc_animation(args, allowed_root=None):
     op = str(core._arg(args, "op", "operation", "action", default="")).strip(); doc = core._active_document(args)
+    if op in ops_keyframes.ACTIONS: return ops_keyframes.run(doc, op, args)
     if op == "configure_timeline":
         fps = core._arg(args, "fps", "playbackSpeed"); start_arg = core._arg(args, "startFrame", "startTime", "firstFrame")
         end_arg = core._arg(args, "endFrame", "lastFrame"); length_arg = core._arg(args, "animationLength", "frameCount", "length")

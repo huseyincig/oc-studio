@@ -64,6 +64,10 @@ Fixing gate 2 after gate 5 costs the whole render; go back early.
 | Foliage or speckle | `tip: "round", size: 14, scatter: 3, spacing: 1.2, seed: 12` |
 | Hair, fur, grass clumps | `tip: "bristle", size: 36, minSize: 0.2`; stroke along growth, few large clumps first |
 | Symmetrical ornament | add `mirror: "x"` (`"y"`, `"both"`) and `axis` |
+| Expressive charcoal drawing | `tip: "charcoal", size: 24, opacity: 0.8, seed: 3` |
+| Watercolor wash | `tip: "watercolor", size: 90, opacity: 0.45, wetEdge: 0.8`; layer separate strokes on Multiply |
+| Scumble, dry paint drag | `tip: "dry_brush", size: 48`; stroke direction sets the streaks |
+| Calligraphic lettering or line | `tip: "ink", size: 18`; tapers both ends, thick and thin follow a 45° nib |
 
 - Keep `seed` fixed to reproduce texture. `smoothing: false` keeps angular polylines sharp.
 - `hardness` 1 is crisp, 0 fully soft. `spacing` is a fraction of size; large values give dotted marks.

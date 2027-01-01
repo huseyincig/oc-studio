@@ -101,6 +101,7 @@ At narrow widths, row text uses `clippedText`.
 - **Must:** Root columns and cards set `w: "full", minW: 0, clip: true`.
 - **Must:** Truncated text in a `ui.row` sits in a `{ grow: 1, shrink: true, minW: 0, clip: true }` wrapper (`clippedText`), never bare `truncate: true`.
 - **Must:** No long paths, directory names or joined server lists in badge or button labels. Keep the full value in `help`/`label`.
+- **Must:** Graph node cards keep model and effort on their own row, apart from status: the model shrinks, effort does not. Budget for the longest localized status and for zoomed-out card heights.
 - Pressable rows need `role`, `focusable`, a real `label` and a visible hover state. Use native controls and host icon names.
 - User-facing strings go through localization with identical keys in `en.json` and `tr.json`.
 

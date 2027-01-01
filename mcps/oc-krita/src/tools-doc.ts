@@ -14,14 +14,15 @@ import { resolveWorkspacePath } from "./session-store.js";
 import {
   argBool, argNumber, argString, auditDocumentFonts, BRIDGE_SETUP_HINT, bridgeNotRunningMessage, bridgeStatus,
   callBridgeChecked, describeSnapshot, getRuntimeBridge, GLYPH_SET_NAMES, jsonResult, mergeGlyphTarget,
-  parseGlyphSet, reqString, requireKritaBinary, requireRunningBridge, syncLiveDocumentToWorkingCopy, throwIfAborted,
+  parseGlyphSet, reqString, requireKritaBinary, requireRunningBridge, restoreLiveDocument, syncLiveDocumentToWorkingCopy, throwIfAborted,
   toPosix, type LaunchGuiOutcome, type OcKritaRuntime,
 } from "./tools-runtime.js";
 
 export {
   argBool, argNumber, argString, BRIDGE_SETUP_HINT, bridgeStatus, callBridgeChecked, callLiveBridge,
   describeSnapshot, findInstalledFont, getRuntimeBridge, jsonResult, longGermanCompounds, mergeGlyphTarget,
-  parseGlyphSet, persistBridgeWorkingCopy, reqString, requireKritaBinary, requireRunningBridge, throwIfAborted, toPosix,
+  parseGlyphSet, persistBridgeWorkingCopy, reqString, requireKritaBinary, requireRunningBridge, restoreLiveDocument,
+  syncLiveDocumentToWorkingCopy, throwIfAborted, toPosix,
   type LaunchGuiOutcome, type OcKritaBridgeCallOptions, type OcKritaBridgeClient, type OcKritaBridgeStatusOptions,
   type OcKritaRuntime, type RunningBridge,
 } from "./tools-runtime.js";

@@ -32,16 +32,19 @@ Concepts/Colors (color models, color depth, profiles, Soft Proofing).
 
 ### 2. Key poses → breakdowns → inbetweens → holds
 
-The MCP server cannot add, duplicate, or remove keyframes and cannot toggle onion skin: Krita's
-scripting API has no document method for them. `set_current_frame` only moves the playhead. When a
-shot needs new keyframes, the user creates them in Krita's Timeline docker (or supplies a `.kra` that
-already has them); state this before planning a frame-by-frame pass.
+`doc_animation_ops` can `add_keyframe`, `duplicate_keyframe` and `remove_keyframe` (each needs
+`frame`; `layer` defaults to the active layer) through Krita's timeline actions. They require the
+**live bridge and an active Timeline docker** in a Krita window showing the document; a viewless or
+background Krita usually cannot perform them. Each result is read back from the layer, and
+`KEYFRAME_OP_UNSUPPORTED` means the change was not confirmed: do not treat it as done. Ask the user
+to activate the Timeline (or create the keyframes there), and use Undo in Krita if the message says
+other frames changed. `set_current_frame` only moves the playhead.
 
 | Stage | What to draw | Timeline step |
 | --- | --- | --- |
-| Key poses | Extreme positions that define the action and silhouette | Blank keyframe in Krita, then `set_current_frame` and paint |
-| Breakdowns | Midpoint poses that clarify the arc and weight of the motion | Blank keyframe in Krita, then `set_current_frame` and paint |
-| Inbetweens | Intermediate drawings smoothing spacing (closer near slow-out/slow-in) | Duplicate or blank keyframe in Krita, then a targeted edit |
+| Key poses | Extreme positions that define the action and silhouette | `add_keyframe`, then paint |
+| Breakdowns | Midpoint poses that clarify the arc and weight of the motion | `add_keyframe`, then paint |
+| Inbetweens | Intermediate drawings smoothing spacing (closer near slow-out/slow-in) | `duplicate_keyframe` or `add_keyframe`, then a targeted edit |
 | Holds | A pose or expression that needs time to read | Leave a gap before the next keyframe; the previous drawing holds |
 
 - Draw on **transparent paint layers** (one cel layer per animated element or a clean cel stack),
@@ -56,12 +59,13 @@ already has them); state this before planning a frame-by-frame pass.
 
 ### 3. Onion skin & RAM discipline
 
-- Onion skin is a view setting the user enables in Krita (per layer, in the Layers docker) to see
-  adjacent frames as ghosted references; keep cels transparent and separated so it does not turn into
-  an unreadable stack of opaque frames.
+- Onion skin shows adjacent frames as ghosted references. `toggle_onion_skin` flips it for a layer
+  (same live-window requirement); its state cannot be read back (`verified: false`), so confirm it in
+  Krita and do not call it twice by accident. Keep cels transparent and separated so it does not turn
+  into an unreadable stack of opaque frames.
 - **RAM discipline:** high-resolution RGBA/U16 cels and many duplicated full-frame layers grow memory
   quickly in a live Krita process. Prefer transparent cel layers with bounded paint regions, keep
-  frame counts to the shot at hand, have failed keyframes removed in Krita, and avoid repeated
+  frame counts to the shot at hand, remove failed keyframes with `remove_keyframe`, and avoid repeated
   destructive direct transforms in one process.
 - Take `doc_history` snapshots before bulk painting passes across frames; direct pixel writes bypass
   Krita's native undo stack.
@@ -131,7 +135,8 @@ the merged image from `.kra` with local region/downscale transforms without need
 ## Non-negotiable rules
 
 1. 12 fps starter timeline; explicit key → breakdown → inbetween → hold structure on transparent
-   layers; keyframes and onion skin are managed by the user in Krita.
+   layers; keyframe and onion skin ops need the live bridge plus an active Timeline, and a
+   `KEYFRAME_OP_UNSUPPORTED` result is never reported as success.
 2. Bounded frame/cel count and transparent layers for RAM discipline; `doc_history` snapshots
    before bulk painting or destructive color operations.
 3. `convert_color_space` always specifies RGB/CMYK model, U8/U16/F16 depth, and ICC profile;

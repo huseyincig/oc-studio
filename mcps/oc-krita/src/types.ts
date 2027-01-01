@@ -225,6 +225,7 @@ export type KritaLayerOpKind =
   | "add_filter_layer"
   | "add_transparency_mask"
   | "add_filter_mask"
+  | "add_transform_mask"
   | "import_file_layer"
   | "duplicate_layer"
   | "delete_layer"
@@ -277,7 +278,11 @@ export type KritaFilterColorOpKind =
 export type KritaAnimationOpKind =
   | "configure_timeline"
   | "set_current_frame"
-  | "export_frame_sequence";
+  | "export_frame_sequence"
+  | "add_keyframe"
+  | "duplicate_keyframe"
+  | "remove_keyframe"
+  | "toggle_onion_skin";
 
 export type KritaExportFormat = "png" | "jpg" | "jpeg" | "webp" | "tiff" | "psd" | "pdf" | "kra";
 export type KritaExportProfile =

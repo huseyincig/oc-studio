@@ -51,11 +51,14 @@ Load only the companion skill(s) matching the current task and stage, never all 
 | `doc_path_edit` | Edit Bezier nodes and handles numerically; pure-TS `offset_path` |
 | `doc_lpe` | Apply, update, or remove DOM Live Path Effects on `<path>` targets (19 accepted `lpe` kinds; geometry is not recomputed headlessly; see `../oc-inkscape-visual-polish/SKILL.md`) |
 | `doc_render_preview` | Render PNG previews with grid, safe zones, region zoom, backdrop control; `proofMode` and `referencePath` comparisons |
-| `doc_export` | Export SVG, PDF, PNG, EPS and DXF via formats or 5 profiles, layer exports, and `textToPath` |
+| `doc_export` | Export SVG, PDF, PNG, EPS and DXF via formats or 6 profiles, layer/page exports, and `textToPath` |
 
 `doc_edit_batch` also covers local raster placement (`place_image`), symbols (`create_symbol`),
 technical drawing (`project_isometric`, `create_dimension`, `create_callout`, `create_guide`) and
-multi-page sheets (`add_page`, `resize_page`, `delete_page`). Details:
+multi-page sheets (`add_page`, `resize_page`, `delete_page`, `reorder_page { fromPage, toPage }`). Export
+every page with `doc_export { profile: "pages_png", outputDir, pattern?: "page-{page}.png" }`.
+`create_mesh_gradient { rows, cols, colors, applyTo? }` takes a `(rows+1) x (cols+1)` corner-color
+grid; browsers do not render SVG 2 mesh gradients, so deliver PNG/PDF. Details:
 [technical, isometric, path and LPE craft](../oc-inkscape-visual-polish/references/technical-isometric-lpe-craft.md).
 
 `place_image { filePath, x?, y?, width?, height?, preserveAspectRatio?, id?, parentId? }` embeds a
@@ -183,8 +186,8 @@ A render is evidence, not decoration. Run this loop on every meaningful revision
    `overwrite: true`.
 2. Call `doc_history` to compare before/after snapshots; confirm the polish pass improved clarity
    rather than adding noise. Restore a snapshot if a change regressed the design.
-3. Call `doc_export` for each required deliverable, using one of the five named profiles:
-   `social_png_2x`, `web_svg`, `print_pdf_text_to_paths`, `icon_pack`, `layers_png`. For an artboard already at the requested pixel size, use exact-size PNG export instead of the 2x profile.
+3. Call `doc_export` for each required deliverable, using one of the six named profiles:
+   `social_png_2x`, `web_svg`, `print_pdf_text_to_paths`, `icon_pack`, `layers_png`, `pages_png`. For an artboard already at the requested pixel size, use exact-size PNG export instead of the 2x profile.
    Use `profile: "print_pdf_text_to_paths"` or `textToPath: true` only on an export copy for
    print/client handoff; keep the master with live text. For a clean web SVG use
    `profile: "web_svg"` or `format: "plain-svg"` with `pruneDefs: true`. With `profile: "layers_png"`,

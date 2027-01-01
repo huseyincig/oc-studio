@@ -8,7 +8,7 @@ except Exception:
     from ops_errors import OpError
     from ops_svg import MAX_SVG_DATA_CHARS, extract_svg_families as _extract_svg_families, sanitize_svg as _sanitize_svg
 
-BRIDGE_VERSION = "1.0.0"
+BRIDGE_VERSION = "1.1.0"
 _ACTIVE = {"doc": None}
 _OWNED_DOCS = []
 FILTER_IDS = {"gradientmap": "gradientmap", "noise": "noise", "levels": "levels", "curves": "perchannel", "hsv_adjustment": "hsvadjustment", "color_balance": "colorbalance", "gaussian_blur": "gaussian blur", "unsharp_mask": "unsharp", "sharpen": "sharpen", "desaturate": "desaturate", "invert": "invert", "convert_color_space": "colorspaceconversion"}

@@ -74,14 +74,48 @@ export function resizePage(root, op) {
         x: fmt(next.x), y: fmt(next.y), width: fmt(next.width), height: fmt(next.height),
         ...(op.label !== undefined ? { "inkscape:label": op.label } : {}), ...(op.margin !== undefined ? { margin: fmt(finite(op.margin, "margin")) } : {}),
     });
-    if (index !== 0)
-        return;
+    if (index === 0)
+        syncRootToPage(root, next);
+}
+function syncRootToPage(root, next) {
     const metrics = getCanvasMetrics(root);
     setNodeAttrs(root, {
         width: scaledLength(root.attrs.width, next.width / metrics.viewBoxWidth, next.width),
         height: scaledLength(root.attrs.height, next.height / metrics.viewBoxHeight, next.height),
         viewBox: `${fmt(next.x)} ${fmt(next.y)} ${fmt(next.width)} ${fmt(next.height)}`,
     });
+}
+/** Guide positions are relative to the viewBox, so re-express them when it moves. */
+function reanchorGuides(root, before, after) {
+    for (const guide of findNamedview(root)?.children ?? []) {
+        if (localName(guide.name) !== "guide")
+            continue;
+        const [x, y] = (guide.attrs.position ?? "").split(",").map(Number);
+        if (!Number.isFinite(x) || !Number.isFinite(y))
+            continue;
+        const shiftY = after.viewBoxY + after.viewBoxHeight - before.viewBoxY - before.viewBoxHeight;
+        setNodeAttrs(guide, { position: `${fmt(x + before.viewBoxX - after.viewBoxX)},${fmt(y + shiftY)}` });
+    }
+}
+/** Moves one page to another position; the page that ends up first becomes the document viewport. Returns its id. */
+export function reorderPage(root, op) {
+    const nodes = pageNodes(root);
+    if (nodes.length === 0)
+        throw new Error("The document has no pages to reorder; add one with add_page.");
+    for (const key of ["fromPage", "toPage"]) {
+        if (!Number.isInteger(op[key]) || op[key] < 1 || op[key] > nodes.length)
+            throw new Error(`${key} must be an integer from 1 to ${nodes.length}.`);
+    }
+    const view = findNamedview(root), slots = nodes.map((node) => view.children.indexOf(node)), ordered = [...nodes];
+    const [moved] = ordered.splice(op.fromPage - 1, 1);
+    ordered.splice(op.toPage - 1, 0, moved);
+    slots.forEach((slot, index) => { view.children[slot] = ordered[index]; });
+    if (ordered[0] !== nodes[0]) {
+        const before = getCanvasMetrics(root);
+        syncRootToPage(root, listPages(root)[0]);
+        reanchorGuides(root, before, getCanvasMetrics(root));
+    }
+    return moved.attrs.id;
 }
 /** The first page mirrors the root viewBox, so canvas resizes must carry it along. */
 export function syncFirstPage(root) {

@@ -2,16 +2,21 @@
 import math, random
 
 try:
-    from . import ops as core, budget, raster
+    from . import ops as core, brush_textures, budget, raster
 except Exception:
     import ops as core
+    import brush_textures
     import budget
     import raster
 
 TIPS = {"round": {"hardness": 1.0, "spacing": 0.1, "scatter": 0.0, "grain": 0.0},
         "soft": {"hardness": 0.0, "spacing": 0.08, "scatter": 0.0, "grain": 0.0},
         "chalk": {"hardness": 0.8, "spacing": 0.15, "scatter": 0.04, "grain": 0.65},
-        "bristle": {"hardness": 0.9, "spacing": 0.08, "scatter": 0.0, "grain": 0.2}}
+        "bristle": {"hardness": 0.9, "spacing": 0.08, "scatter": 0.0, "grain": 0.2},
+        "charcoal": {"hardness": 0.85, "spacing": 0.12, "scatter": 0.02, "grain": 0.5},
+        "watercolor": {"hardness": 1.0, "spacing": 0.08, "scatter": 0.0, "grain": 0.0},
+        "dry_brush": {"hardness": 0.95, "spacing": 0.04, "scatter": 0.0, "grain": 0.45},
+        "ink": {"hardness": 1.0, "spacing": 0.05, "scatter": 0.0, "grain": 0.0}}
 MIRRORS = ("x", "y", "both")
 MAX_BRUSH_SIZE = 2000
 MAX_DABS = 60000
@@ -77,7 +82,8 @@ def settings(args):
             "spacing": number(args, ("spacing",), preset["spacing"], 0.01, 10.0), "scatter": number(args, ("scatter",), preset["scatter"], 0.0, 5.0),
             "grain": number(args, ("grain",), preset["grain"], 0.0, 1.0), "seed": core._int_arg(args, ("seed",), 0),
             "sizePressure": number(args, ("sizePressure",), 1.0, 0.0, 1.0), "opacityPressure": number(args, ("opacityPressure",), 0.0, 0.0, 1.0),
-            "minSize": number(args, ("minSize",), 0.0, 0.0, 1.0), "smoothing": core._bool_arg(core._arg(args, "smoothing"), True)}
+            "minSize": number(args, ("minSize",), 0.0, 0.0, 1.0), "smoothing": core._bool_arg(core._arg(args, "smoothing"), True),
+            "wetEdge": number(args, ("wetEdge",), 0.8, 0.0, 1.0)}
 
 
 def diameter_for(brush, pressure):
@@ -110,8 +116,9 @@ def build_dabs(points, brush, mirror=(None, 0.0, 0.0), check=budget.unchecked):
     if brush["tip"] == "bristle":
         count = max(5, min(20, int(brush["size"] / 3)))
         bristles = [((i + rng.random()) / count - 0.5, 0.55 + 0.45 * rng.random()) for i in range(count)]
-    dabs = []
-    for x, y, pressure, tx, ty in walk(densify(points, brush["smoothing"]), lambda p: max(0.5, brush["spacing"] * diameter_for(brush, p))):
+    dabs = []; path = densify(points, brush["smoothing"])
+    textured = brush_textures.Tip(brush, path) if brush["tip"] in brush_textures.TIPS else None
+    for x, y, pressure, tx, ty in walk(path, lambda p: max(0.5, brush["spacing"] * diameter_for(brush, p))):
         if not len(dabs) % budget.CHECK_EVERY_DABS: check()
         diameter = diameter_for(brush, pressure); alpha = 1.0 - brush["opacityPressure"] * (1.0 - max(0.0, min(1.0, pressure)))
         if brush["scatter"]:
@@ -119,6 +126,7 @@ def build_dabs(points, brush, mirror=(None, 0.0, 0.0), check=budget.unchecked):
             x += math.cos(angle) * radius; y += math.sin(angle) * radius
         if bristles:
             for offset, strength in bristles: dabs.append((x - ty * offset * diameter, y + tx * offset * diameter, max(1.0, diameter / 7.0), alpha * strength))
+        elif textured: dabs += textured.dabs(x, y, tx, ty, diameter, alpha)
         else: dabs.append((x, y, diameter, alpha))
         if len(dabs) > MAX_DABS: raise core.OpError("Stroke needs more than %d dabs; increase spacing or split the stroke." % MAX_DABS, "INVALID_ARGUMENT")
     mode, ax, ay = mirror
@@ -129,12 +137,13 @@ def build_dabs(points, brush, mirror=(None, 0.0, 0.0), check=budget.unchecked):
 
 
 def bounds_of(dabs, canvas_w, canvas_h):
+    if not dabs: return None
     x0 = max(0, int(math.floor(min(cx - d / 2 for cx, _cy, d, _a in dabs))) - 1); y0 = max(0, int(math.floor(min(cy - d / 2 for _cx, cy, d, _a in dabs))) - 1)
     x1 = min(canvas_w, int(math.ceil(max(cx + d / 2 for cx, _cy, d, _a in dabs))) + 1); y1 = min(canvas_h, int(math.ceil(max(cy + d / 2 for _cx, cy, d, _a in dabs))) + 1)
     return (x0, y0, x1 - x0, y1 - y0) if x1 > x0 and y1 > y0 else None
 
 
-def coverage(dabs, hardness, x0, y0, width, height, check=budget.unchecked):
+def coverage(dabs, hardness, x0, y0, width, height, check=budget.unchecked, inner=()):
     """Single stroke buffer: dabs accumulate with per-pixel max (Lighten on opaque gray), so overlaps never bead."""
     qt, gui = core._qt()
     image = gui.QImage(width, height, core._qt_enum(gui.QImage, "Format", "Format_ARGB32_Premultiplied")); image.fill(gui.QColor(0, 0, 0, 255))
@@ -153,6 +162,12 @@ def coverage(dabs, hardness, x0, y0, width, height, check=budget.unchecked):
                 gradient.setColorAt(1.0, gui.QColor(0, 0, 0, 255)); painter.setBrush(gui.QBrush(gradient))
             else: painter.setBrush(gui.QBrush(color))
             painter.drawEllipse(qt.QRectF(cx - x0 - radius, cy - y0 - radius, diameter, diameter))
+        if inner:
+            painter.setCompositionMode(core._qt_enum(gui.QPainter, "CompositionMode", "CompositionMode_SourceOver"))
+            for index, (cx, cy, diameter, alpha) in enumerate(inner):
+                if not index % budget.CHECK_EVERY_DABS: check()
+                level = int(alpha * 255 + 0.5); painter.setBrush(gui.QBrush(gui.QColor(level, level, level, 255)))
+                painter.drawEllipse(qt.QRectF(cx - x0 - diameter / 2.0, cy - y0 - diameter / 2.0, diameter, diameter))
     finally: painter.end()
     return core._image_raw(image, qt)[0::4]
 
@@ -177,9 +192,12 @@ def stroke(args, points, erase=False):
     brush = settings(args); opacity = number(args, ("opacity",), 1.0, 0.0, 1.0) * number(args, ("flow",), 1.0, 0.0, 1.0)
     check = budget.checker(args); check()
     dabs = build_dabs(points, brush, mirror_axis(args, doc), check); box = bounds_of(dabs, int(doc.width()), int(doc.height())); changed = False
-    budget.require(stroke_work(dabs, int(doc.width()), int(doc.height())), MAX_STROKE_WORK, "Stroke")
+    inner = brush_textures.wash_dabs(dabs, brush["wetEdge"]) if brush["tip"] == "watercolor" else ()
+    budget.require(stroke_work(dabs, int(doc.width()), int(doc.height())) + stroke_work(inner, int(doc.width()), int(doc.height())), MAX_STROKE_WORK, "Stroke")
     if box:
-        x0, y0, width, height = box; alphas = coverage(dabs, brush["hardness"], x0, y0, width, height, check)
+        x0, y0, width, height = box
+        alphas = coverage(dabs, brush["hardness"], x0, y0, width, height, check, inner)
+        if brush["tip"] in brush_textures.TIPS: alphas = brush_textures.apply_texture(alphas, brush["tip"], brush["seed"], brush["size"], x0, y0, width, height, check)
         if brush["grain"]: alphas = apply_grain(alphas, brush["grain"], brush["seed"], x0, y0, width, check)
         changed = raster.composite(doc, node, raster.solid_overlay(color, raster.scale_alpha(alphas, opacity)), x0, y0, width, height, erase, check=check)
     result = {"op": "erase_stroke" if erase else "paint_stroke", "layer": str(node.name()), "points": len(points), "color": color_name, "size": brush["size"], "engine": "raster", "tip": brush["tip"], "dabs": len(dabs)}

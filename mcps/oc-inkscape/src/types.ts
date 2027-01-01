@@ -271,6 +271,16 @@ export interface CreateGradientOp {
   applyTo?: "fill" | "stroke"; gradientTransform?: string; spreadMethod?: "pad" | "reflect" | "repeat";
 }
 
+export type MeshColor = string | { color: string; opacity?: number };
+
+/** `colors` is a `(rows+1) x (cols+1)` grid of mesh corner colors, top row first. */
+export interface CreateMeshGradientOp {
+  op: "create_mesh_gradient"; id?: string; x?: number; y?: number; width?: number; height?: number;
+  rows: number; cols: number; colors: MeshColor[][]; gradientUnits?: "userSpaceOnUse" | "objectBoundingBox";
+  /** Element id whose fill becomes the mesh. */
+  applyTo?: string;
+}
+
 export interface CreateFilterOp {
   op: "create_filter"; id?: string; targetId?: string;
   kind: "blur" | "drop_shadow" | "inner_shadow" | "glow" | "noise" | "displacement"
@@ -390,6 +400,8 @@ export interface CreateGuideOp {
 export interface AddPageOp { op: "add_page"; id?: string; x?: number; y?: number; width?: number; height?: number; label?: string; margin?: number; }
 export interface ResizePageOp { op: "resize_page"; pageId: string; x?: number; y?: number; width?: number; height?: number; label?: string; margin?: number; }
 export interface DeletePageOp { op: "delete_page"; pageId: string; }
+/** Page numbers are 1-based, matching `--export-page`. */
+export interface ReorderPageOp { op: "reorder_page"; fromPage: number; toPage: number; }
 
 /** Node-level edits accepted by `doc_path_edit`; `subpath` and `node` are zero-based. */
 export type PathEdit =
@@ -405,8 +417,8 @@ export type PathEdit =
 
 /** Discriminated union of all atomic operations accepted by `doc_edit_batch`. */
 export type EditOp =
-  | PlaceImageOp | CreateSymbolOp | ProjectIsometricOp | CreateDimensionOp | CreateCalloutOp | CreateGuideOp | AddPageOp | ResizePageOp | DeletePageOp
-  | CreateLayerOp | CreateShapeOp | CreateTextOp | CreateTextOnPathOp | CreateGradientOp
+  | PlaceImageOp | CreateSymbolOp | ProjectIsometricOp | CreateDimensionOp | CreateCalloutOp | CreateGuideOp | AddPageOp | ResizePageOp | DeletePageOp | ReorderPageOp
+  | CreateLayerOp | CreateShapeOp | CreateTextOp | CreateTextOnPathOp | CreateGradientOp | CreateMeshGradientOp
   | CreateFilterOp | CreateClipPathOp | CreateMaskOp | CreatePatternOp | CreateMarkerOp
   | CreateCloneOp | CreateTileClonesOp | UpdateStyleOp | UpdateAttrsOp | UpdateTextOp | TransformOp | ReorderOp
   | GroupOp | UngroupOp | DuplicateOp | DeleteOp | ReplaceColorOp | ResizeCanvasOp

@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `oc-gimp`: `dodge_burn`, `smudge_stroke`, and `airbrush_stroke` paint strokes, plus vector path support with `import_svg_path`, `stroke_path`, and `path_to_selection`.
+- `oc-inkscape`: `create_mesh_gradient`, `reorder_page`, and `pages_png` per-page PNG export.
+- `oc-krita`: textured `charcoal`, `watercolor`, `dry_brush`, and `ink` brush tips; `add_keyframe`, `duplicate_keyframe`, `remove_keyframe`, and `toggle_onion_skin` animation ops that fail closed instead of reporting unverified keyframe success (onion skin state is reported as unverified); and `add_transform_mask`.
+
+### Changed
+
+- Updated upstream pins: `hyperframes` `0.10.85` and `katex` `0.19.8`.
+
+### Fixed
+
+- `oc-gimp`: batch runs bound GIMP's processor count to prevent GIMP 3.2 OOM kills on compact hosts, and reuse a cached batch `gimprc` to avoid repeated plugin scans.
+- `oc-krita`: PNG exports keep their sRGB tag across bridge, CLI, layer, and sequence exports.
+- Rune Desktop GUI: `Agency hierarchy` Graph cards no longer clip status or effort with Turkish labels, including zoomed-out cards.
+
 ## [0.2.10] - 2027-01-01
 
 Thirteenth npm release of OC-Studio as a single package (`oc-studio@0.2.10`, npm-only; no GitHub Release) for OpenCode `>=2.6.0 <3` (host baseline `v2.7.0`) with Rune Desktop GUI contract `1.23`, with **6,952 passed / 3 skipped / 0 failed automated tests across all 5 workspaces** (`oc-studio` 5,988; `oc-inkscape` 413; `oc-gimp` 279; `oc-krita` 224; `oc-pixabay` 48). `npm run release:check` passed: 25 package-verification targets with 0 errors, 0 `check:secrets` findings, 0 `check:repo` errors, and a clean `npm pack --dry-run`.

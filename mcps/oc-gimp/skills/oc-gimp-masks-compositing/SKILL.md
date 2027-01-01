@@ -190,6 +190,9 @@ Composite assembly also relies on `doc_selection_ops` and `doc_edit_batch` helpe
 | `doc_selection_ops` `selection_from` | `source: "alpha" \| "mask" \| "channel"` (`channelName`); `operation: "replace" \| "add" \| "subtract" \| "intersect"` |
 | `doc_selection_ops` `selection_border` / `save_channel` / `load_channel` | `radius` 1-1000 plus `feather`; store and recall a selection by `channelName` |
 | `doc_selection_ops` `select_polygon` | `points: [{ x, y }, ...]`, 3-1024 points |
+| `doc_edit_batch` `import_svg_path` | Workspace `.svg` `path` or inline `svg` (1 MiB; no scripts, DTD or external/data references); `name` merges into one named path, `scale` fits it to the image; returns `paths` |
+| `doc_edit_batch` `stroke_path` | `layer`, `pathName`, `color`, `strokeMethod: "line"` (`lineWidth`) or `"paint"` (`brushSize`, `hardness`), `opacity`; destructive |
+| `doc_selection_ops` `path_to_selection` | `pathName`; `operation: "replace" \| "add" \| "subtract" \| "intersect"`, `antialias` |
 
 ## Failure modes and fixes
 

@@ -161,7 +161,7 @@ class QPen:
 
 class QPainter:
     class RenderHint: Antialiasing, SmoothPixmapTransform = 1, 4
-    class CompositionMode: CompositionMode_Lighten = 17
+    class CompositionMode: CompositionMode_SourceOver, CompositionMode_Lighten = 0, 17
     log = []
 
     def __init__(self, image):
@@ -279,8 +279,11 @@ class Node:
         self.px, self.children, self.parent = {}, [], None
         self._visible, self._opacity, self._blend = True, 255, "normal"
         self._inherit, self._alpha_locked, self._locked, self.pass_through, self.selection = False, False, False, False, None
-        self.filter = None
+        self.filter = None; self._animated = False; self.keyframes = set()
 
+    def enableAnimation(self): self._animated = True
+    def animated(self): return self._animated
+    def hasKeyframeAtTime(self, frame): return int(frame) in self.keyframes
     def name(self): return self._name
     def setName(self, value): self._name = str(value)
     def type(self): return self.kind
@@ -341,7 +344,38 @@ class MaskNode(Node):
         return False if self.selection is None else super().setPixelData(raw, x, y, w, h)
 
 
+class TransformMaskNode(Node):
+    xml = None
+    accept_xml = True
+
+    def fromXML(self, xml):
+        if not self.accept_xml: return False
+        self.xml = str(xml); return True
+
+
+class Action:
+    def __init__(self, fn): self.fn = fn
+    def trigger(self): self.fn()
+
+
+class View:
+    def __init__(self, doc): self.doc = doc
+    def document(self): return self.doc
+
+
+class Window:
+    def __init__(self, doc): self.view = View(doc)
+    def activeView(self): return self.view
+    def views(self): return [self.view]
+
+
 class Document:
+    time = 0
+
+    def currentTime(self): return self.time
+    def setCurrentTime(self, value): self.time = int(value)
+    def createTransformMask(self, name): return TransformMaskNode(self, name, "transformmask")
+
     def __init__(self, width, height, depth="U8"):
         self.w, self.h, self.depth, self.sel = width, height, depth, None
         self.root = GroupNode(self, "root", "grouplayer"); self.active = None; self.exports = []
@@ -418,11 +452,14 @@ class Filter:
 
 class Krita:
     docs = []
+    actions = {}
+    window = None
     @classmethod
     def instance(cls): return cls()
     def documents(self): return list(Krita.docs)
     def activeDocument(self): return Krita.docs[-1]
-    def activeWindow(self): return None
+    def activeWindow(self): return Krita.window
+    def action(self, name): return Krita.actions.get(name)
     def filter(self, name): return Filter(name) if name in ("perchannel", "levels", "gradientmap", "noise") else None
     def createDocument(self, width, height, name, model, depth, profile, dpi):
         doc = Document(width, height, depth); Krita.docs.append(doc); return doc
@@ -435,7 +472,7 @@ import ops
 
 
 def setup(width=16, height=16, depth="U8", name="Paint"):
-    doc = Document(width, height, depth); Krita.docs[:] = [doc]; ops._ACTIVE.clear(); ops._OWNED_DOCS[:] = []
+    doc = Document(width, height, depth); Krita.docs[:] = [doc]; ops._ACTIVE.clear(); ops._OWNED_DOCS[:] = []; Krita.actions.clear(); Krita.window = None
     node = doc.createNode(name, "paintlayer"); doc.root.addChildNode(node); doc.active = node; QPainter.log[:] = []
     return doc, node
 

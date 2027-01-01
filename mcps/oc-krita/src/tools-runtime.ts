@@ -207,8 +207,29 @@ export async function requireRunningBridge(runtime: OcKritaRuntime, signal?: Abo
 const BRIDGE_BUSY_BASE_BACKOFF_MS = 50;
 const BRIDGE_BUSY_MAX_BACKOFF_MS = 1000;
 const MAX_BRIDGE_BUSY_ATTEMPTS = 1000;
+/** Working copies whose live Krita document holds a rejected edit and has not been reloaded yet. */
+const unrestored = new WeakMap<OcKritaRuntime, Set<string>>();
+
+/** Replace the live document with the on-disk working copy; false when the bridge cannot confirm it. */
+export async function restoreLiveDocument(runtime: OcKritaRuntime, client: OcKritaBridgeClient, workingPath: string): Promise<boolean> {
+  const pending = unrestored.get(runtime) ?? new Set<string>();
+  unrestored.set(runtime, pending.add(workingPath));
+  // No caller signal: an aborted request must still be rolled back.
+  try { await callBridgeChecked(runtime, client, "reload_document", { path: workingPath }); }
+  catch (error) { runtime.logger?.(`live document reload failed: ${errorMessage(error)}`); return false; }
+  return true;
+}
+
+async function ensureRestored(runtime: OcKritaRuntime, client: OcKritaBridgeClient, args: JsonObject): Promise<void> {
+  const target = String(args.document ?? "");
+  if (unrestored.get(runtime)?.has(target) && !await restoreLiveDocument(runtime, client, target)) {
+    throw new Error("The live Krita document still holds a rejected keyframe edit and could not be reloaded. Close it in Krita without saving, then retry.");
+  }
+}
+
 export async function callBridgeChecked(runtime: OcKritaRuntime, client: OcKritaBridgeClient, op: string, args: JsonObject, signal?: AbortSignal): Promise<JsonObject> {
   throwIfAborted(signal);
+  await ensureRestored(runtime, client, args);
   const deadlineMs = Date.now() + bridgeTimeoutForOp(op, args);
   let lastResponse: KritaBridgeResponse | undefined, lastError: unknown;
   for (let attempt = 1; attempt <= MAX_BRIDGE_BUSY_ATTEMPTS; attempt += 1) {
@@ -228,7 +249,10 @@ export async function callBridgeChecked(runtime: OcKritaRuntime, client: OcKrita
       runtime.backgroundBridge?.touch();
     }
     if (signal?.aborted) throw abortError(signal);
-    if (lastResponse?.ok) return lastResponse.data ?? {};
+    if (lastResponse?.ok) {
+      if (op === "reload_document") unrestored.get(runtime)?.delete(String(args.path));
+      return lastResponse.data ?? {};
+    }
     const busy = lastResponse?.code === "BRIDGE_BUSY"
       || (lastError instanceof Error && (lastError as { code?: string }).code === "BRIDGE_BUSY");
     if (!busy || attempt >= MAX_BRIDGE_BUSY_ATTEMPTS) break;
@@ -261,6 +285,7 @@ export async function persistBridgeWorkingCopy(runtime: OcKritaRuntime, client: 
 
 export async function syncLiveDocumentToWorkingCopy(runtime: OcKritaRuntime, client: OcKritaBridgeClient, session: DocumentSession, signal?: AbortSignal): Promise<JsonObject | null> {
   throwIfAborted(signal);
+  await ensureRestored(runtime, client, { document: session.workingPath });
   runtime.backgroundBridge?.touch();
   const releaseActivity = runtime.backgroundBridge?.beginActivity?.();
   let response: KritaBridgeResponse;

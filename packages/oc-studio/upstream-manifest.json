@@ -4,7 +4,7 @@
     "hyperframes": {
       "policy": "tested",
       "source": { "type": "npm", "name": "hyperframes" },
-      "version": "0.10.84",
+      "version": "0.10.85",
       "spec": "hyperframes@{version}"
     },
     "makemyclip": {
@@ -101,7 +101,7 @@
     "katex": {
       "policy": "tested",
       "source": { "type": "npm", "name": "katex" },
-      "version": "0.19.6",
+      "version": "0.19.8",
       "spec": "katex@{version}"
     },
     "viz": {

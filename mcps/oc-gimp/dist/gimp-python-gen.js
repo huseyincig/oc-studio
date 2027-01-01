@@ -2,6 +2,8 @@ import { GIMP_PYTHON_GRADE } from "./gimp-python-grade.js";
 import { GIMP_PYTHON_INSPECT } from "./gimp-python-inspect.js";
 import { GIMP_PYTHON_MASKS } from "./gimp-python-masks.js";
 import { GIMP_PYTHON_OPS } from "./gimp-python-ops.js";
+import { GIMP_PYTHON_PAINT } from "./gimp-python-paint.js";
+import { GIMP_PYTHON_PATHS } from "./gimp-python-paths.js";
 import { GIMP_PYTHON_PREVIEW } from "./gimp-python-preview.js";
 import { GIMP_PYTHON_RETOUCH } from "./gimp-python-retouch.js";
 /** Static core harness for GIMP 3.x Python-Fu batch execution (no user data is interpolated). */
@@ -315,6 +317,6 @@ _main()
 `;
 /** Build the complete static GIMP 3.x Python-Fu script. */
 export function buildGimpPythonScript() {
-    return `${GIMP_PYTHON_CORE}\n${GIMP_PYTHON_INSPECT}\n${GIMP_PYTHON_GRADE}\n${GIMP_PYTHON_MASKS}\n${GIMP_PYTHON_RETOUCH}\n${GIMP_PYTHON_PREVIEW}\n${GIMP_PYTHON_OPS}\n${GIMP_PYTHON_MAIN}`;
+    return `${GIMP_PYTHON_CORE}\n${GIMP_PYTHON_INSPECT}\n${GIMP_PYTHON_GRADE}\n${GIMP_PYTHON_MASKS}\n${GIMP_PYTHON_PAINT}\n${GIMP_PYTHON_PATHS}\n${GIMP_PYTHON_RETOUCH}\n${GIMP_PYTHON_PREVIEW}\n${GIMP_PYTHON_OPS}\n${GIMP_PYTHON_MAIN}`;
 }
 //# sourceMappingURL=gimp-python-gen.js.map

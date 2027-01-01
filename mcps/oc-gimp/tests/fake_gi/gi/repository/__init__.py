@@ -7,6 +7,7 @@ from ._base import (
     IMAGE_BASE_TYPE, IMAGE_TYPE, INTERPOLATION_TYPE, LAYER_MODE, MASK_APPLY_MODE, MERGE_TYPE,
     PDB_STATUS_TYPE, REPEAT_MODE, ROTATION_TYPE, RUN_MODE, TEXT_JUSTIFICATION,
     TRANSFER_MODE, _env_int, _log, rectangle_new,
+    DODGE_BURN_TYPE, STROKE_METHOD,
     CLONE_TYPE, COMPOSITE_MODE, ORIENTATION_TYPE, RENDERING_INTENT, TRANSFORM_RESIZE, Channel, ColorProfile, Mask,
 )
 from ._actors import File, GroupLayer, Image, Layer, Pdb, Selection, TextLayer
@@ -24,7 +25,29 @@ def _context(name):
     return staticmethod(setter)
 
 
+def _paint(kind, drawable, strokes, **payload):
+    _log(kind, target=drawable.get_name(), strokes=list(strokes), **payload)
+    return kind not in os.environ.get("FAKE_FALSE_METHODS", "").split(",")
+
+
 class Gimp:
+    DodgeBurnType = DODGE_BURN_TYPE
+    StrokeMethod = STROKE_METHOD
+    context_set_line_width = _context("line_width")
+    context_set_stroke_method = _context("stroke_method")
+
+    @staticmethod
+    def dodgeburn(drawable, exposure, dodgeburn_type, dodgeburn_mode, strokes):
+        return _paint("dodgeburn", drawable, strokes, exposure=exposure, type=str(dodgeburn_type), mode=str(dodgeburn_mode))
+
+    @staticmethod
+    def smudge(drawable, pressure, strokes):
+        return _paint("smudge", drawable, strokes, pressure=pressure)
+
+    @staticmethod
+    def airbrush(drawable, pressure, strokes):
+        return _paint("airbrush", drawable, strokes, pressure=pressure)
+
     RunMode = RUN_MODE
     FillType = FILL_TYPE
     ChannelOps = CHANNEL_OPS

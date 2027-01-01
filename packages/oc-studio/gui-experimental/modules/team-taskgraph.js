@@ -21,8 +21,10 @@ var WHEEL_ZOOM = 0.0015;
 var PULSE = "blink:1.6:0.45";
 var BAND_WIDTH = 440;
 var SIDE_BREAKPOINT = 900;
-// Below this card width the model badge cannot sit beside the status badge.
+// Below this card width there is no room for the status icon or a detail beside the status.
 var NARROW_CARD = 168;
+// Three badge rows need this height (12 padding + 3 × 18 + 2 gaps); shorter cards use text lines.
+var BADGE_CARD_HEIGHT = 70;
 
 /** Unknown counts as reduced: nothing animates. @param {any} host @returns {boolean} */
 function reducedMotion(host) {
@@ -67,6 +69,28 @@ function fallbackGlyph(host, node) {
 }
 
 /**
+ * Model and effort share their own row: only the model shrinks, so effort is never cut off.
+ * @param {any} node @param {string} key @param {boolean} short @returns {any[]}
+ */
+function runConfig(node, key, short) {
+  /** @type {any[]} */
+  var out = [];
+  if (node.model) {
+    var model = teamCards.capText(teamCards.shortModel(node.model), 28);
+    out.push(ui.box({ key: key + "-model-box", grow: 1, shrink: true, minW: 0, clip: true }, [short
+      ? ui.text(model, { key: "team-graph-model-" + node.key, label: node.model, help: node.model, mono: true, size: 10, color: "text-weak", truncate: true })
+      : ui.badge({ key: "team-graph-model-" + node.key, label: node.model, help: node.model, mono: true, text: model, variant: "subtle" })]));
+  }
+  if (node.variant) {
+    var effort = teamCards.capText(node.variant, 16);
+    out.push(short
+      ? ui.text(effort, { key: "team-graph-variant-" + node.key, label: node.variant, mono: true, shrink: false, size: 10, color: "accent" })
+      : ui.badge({ key: "team-graph-variant-" + node.key, label: node.variant, mono: true, shrink: false, text: effort, variant: "accent" }));
+  }
+  return out;
+}
+
+/**
  * @param {any} host @param {any} graph @param {any} node @param {any} rect
  * @param {{ dense: boolean, selected: boolean, dimmed: boolean, pulse: boolean, select: (id: string) => void }} view
  * @returns {any}
@@ -77,9 +101,11 @@ function nodeCard(host, graph, node, rect, view) {
   var key = "team-graph-node-" + node.key;
   var worker = node.worker;
   var seat = node.kind === "seat";
-  var status = dense
+  var narrow = rect.w < NARROW_CARD;
+  var short = !dense && !seat && rect.h < BADGE_CARD_HEIGHT;
+  var status = dense || short
     ? teamCards.clippedText(key + "-status", node.statusLabel, { size: 10, color: look.dot }, { grow: 0 })
-    : ui.badge({ key: key + "-status", text: node.statusLabel, variant: look.badge, icon: look.icon });
+    : ui.badge({ key: key + "-status", text: node.statusLabel, variant: look.badge, icon: narrow ? undefined : look.icon });
   /** @type {any[]} */
   var head = [
     statusGlyph(host, node, key + "-dot", look, view.pulse),
@@ -91,7 +117,10 @@ function nodeCard(host, graph, node, rect, view) {
   var concurrent = node.runningCount > 1;
   if (concurrent) {
     var active = teamCards.tr(host, "worker.active", "{{count}} active", { count: node.runningCount });
-    head.push(ui.badge({ key: "team-graph-running-" + node.key, text: node.runningCount + "×", label: active, help: active, variant: "accent", icon: dense ? undefined : "status-active", mono: true }));
+    var count = node.runningCount + "×";
+    head.push(short
+      ? ui.text(count, { key: "team-graph-running-" + node.key, label: active, help: active, mono: true, shrink: false, size: 10, color: "accent" })
+      : ui.badge({ key: "team-graph-running-" + node.key, text: count, label: active, help: active, variant: "accent", icon: dense ? undefined : "status-active", mono: true }));
   }
   /** @type {any[]} */
   var children = [ui.row({ key: key + "-head", gap: 4, align: "center", w: "full", minW: 0 }, head)];
@@ -100,20 +129,18 @@ function nodeCard(host, graph, node, rect, view) {
   } else {
     /** @type {any[]} */
     var meta = [status];
-    var modelRow = null;
+    var role = !dense && node.kind === "custom" ? node.roleId : "";
     if (!dense) {
       if (!concurrent && node.attemptCount > 1) meta.push(ui.badge({ key: "team-graph-attempts-" + node.key, text: node.attemptCount + "×", variant: "subtle", mono: true }));
-      if (node.kind === "custom" && node.roleId) meta.push(ui.badge({ key: key + "-role", text: teamCards.capText(node.roleId, 24), label: node.roleId, variant: "subtle" }));
-      if (node.model) {
-        var chip = ui.badge({ key: "team-graph-model-" + node.key, text: teamCards.capText(teamCards.shortModel(node.model), 28), label: node.model, help: node.model, variant: "subtle", mono: true });
-        // A busy Director keeps its active count; every other narrow card trades the detail line for the model.
-        if (rect.w < NARROW_CARD && !(node.kind === "director" && graph.activeCount > 0)) {
-          modelRow = ui.row({ key: key + "-model-row", w: "full", minW: 0, clip: true }, [chip]);
-        } else meta.push(chip);
+      if (role) {
+        var roleText = teamCards.capText(role, 24);
+        meta.push(ui.box({ key: key + "-role-box", shrink: true, minW: 0, clip: true }, [short
+          ? ui.text(roleText, { key: key + "-role", label: role, help: role, size: 10, color: "text-weak", truncate: true })
+          : ui.badge({ key: key + "-role", text: roleText, label: role, variant: "subtle" })
+        ]));
       }
-      if (node.variant) meta.push(ui.badge({ key: "team-graph-variant-" + node.key, text: teamCards.capText(node.variant, 16), label: node.variant, variant: "accent", mono: true }));
     }
-    children.push(ui.row({ key: key + "-meta", gap: 3, align: "center", w: "full", minW: 0, clip: true }, meta));
+    var config = dense ? [] : runConfig(node, key, short);
     var detail = "";
     var detailKey = key + "-worker";
     if (node.kind === "director") {
@@ -124,13 +151,18 @@ function nodeCard(host, graph, node, rect, view) {
     } else if (worker && worker.task) {
       detail = worker.task;
     }
-    if (modelRow) children.push(modelRow);
-    else if (!dense && detail) children.push(teamCards.clippedText(detailKey, detail, { size: 10, color: "text-weak", help: detail }, { w: "full", grow: 0 }));
+    var detailProps = { size: 10, color: "text-weak", help: detail };
+    // With model or effort taking the third row, the detail moves beside the status where it fits.
+    var busyDirector = node.kind === "director" && graph.activeCount > 0;
+    if (config.length && detail && (busyDirector || (!narrow && !role))) meta.push(teamCards.clippedText(detailKey, detail, detailProps));
+    children.push(ui.row({ key: key + "-meta", gap: 3, align: "center", w: "full", minW: 0, clip: true }, meta));
+    if (config.length) children.push(ui.row({ key: key + "-model-row", gap: 3, align: "center", w: "full", minW: 0, clip: true }, config));
+    else if (!dense && detail) children.push(teamCards.clippedText(detailKey, detail, detailProps, { w: "full", grow: 0 }));
   }
   /** @type {any} */
   var props = {
     key: key, pin: { left: rect.x, top: rect.y }, w: rect.w, h: rect.h, minW: 0, clip: true,
-    fill: look.fill, border: selected ? "accent" : look.border, radius: 8, pad: dense ? 2 : 6, gap: dense ? 0 : 2,
+    fill: look.fill, border: selected ? "accent" : look.border, radius: 8, pad: dense || short ? 2 : 6, gap: dense || short ? 0 : 2,
     label: node.label + " · " + node.statusLabel
   };
   if (view.dimmed) props.opacity = DIMMED;

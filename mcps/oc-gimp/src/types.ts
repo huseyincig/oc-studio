@@ -194,7 +194,12 @@ export type GimpEditOpKind =
   | "transform_perspective"
   | "shear_layer"
   | "heal_spot"
-  | "clone_stroke";
+  | "clone_stroke"
+  | "dodge_burn"
+  | "smudge_stroke"
+  | "airbrush_stroke"
+  | "import_svg_path"
+  | "stroke_path";
 
 export type GimpMaskOpKind =
   | "add_mask"
@@ -230,7 +235,8 @@ export type GimpSelectionOpKind =
   | "selection_from"
   | "selection_border"
   | "save_channel"
-  | "load_channel";
+  | "load_channel"
+  | "path_to_selection";
 
 export type GimpColorGradeOpKind =
   | "levels"

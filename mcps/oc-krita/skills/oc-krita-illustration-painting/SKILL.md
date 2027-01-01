@@ -107,7 +107,8 @@ Use `04-shading` as a clipping group so every light and shadow pass stays inside
 
 `doc_paint_ops` draws clean programmatic strokes, shapes, and fills (`paint_stroke`, `paint_shape`,
 `smudge`, `flood_fill`, `gradient_fill`, `erase_stroke`, `clear_layer`) on `RGBA` `U8` or `U16`
-paint layers and transparency masks. `paint_stroke` is a raster stamp brush (`tip`, `hardness`,
+paint layers and transparency masks. `paint_stroke` is a raster stamp brush (`tip`: `round`, `soft`,
+`chalk`, `bristle`, `charcoal`, `watercolor`, `dry_brush`, `ink`; `wetEdge`, `hardness`,
 `spacing`, `scatter`, `grain`, `seed`, `mirror`/`axis`, `sizePressure`, `opacityPressure`,
 `minSize`, `smoothing`), and `smudge` (`strength`) is a raster approximation: neither is Krita's
 native brush preset engine. `set_brush` selects an installed Krita brush

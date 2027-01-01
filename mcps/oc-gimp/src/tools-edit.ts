@@ -9,6 +9,9 @@ import type {
 import { MAX_DIM } from "./types.js";
 import { assertImportableImage } from "./image-input.js";
 import { isObject, textResult } from "./mcp-stdio.js";
+import {
+  assertPathSelectionArgs, NUMERIC_LIMITS, PAINT_MODES, prepareVectorPaintOp, STROKE_METHODS, TONE_RANGES,
+} from "./paint-path-input.js";
 import { runGimpJob } from "./gimp-runner.js";
 import { resolveSafeOutputPath, resolveWorkspacePath } from "./session-store.js";
 import { inspectPngFile } from "./png-inspect.js";
@@ -20,7 +23,9 @@ const EDIT_OP_KINDS: GimpEditOpKind[] = [
   "flatten", "crop", "resize_canvas", "scale_image", "scale_layer", "rotate_layer", "flip_layer", "trim_to_content",
   "add_text_layer", "edit_text_layer", "fill_layer", "gradient_fill",
   "add_group_layer", "transform_perspective", "shear_layer", "heal_spot", "clone_stroke",
+  "dodge_burn", "smudge_stroke", "airbrush_stroke", "import_svg_path", "stroke_path",
 ];
+const limit = (key: keyof typeof NUMERIC_LIMITS) => ({ type: "number", minimum: NUMERIC_LIMITS[key][0], maximum: NUMERIC_LIMITS[key][1] });
 const POINT_LIST = { type: "array", maxItems: 1024, items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" } }, required: ["x", "y"] } };
 const EDIT_OP_PROPERTIES = {
   kind: { type: "string", enum: EDIT_OP_KINDS }, lineSpacing: { type: "number" }, justification: { type: "string", enum: ["left", "right", "center", "fill"] }, letterSpacing: { type: "number" },
@@ -30,8 +35,19 @@ const EDIT_OP_PROPERTIES = {
   y0: { type: "number" }, x1: { type: "number" }, y1: { type: "number" }, x2: { type: "number" }, y2: { type: "number" }, x3: { type: "number" }, y3: { type: "number" },
   axis: { type: "string", description: "shear_layer / flip_layer: horizontal or vertical." }, magnitude: { type: "number", description: "shear_layer offset in pixels." },
   sourceLayer: { oneOf: [{ type: "string" }, { type: "number" }] }, sourceX: { type: "number", description: "heal_spot/clone_stroke source point, canvas pixels." }, sourceY: { type: "number" },
-  points: { ...POINT_LIST, description: "heal_spot/clone_stroke target stroke, canvas pixels (or a single x/y)." },
-  brushSize: { type: "number", minimum: 1, maximum: 1000 }, hardness: { type: "number", minimum: 0, maximum: 1 }, opacity: { type: "number", description: "0-100." },
+  points: { ...POINT_LIST, description: "heal_spot/clone_stroke/dodge_burn/smudge_stroke/airbrush_stroke target stroke, canvas pixels (or a single x/y; smudge needs 2+ points)." },
+  brushSize: limit("brushSize"), hardness: limit("hardness"), opacity: { type: "number", description: "0-100." },
+  mode: { type: "string", enum: PAINT_MODES, description: "dodge_burn (default dodge)." },
+  range: { type: "string", enum: TONE_RANGES, description: "dodge_burn tonal range (default midtones)." },
+  exposure: { ...limit("exposure"), description: "dodge_burn, default 50." }, pressure: { ...limit("pressure"), description: "smudge_stroke/airbrush_stroke, default 50." },
+  color: { type: "string", description: "airbrush_stroke/stroke_path hex or named color (default black); also text and fill color." },
+  path: { type: "string", description: "import_svg_path: workspace .svg file (or inline svg), 1 MiB max. import_layer: image file." },
+  svg: { type: "string", description: "import_svg_path: inline SVG, 1 MiB max; no scripts, entities or external references." },
+  name: { type: "string", description: "New layer name, or import_svg_path path name (implies merge)." },
+  merge: { type: "boolean", description: "import_svg_path: merge into one path." }, scale: { type: "boolean", description: "import_svg_path: scale paths to the image." },
+  pathName: { type: "string", description: "stroke_path: imported path name." },
+  strokeMethod: { type: "string", enum: STROKE_METHODS, description: "stroke_path: line (lineWidth) or paint (brushSize, hardness)." },
+  lineWidth: { ...limit("lineWidth"), description: "stroke_path line width in pixels, default 2." },
 };
 const MASK_OP_KINDS: GimpMaskOpKind[] = [
   "add_mask", "apply_mask", "remove_mask", "invert_mask", "feather_mask", "levels_mask", "knockout_color",
@@ -42,7 +58,7 @@ const THRESHOLD_SCALE = "Accepts 0–1 normalized (1.0 = 100%, so 1 is the maxim
 const SELECTION_OP_KINDS: GimpSelectionOpKind[] = [
   "select_rect", "select_ellipse", "select_by_color", "select_contiguous", "select_polygon", "select_all", "select_none", "invert",
   "grow", "shrink", "feather", "sharpen", "clear_selection", "fill_selection", "mask_from_selection",
-  "selection_from", "selection_border", "save_channel", "load_channel",
+  "selection_from", "selection_border", "save_channel", "load_channel", "path_to_selection",
 ];
 const COLOR_GRADE_OPS: GimpColorGradeOpKind[] = [
   "levels", "curves", "exposure", "brightness_contrast", "hue_saturation", "color_balance", "color_temperature",
@@ -246,6 +262,7 @@ export function createEditTools(runtime: OcGimpRuntime): ToolDefinition[] {
         if (!kind || !EDIT_OP_KINDS.includes(kind as GimpEditOpKind)) throw new Error(`ops[${index}] has unsupported edit operation: ${kind ?? "(missing)"}`);
         assertDimensions(copy as Record<string, unknown>, `ops[${index}]`);
         if (kind === "import_layer") canonicalizeImportSource(runtime, copy, `ops[${index}]`);
+        prepareVectorPaintOp(runtime.workspaceRoot, kind, copy, `ops[${index}]`);
         return copy;
       });
       const label = argString(args, "label") ?? "doc_edit_batch";
@@ -281,12 +298,13 @@ export function createEditTools(runtime: OcGimpRuntime): ToolDefinition[] {
   const selectionOps: ToolDefinition = {
     name: "doc_selection_ops",
     description: "Create geometric, polygon or color selections (or from alpha, mask or a saved channel), grow/shrink/feather/border/sharpen them, save/load channels, clear or fill selections, and convert selections to layer masks.",
-    inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: SELECTION_OP_KINDS }, x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" }, geometry: { type: "object" }, region: { type: "object" }, points: { type: "array", minItems: 3, maxItems: 1024, items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" } }, required: ["x", "y"] } }, color: { type: "string" }, threshold: { type: "number", description: `select_by_color/select_contiguous tolerance (default 15 on the 8-bit scale). ${THRESHOLD_SCALE}` }, sampleMerged: { type: "boolean" }, selectTransparent: { type: "boolean" }, diagonal: { type: "boolean" }, antialias: { type: "boolean" }, radius: { type: "number" }, steps: { type: "number" }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, operation: { type: "string" }, fillType: { type: "string" }, source: { type: "string", enum: ["alpha", "mask", "channel"], description: "selection_from source (default alpha)." }, channelName: { type: "string" }, feather: { type: "number", description: "selection_border: feather radius after bordering." }, replaceExisting: { type: "boolean" }, label: { type: "string" } }, required: ["docId", "op"] },
+    inputSchema: { type: "object", properties: { docId: { type: "string" }, op: { type: "string", enum: SELECTION_OP_KINDS }, x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" }, geometry: { type: "object" }, region: { type: "object" }, points: { type: "array", minItems: 3, maxItems: 1024, items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" } }, required: ["x", "y"] } }, color: { type: "string" }, threshold: { type: "number", description: `select_by_color/select_contiguous tolerance (default 15 on the 8-bit scale). ${THRESHOLD_SCALE}` }, sampleMerged: { type: "boolean" }, selectTransparent: { type: "boolean" }, diagonal: { type: "boolean" }, antialias: { type: "boolean" }, radius: { type: "number" }, steps: { type: "number" }, layer: { oneOf: [{ type: "string" }, { type: "number" }] }, operation: { type: "string" }, fillType: { type: "string" }, source: { type: "string", enum: ["alpha", "mask", "channel"], description: "selection_from source (default alpha)." }, channelName: { type: "string" }, pathName: { type: "string", description: "path_to_selection: imported path name." }, feather: { type: "number", description: "selection_border: feather radius after bordering." }, replaceExisting: { type: "boolean" }, label: { type: "string" } }, required: ["docId", "op"] },
     async handler(args, context) {
       const docId = reqString(args, "docId"), op = requireOp(reqString(args, "op"), SELECTION_OP_KINDS, "selection operation");
       const params = paramRecord(args); params.op = op; params.kind = op; fillGeometry(params, args);
       assertDimensions(params, "selection");
       if (op === "select_polygon") validatePolygon(args.points);
+      if (op === "path_to_selection") assertPathSelectionArgs(args);
       const label = argString(args, "label") ?? `doc_selection_ops:${op}`;
       const outcome = await executeMutation(runtime, docId, "selection_ops", params as JsonObject, label, context);
       return mutationResult(docId, "selection_ops", outcome, { op, label });

@@ -68,7 +68,7 @@ def _apply_layer_extras(layer, op):
         layer.set_lock_alpha(bool(op.get("lockAlpha")))
 
 
-_PRO_EDIT = ("add_group_layer", "transform_perspective", "shear_layer", "heal_spot", "clone_stroke")
+_PRO_EDIT = ("add_group_layer", "transform_perspective", "shear_layer", "heal_spot", "clone_stroke") + _PAINT_OPS + _PATH_EDIT_OPS
 
 
 def _finite(op, key, low, high, default=None):
@@ -144,40 +144,24 @@ def _add_group_layer(img, op):
 
 
 def _retouch(img, layer, op, kind):
-    points = op.get("points")
-    if points is None and op.get("x") is not None:
-        points = [{"x": op.get("x"), "y": op.get("y")}]
-    if not isinstance(points, list) or not 1 <= len(points) <= 1024:
-        raise ValueError(kind + " requires 1 to 1024 target points (points, or x and y)")
+    strokes = _stroke_points(layer, op, kind)
     limit = MAX_DIM * 2
     reference = op.get("sourceLayer", op.get("sourceLayerId"))
     source = layer if reference is None else _find_layer(img, reference)
-    target_x, target_y = _offsets(layer)
     source_x, source_y = _offsets(source)
     start_x = _finite(op, "sourceX", -limit, limit) - source_x
     start_y = _finite(op, "sourceY", -limit, limit) - source_y
-    strokes = []
-    for point in points:
-        point = point if isinstance(point, dict) else {}
-        strokes.extend((_finite(point, "x", -limit, limit) - target_x, _finite(point, "y", -limit, limit) - target_y))
-    size = _finite(op, "brushSize", 1, 1000, 20)
-    hardness = _finite(op, "hardness", 0, 1, 0.5)
-    opacity = _finite(op, "opacity", 0, 100, 100)
+    brush = _brush_settings(op)
     Gimp.context_push()
     try:
-        brush = _safe(lambda: Gimp.Brush.get_by_name("2. Hardness 050"), None)
-        if brush is not None:
-            _require(Gimp.context_set_brush(brush), "Set brush")
-        _require(Gimp.context_set_brush_size(size), "Set brush size")
-        _require(Gimp.context_set_brush_hardness(hardness), "Set brush hardness")
-        _require(Gimp.context_set_opacity(opacity), "Set brush opacity")
+        _set_brush(*brush)
         if kind == "heal_spot":
             _require(Gimp.heal(layer, source, start_x, start_y, strokes), "Heal")
         else:
             _require(Gimp.clone(layer, source, Gimp.CloneType.IMAGE, start_x, start_y, strokes), "Clone")
     finally:
         Gimp.context_pop()
-    return {"layerId": _lid(layer), "sourceLayerId": _lid(source), "points": len(points), "destructive": True}
+    return {"layerId": _lid(layer), "sourceLayerId": _lid(source), "points": len(strokes) // 2, "destructive": True}
 
 
 def _apply_pro_edit(img, layer, op, kind):
@@ -187,6 +171,10 @@ def _apply_pro_edit(img, layer, op, kind):
         return _perspective(img, layer, op)
     if kind == "shear_layer":
         return _shear(img, layer, op)
+    if kind in _PAINT_OPS:
+        return _apply_paint_op(img, layer, op, kind)
+    if kind in _PATH_EDIT_OPS:
+        return _apply_path_edit_op(img, layer, op, kind)
     return _retouch(img, layer, op, kind)
 
 

@@ -122,6 +122,8 @@ def _op_doc_layer(args, allowed_root=None):
             target_name = core._arg(args, "layer", "layerName"); target = core._find_node(doc, str(target_name)) if target_name else (parent or core._call(doc, "activeNode", default=None))
         core._attach_node(doc, node, target); core._layer_props(node, args)
         return {"op": op, "layer": core._node_info(node), "filter": filter_id}
+    elif op == "add_transform_mask":
+        return ops_masks.add_transform_mask(doc, name, args, parent)
     elif op in ops_masks.MASK_OPS:
         return ops_masks.add_mask(doc, op, name, args, parent)
     elif op == "import_file_layer":

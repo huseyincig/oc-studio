@@ -467,7 +467,7 @@ for bad in ({"startFrame": 11}, {"startFrame": 5, "endFrame": 4}, {"endFrame": 1
     expect_error("INVALID_ARGUMENT", lambda: anim(op="configure_timeline", fps=30, **bad))
 assert (doc.fps, doc.clip_start, doc.clip_end) == (24, 0, 10)
 assert anim(op="set_current_frame", frame=7)["currentFrame"] == 7 and doc.time_now == 7
-for gone in ("add_blank_frame", "duplicate_frame", "remove_frame", "toggle_onion_skin"):
+for gone in ("add_blank_frame", "duplicate_frame", "remove_frame"):
     expect_error("UNSUPPORTED_OP", lambda: anim(op=gone))
 created = ops.dispatch_op("doc_create", {"width": 4, "height": 4, "name": "fps", "fps": 8, "semanticLayers": False})
 assert created["fps"] == 8
