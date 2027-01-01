@@ -10,6 +10,7 @@ export interface PageInfo {
     label?: string;
     margin?: string;
 }
+/** Returns SVG canvas coordinates; the XML `x`/`y` are relative to the viewBox origin, as Inkscape 1.4 reads them. */
 export declare function listPages(root: SvgNode): PageInfo[];
 /** Adds a page to the right of the existing ones; the first call also records the current canvas as page 1. */
 export declare function addPage(root: SvgNode, op: AddPageOp): string[];

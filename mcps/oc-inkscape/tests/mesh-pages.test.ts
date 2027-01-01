@@ -114,6 +114,32 @@ describe("reorder_page", () => {
     expect(findById(root, "g")!.attrs.position).toBe("30,70");
     expect(listPages(root)[1]).toMatchObject({ x: 0, width: 200 });
   });
+  const pageXml = (root: ReturnType<typeof parseSvg>) => queryNodes(root, "inkscape:page").map(({ attrs }) => [attrs.id, attrs.x, attrs.y]);
+  const canvas = (root: ReturnType<typeof parseSvg>) => listPages(root).map(({ id, x, y }) => [id, x, y]);
+  const swap = { op: "reorder_page", fromPage: 2, toPage: 1 };
+  it("stores page positions relative to the viewBox, as Inkscape 1.4 reads them", () => {
+    const { root } = run([swap], threePages());
+    expect(root.attrs.viewBox).toBe("220 0 300 100");
+    expect(pageXml(root)).toEqual([["p2", "0", "0"], ["page-1", "-220", "0"], ["p3", "320", "0"]]);
+    expect(canvas(root)).toEqual([["p2", 220, 0], ["page-1", 0, 0], ["p3", 540, 0]]);
+  });
+  it("restores the original viewport and positions when reordered back", () => {
+    const { root } = run([swap], run([swap], threePages()).svg);
+    expect(root.attrs).toMatchObject({ width: "200", height: "200", viewBox: "0 0 200 200" });
+    expect(pageXml(root)).toEqual([["page-1", "0", "0"], ["p2", "220", "0"], ["p3", "540", "0"]]);
+  });
+  it("reanchors every page when resize_page moves page 1", () => {
+    const { root } = run([{ op: "resize_page", pageId: "page-1", x: 30, y: -10 }], threePages());
+    expect(root.attrs.viewBox).toBe("30 -10 200 200");
+    expect(pageXml(root)).toEqual([["page-1", "0", "0"], ["p2", "190", "10"], ["p3", "510", "10"]]);
+    expect(canvas(root)).toEqual([["page-1", 30, -10], ["p2", 220, 0], ["p3", 540, 0]]);
+  });
+  it("takes canvas coordinates in add_page and resize_page under an offset viewBox", () => {
+    const offset = base.replace('viewBox="0 0 200 200"', 'viewBox="50 40 200 200"');
+    const { root } = run([{ op: "add_page", id: "p2" }, { op: "resize_page", pageId: "p2", y: 100 }], offset);
+    expect(pageXml(root)).toEqual([["page-1", "0", "0"], ["p2", "220", "60"]]);
+    expect(canvas(root)).toEqual([["page-1", 50, 40], ["p2", 270, 100]]);
+  });
   it("reports no change when the position is the same", () => {
     expect(run([{ op: "reorder_page", fromPage: 2, toPage: 2 }], threePages()).changed).toBe(false);
   });

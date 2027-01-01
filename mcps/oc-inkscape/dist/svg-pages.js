@@ -26,9 +26,12 @@ function ensureNamedview(root) {
     return view;
 }
 function append(parent, child) { child.parent = parent; parent.children.push(child); }
+/** Returns SVG canvas coordinates; the XML `x`/`y` are relative to the viewBox origin, as Inkscape 1.4 reads them. */
 export function listPages(root) {
+    const { viewBoxX, viewBoxY } = getCanvasMetrics(root);
     return pageNodes(root).map((node) => ({
-        id: node.attrs.id ?? "", x: Number(node.attrs.x) || 0, y: Number(node.attrs.y) || 0, width: Number(node.attrs.width) || 0, height: Number(node.attrs.height) || 0,
+        id: node.attrs.id ?? "", x: Number(fmt(viewBoxX + (Number(node.attrs.x) || 0))), y: Number(fmt(viewBoxY + (Number(node.attrs.y) || 0))),
+        width: Number(node.attrs.width) || 0, height: Number(node.attrs.height) || 0,
         ...(node.attrs["inkscape:label"] ? { label: node.attrs["inkscape:label"] } : {}), ...(node.attrs.margin ? { margin: node.attrs.margin } : {}),
     }));
 }
@@ -42,16 +45,17 @@ export function addPage(root, op) {
     const created = [];
     if (op.id && findById(root, op.id))
         throw new Error(`ID already exists: ${op.id}`);
+    const metrics = getCanvasMetrics(root);
     if (pageNodes(root).length === 0) {
-        const metrics = getCanvasMetrics(root), id = generateUniqueId(root, "page");
-        newPage(root, id, metrics.viewBoxX, metrics.viewBoxY, metrics.viewBoxWidth, metrics.viewBoxHeight);
+        const id = generateUniqueId(root, "page");
+        newPage(root, id, 0, 0, metrics.viewBoxWidth, metrics.viewBoxHeight);
         created.push(id);
     }
     const pages = listPages(root), first = pages[0];
     const id = op.id ?? generateUniqueId(root, "page");
     const width = positive(op.width ?? first.width, "width"), height = positive(op.height ?? first.height, "height");
     const x = finite(op.x ?? Math.max(...pages.map((page) => page.x + page.width)) + PAGE_GAP, "x"), y = finite(op.y ?? first.y, "y");
-    newPage(root, id, x, y, width, height, op.label, op.margin);
+    newPage(root, id, x - metrics.viewBoxX, y - metrics.viewBoxY, width, height, op.label, op.margin);
     return [id, ...created];
 }
 function mustFindPage(root, pageId) {
@@ -70,12 +74,15 @@ export function resizePage(root, op) {
         x: finite(op.x ?? current.x, "x"), y: finite(op.y ?? current.y, "y"),
         width: positive(op.width ?? current.width, "width"), height: positive(op.height ?? current.height, "height"),
     };
+    const before = getCanvasMetrics(root);
     setNodeAttrs(node, {
-        x: fmt(next.x), y: fmt(next.y), width: fmt(next.width), height: fmt(next.height),
+        x: fmt(next.x - before.viewBoxX), y: fmt(next.y - before.viewBoxY), width: fmt(next.width), height: fmt(next.height),
         ...(op.label !== undefined ? { "inkscape:label": op.label } : {}), ...(op.margin !== undefined ? { margin: fmt(finite(op.margin, "margin")) } : {}),
     });
-    if (index === 0)
-        syncRootToPage(root, next);
+    if (index !== 0)
+        return;
+    syncRootToPage(root, next);
+    reanchorPages(root, before, getCanvasMetrics(root));
 }
 function syncRootToPage(root, next) {
     const metrics = getCanvasMetrics(root);
@@ -97,6 +104,15 @@ function reanchorGuides(root, before, after) {
         setNodeAttrs(guide, { position: `${fmt(x + before.viewBoxX - after.viewBoxX)},${fmt(y + shiftY)}` });
     }
 }
+/** Page positions are relative to the viewBox too; shift them so each page stays put on the canvas. */
+function reanchorPages(root, before, after) {
+    for (const page of pageNodes(root)) {
+        setNodeAttrs(page, {
+            x: fmt((Number(page.attrs.x) || 0) + before.viewBoxX - after.viewBoxX),
+            y: fmt((Number(page.attrs.y) || 0) + before.viewBoxY - after.viewBoxY),
+        });
+    }
+}
 /** Moves one page to another position; the page that ends up first becomes the document viewport. Returns its id. */
 export function reorderPage(root, op) {
     const nodes = pageNodes(root);
@@ -113,7 +129,9 @@ export function reorderPage(root, op) {
     if (ordered[0] !== nodes[0]) {
         const before = getCanvasMetrics(root);
         syncRootToPage(root, listPages(root)[0]);
-        reanchorGuides(root, before, getCanvasMetrics(root));
+        const after = getCanvasMetrics(root);
+        reanchorGuides(root, before, after);
+        reanchorPages(root, before, after);
     }
     return moved.attrs.id;
 }
@@ -123,7 +141,7 @@ export function syncFirstPage(root) {
     if (!first)
         return;
     const metrics = getCanvasMetrics(root);
-    setNodeAttrs(first, { x: fmt(metrics.viewBoxX), y: fmt(metrics.viewBoxY), width: fmt(metrics.viewBoxWidth), height: fmt(metrics.viewBoxHeight) });
+    setNodeAttrs(first, { x: "0", y: "0", width: fmt(metrics.viewBoxWidth), height: fmt(metrics.viewBoxHeight) });
 }
 export function deletePage(root, op) {
     const { node, index } = mustFindPage(root, op.pageId);
