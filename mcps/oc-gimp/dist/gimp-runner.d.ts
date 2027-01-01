@@ -80,6 +80,11 @@ export declare function buildGimpBatchArgs(binary: GimpBinary, options?: {
 export declare const buildGimpCommandArgs: typeof buildGimpBatchArgs;
 export declare function verifyFreshOutput(outputPath: string, beforeMtimeMs: number | null, startedAtMs: number): Promise<number>;
 export declare function parseGimpJobResult(raw: string, stdout?: string, stderr?: string): GimpJobResult;
+/**
+ * GIMP rewrites the -g file on exit (adding config-version, dropping defaults such as use-opencl no),
+ * so only the settings that matter are compared, never the whole content.
+ */
+export declare function batchGimprcSatisfies(existing: string, numProcessors: number): boolean;
 export declare function runGimpJob(binary: GimpBinary, job: GimpBatchJob, options?: GimpRunOptions): Promise<GimpJobResult>;
 export declare function launchGimpGui(binary: GimpBinary, filePathOrOptions?: string | LaunchGimpGuiOptions, maybeOptions?: LaunchGimpGuiOptions): Promise<LaunchGimpGuiResult>;
 //# sourceMappingURL=gimp-runner.d.ts.map

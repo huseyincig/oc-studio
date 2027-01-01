@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  buildGimpBatchArgs, buildGimpBatchRcContent, resolveGimpProcessorCount, runGimpJob,
+  batchGimprcSatisfies, buildGimpBatchArgs, buildGimpBatchRcContent, resolveGimpProcessorCount, runGimpJob,
   type GimpCommandExecutor, type GimpRunOptions,
 } from "../src/gimp-runner.js";
 import type { GimpBinary } from "../src/types.js";
@@ -60,6 +60,17 @@ describe("resolveGimpProcessorCount", () => {
   it.each(["", "0", "-2", "2.5", "many", "4x"])("ignores the invalid override %j", (value) => {
     expect(resolve(3.2, 2.8, 6, { OC_GIMP_NUM_PROCESSORS: value })).toBe(1);
     expect(resolve(32, 24, 16, { OC_GIMP_NUM_PROCESSORS: value })).toBe(4);
+  });
+});
+
+describe("batchGimprcSatisfies", () => {
+  it("requires the exact processor count and no enabled OpenCL", () => {
+    expect(batchGimprcSatisfies(buildGimpBatchRcContent(1), 1)).toBe(true);
+    expect(batchGimprcSatisfies("(num-processors  2)\n", 2)).toBe(true);
+    expect(batchGimprcSatisfies("(num-processors 16)\n", 1)).toBe(false);
+    expect(batchGimprcSatisfies("(config-version \"3.2.2\")\n", 1)).toBe(false);
+    expect(batchGimprcSatisfies("(num-processors 1)\n(use-opencl  YES)\n", 1)).toBe(false);
+    expect(batchGimprcSatisfies("", 1)).toBe(false);
   });
 });
 
@@ -139,6 +150,42 @@ describe("cached gimprc", () => {
     writeFileSync(three.gimprcPath, "(num-processors 16)\n");
     expect((await run()).content).toBe("(num-processors 3)\n(use-opencl no)\n");
     expect(readdirSync(rcCacheDir).sort()).toEqual(["gimprc-2.rc", "gimprc-3.rc"]);
+  });
+
+  const rewrittenByGimp = (processors: number, extra = ""): string => [
+    "# GIMP gimprc",
+    "#",
+    "# This is your personal gimprc file.",
+    "",
+    "(config-version \"3.2.2\")",
+    `(num-processors ${processors})`,
+    "(fill-options",
+    "    (antialias yes))",
+    extra,
+    "# end of gimprc",
+    "",
+  ].join("\n");
+
+  it("leaves a gimprc rewritten by GIMP untouched", async () => {
+    const { gimprcPath } = await run({}, "1");
+    const rewritten = rewrittenByGimp(1);
+    writeFileSync(gimprcPath, rewritten);
+    const past = new Date("2020-01-01T00:00:00Z");
+    utimesSync(gimprcPath, past, past);
+
+    const next = await run({}, "1");
+    expect(next.gimprcPath).toBe(gimprcPath);
+    expect(next.content).toBe(rewritten);
+    expect(statSync(gimprcPath).mtimeMs).toBe(past.getTime());
+  });
+
+  it.each([
+    ["the wrong processor count", rewrittenByGimp(6)],
+    ["OpenCL enabled", rewrittenByGimp(1, "(use-opencl yes)")],
+  ])("repairs a gimprc with %s", async (_label, stale) => {
+    const { gimprcPath } = await run({}, "1");
+    writeFileSync(gimprcPath, stale);
+    expect((await run({}, "1")).content).toBe("(num-processors 1)\n(use-opencl no)\n");
   });
 
   it("defaults to a stable per-user directory under the temp directory", async () => {

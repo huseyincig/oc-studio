@@ -246,8 +246,16 @@ function defaultRcCacheDir(): string {
 }
 
 /**
- * GIMP rebuilds its plug-in cache (7-25 s) whenever the -g path or mtime changes, so the file is kept
- * across runs and only rewritten when its content differs. Returns undefined if it cannot be used safely.
+ * GIMP rewrites the -g file on exit (adding config-version, dropping defaults such as use-opencl no),
+ * so only the settings that matter are compared, never the whole content.
+ */
+export function batchGimprcSatisfies(existing: string, numProcessors: number): boolean {
+  return new RegExp(`\\(num-processors\\s+${numProcessors}\\)`).test(existing) && !/\(use-opencl\s+yes\)/i.test(existing);
+}
+
+/**
+ * GIMP rebuilds its plug-in cache (7-25 s) when the -g path changes or its config-version is lost, so the
+ * file is kept across runs and only rewritten when unsatisfactory. Returns undefined if it cannot be used safely.
  */
 async function cachedGimprc(content: string, numProcessors: number, cacheDir?: string): Promise<string | undefined> {
   try {
@@ -257,7 +265,7 @@ async function cachedGimprc(content: string, numProcessors: number, cacheDir?: s
     const info = await lstat(dir), uid = process.getuid?.();
     if (!info.isDirectory() || (uid !== undefined && (info.uid !== uid || (info.mode & 0o022) !== 0))) return undefined;
     const file = path.join(dir, `gimprc-${numProcessors}.rc`);
-    const isCurrent = async (): Promise<boolean> => await readFile(file, "utf8").catch(() => undefined) === content;
+    const isCurrent = async (): Promise<boolean> => batchGimprcSatisfies(await readFile(file, "utf8").catch(() => ""), numProcessors);
     if (await isCurrent()) return file;
     const staged = `${file}.${randomUUID()}.tmp`;
     try {
