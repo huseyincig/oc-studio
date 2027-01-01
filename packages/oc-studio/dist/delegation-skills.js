@@ -1,4 +1,8 @@
+/** Which skills a delegation asks the child to load first, and which references they carry. */
+import { readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { DEFAULT_ROLES } from "./default-roles.js";
+import { loadAllBundledSkills } from "./skills.js";
 import { canonicalSkillId } from "./studio-allowlist.js";
 const SKILL_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*(?::[A-Za-z0-9][A-Za-z0-9._-]*)*$/;
 const MAX_SKILL_NAME = 128;
@@ -32,6 +36,55 @@ function coreSkillOf(config, agent) {
     const core = CORE_SKILLS[agent];
     const kept = config?.roles?.[agent]?.defaultSkills ?? DEFAULT_ROLES[agent]?.defaultSkills ?? [];
     return kept.some((id) => canonicalSkillId(id) === core) ? core : undefined;
+}
+/** Package contents do not change while loaded, so each package root is scanned once. */
+const referenceCache = new Map();
+function markdownFiles(dir) {
+    try {
+        return readdirSync(dir, { withFileTypes: true })
+            .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+            .map((entry) => entry.name)
+            .sort();
+    }
+    catch {
+        return [];
+    }
+}
+function referencesBySkill(packageRoot) {
+    let cached = referenceCache.get(packageRoot);
+    if (cached)
+        return cached;
+    cached = new Map();
+    for (const skill of loadAllBundledSkills(packageRoot)) {
+        const dir = join(dirname(skill.path), "references");
+        const paths = markdownFiles(dir).map((file) => join(dir, file).replace(/\\/g, "/"));
+        if (paths.length > 0)
+            cached.set(canonicalSkillId(skill.id), { id: skill.id, paths });
+    }
+    referenceCache.set(packageRoot, cached);
+    return cached;
+}
+/** Whole filename only: `craft.md` is not named by `graphic-craft.md`. */
+function namesFile(text, path) {
+    const file = path.slice(path.lastIndexOf("/") + 1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?<![A-Za-z0-9_-])${file}(?![A-Za-z0-9_-])`).test(text);
+}
+/** The `[Skill references]` prompt prefix for the bundled core and explicit skills, or "". */
+export function taskReferenceLine(request) {
+    const { config, agent, explicitSkills, packageRoot, existingPrompt = "" } = request;
+    const core = coreSkillOf(config, agent);
+    const inventory = referencesBySkill(packageRoot);
+    const groups = [];
+    for (const id of new Set((core ? [core, ...explicitSkills] : explicitSkills).map(canonicalSkillId))) {
+        const skill = inventory.get(id);
+        const paths = skill?.paths.filter((path) => !namesFile(existingPrompt, path)) ?? [];
+        if (paths.length > 0)
+            groups.push(`${skill.id}: ${paths.join(", ")}`);
+    }
+    if (groups.length === 0)
+        return "";
+    return ("[Skill references] Available guides for your active skills (read only what fits this brief; skip guides " +
+        `that do not apply): ${groups.join("; ")}\n\n`);
 }
 /**
  * The `[Task skills]` prompt prefix, or "" when there is nothing to load.

@@ -41,7 +41,7 @@ Use only the archetypes the argument needs.
 
 ## 3. Swipe rhythm and visual variety
 
-- Vary composition and card treatment when the content changes; repeated stable layouts can be ideal for comparisons, photo essays or a coherent sequence. Never alternate colors merely to satisfy a recipe.
+- Vary composition and card treatment when the content changes; repeated stable layouts can be ideal for comparisons, photo essays or a coherent sequence. Avoid mindless repetition of identical unaligned photo+slab templates across slides when pacing or variety is needed, ungraded mismatched thumbnails, and unlabeled decorative clutter. Never alternate colors merely to satisfy a recipe.
 - Background treatments: `none`, `blobs`, `grid`, `lines`, `paper`, `noise`, `bignumber`
   (watermark), `glow`. Keep them behind the text and quiet enough to preserve contrast.
 - Compose the style on three axes, **font × color × purpose** (for example editorial serif × warm
@@ -99,13 +99,22 @@ and avoid redundant intermediate full-resolution previews.
 
 **Selection rule:** when the paths above fit equally well, choose OpenPencil if `.fig` or PPTX handoff
 is requested, or if 3+ slides or 2+ aspect ratios share editable brand components or tokens. Otherwise
-keep the owner that suits the visual approach.
+keep the owner that suits the visual approach. Follow the 3-Tier Authoring Ladder in
+`openpencil-design-guide.md`:
 
-1. Prepare photo or art components with their own masters and export them at final pixel size.
-2. Seed one HTML/CSS root per slide and import it into `sources/<name>.fig` with components and
-   variables (`openpencil-design-guide.md`, **Worked headless pipeline**).
-3. Make header, page marker, brand lockup and CTA components; keep slide-specific copy as instance
-   overrides.
+1. **Tier 1 — Reuse an existing template or master:** check workspace `assets/templates/`,
+   `sharedLibraryDir/templates/`, or `projects/.../sources/*.fig` first. Copy the chosen template
+   into `sources/` before editing; never mutate shared originals.
+2. **Tier 2 — Author natively via `openpencil tool call render` (primary route):** prepare photo or
+   art components with their own masters at final pixel size, then author frames with Design JSX
+   (`defineVars`/`defineMode` tokens; load the `open-pencil` skill's `references/design-authoring.md`
+   or adapt `openpencil/editorial-carousel-blueprint.jsx` from `[Studio templates]` when its rhythm
+   fits the brief). Make header, page marker, brand lockup and CTA components; keep slide-specific
+   copy as instance overrides.
+3. **Tier 3 — HTML import (existing HTML/CSS only):** run
+   `openpencil import sources/page.html --components --variables -o sources/<name>.fig` **only**
+   when porting existing HTML/CSS or when structured HTML flow is genuinely cleaner — never as the
+   default blank-canvas step.
 4. Build each extra ratio as its own frames from the same components and recompose them.
 5. Save with `-w`, export every slide by node id with `--font-policy strict`, then check `fonts`,
    `lint`, `analyze overlaps` and the rendered sequence.

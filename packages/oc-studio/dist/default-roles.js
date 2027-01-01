@@ -30,7 +30,7 @@ export const DEFAULT_ROLES = {
         description: "Defines the visual system across formats: layout, typography, color, imagery, and platform sizing.",
         defaultEffort: "balanced",
         promptFile: "prompts/art-director.md",
-        defaultSkills: ["oc-art-direction-design", "oc-local-image-prep"],
+        defaultSkills: ["oc-art-direction-design", "oc-local-image-prep", "oc-pixabay-stock"],
     },
     "motion-designer": {
         name: "Motion Designer",

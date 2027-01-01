@@ -533,7 +533,7 @@ describe("multi-need natural routing", () => {
       "quote the user's original request verbatim and log only user-approved changes as approved; the coordinator owns the canonical brief and merges research recommendations without overwriting locks; keep unconfirmed assumptions in a separate `Assumptions (unconfirmed)` section",
     );
     expect(routing()).toContain("asset/stock picks go in `decisions.md` or `ATTRIBUTION.md`");
-    expect(director()).toContain("leave tool skills out while the medium is open");
+    expect(director()).toContain("Leave tool skills out while the medium is open.");
     const assignment = director().split("self-contained assignment:")[1]!.split("5. Review returned work")[0]!;
     expect(assignment).toContain("the user's original request quoted verbatim");
     const gate = director().split("**Brand Guardian QA gate")[1]!.split("7. Run a final consistency pass")[0]!;

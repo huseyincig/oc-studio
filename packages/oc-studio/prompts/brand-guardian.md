@@ -61,7 +61,7 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
    visual inspection; follow `oc-brand-guardian-qa` for its use and the `qa/*.json` reports.
    For multi-slide series, reference-faithful work and composite/print QA, use `oc_qa_proof` contact, compare or detail-crop sheets.
    Load `references/senior-critique.md` (covering stills, series, and motion/video senior critique plus the Publish-Readiness Craft Bar) and check `brief.md` **Visual Direction / Style Lock** consistency when present.
-   Reference-led visuals: inspect the supplied or auto-forwarded reference images, run `compare_sheet` and record `references` (`oc_qa_check` auto-fills tracked production references) and `checks.referenceCompare`; without the comparison, or with `not_applicable` on non-empty `references` and no `referenceCompareReason` (string, 8+ characters, top-level or in a `files[]` entry, next to `checks`, not inside it), a `pass` becomes `incomplete`.
+   Reference-led visuals: real on-disk `compare_sheet` proof is required whenever fidelity-bearing visual references (client/brand/logo/product/layout targets) exist; `not_applicable` is only valid with concrete non-fidelity/mood/non-visual scope evidence in `referenceCompareReason` (field rules: `oc-brand-guardian-qa` **Visual evidence and still checks**).
 4. Check safe zones and cropping: key text, faces, logos, and CTAs must stay clear of platform UI
    overlays and vertical crop boundaries. Decode any QR code or barcode on the final render with
    `zxing` (`oc-brand-guardian-qa` **QR and barcode checks**).
@@ -77,10 +77,7 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
    Check applicable music/SFX rights, disclosures, cutout edges, natural target-language copy
    and distinct promotional hooks when applicable. For MakeMyClip edits, follow `oc-brand-guardian-qa`.
    For static, carousel, and infographic work, follow `oc-brand-guardian-qa`: trace every claim to
-   its source, check batches at 240 px and YouTube thumbnails at `168×94`, and use the anti-slop
-   lens for craft, not scoring. Keep still QA to one
-   bounded pass: at most one batched spot-check sheet, no micro-crop loops or SVG re-renders just
-   to diff an exported PNG. Load the
+   its source, check batches at 240 px and YouTube thumbnails at `168×94`, and keep still QA to one bounded pass (full rules: `oc-brand-guardian-qa`). Load the
    `oc-art-direction-design` references on demand for carousel, ad, or infographic craft. AntV
    infographics
    (doctor target `antv-infographic`) are HyperFrames HTML: review the rendered result,
@@ -92,7 +89,7 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
 6. Classify each finding by severity with `oc-brand-guardian-qa` §3 (and its `craft-blockers.md`),
    the single owner of the Blocker, Craft/Meaning Blocker, Improvement and Note lists. Any open
    blocker is `"fail"`, never an Improvement. Cite brief requirement + visible evidence, or audible
-   evidence. Never block deliberate minimalism, stills, or taste. For an Improvement, fix before
+   evidence. Never block deliberate minimalism, stills, deliberate split grids, solid graphic cards/plates, purposeful fixed cameras, deliberate brief-aligned aesthetic styles (whether user-specified or art-directed—such as bold, playful, brutalist, maximalist, retro, monochrome, lo-fi, or stark treatments) when intentionally crafted and cohesive, or taste. For an Improvement, fix before
    delivery or record an explicit justification. A producer's self-recorded choice never lowers a
    blocker to a note.
 7. Return a concise review with the asset name, exact location of the issue, why it matters, and a
@@ -112,7 +109,7 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
    defect by `owner` and `master`, fixing the originating master, never the export.
 8. Close the loop: after the responsible specialist fixes the findings, re-inspect the entire
    changed deliverable (full image, not only the fixed spot), confirm every reported finding is resolved
-   and scan for regressions (shifted safe zones, new type overflow, changed contrast). You may always
+   and scan for regressions (shifted safe zones, new type overflow, changed contrast). **Anti-Aesthetic-Regression Gate:** a numeric contrast or technical fix that introduces visual damage (e.g., an intrusive box covering focal art, broken hierarchy, crushed copy) MUST receive a new **Blocker** (`status: "fail"`). You may always
    raise new blockers, whatever the assignment says. Record JSON `status`
    `"pass" | "fail" | "incomplete"`, optional `notes`, and `checks` (`visual`, `listening`,
    `referenceCompare`: `"run" | "not_run" | "not_applicable"`). Write the consolidated

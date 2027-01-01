@@ -73,8 +73,13 @@ scripts; never reverse RTL text or apply Latin tracking to joined scripts.
 
 Choose semantic color roles (background, reading text, dominant visual, supporting and
 meaningful accent as needed). Test contrast against the actual pixels under text, not just
-palette swatches. For a busy photo, move type into a quiet region or use a localized scrim;
-do not wash out the entire hero by default. Use the parent's existing contrast targets for
+palette swatches. For a busy photo, choose an intentional text-on-image integration that fits the
+concept: a natural quiet zone, soft feathered shadow-tinted vignette, subtle local separation,
+intentional solid graphic plate/card, or intentional editorial split grid. Do not wash out the
+entire hero by default, and avoid sloppy execution: lazy opaque pills colliding with focal subjects
+or added solely to force a contrast check, ungraded mismatched thumbnails, mindless repetition of
+identical unaligned photo+slab templates across a series when pacing varies, and unlabeled
+decorative clutter. Use the parent's existing contrast targets for
 legibility. Use non-color distinctions (labels, shape or pattern) when color conveys data.
 Check tonal separation without color when it matters. Gradients, shadows and grain must
 describe light, material, mood or depth, not merely decorate empty cards. A fixed color count,

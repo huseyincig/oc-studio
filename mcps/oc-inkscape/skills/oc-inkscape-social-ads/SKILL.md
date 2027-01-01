@@ -83,9 +83,13 @@ Practical rules:
 - **10% accent:** CTA pill, highlight, badge, or key detail — reserved so it actually pulls the eye.
 
 Verify contrast on the rendered preview, not just in the palette definition: at least **4.5:1** for
-body/proof text and **3:1** for large display text. Use a scrim, darkened panel, or isolated quiet
-zone when background imagery sits behind type. Remember the Windows Inkscape 1.4.x near-white
-auto-dark backdrop caveat from the core skill when judging light-on-light designs.
+body/proof text and **3:1** for large display text. Choose an intentional text-on-image integration
+that fits the concept: a natural quiet zone, soft feathered shadow-tinted vignette, subtle local
+separation, intentional solid graphic plate/card, or editorial split grid. Avoid lazy opaque pills
+colliding with focal subjects or added solely to force a contrast check, ungraded mismatched
+thumbnails, and mindless repetition of identical unaligned photo+slab slides when pacing varies.
+Remember the Windows Inkscape 1.4.x near-white auto-dark backdrop caveat from the core skill when
+judging light-on-light designs.
 
 ## Minimum mobile font sizes
 

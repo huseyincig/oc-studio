@@ -89,9 +89,40 @@ Follow this **3-Tier Authoring Ladder** from the project folder, picking the hig
 ### Tier 2 — Native Design JSX (`render`) + 122 CLI tools (primary authoring route)
 
 1. Load the doctor-managed `open-pencil` skill's `references/design-authoring.md` before writing
-   JSX.
+   JSX (or adapt `openpencil/editorial-carousel-blueprint.jsx` from the runtime-injected
+   `[Studio templates]` directory when present).
 2. Author design tokens with `defineVars` / `defineMode`, depth and atmosphere with `mesh()`,
    `shader()`, and `backgroundBlur()`, and marks with `Icon` / `Vector`.
+
+Minimal runnable native Design JSX pattern for `@open-pencil/cli` (`openpencil tool describe render`
+confirms flags for the installed version):
+
+```jsx
+// sources/cover.jsx — render into sources/carousel.fig
+const theme = defineVars(
+  'Theme',
+  { Surface: '#FFFFFF', Ink: '#111111', Accent: '#666666' }, // replace from brief.md
+  { mode: 'Light' },
+);
+const dark = defineMode(theme, 'Dark', {
+  Surface: '#111111',
+  Ink: '#FFFFFF',
+  Accent: '#666666', // replace from brief.md
+});
+
+return (
+  <Frame name="01-cover" w={1080} h={1350} flex="col" justify="between" p={72} bg={theme.Surface}>
+    <Text size={24} weight={600} color={theme.Accent}>SERIES 01 / 05</Text>
+    <Text size={92} weight={700} color={theme.Ink} lineHeight="108%">Short headline here</Text>
+    <Text size={32} color={theme.Ink}>Brand mark · 01</Text>
+  </Frame>
+);
+```
+
+```bash
+openpencil tool call render sources/carousel.fig --file sources/cover.jsx -o sources/carousel.fig
+```
+
 3. Use `replace_id` / `keepChildren` for surgical revisions without rebuilding accepted siblings.
 4. Keep documents clean with `arrange` and `lint_fix`, check visual regressions with `diff_pixels`,
    and use `import_mermaid`, `create_spec`, and `.deck` slides for diagrams, specs, and decks.

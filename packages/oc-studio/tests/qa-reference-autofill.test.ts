@@ -7,6 +7,9 @@ import { createAfterExecuteHook, createBeforeExecuteHook } from "../src/delegati
 import { recordReferences, referencesOf } from "../src/delegation-references.js";
 import { rollbackTrackedCall } from "../src/delegation-workers.js";
 import { EffortStateManager } from "../src/effort-state.js";
+import { encodePng } from "../src/qa/proof-png.js";
+import { createRaster } from "../src/qa/proof-raster.js";
+import { registerQaProofTool } from "../src/qa/proof-tool.js";
 import { annotateQaStatus } from "../src/qa/qa-status.js";
 import { writeQaReport } from "../src/qa/qa-report.js";
 import { registerStudioTools } from "../src/tool-registration.js";
@@ -203,6 +206,28 @@ describe("oc_qa_check references[] auto-fill", () => {
     expect(await verdictOf(other)).toBe("incomplete");
     review({ referenceCompareReason: excused.referenceCompareReason });
     expect(await verdictOf(other)).toBe("pass");
+  });
+
+  it("accepts the manifest the real compare_sheet tool writes for the forwarded reference", async () => {
+    const pixels = encodePng(createRaster(4, 4));
+    mkdirSync(join(root, "references"), { recursive: true });
+    writeFileSync(join(root, PIPE), pixels);
+    const candidate = "projects/p1/exports/hero.png";
+    writeFileSync(join(root, candidate), pixels);
+    const { effortState, check } = harness();
+    recordReferences(effortState, "s1", [PIPE]);
+    await check("s1", "creative-director", candidate);
+    const proofTools: any[] = [];
+    registerQaProofTool({ add: (tool: unknown) => proofTools.push(tool) }, {
+      workspaceDir: root, ctx: {}, config: createDefaultConfig(),
+    });
+    const { output } = await proofTools[0].execute(
+      { mode: "compare_sheet", deliverable: "hero", referencePath: PIPE, candidatePath: candidate }, undefined,
+    );
+    review({ status: "pass", checks: { referenceCompare: "run" }, proofs: [output.image] });
+    expect(await verdictOf()).toBe("pass");
+    rmSync(join(root, output.image));
+    expect(await verdictOf()).toBe("incomplete");
   });
 
   it.each([

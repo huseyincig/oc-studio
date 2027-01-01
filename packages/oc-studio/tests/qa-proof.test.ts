@@ -317,6 +317,61 @@ describe("measurement modes", () => {
     expect(flat).toMatchObject({ worstRatio: 1, flat: true });
   });
 
+  const gray = (value: number): Pixel => [value, value, value, 255];
+  const measureRegion = async (file: string, width: number, height: number): Promise<any> =>
+    (await run({ mode: "region_contrast", files: [file], regions: [{ x: 0, y: 0, width, height }] })).metrics.regions[0];
+
+  it("separates near-black lettering from a near-black ground", async () => {
+    const file = put("a.png", png(40, 40, (x, y) => gray(x >= 10 && x < 20 && y >= 10 && y < 20 ? 13 : 10)));
+    const region = await measureRegion(file, 40, 40);
+    expect(region.flat).toBe(false);
+    expect(region).toMatchObject({ passesAA: false, passesAALarge: false });
+  });
+
+  it("is not fooled into a pass by a small highlight on a dark ground", async () => {
+    const file = put("a.png", png(100, 100, (x, y) => gray(y < 1 ? 255 : y >= 40 && y < 59 ? 85 : 8)));
+    const region = await measureRegion(file, 100, 100);
+    expect(region.p10Ratio).toBeCloseTo(2.69, 1);
+    expect(region).toMatchObject({ passesAA: false, passesAALarge: false });
+  });
+
+  it("reads the ring around lettering apart from a distant bright, feathered corner", async () => {
+    const lettering = (x: number, y: number): boolean => x >= 15 && x < 55 && y >= 20 && y < 40;
+    const ground = (x: number): number => Math.round(34 + Math.min(1, Math.max(0, (x - 66) / 8)) * 76);
+    const soft = await measureRegion(
+      put("soft.png", png(100, 60, (x, y) => gray(lettering(x, y) ? 255 : ground(x)))), 100, 60,
+    );
+    expect(soft.localRingP25Ratio).toBeCloseTo(15.91, 1);
+    expect(soft.p10Ratio).toBeLessThan(6);
+    expect(soft.backgroundSpread).toBeGreaterThan(0.08);
+    const flat = await measureRegion(
+      put("flat.png", png(100, 60, (x, y) => gray(lettering(x, y) ? 255 : 34))), 100, 60,
+    );
+    expect(flat).toMatchObject({ backgroundSpread: 0, localRingP25Ratio: flat.p10Ratio });
+  });
+
+  it("falls back to p10Ratio without a ring and keeps the WCAG limits exact", async () => {
+    const tight = await measureRegion(
+      put("a.png", png(20, 20, (x, y) => (x >= 2 && x < 10 && y >= 2 && y < 18 ? BLACK : WHITE))), 12, 20,
+    );
+    expect(tight.localRingP25Ratio).toBe(tight.p10Ratio);
+    const on = async (value: number): Promise<any> => measureRegion(
+      put(`w${value}.png`, png(30, 30, (x, y) => (x >= 10 && x < 20 && y >= 10 && y < 20 ? gray(value) : WHITE))), 30, 30,
+    );
+    expect(await on(118)).toMatchObject({ passesAA: true, passesAALarge: true });
+    expect(await on(119)).toMatchObject({ passesAA: false, passesAALarge: true });
+    expect(await on(148)).toMatchObject({ passesAA: false, passesAALarge: true });
+    expect(await on(150)).toMatchObject({ passesAA: false, passesAALarge: false });
+  });
+
+  it.each([[10, false], [60, true]])("asks for region_contrast only when text at x=%i sits over a raster", async (x, over) => {
+    const file = put("a.svg", `<svg viewBox="0 0 100 100"><image x="50" y="0" width="50" height="100" href="a.png"/>`
+      + `<text x="${x}" y="50">Hi</text></svg>`);
+    const output = await run({ mode: "svg_audit", files: [file] });
+    expect(output.metrics.textOverRaster).toBe(over ? 1 : 0);
+    expect(output.notes.join(" ").includes("region_contrast")).toBe(over);
+  });
+
   it("audits SVG structure and craft without rendering", async () => {
     const embedded = solid(300, 300, RED).toString("base64");
     const file = put("design/a.svg", `<?xml version="1.0"?>

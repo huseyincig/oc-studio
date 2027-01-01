@@ -17,7 +17,7 @@ import { attachClaimReceipt, isUnfinished, resultTextOf } from "./delegation-rec
 import { resultExcerptOf } from "./result-excerpt.js";
 import { DEFAULT_ROLES } from "./default-roles.js";
 import { assertSkillScope } from "./skill-scope.js";
-import { readTaskSkills, taskSkillLine } from "./delegation-skills.js";
+import { readTaskSkills, taskReferenceLine, taskSkillLine } from "./delegation-skills.js";
 import { prepareReferences, recordReferences, referencesOf } from "./delegation-references.js";
 export { findModelInfo, resolveModelRefParts } from "./delegation-models.js";
 /** Tool name registered by this module and hidden from non-director agents. */
@@ -370,7 +370,12 @@ export function createBeforeExecuteHook(options) {
             // Seats load only their round skill.
             if (!seat) {
                 const skillLine = taskSkillLine({ ...skillRequest, session: childSessionID ? "reuse" : "fresh" });
-                rewritten.prompt = `${skillLine}${String(rewritten.prompt)}`;
+                const referenceLine = !childSessionID && options.packageRoot
+                    ? taskReferenceLine({
+                        config, agent, explicitSkills: skills, packageRoot: options.packageRoot, existingPrompt: prompt,
+                    })
+                    : "";
+                rewritten.prompt = `${skillLine}${referenceLine}${String(rewritten.prompt)}`;
             }
             const scratch = scratchPlan && options.scratch?.create(scratchPlan);
             if (scratch)

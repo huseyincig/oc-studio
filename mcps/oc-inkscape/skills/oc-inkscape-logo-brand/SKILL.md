@@ -163,8 +163,8 @@ Keep one filename stem from master to export: `sources/campaign_v01.svg` →
 `exports/campaign_v01.png`; a ratio variant appends its size, `campaign_v01-1080x1920.png`.
 
 Save the editable master first with `doc_save`, review with `doc_history`, hide guide groups with
-`display: none`, then produce exports with `doc_export` (all five profiles: `social_png_2x`,
-`web_svg`, `print_pdf_text_to_paths`, `icon_pack`, `layers_png`):
+`display: none`, then produce exports with `doc_export` (all six profiles: `social_png_2x`,
+`web_svg`, `print_pdf_text_to_paths`, `icon_pack`, `layers_png`, `pages_png`):
 
 | Deliverable | Specification |
 | --- | --- |
@@ -172,6 +172,7 @@ Save the editable master first with `doc_save`, review with `doc_history`, hide 
 | Print PDF | `profile: "print_pdf_text_to_paths"` (or `textToPath: true`) on an export copy; keep the live-text SVG master untouched |
 | Transparent PNG pack | `profile: "icon_pack"` for `[32, 64, 180, 512, 1024]` (or custom `sizes`), plus `profile: "social_png_2x"` / `dpi: 192` for 2x canvas exports with alpha transparency |
 | Per-layer PNGs | `profile: "layers_png"` with `outputPath` controlling directory and prefix; files are named `<prefix>-<layerId>.png` (e.g. `exports/layer-01-background.png` when `outputPath: "exports/layer"`) |
+| Multi-page PNGs | `profile: "pages_png"` with `outputDir` and optional `pattern` (default `page-{page}.png`) to export each `<inkscape:page>` sheet |
 
 ### Multi-page brand sheet
 

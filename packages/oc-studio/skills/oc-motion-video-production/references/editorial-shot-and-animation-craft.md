@@ -26,7 +26,13 @@ meaning: orient, watch the action, understand the result, react, absorb.
 | Resolve | Show outcome or reaction, hold for intended understanding; only show action prompt when needed |
 
 For narrative scenes use continuity of position, direction/eyeline, object state, light and
-character silhouette. Camera movement, zoom, cuts, kinetic type and transitions are choices.
+character silhouette. Deliberate shot-scale variation (establishing / medium / close / detail) is a
+core storytelling tool when a sequence benefits from progression, never a mandatory fixed-lens
+formula — purposeful holds and minimalist single-frame takes remain valid. Camera movement, zoom,
+cuts, kinetic type and transitions are choices.
+Keep visual **grade and plate cohesion** across cuts per `look.md` and reject stock plates or clips
+carrying unrelated third-party logos or watermarks (`real-visual-sourcing.md`). Use a **single
+caption channel**: never stack duplicate upper title strips that repeat lower-third subtitles.
 A match cut, J/L-cut, visual rhyme, dissolve, fixed frame, time jump or silence can serve this
 relationship. A flashy transition that obscures the next action is worse than a cut.
 When rhythmic music is central use local beat analysis; for speech or quiet storytelling the unit

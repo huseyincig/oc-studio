@@ -127,7 +127,9 @@ export declare function createPermissionHook(options: Pick<BeforeExecuteHookOpti
  *   calls, never a hard lock overriding role defaults. Model references are
  *   only emitted when a provider ID is available.
  */
-export declare function createBeforeExecuteHook(options: BeforeExecuteHookOptions): BeforeExecuteHook;
+export declare function createBeforeExecuteHook(options: BeforeExecuteHookOptions & {
+    packageRoot?: string;
+}): BeforeExecuteHook;
 /**
  * Creates the tool `execute.after` hook that removes the active worker
  * recorded for a completed or failed delegated call. Background launches keep

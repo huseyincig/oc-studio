@@ -34,6 +34,57 @@ When 3D lighting, environments, or physically based surfaces need CC0 assets:
 4. Align HDRI sun azimuth, elevation, and color temperature to the scene key light so reflections,
    shadows, and graded plates share one lighting direction.
 
+## Curated free asset catalog (verified access & licensing)
+
+Prefer Tier A programmatic/keyless sources first. Every asset still needs a landing-page license
+check before commercial use and an entry (source URL, creator, asset ID, license) in
+`ATTRIBUTION.md`. Commercial work allows CC0, PDM, MIT, ISC, CC-BY, and verified commercial-safe
+free licenses (Pixabay, Pexels, Mixkit, unDraw, Fontshare); reject NC and ND for commercial work.
+
+### Tier A — Programmatic / Keyless / Direct Download
+
+| Category | Source | Access / expected media host | License & check |
+| --- | --- | --- | --- |
+| 3D & animation | **Poly Haven** (`polyhaven.com`) | `api.polyhaven.com`, `dl.polyhaven.org` | CC0 (HDRIs, PBR textures, models) |
+| 3D & animation | **Poly Pizza** (`poly.pizza`) | `poly.pizza`, `static.poly.pizza` (incl. `/explore/Scenes-and-Levels`, `?anim=1`) | Per-asset CC0 or CC-BY; verify on asset page |
+| 3D & animation | **Quaternius** (`quaternius.com`) | `quaternius.com` (incl. Universal Animation Library 2) | CC0 / QAL; check pack license |
+| 3D & animation | **Kenney** (`kenney.nl`) | `kenney.nl/assets` | Predominantly CC0; verify per pack |
+| 3D & animation | **Khronos glTF Sample Assets** | `raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets` | Per-model license; read model README |
+| Photo, video & maps | **`oc-pixabay` MCP** | Managed MCP (photo/video/vector; central library first) | Pixabay License |
+| Photo, video & maps | **Openverse** (`openverse.org`) | `api.openverse.org` (images & audio) | Verify CC0 / PDM / CC-BY on original landing page |
+| Photo, video & maps | **Wikimedia Commons** | `commons.wikimedia.org`, `upload.wikimedia.org` (incl. `Category:XCF_files`) | Per-file `extmetadata`; verify license |
+| Photo, video & maps | **Pexels** (`pexels.com`) | `pexels.com`, `images.pexels.com`, `videos.pexels.com` | Pexels License; verify item page |
+| Photo, video & maps | **Mixkit** (`mixkit.co`) | `mixkit.co`, `assets.mixkit.co` (video & SFX) | Free License; verify per-item terms |
+| Photo, video & maps | **Natural Earth** | `naturalearthdata.com`, `naciscdn.org` | Public Domain maps & geo data |
+| Vector & icons | **`oc_icons` (Lucide)** | Managed tool | ISC |
+| Vector & icons | **SVG Repo** (`svgrepo.com`) | Direct SVG download | Per-SVG CC0 / MIT / CC-BY; sanitize `<script>` and external `href` |
+| Vector & icons | **Open Doodles** | `opendoodles.com` | CC0 hand-drawn vectors |
+| Vector & icons | **unDraw** (`undraw.co`) | `undraw.co` (SVG/PNG) | unDraw License |
+| Vector & icons | **Fluent Emoji** | `raw.githubusercontent.com/microsoft/fluentui-emoji` | MIT |
+| Fonts | **`oc_fonts` (Google Fonts)** | Managed tool | OFL / Apache |
+| Fonts | **Fontshare** (`fontshare.com`) | `fontshare.com` | ITF Free Font License (personal/commercial) |
+| SFX & audio | **Freesound** (`freesound.org`) | `freesound.org` | Filter CC0 or CC-BY only |
+| SFX & audio | **Pixabay SFX** | `pixabay.com/sound-effects/` via Browser (`oc-pixabay` MCP covers photo/video/vector only) | Pixabay License |
+| Motion & templates | **LottieFiles** (`lottiefiles.com`) | Free JSON download — offline player only (no remote CDN loader) | Verify per-animation license |
+| Motion & templates | **OpenDesign** | `raw.githubusercontent.com/nexu-io/open-design` | Verify license; strip all remote CDN links |
+| Motion & templates | **Typst Templates** | `github.com/typst/templates` | Adapt locally with zero `@preview` imports |
+
+### Tier B — Manual / Auth-Gated / Study-Only (NEVER blind `curl`)
+
+Use only via Desktop Browser with user login or as user-supplied files in
+`sharedLibraryDir/templates/`.
+
+- **Sketchfab Free** (`sketchfab.com/features/free-3d-models`): login-gated; check per-model license.
+- **Figma Community** (`figma.com/community`): account-gated `.fig` templates; check reuse license.
+- **Pixeden Free** & **Mockup World** (`pixeden.com/free-graphics`, `mockupworld.co`): mixed
+  free/premium PSDs; verify commercial and derivative terms on each item page.
+- **Pepper & Carrot `.kra`** (`peppercarrot.com`): CC BY 4.0 layered study/reference files.
+- **Krita Resource Library / Krita Artists / GDQuest Krita Brushes**: interactive `.kpp` brushes —
+  unusable under headless `NATIVE_STROKE_UNAVAILABLE`; useful only in live interactive Krita GUI.
+- **Typst Universe** (`typst.app/universe/`): browse/study locally; convert needed patterns offline
+  with zero `@preview` imports.
+- **OpenMotion** (`github.com/nexu-io/openmotion`): reference-only motion doctrine.
+
 **Licence and rights (every step-3 source):** commercial work accepts only CC0, public domain or
 CC-BY; reject NC and ND. Verify licence and attribution from the source's own metadata; for an
 Openverse result, confirm the licence on the original source landing page, since aggregator metadata
@@ -77,8 +128,11 @@ Say what the asset must show, including identity, count, intended framing/angle,
 lighting and space around the subject for the actual layout. Search for those constraints, not only
 a generic object noun. Shortlist from metadata, then inspect the candidate at the intended crop;
 a result that loses the subject or cannot fit the copy is not yet usable. Open only candidates that
-could change the pick. Lock once 1-2 verified candidates satisfy the brief, and note the rest as not inspected.
-An explicit top-N or exhaustive request overrides this.
+could change the pick. Lock once 1-2 verified candidates satisfy **each required scene or composition element**, and note
+the rest as not inspected. Do not stop after downloading one lone prop when the brief calls for a
+staged environment, lighting backdrop, or supporting prop context; minimalist single-subject
+compositions remain valid when the brief intends one. An explicit top-N or exhaustive request
+overrides this.
 
 ### Aesthetic Rejection Gate (before locking a candidate)
 
@@ -93,6 +147,8 @@ Reject any candidate that hits one or more of these triggers instead of trying t
 5. **Busy high-frequency frame:** visual clutter leaves no quiet copy zone where text must sit.
 6. **Damaged tonal range:** crushed shadows, clipped highlights, or over-HDR halos that resist
    grading.
+7. **Clean plate / no third-party logo:** stock plates or clips carrying unrelated brand marks,
+   logos, or watermarks.
 
 ## Shared campaign asset manifest
 

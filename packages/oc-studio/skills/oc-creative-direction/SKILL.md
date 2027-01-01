@@ -27,11 +27,15 @@ Rule: prefer live discovery (`hyperframes catalog --json`, `clip timeline preset
 `seslen-tts --sesler`, `oc_infographic { action: "templates" }`, Code Mode `search("<server>")`)
 over any static catalog copied into prose.
 
-**Unified template-first check:** before authoring from scratch, check (1) client
-`assets/templates/` and `sharedLibraryDir/templates/`, then (2) live upstream catalogs and templates
-(`hyperframes catalog` — 452 items: 213 blocks, 239 components — plus `assets/frame-presets/`,
+**Unified template-first check:** before authoring from scratch, check (1) `[Studio templates]` (the
+runtime-injected path covering workspace `assets/templates/`, `sharedLibraryDir/templates/`, and
+bundled starters such as `typst/editorial-catalog.typ`,
+`openpencil/editorial-carousel-blueprint.jsx`, `threejs/studio-stage-starter.html`,
+`hyperframes/editorial-reel-starter.html`), then (2) live upstream catalogs and presets (HyperFrames
+live `hyperframes catalog` plus upstream HyperFrames `assets/frame-presets/`,
 OpenPencil prior `.fig` / Design JSX `render` + `openpencil tool list`, `clip timeline presets` /
 `targets` / `recipe <name>` — never plural `recipes`, and `oc_infographic { action: "templates" }`).
+Keep studio `assets/templates/` distinct from upstream HyperFrames `assets/frame-presets/`.
 
 **Full capability inventory:** before suggesting any external tool/plugin or answering what is
 missing/installable, read [`references/studio-capability-inventory.md`](references/studio-capability-inventory.md)

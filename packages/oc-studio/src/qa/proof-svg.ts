@@ -185,8 +185,9 @@ export function auditSvg(svgPath: string, workspaceRoot: string): { metrics: Rec
   const all = [...contexts.values()];
   const notes = ["Bounds cover rect, image, circle, ellipse, line and polygon shapes; paths, strokes and text extents are not measured."];
   if (textCount > 0) notes.push(`${textCount} live <text> element(s): outline them for logo and print delivery, or confirm the fonts ship.`);
-  if (images.length > 0 && textCount > 0) {
-    notes.push("Text shares the canvas with raster images: measure contrast on the rendered export with region_contrast.");
+  if (textOverRaster > 0) {
+    notes.push("Text sits over raster images: check WCAG contrast on the rendered export with region_contrast; a "
+      + "feathered shade or a quiet zone of the image can carry legibility without an opaque box.");
   }
   if (uses > 0) notes.push(`${uses} <use> reference(s) are not expanded.`);
   if (images.some((item) => item.indirect)) {

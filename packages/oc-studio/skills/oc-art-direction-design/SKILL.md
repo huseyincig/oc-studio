@@ -26,6 +26,10 @@ outside the workspace and do not create a duplicate stock archive — `oc-pixaba
 central deduplicated downloads in `~/.oc-pixabay/library/` and exports selected assets into the
 active project.
 
+**Optional starter check:** check workspace `assets/templates/`, `sharedLibraryDir/templates/`, and
+`[Studio templates]` when a reusable structure may fit; if one fits, copy it into `sources/` and
+adapt structure and tokens to `brief.md`, otherwise author originally from scratch.
+
 When the assignment references `projects/YYYY-MM-DD-slug/concepts.md` or
 `projects/YYYY-MM-DD-slug/storyboard.md` as chair-approved (`oc-council` stamp), read them
 directly and design to the approved concept and beats instead of re-deriving direction; treat
@@ -81,7 +85,7 @@ and task, never all of them:
 - Illustration, characters, expressive anatomy: Krita (`oc-krita-core`; as needed
   `oc-krita-concept-art`, `oc-krita-illustration-painting`, `oc-krita-animation-color`,
   `oc-krita-vector-text`) or verified licensed artwork; never crude hand-coded SVG
-  primitives. Where expressive illustration is essential, check a representative sketch at intended size before investing in the full artwork; the available programmatic Krita strokes are not proof of illustration quality.
+  primitives. Where expressive illustration is essential, check a representative sketch at intended size before investing in the full artwork; the available programmatic Krita strokes are not proof of illustration quality. **Medium-Pivot Gate:** when medium is open and painterly organic brushwork, anatomy, or atmospheric illustration is requested, evaluate upfront whether GIMP photo-editorial compositing, Inkscape stylized vector illustration, or a Three.js 3D still + GIMP finishing outperforms coordinate-blind `paint_stroke` loops; when Krita `.kra` is user-locked, prefer the Krita Hybrid Construction Path (`addShapesFromSvg` silhouettes or licensed plates + non-destructive fills, masks, and `07-effects` filters; see `oc-krita-illustration-painting`).
 - Deliberate vector illustration, faithful authorized redraw, product or technical illustration:
   Inkscape core and visual-polish for form construction; Krita for painted treatment or an existing
   authorized artwork/photo hybrid when that medium fits. Read the illustration/form reference below.
@@ -220,6 +224,12 @@ for local HTML) to pull production assets, sections, fonts, tokens, and Lottie (
 `localhost` and private IPs). Neither records the whole desktop.
 
 - Identify what makes a reference work (rhythm, contrast, framing, hierarchy, restraint).
+- **Universal Reference Grammar Study** (when working from supplied references, research visual
+  cues, or a chosen starter template across `STATIC`, `SERIES`, `PENCIL`, `TYPST`, `HF`, `3D`, and
+  `ILLUST` — not illustration alone): note concrete principles observed (value/light key,
+  typographic hierarchy and alignment, grid/whitespace rhythm, surface/grade cohesion, focal scale)
+  and verify applied evidence in the produced artifact. Pure original blank-canvas work requires no
+  synthetic reference fetch.
 - Recombine those principles with the client's own identity, product, and message.
 - Use authorized client assets or clearly original created imagery.
 - Avoid reproducing proprietary artwork, distinctive lockups, or recognizable compositions from
@@ -239,8 +249,13 @@ Start with the exact delivery ratio and viewing context:
   each demand different margins and focal placement.
 - Reserve space around edges and lower or upper bands where platform controls may appear.
 - Check the headline and offer at thumbnail or phone size, not only at full resolution.
-- Keep a clear separation between background imagery and text, using contrast, scrims, or quiet
-  zones so words stay legible.
+- **Text-on-image integration repertoire:** keep clear separation between imagery and copy by
+  choosing the technique that fits the concept — a natural quiet zone, soft feathered shadow-tinted
+  vignette, subtle local separation, intentional solid graphic plate/card, or intentional editorial
+  split grid. Avoid sloppy execution: lazy opaque pills colliding with focal subjects or added
+  solely to force a contrast check, mindless repetition of identical unaligned photo+slab templates
+  across slides when pacing or variety is needed, ungraded mismatched thumbnails, and unlabeled
+  decorative clutter.
 
 ## 4. Build in coherent sets
 
@@ -278,6 +293,15 @@ Before declaring work finished, check:
 - Are logo usage, palette, typography, and image treatment faithful to the identity?
 - Do all variants use the correct ratio and keep essential elements inside safe zones?
 - Is every asset original and cleared for the client's use?
+
+**5-Point Draft Proof Self-Check** (producer check on the first rendered proof, before handoff;
+independent review remains separate):
+
+1. **Focal dominance & thumbnail read:** primary subject and message land cleanly at delivery size and ~240 px.
+2. **Text-on-image integration & clearance:** intentional separation technique (no lazy opaque pill blocking the focal subject), diacritics intact, safe zones clear.
+3. **Plate, grade & lighting cohesion:** assets share consistent light temperature/grade with zero ungraded mismatched thumbnails or stray third-party logos.
+4. **Alignment, spacing & rhythm:** deliberate grid/optical alignment, zero accidental tangencies, no mindless template monotony or unlabeled decorative clutter.
+5. **Brief fidelity & reference grammar evidence:** required copy/elements preserved; where a reference or template was used, adapted craft principles (not copied layouts) serve the brief.
 
 **Visual Craft Check:**
 

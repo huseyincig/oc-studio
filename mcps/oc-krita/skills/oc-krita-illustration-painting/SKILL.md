@@ -39,6 +39,24 @@ stamp-brush recipes).
 **Default layout:** `04-shading` is a non-pass-through group holding `03-flats` (bottom) and the
 clipped `04-shade` above it. Paint on those children; painting on a group itself is an error.
 
+## Medium-Pivot Gate (before heavy coordinate-stroke loops)
+
+Because headless `doc_paint_ops` uses coordinate-driven raster stamps and native `.kpp` preset
+strokes stay disabled by default (`NATIVE_STROKE_UNAVAILABLE`), evaluate the medium before sinking
+multiple passes into freehand strokes:
+
+- **When the medium is open** and the brief asks for painterly organic brushwork, complex anatomy,
+  or atmospheric illustration, weigh upfront whether **GIMP photo-editorial compositing**,
+  **Inkscape stylized vector illustration**, or a **Three.js 3D still + GIMP finishing** delivers
+  cleaner, more credible craft than coordinate-blind `paint_stroke` loops.
+- **When Krita `.kra` is user-locked**, prefer the **Krita Hybrid Construction Path**: import clean
+  vector silhouettes (`doc_vector_text { op: "addShapesFromSvg" }`) or verified licensed plates,
+  then build depth with Krita's non-destructive fills, `alphaLocked`/`inheritAlpha` shading,
+  gradients, transparency masks, and `07-effects` filter layers.
+- **Early honest stop:** inspect a representative Gate 1–2 rendered preview at intended size; if
+  coordinate strokes still read crude or deformed, stop honestly and report the trade-off rather
+  than layering polish over weak form.
+
 ## 1. Sketch & composition
 
 1. On `02-sketch`, block gesture, proportions, and perspective with low-opacity programmatic

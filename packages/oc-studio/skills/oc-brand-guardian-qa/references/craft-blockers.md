@@ -1,37 +1,31 @@
 # Craft and Meaning Blockers by Output Type
 
-Apply the Craft/Meaning Blocker rule from the skill. A Blocker needs both the brief requirement and
-visible or audible evidence (path + frame/page/timecode + observation). If the brief does not require
-it and nothing misleads the viewer, it is at most Improvement or Note.
+Apply the Craft/Meaning Blocker rule and the **Publish-Readiness Craft Bar** from `oc-brand-guardian-qa` §3. A Blocker needs both the brief requirement (or publish-readiness standard) and concrete visible or audible evidence (path + frame/page/timecode + observation). Personal taste alone is never a Blocker, and no layout or container technique (such as 50/50 split grids or opaque boxes/pills) is banned—only sloppy execution that degrades the subject, hierarchy, or intelligibility.
 
-On **every** output type these also block: crude vector primitives, generic silhouettes or clipart
-standing in for a subject that needs real or finished imagery; a missing requested brand name/mark or
-core message without user opt-out; broken hierarchy, text collisions, awkward line breaks, incoherent
-sequence, or unfinished amateur craft.
+On **every** output type these also block: crude vector primitives, generic silhouettes, crude coordinate-stamp raster strokes, or clipart standing in for a subject that needs real or finished imagery; third-party stock logos/watermarks left in plates; broken arrows or unlabeled stray geometric artifacts; opaque boxes/pills colliding with focal subjects or degrading photography/3D as a lazy contrast band-aid; a missing requested brand name/mark or core message without user opt-out; broken hierarchy, text collisions, awkward line breaks, incoherent sequence, or unfinished amateur craft.
 
-Severity on rendered text: visible unintended contact that distracts or hurts legibility, and
-misspelled or wrong on-canvas domain terminology, are **Blocker**; a barely perceptible near-touch
-that does not impair legibility is **Improvement**.
+Severity on rendered text: visible unintended contact that distracts or hurts legibility, duplicate stacked caption strips, 3-line subtitle overflows, and misspelled or wrong on-canvas domain terminology are **Blocker**; a barely perceptible near-touch that does not impair legibility is **Improvement**.
 
 Producer labels and missing-photo excuses grant no exemption (see the skill).
 
 | Output type | Blocker examples | Not a blocker |
 | --- | --- | --- |
-| Photo / ads | Wrong product or variant; wrong count (triple-patty photo for a double-burger brief); hero replaced by a generic icon; floating product with no intended support | Plain backdrop, clean cutout, tight crop, flat color |
-| Carousel / editorial | A slide shows a different subject or step than its copy claims; a required item, prerequisite, page or step is missing and meaning is broken | Consistent repeated layout, few elements, generous negative space |
-| Infographic / data | Shapes or proportions contradict the numbers; units or series cannot be told apart | Simple chart form, restrained palette |
+| Photo / ads | Wrong product or variant; wrong count (triple-patty photo for a double-burger brief); hero replaced by a generic icon; floating product with no intended support; opaque box/pill colliding with the focal subject or degrading photography as a lazy contrast band-aid; third-party stock logo/watermark left in plate | Plain backdrop, clean cutout, tight crop, flat color, intentionally crafted split grid or solid graphic card/plate |
+| Carousel / editorial | A slide shows a different subject or step than its copy claims; a required item, prerequisite, page or step is missing and meaning is broken; broken-template or copy-paste defects (unchanged placeholder art or unaligned template cloning that contradicts or obscures slide content) | Consistent repeated layout when intentional (comparisons, catalogs, photo essays, quote series); cohesive recurring grid/system with purposeful content variation; few elements, generous negative space, deliberate split layouts |
+| Infographic / data | Shapes or proportions contradict the numbers; units or series cannot be told apart; broken arrows or unlabeled stray geometric artifacts | Simple chart form, restrained palette, clean solid graphic cards |
 | Logo / print | Mark reads as a different object or letter; required element absent from the printed layout | Geometric or minimalist mark that the brief asks for |
-| Illustration / animation | Unintended extra or fused limbs; disconnected props; malformed required silhouette, wrong identity-bearing proportions or joins compared with the source; incoherent perspective/contact that changes the intended meaning or makes the artwork visibly unfinished; character not recognizable across frames; story missing essential setup/action so dialogue or payoff is unintelligible; collapsed 3-value separation that hides the subject at target viewing size; obvious pasted halo on a cutout or layered element | Deliberate stylization or exaggeration with recognizable, coherent form, flat color, limited animation, visual-only storytelling where complete |
-| Motion / editing | Flat shapes or silhouettes posing as the real product, place or person the scene is about; wrong exercise pose or action; objects pass through each other unintentionally; demonstrated step does not match the narration; an excerpt removes an essential qualifier or context and misrepresents the source; unmotivated jump-cut breaking continuity; abrupt style-grade break across consecutive scenes | Fixed camera, purposeful still hold (chess board, technical repair) |
+| Illustration / animation | Unintended extra or fused limbs; disconnected props; malformed required silhouette, wrong identity-bearing proportions or joins compared with the source; crude coordinate-stamp raster strokes; incoherent perspective/contact that changes the intended meaning or makes the artwork visibly unfinished; character not recognizable across frames; story missing essential setup/action so dialogue or payoff is unintelligible; collapsed 3-value separation that hides the subject at target viewing size; obvious pasted halo on a cutout or layered element | Deliberate stylization or exaggeration with recognizable, coherent form, flat color, limited animation, visual-only storytelling where complete |
+| Motion / editing | Flat shapes or silhouettes posing as the real product, place or person the scene is about; wrong exercise pose or action; objects pass through each other unintentionally; unintended floating 3D floor edges, horizon void seams, detached shadows, or unlit plastic defaults; duplicate stacked caption strips or 3-line subtitle overflows; opaque box/pill degrading photography/3D or colliding with focal action; demonstrated step does not match the narration; an excerpt removes an essential qualifier or context and misrepresents the source; unmotivated jump-cut breaking continuity; abrupt style-grade break across consecutive scenes | Purposeful fixed camera, still hold (chess board, technical repair), deliberate solid graphic card or split frame |
 | Voiceover / audio | Required speech absent or unintelligible; a required product name or figure is spoken wrong, so the viewer would misidentify it (only when actually listened to) | Voice preference, sparse or absent music the brief allows |
-| Composite / mockup | Unintended floating subject, obvious halo or leftover background at delivery size, or artwork ignoring the mockup surface so it reads as pasted on | Minor grain or light mismatch (Improvement); deliberate collage or hard-cut style |
+| Composite / mockup | Unintended floating subject, obvious halo or leftover background at delivery size, third-party watermark left in plate, or artwork ignoring the mockup surface so it reads as pasted on | Minor grain or light mismatch (Improvement); deliberate collage or hard-cut style |
 | Print / bleed | Requested bleed, size or DPI not met; essential content in the trim zone; restoration changes identity or erases required detail | Taste in paper look; an unrequested CMYK or PDF/X proof |
-| Campaign series | A slide or ratio breaks required brand mark, offer or sequence; a ratio variant is cropped or padded so essential content is lost or unreadable | Purposeful layout variation; small spacing drift (Improvement) |
-| Revision / delivery | A requested correction is absent, or the fix broke a required subject, count, or action | New reviewer taste that was not in the brief or earlier findings |
+| Campaign series | A slide or ratio breaks required brand mark, offer or sequence; broken-template or copy-paste defects (unchanged placeholder art or unaligned template cloning that contradicts or obscures slide content); a ratio variant is cropped or padded so essential content is lost or unreadable | Purposeful layout variation; cohesive template family with real variation; consistent repeated layout when intentional; small spacing drift (Improvement) |
+| Revision / delivery | A requested correction is absent, or the fix broke a required subject, count, or action; **Anti-Aesthetic-Regression Gate:** a numeric contrast or technical fix introduces visual damage (e.g., an intrusive box covering focal art, broken hierarchy, crushed copy) | New reviewer taste that was not in the brief, publish-readiness standard, or earlier findings |
 
 Not a blocker for any output type:
 
 - a purposeful large icon that carries the communication idea;
 - a stylized or boutique illustration with coherent craft;
 - deliberate, polished typography-led work, a logo or a diagram;
-- single-line minimalist copy.
+- single-line minimalist copy;
+- deliberate 50/50 split grids, solid graphic cards/plates, purposeful fixed cameras, and deliberate brief-aligned aesthetic styles (whether user-specified or art-directed—such as bold, playful, brutalist, maximalist, retro, monochrome, lo-fi, or stark treatments) when intentionally crafted and cohesive.

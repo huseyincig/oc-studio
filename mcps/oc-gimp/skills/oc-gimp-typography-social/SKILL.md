@@ -29,7 +29,10 @@ and never rasterize text in the working master.
   line spacing rather than relying on automatic wrapping; keep consistent alignment and optical
   baselines.
 - Verify contrast at final size: >= **4.5:1** for body/proof copy and >= **3:1** for large display
-  text. Add a masked scrim or quiet zone on `02-artwork`/`04-accents` when imagery sits behind type.
+  text. Choose an intentional text-on-image integration on `02-artwork`/`04-accents` when imagery
+  sits behind type: a natural quiet zone, soft feathered shadow-tinted vignette, subtle local
+  separation, intentional solid graphic plate/card, or editorial split grid. Avoid lazy opaque pills
+  colliding with focal subjects or added solely to force a contrast check.
 
 ## Font discovery and real `cmap` glyph verification
 

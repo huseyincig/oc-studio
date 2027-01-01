@@ -71,8 +71,8 @@ For substantive constructed illustration or character/prop assets, the actual as
 Bridge `brief.md`'s **Visual Direction / Style Lock** and shared `assets/MANIFEST.md` (when present) into the composition before authoring motion or grading:
 
 - Derive the `LOOK` line following `hyperframes/references/look.md`'s hierarchy: `design spec -> brand capture -> reference film/image -> subject's own world`.
-- Use `assets/frame-presets/` only for slide decks or explicitly named preset requests.
-- Apply `media-use` local grading for look consistency, and verify color continuity with companion static campaign assets using `hyperframes grade-compare --for <target>` (SDR whole-media only; prove grades with before/after contact sheets).
+- Upstream HyperFrames `assets/frame-presets/` and studio/workspace templates (workspace `assets/templates/`, `sharedLibraryDir/templates/`, and runtime-injected `[Studio templates]` such as `hyperframes/editorial-reel-starter.html` and `threejs/studio-stage-starter.html`) are distinct local layout libraries; inspect either as a free starting reference whenever a frame structure fits — not limited to slide decks or named preset requests.
+- Apply `media-use` local grading for look consistency (reject third-party stock logos/watermarks per `real-visual-sourcing.md`), and verify color continuity with companion static campaign assets using `hyperframes grade-compare --for <target>` (SDR whole-media only; prove grades with before/after contact sheets).
 
 ## 2. Design for the viewing environment
 
@@ -80,7 +80,8 @@ Most short-form video is watched on a phone, often without sound:
 
 - Put essential text in high-contrast captions sized for small screens (2-4 words per beat, max 2
   lines, <= 20 chars/s, inside 9:16 burned-in caption safe zones: top ~150 px, bottom 260-320 px,
-  right 180-240 px for the action rail, left >= 96 px).
+  right 180-240 px for the action rail, left >= 96 px). Use a **single caption channel**: do not
+  stack duplicate upper title strips repeating lower-third subtitles.
 - Keep one focal point per beat so motion reinforces the message instead of competing with it.
 - Avoid placing captions, logos, or calls to action where platform interface elements overlap.
 - Respect the requested aspect ratio throughout, and check both full-frame and cropped views.
@@ -98,12 +99,17 @@ renderer framework required):
 - **Layered sound design:** choose needed stems — speech, ambience, optional music ducked under speech, and/or purposeful SFX. When music-driven, time hits to `beats`/`downbeats`/`onsets` timestamps; otherwise time them to meaning, action or phrasing. Place them as `<audio>` elements in the
   HyperFrames composition HTML, or with FFmpeg `adelay` + `amix` (sidechain ducking via
   `oc-ffmpeg-production`). Keep speech intelligible; never let music or SFX fight the narration.
-- **Music and SFX sources:** HyperFrames' bundled royalty-free SFX
+- **Music, SFX, video & Lottie sources:** HyperFrames' bundled royalty-free SFX
   (`media-use/audio/assets/sfx/*.mp3`, e.g. `whoosh-cinematic.mp3`, `impact-bass-1.mp3`, `pop.mp3`,
   `riser.mp3`, `click-soft.mp3`), workspace or `shared-assets/{music,sfx}/` libraries, or subtle
-  FFmpeg-synthesized cues when no library file exists. `oc-pixabay` has images and videos only.
-  For custom CPU procedural effects, ambience or a cohesive pack, use `earshot`
-  ([earshot SFX production](references/earshot-sfx-production.md)).
+  FFmpeg-synthesized cues when no library file exists. Additional curated free sources (verified
+  per-source access and licenses in `real-visual-sourcing.md`): **Freesound** (`freesound.org`,
+  filter CC0/CC-BY only), **Mixkit** SFX & video (`mixkit.co` / `assets.mixkit.co`, Free License),
+  **Pixabay SFX** (`pixabay.com/sound-effects/` via Browser — `oc-pixabay` MCP covers photo, video
+  and vector only), **Openverse audio** (`api.openverse.org`, verify CC0/PDM/CC-BY), **Pexels
+  video** (`pexels.com`, Pexels License), and **LottieFiles** free JSON (offline player only, verify
+  per-animation license). For custom CPU procedural effects, ambience or a cohesive pack, use
+  `earshot` ([earshot SFX production](references/earshot-sfx-production.md)).
 - **3D product, science or spatial motion:** Three.js with glTF Transform inside HyperFrames, offline
   and seek-driven ([3D production](references/threejs-3d-production.md)).
 - **Charts, formulas and network diagrams:** ECharts, KaTeX or Viz.js inside HyperFrames science,
@@ -116,15 +122,17 @@ renderer framework required):
   fade-out then fade-in that do not overlap; overlapping crossfades shorten the timeline and desync
   captions.
 - **Intentional pacing and camera choreography:** match tempo and easing to the brand character
-  (measured for calm identities, brisk for energetic launches); vary scale, angle, and framing
-  according to the content: orientation/detail/reaction, holds, demos, montage, or commercial arcs. Give every cut a story reason. Match pacing, transitions, and camera language to genre, brand, and story beat — never
+  (measured for calm identities, brisk for energetic launches); use deliberate shot-scale variation
+  (establishing / medium / close / detail) when progression helps the story, never as a fixed-lens
+  formula, and vary angle and framing according to the content: orientation/detail/reaction, holds,
+  demos, montage, or commercial arcs. Give every cut a story reason. Match pacing, transitions, and camera language to genre, brand, and story beat — never
   repeat identical zooms or transitions beat after beat, and never pile on gratuitous effects
   that fight the message.
 - **Restraint is a choice:** a hard cut, fixed camera, sparse sound, or intentional silence can be
   the right creative choice when it serves story and rhythm.
 - **Readability:** animate type in, settle, and hold long enough to be absorbed; use transitions
   sparingly and consistently; design the final frame deliberately, especially when the clip loops.
-- **First-choice motion workflow (before hand-coding):** 1) inspect `hyperframes catalog --type block|component --tag <tag> --json` (**452 items: 213 blocks + 239 components**) and `hyperframes add` via `hyperframes-registry` for matching blocks; 2) for motion/camera gaps not in the catalog, read and adapt `references/shotcraft-motion-recipes.md`; 3) hand-code custom GSAP transitions/camera moves only when neither covers the shot.
+- **First-choice motion workflow (before hand-coding):** 1) inspect `hyperframes catalog --type block|component --tag <tag> --json` (live inventory — do not rely on frozen counts) and `hyperframes add` via `hyperframes-registry` for matching blocks; 2) for motion/camera gaps not in the catalog, read and adapt `references/shotcraft-motion-recipes.md`; 3) hand-code custom GSAP transitions/camera moves only when neither covers the shot.
 
 ### Sound design craft
 
@@ -171,7 +179,7 @@ copying static block/effect lists into briefs.
 1. **100% offline (`--local-only` / local CLI):** `beats`, `audio --quality=local --json`,
    `audio --export-mix`, `measure` (`probe`, `cuts`, `events --map`, `frames`, `extract`, `curve`,
    `energy`, `look`, `face`, `hands`, `sync`), `diff`, `check`, `media-treatment`,
-   `normalize-audio --target --write`, the 19 local bundled `media-use` SFX assets (read from disk
+   `normalize-audio --target --write`, the local bundled `media-use` SFX assets (inspect the installed directory live; read from disk
    as `<audio>` elements, alongside workspace/shared or synthesized SFX), local grades/LUTs, and
    local `catalog` search.
 2. **Free online (no sign-in, no credits):**
@@ -191,7 +199,7 @@ copying static block/effect lists into briefs.
 | `hyperframes audio <file> --only beats,downbeats,bpm,sections,onsets,loudness,silence --quality=local --json` | 100% local beat, energy/drop, loudness, and silence analysis; **always `--quality=local`**, never cloud/HeyGen upload; no Librosa needed |
 | `hyperframes audio <file> --place-at <timestamp>` | Analyze audio as if placed at that offset; does **not** add it to a composition |
 | `hyperframes normalize-audio --target <audio-element-id> --write` | Adjust one audio clip's volume inside a composition (dry run without `--write`); not final-mix loudness |
-| `hyperframes catalog --type block\|component --tag <tag> --json` / `hyperframes add` | Discover 452 items (213 blocks + 239 components) and add editable registry blocks before hand-building a scene from scratch (first choice; see §3); never paste a static catalog into the brief |
+| `hyperframes catalog --type block\|component --tag <tag> --json` / `hyperframes add` | Discover live catalog blocks and components and add editable registry blocks before hand-building a scene from scratch (first choice; see §3); never paste a static catalog or frozen count into the brief |
 | `hyperframes media-treatment --capabilities --json` / `--capability <name>` / `--analyze` / `--apply` | Discover capabilities, inspect one treatment, analyze a media file, then apply it locally (SDR whole-media only; prove grades with before/after contact sheets) |
 | `hyperframes check` | Structural/technical verification of a HyperFrames composition |
 | `hyperframes audio --export-mix review.m4a` | Export the composition mix for audio-only review |
@@ -239,7 +247,7 @@ Loading a skill does not opt in to its paid or cloud commands (below).
 | Local SDR grading, treatment recipes, local mixing | `media-use` `references/{grading,media-treatment-recipes,media-treatments,mixing}.md` |
 | Actual footage/speech editing (not pure animation) | MakeMyClip `editor` `SKILL.md` + `references/{effects,captions,presets,delivery}.md` |
 
-In `hyperframes`, `references/look.md` defines the `LOOK` line hierarchy (`design spec -> brand capture -> reference film/image -> subject's own world`), and `assets/frame-presets/` supplies layout presets for slide decks or explicitly named preset requests; both are free local reads.
+In `hyperframes`, `references/look.md` defines the `LOOK` line hierarchy (`design spec -> brand capture -> reference film/image -> subject's own world`), and upstream `assets/frame-presets/` supplies layout presets for any composition where a frame structure fits (distinct from workspace `assets/templates/` and `[Studio templates]`); both are free local reads.
 
 **Paid, Pro, cloud, and telemetry workflows need an explicit recorded user opt-in** (plus keys or
 credits), whatever an upstream skill header invites:
@@ -310,7 +318,7 @@ Pick exactly one primary production path per job, then verify with the owning QA
 | Talking-head and multi-source editing, transcript edits, silence/retake removal, J/L-cuts, word-highlighted captions, 9:16/1:1/4:5 reframe, -14 LUFS loudness, NLE XML | **MakeMyClip Editor** (upstream `editor` skill / `makemyclip-editor` MCP, `@makemyclip/editor`, Node >= 24) — interactive browser timeline via `clip ui` (previewable in the OpenCode Desktop right Browser pane) or the `clip timeline` CLI (see below); DaVinci Resolve / Premiere Pro / Final Cut Pro XML export | Timelines and NLE XML in `sources/`, drafts in `exports/`, approved finals in `deliverables/` |
 | HTML/CSS/SVG-composed motion graphics (real assets included), product commercials, kinetic typography, local beat/audio analysis, registry blocks | **HyperFrames** (upstream CLI + upstream skills, never forked) — commands in §4; inspect live HTML previews in the side Browser | Projects in `sources/`, renders in `exports/`, approved finals in `deliverables/` |
 | Ready-made data, process, or comparison infographics (still, or timed HyperFrames composition holding a static frame) | **`oc_infographic`** (AntV, offline), rendered by HyperFrames; any GSAP motion timeline is authored separately in HyperFrames Studio | Compositions in `sources/`, renders in `exports/`, approved finals in `deliverables/` |
-| Hand-drawn frame-by-frame animation (12 fps PNG sequences) | **Krita 5+ (`oc-krita`, `oc-krita-core`, `oc-krita-animation-color`)** — `configure_timeline`, `set_current_frame`, `export_frame_sequence` for existing user-provided keyframes; `add_keyframe`, `duplicate_keyframe`, `remove_keyframe`, and `toggle_onion_skin` require an active live Krita desktop view and fail closed with `KEYFRAME_OP_UNSUPPORTED` in the headless viewless bridge. Keep layered poses in `.kra` for headless or HyperFrames + FFmpeg workflows, and encode actual numbered PNG frames with FFmpeg | `.kra` master in `sources/`, frame sequences/drafts in `exports/`, approved finals in `deliverables/` |
+| Hand-drawn frame-by-frame animation (12 fps PNG sequences) | **Krita 5/6 (native preset strokes disabled by default) (`oc-krita`, `oc-krita-core`, `oc-krita-animation-color`)** — `configure_timeline`, `set_current_frame`, `export_frame_sequence` for existing user-provided keyframes; `add_keyframe`, `duplicate_keyframe`, `remove_keyframe`, and `toggle_onion_skin` require an active live Krita desktop view and fail closed with `KEYFRAME_OP_UNSUPPORTED` in the headless viewless bridge. Keep layered poses in `.kra` for headless or HyperFrames + FFmpeg workflows, and encode actual numbered PNG frames with FFmpeg | `.kra` master in `sources/`, frame sequences/drafts in `exports/`, approved finals in `deliverables/` |
 | Standalone muxing, sidechain ducking, ASS subtitle burn-in, `blackdetect`/`freezedetect`, transcoding, `ffprobe` QC | **FFmpeg (`oc-ffmpeg-production`)** — system `ffmpeg`/`ffprobe` CLI, H.264/AAC delivery encoding, two-pass `loudnorm` only when FFmpeg owns loudness | Drafts in `exports/`, approved finals in `deliverables/` |
 
 **Shared environment reuse:** MakeMyClip must always reuse the system FFmpeg via

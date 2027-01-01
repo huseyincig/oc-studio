@@ -1,0 +1,115 @@
+<!doctype html>
+<!--
+  Editorial reel: an adaptable starting point, not a formula. 9:16, 6 s, one kinetic type channel.
+  Set the tokens from brief.md, replace the copy and background, then retime the beats.
+  Offline: no external scripts, fonts or images. The seekable timeline below needs no library; swap in
+  a paused GSAP timeline (local copy) if the motion calls for it. Run `hyperframes check` after edits.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Editorial reel starter</title>
+  <style>
+    :root {
+      /* Neutral wireframe values, not a style. */
+      --ink: #111111;
+      --paper: #ffffff;
+      --accent: #e5e5e5;
+      --backdrop: #666666;
+      --font-display: system-ui, sans-serif; /* replace from brief.md */
+      --font-text: system-ui, sans-serif; /* replace from brief.md */
+      --safe-top: 250px;
+      --safe-bottom: 380px;
+      --safe-left: 72px;
+      --safe-right: 140px;
+      /* Opt-in layers: raise above 0 only if the brief calls for them. */
+      --grain-opacity: 0;
+      --vignette-opacity: 0;
+    }
+    html, body { margin: 0; background: var(--ink); }
+    #root {
+      position: relative; width: 1080px; height: 1920px; overflow: hidden;
+      background: var(--backdrop);
+      color: var(--paper); font-family: var(--font-text);
+    }
+    .beat {
+      position: absolute; left: var(--safe-left); right: var(--safe-right); bottom: var(--safe-bottom);
+      top: var(--safe-top); display: flex; flex-direction: column; justify-content: flex-end; opacity: 0;
+    }
+    .kicker { margin: 0 0 24px; color: var(--accent); font-size: 34px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; }
+    .line { margin: 0; font-family: var(--font-display); font-size: 128px; line-height: 1.04; }
+    .word { display: inline-block; white-space: pre; }
+    .vignette, .grain { position: absolute; inset: 0; pointer-events: none; }
+    .vignette { opacity: var(--vignette-opacity); background: radial-gradient(90% 70% at 50% 45%, transparent 55%, #000 100%); }
+    .grain { opacity: var(--grain-opacity); mix-blend-mode: overlay; }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="editorial-reel" data-width="1080" data-height="1920" data-start="0" data-duration="6">
+    <section class="beat" data-in="0" data-out="2">
+      <p class="kicker">Series / Issue</p>
+      <h1 class="line">Open on the sharpest idea</h1>
+    </section>
+    <section class="beat" data-in="2" data-out="4.2">
+      <h2 class="line">Then give one reason to believe</h2>
+    </section>
+    <section class="beat" data-in="4.2" data-out="6">
+      <p class="kicker">Brand name</p>
+      <h2 class="line">One clear next step</h2>
+    </section>
+    <div class="vignette"></div>
+    <svg class="grain" width="1080" height="1920" aria-hidden="true">
+      <filter id="noise"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="7" stitchTiles="stitch"/></filter>
+      <rect width="100%" height="100%" filter="url(#noise)"/>
+    </svg>
+  </div>
+  <script>
+    (() => {
+      const DURATION = 6;
+      const clamp = (value) => Math.min(Math.max(value, 0), 1);
+      const ease = (value) => 1 - Math.pow(1 - clamp(value), 3);
+
+      // Split on spaces only, so diacritics stay attached to their letters.
+      const beats = [...document.querySelectorAll(".beat")].map((beat) => {
+        const line = beat.querySelector(".line");
+        const words = line.textContent.trim().split(/\s+/).map((word, index, all) => {
+          const span = document.createElement("span");
+          span.className = "word";
+          span.textContent = index < all.length - 1 ? `${word} ` : word;
+          return span;
+        });
+        line.replaceChildren(...words);
+        return { beat, words, start: Number(beat.dataset.in), end: Number(beat.dataset.out) };
+      });
+
+      let current = 0;
+      let paused = true;
+      function seek(t) {
+        current = Math.min(Math.max(t, 0), DURATION);
+        for (const { beat, words, start, end } of beats) {
+          const active = current >= start && (current < end || end >= DURATION);
+          const exit = end >= DURATION ? 1 : clamp((end - current) / 0.25);
+          beat.style.opacity = active ? String(exit) : "0";
+          words.forEach((word, index) => {
+            const p = ease((current - start - index * 0.08) / 0.5);
+            word.style.opacity = String(p);
+            word.style.transform = `translateY(${(1 - p) * 36}px)`;
+          });
+        }
+      }
+      seek(0);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["editorial-reel"] = {
+        duration: () => DURATION,
+        time(t) { if (t === undefined) return current; seek(t); return this; },
+        seek(t) { seek(t); return this; },
+        pause(t) { paused = true; if (t !== undefined) seek(t); return this; },
+        play() { paused = false; return this; },
+        paused: () => paused,
+        progress(p) { if (p === undefined) return current / DURATION; seek(p * DURATION); return this; },
+      };
+    })();
+  </script>
+</body>
+</html>

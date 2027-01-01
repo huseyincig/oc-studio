@@ -1,0 +1,157 @@
+<!doctype html>
+<!--
+  Studio stage: an OPTIONAL lookdev baseline, not a required look. Change camera, light, cove and fog
+  to suit brief.md, or drop the stage entirely.
+
+  Offline setup (copy into the project beside this file, versions as installed by oc_doctor):
+    vendor/three/three.module.js and vendor/three/three.core.js (from build/)
+    vendor/three/addons/loaders/HDRLoader.js (from examples/jsm/), only if you load an HDRI
+  Built for SwiftShader and <= 4 GB VRAM: one 1024 px contact shadow, no post-processing.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Studio stage starter</title>
+  <style>
+    /* Neutral wireframe values, not a style: replace from brief.md */
+    html, body { margin: 0; background: #e5e5e5; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+    canvas { display: block; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <div id="root" data-composition-id="studio-stage" data-width="1080" data-height="1920" data-start="0" data-duration="6"></div>
+  <script type="module">
+    import * as THREE from "three";
+
+    const WIDTH = 1080;
+    const HEIGHT = 1920;
+    const DURATION = 6;
+    const BACKDROP = 0xe5e5e5;
+    // Set to a project-local .hdr path for image-based lighting; empty keeps the built-in lights.
+    const HDRI_URL = "";
+
+    const root = document.getElementById("root");
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(1);
+    renderer.setSize(WIDTH, HEIGHT);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    root.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(BACKDROP);
+    scene.fog = new THREE.FogExp2(BACKDROP, 0.018);
+
+    // Subject sits low in frame; the upper third stays clear for type.
+    const camera = new THREE.PerspectiveCamera(32, WIDTH / HEIGHT, 0.1, 100);
+
+    // Seamless cyclorama: floor, quarter-circle cove and wall in one surface.
+    function cyclorama(width, floor, radius, wall) {
+      const profile = [[floor, 0]];
+      for (let i = 0; i <= 16; i += 1) {
+        const a = (i / 16) * Math.PI / 2;
+        profile.push([-Math.sin(a) * radius - 2, radius - Math.cos(a) * radius]);
+      }
+      profile.push([-radius - 2, wall]);
+      const positions = [];
+      const indices = [];
+      profile.forEach(([z, y], i) => {
+        positions.push(-width / 2, y, z, width / 2, y, z);
+        if (i > 0) {
+          const n = i * 2;
+          indices.push(n - 2, n - 1, n, n - 1, n + 1, n);
+        }
+      });
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setIndex(indices);
+      geometry.computeVertexNormals();
+      return geometry;
+    }
+
+    const stage = new THREE.Mesh(
+      cyclorama(40, 14, 5, 22),
+      new THREE.MeshStandardMaterial({ color: BACKDROP, roughness: 0.95, side: THREE.DoubleSide }),
+    );
+    stage.receiveShadow = true;
+    scene.add(stage);
+
+    // Radial gradient under the subject: a soft contact shadow that costs almost nothing.
+    const shadowCanvas = document.createElement("canvas");
+    shadowCanvas.width = shadowCanvas.height = 256;
+    const paint = shadowCanvas.getContext("2d");
+    const falloff = paint.createRadialGradient(128, 128, 10, 128, 128, 128);
+    falloff.addColorStop(0, "rgba(0,0,0,0.45)");
+    falloff.addColorStop(1, "rgba(0,0,0,0)");
+    paint.fillStyle = falloff;
+    paint.fillRect(0, 0, 256, 256);
+    const contact = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.4, 3.4),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false }),
+    );
+    contact.rotation.x = -Math.PI / 2;
+    contact.position.y = 0.002;
+    scene.add(contact);
+
+    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    key.position.set(4, 7, 5);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.radius = 6;
+    scene.add(key, new THREE.HemisphereLight(0xffffff, 0x666666, 1.1));
+
+    // Placeholder subject: replace with the verified client model.
+    const subject = new THREE.Mesh(
+      new THREE.TorusKnotGeometry(0.7, 0.24, 160, 24),
+      new THREE.MeshStandardMaterial({ color: 0x666666, roughness: 0.35, metalness: 0.15 }),
+    );
+    subject.position.y = 1.15;
+    subject.castShadow = true;
+    scene.add(subject);
+
+    async function applyEnvironment(url) {
+      if (!url) return;
+      const { HDRLoader } = await import("three/addons/loaders/HDRLoader.js");
+      const texture = await new HDRLoader().loadAsync(url);
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromEquirectangular(texture).texture;
+      texture.dispose();
+      pmrem.dispose();
+    }
+
+    // Every pose derives from the seek time, so any frame can be captured in any order.
+    let current = 0;
+    let paused = true;
+    function seek(t) {
+      current = Math.min(Math.max(t, 0), DURATION);
+      const progress = current / DURATION;
+      const eased = progress * progress * (3 - 2 * progress);
+      subject.rotation.y = eased * Math.PI * 0.6;
+      camera.position.set(-1.2 + eased * 2.4, 3.1, 11 - eased * 1.2);
+      camera.lookAt(0, 2.1, 0);
+      renderer.render(scene, camera);
+    }
+
+    await applyEnvironment(HDRI_URL);
+    seek(0);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["studio-stage"] = {
+      duration: () => DURATION,
+      time(t) { if (t === undefined) return current; seek(t); return this; },
+      seek(t) { seek(t); return this; },
+      pause(t) { paused = true; if (t !== undefined) seek(t); return this; },
+      play() { paused = false; return this; },
+      paused: () => paused,
+      progress(p) { if (p === undefined) return current / DURATION; seek(p * DURATION); return this; },
+    };
+  </script>
+</body>
+</html>

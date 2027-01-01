@@ -65,6 +65,41 @@ attribution.
 
 CC0 HDRIs, PBR textures (`diffuse/albedo`, `nor_gl`, `rough`, optional `metal`/`arm`), and generic environment props from Poly Haven follow the keyless download and licensing workflow in [real visual sourcing](../../oc-art-direction-design/references/real-visual-sourcing.md) (`dl.polyhaven.org`, HTTPS only, source and license recorded in `ATTRIBUTION.md`, no extra API or MCP integration). Cap downloaded textures at `<= 1K–2K` for the 4 GB VRAM budget (1024 px default, 2048 px only where the shot requires it), and match the HDRI sun direction and color temperature to the scene key light and `brief.md` **Visual Direction / Style Lock**. Client products still require verified exact models or real photography.
 
+## SwiftShader-Safe 3D Lookdev & Staging Options
+
+These are creative craft options and situational tools — choose only what serves the shot, mood,
+and brief (never a mandatory 4-slot setup or fixed lens formula). When a studio-stage or cyclorama
+baseline fits the brief and `[Studio templates]` includes `threejs/studio-stage-starter.html`, you
+may copy and adapt it into `sources/`; otherwise start from a clean scene built directly for the
+subject and environment.
+
+- **Color management:** keep `renderer.outputColorSpace = THREE.SRGBColorSpace` standard. For PBR
+  lookdev, `renderer.toneMapping = THREE.ACESFilmicToneMapping` (with tuned `toneMappingExposure`)
+  is one solid option; prefer `THREE.NeutralToneMapping` or `THREE.NoToneMapping` when exact brand,
+  flat, or stylized colors are desired.
+- **Environment reflections (situational PBR option, offline):** for PBR or reflective materials,
+  load a local Poly Haven **1K HDRI** with `PMREMGenerator` or generate a lightweight neutral
+  studio map using `RoomEnvironment` — never fetch environments from a CDN.
+- **Grounded staging options** (avoid unintended floating floor edges, horizon void seams, or
+  detached shadows):
+  - *Seamless cyclorama cove:* curved sweep mesh bridging floor into background gradient.
+  - *Full environment kit:* CC0/CC-BY modular rooms, props, or landscapes from Poly Pizza
+    (`/explore/Scenes-and-Levels`), Quaternius, or Kenney.
+  - *Architectural plinth with contact shadow:* elevated matte pedestal plus soft grounded shadow
+    plane for focused product or specimen studies.
+- **Motivated lighting rigs (situational PBR option):** when modelling three-dimensional form with
+  physical materials, pairing one directional key light (casting bounded soft shadows) with
+  fill/environment bounce and an optional rim light matched to the HDRI or `brief.md` color
+  temperature works well — adapt or simplify the rig for high-key, dramatic, flat, or documentary
+  moods.
+- **Atmospheric depth (optional):** subtle `THREE.FogExp2(bgColor, density)` blends distant geometry
+  into the backdrop without extra render passes.
+- **Lightweight finishing:** prefer CSS/SVG vignette and subtle grain overlays over heavy
+  multi-pass CPU `EffectComposer` post-processing under SwiftShader.
+- **Lens & framing options:** vary focal length or shot scale (wide context / normal narrative /
+  telephoto detail) when the sequence benefits from progression, while keeping fixed single-frame
+  or minimalist camera holds fully valid.
+
 ## Acceptance
 
 Run `hyperframes check`, snapshot key frames, and verify product shape, color, logo and proportions

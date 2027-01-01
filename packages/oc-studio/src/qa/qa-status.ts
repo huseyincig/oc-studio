@@ -128,7 +128,12 @@ const reviewedOf = (report: Record<string, unknown>): Array<Record<string, unkno
  * Verdict of the report (no path) or of one file. A file with any verdict of its own never
  * inherits the report's, so an unreadable or contradicting entry cannot turn into a pass.
  */
-function reviewer(report: Record<string, unknown>, listed: (entry: string) => string, paths: string[]) {
+function reviewer(
+  report: Record<string, unknown>,
+  listed: (entry: string) => string,
+  paths: string[],
+  proofs: { workspaceRoot: string; bases: string[] },
+) {
   const entries = new Map<string, Array<Record<string, unknown>>>();
   for (const entry of reviewedOf(report)) {
     const path = listed(entry.path);
@@ -138,8 +143,9 @@ function reviewer(report: Record<string, unknown>, listed: (entry: string) => st
   const technicalFiles = isRecord(technical.files) ? technical.files : {};
   const signals = signalsOf(report);
   const checks = checksOf(report.checks);
-  const visual = [...paths, ...entries.keys()].some(isVisualMedia);
-  const references = referenceReviewOf(report);
+  const deliverables = [...new Set([...paths, ...entries.keys()].filter(isVisualMedia))];
+  const visual = deliverables.length > 0;
+  const references = referenceReviewOf(report, undefined, { ...proofs, deliverables });
   return {
     paths: [...entries.keys()],
     report: () => judged({
@@ -158,7 +164,8 @@ function reviewer(report: Record<string, unknown>, listed: (entry: string) => st
       return judged({
         ...judge(inherited ? signals : ownSignals, {
           technical: inherited && statusOf(technical.status) === "fail" ? "fail" : status,
-          checks: merged, visual: isVisualMedia(path), references: referenceReviewOf(report, own),
+          checks: merged, visual: isVisualMedia(path),
+          references: referenceReviewOf(report, own, { ...proofs, deliverables: [key] }),
         }),
         checks: merged,
       });
@@ -212,7 +219,9 @@ async function readReportStatus(reportPath: string, listing: Listing, rowPaths: 
   const listed = (entry: string): string =>
     proven(entry) ?? bases.map((base) => base + entry).find((path) => rowPaths.has(path)) ?? entry;
   const checked = checkedOf(report).map((entry) => proven(entry) ?? entry);
-  const review = reviewer(report, listed, [...checked, ...proofs.keys()]);
+  const review = reviewer(report, listed, [...checked, ...proofs.keys()], {
+    workspaceRoot: listing.workspaceRoot, bases,
+  });
 
   const statuses = new Map<string, FileEntry["hashStatus"]>();
   let overBudget = false;

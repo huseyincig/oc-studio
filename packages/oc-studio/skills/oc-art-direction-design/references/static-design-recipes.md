@@ -79,10 +79,14 @@ size grows; judge all-caps display by eye. Never track joined scripts such as Ar
 tighten CJK. Aim for about 45-75 characters per line in brochure and PDF body copy. After tightening,
 zoom in on `İ`, `Ğ`, `Ş` and umlauts so marks never collide.
 
-**Depth layers**, back to front; use only what the message needs:
+**Depth & text-on-image layers**, back to front; choose the technique that fits the concept (do
+not treat opaque cards or editorial splits as off-limits — avoid only lazy opaque pills colliding
+with focal subjects or added solely to force a contrast check):
 
 - **Mesh:** two or three soft `radial-gradient` fields in brand colors.
-- **Scrim:** `linear-gradient(to top, rgba(0,0,0,.72), rgba(0,0,0,0) 60%)` behind text on photos.
+- **Text-on-image integration:** natural quiet zone, soft feathered shadow-tinted vignette (e.g.
+  `linear-gradient(to top, rgba(16,18,24,.62), rgba(16,18,24,0) 58%)` tinted to the shadow hue),
+  subtle local separation, intentional solid graphic plate/card, or intentional editorial split grid.
 - **Grain:** SVG `feTurbulence` (`type="fractalNoise"`, `baseFrequency="0.8"`) at 4-10% opacity.
 - **Halftone:** a repeated `radial-gradient` dot pattern or SVG `<pattern>` at low opacity.
 
@@ -132,6 +136,24 @@ typst compile --root . --font-path sources/fonts --ignore-system-fonts sources/c
 - Run from the project folder: `--root .` lets `sources/*.typ` read `../assets/*`.
 
 - Local files only: no remote `@preview` package imports. Confirm flags with `typst compile --help`.
+- **Local Typst Starter Pattern:** when an editorial catalog structure fits the brief and
+  `[Studio templates]` includes `typst/editorial-catalog.typ`, you may copy it into `sources/` and
+  adapt its structure and tokens; otherwise author a clean, self-contained local `.typ` document
+  tailored directly to the brief's layout, tokens, and local font names:
+
+```typst
+// sources/catalog_v01.typ — offline, zero @preview imports
+#let bg = rgb("#FFFFFF") // replace from brief.md
+#let ink = rgb("#111111") // replace from brief.md
+#let accent = rgb("#666666") // replace from brief.md
+#set page(paper: "a4", margin: (x: 18mm, y: 20mm), fill: bg, numbering: "1")
+#set text(font: "Inter", size: 10pt, fill: ink, lang: "en")
+#show heading.where(level: 1): it => block(below: 10pt, text(size: 26pt, weight: "bold", it))
+
+= Catalog Title
+#text(fill: accent, weight: "bold")[Section 01] — Adapt copy, local images (`../assets/...`), and margins to the brief.
+```
+
 - Let text flow; avoid fixed-height boxes. Test the longest language (German and French often run
   much longer than English), check page count, overflow, clipping, widows and missing glyphs on every
   page, and fix the layout instead of shrinking text below legibility.
@@ -189,7 +211,7 @@ console.log(results.map(({ format, text }) => ({ format, text })));
 | Archetype | Recipe |
 | --- | --- |
 | Hero `1440×600`: split | Copy in one half, visual in the other |
-| Hero: scrim | Full photo with a directional scrim under left-aligned copy |
+| Hero: vignette / quiet zone | Full photo with a natural quiet zone, soft feathered shadow-tinted vignette, or subtle local separation behind left-aligned copy |
 | Hero: asymmetric | About 62/38 split; the visual may break the dividing edge |
 | Hero: full-bleed | One image or field, one short centered headline |
 | Promo: discount | The percentage or price is the largest element; terms stay readable |

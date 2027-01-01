@@ -170,12 +170,13 @@ image modes take stills (`svg_audit` takes SVG; `print_meta` also reads PDF). It
 the returned image or metrics.
 
 For reference-led visuals, inspect the supplied or forwarded reference images and run `compare_sheet`
-(a different aspect ratio is letterboxed, not stretched). `oc_qa_check` auto-fills `references[]` in
-`qa-report.json` from tracked production references; add any missing paths, the sheet in `proofs` and
-`checks.referenceCompare`. With non-empty `references[]`, `not_applicable` requires an explicit
-`referenceCompareReason`: a string of at least 8 characters, top-level or in a `files[]` entry, next to
-`checks` (not inside it). A `pass` lacking that reason, with the comparison `not_run`, or with
-`references` and no recorded comparison, is downgraded to `incomplete`.
+(a different aspect ratio is letterboxed, not stretched). Real on-disk `compare_sheet` proof is required whenever
+fidelity-bearing visual references (client, brand, logo, product, or layout targets) exist. `oc_qa_check` auto-fills
+`references[]` in `qa-report.json` from tracked production references; add any missing paths, the sheet in `proofs` and
+`checks.referenceCompare`. With non-empty `references[]`, `not_applicable` is valid only with concrete
+non-fidelity/mood/non-visual scope evidence in `referenceCompareReason`: a string of at least 8 characters, top-level or
+in a `files[]` entry, next to `checks` (not inside it). A `pass` lacking that reason, with the comparison `not_run`, or
+with `references` and no recorded comparison, is downgraded to `incomplete`.
 
 | Need | `mode` and its parameters |
 | --- | --- |
@@ -214,7 +215,7 @@ a `dimension-mismatch` warning marks the odd sizes. Confirm a `flat-image` warni
   browser, `qlmanage`, or `rsvg` solely to diff an already-exported PNG. After a revision, re-inspect
   each changed still or page in full. Check file size before `read`: if a deliverable image exceeds 15 MB (or is TIFF), inspect a downscaled scratch PNG/JPEG review copy (~2048 px long edge) plus 100% detail crops in your assigned scratch dir or OS temp without modifying the deliverable, and note proxy inspection honestly.
 
-**Visual craft & meaning check (Blocker gate for §3 Craft/Meaning Blockers; advisory only for polish/monotony).** Apply every applicable §3 **Craft/Meaning Blocker** trigger against the user's real-world request. §3 and [blocker examples](references/craft-blockers.md) are the canonical list; read that reference before issuing any visual or media QA verdict. Any match MUST be recorded as severity `"blocker"` and **`status: "fail"`** — NEVER downgrade it to `Note` or `Advisory`. Always write the canonical verdict (`status`, `notes`, `checks`, `findings`) directly into `qa-report.json` (not only chat). A first-time viewer must be able to understand the essential subject, premise/action, relationship and payoff the brief requires, without internal notes. Observe actual deliverable frames/pages/sequence and listen where necessary; essential unknowns block approval (unavailable audio-only playback follows **Audio-only delivery checks**). Do not conflate optional polish, deliberately sparse or silent art, or lack of CTA/mood with a missing requirement.
+**Visual craft & meaning check (Blocker gate for §3 Craft/Meaning Blockers; advisory only for optional polish and stylistic monotony).** Apply every applicable §3 **Craft/Meaning Blocker** trigger and the **Publish-Readiness Craft Bar** against the user's real-world request. §3 and [blocker examples](references/craft-blockers.md) are the canonical list; read that reference before issuing any visual or media QA verdict. Any match MUST be recorded as severity `"blocker"` and **`status: "fail"`** — NEVER downgrade it to `Note` or `Advisory`. Always write the canonical verdict (`status`, `notes`, `checks`, `findings`) directly into `qa-report.json` (not only chat). A first-time viewer must be able to understand the essential subject, premise/action, relationship and payoff the brief requires, without internal notes. Observe actual deliverable frames/pages/sequence and listen where necessary; essential unknowns block approval (unavailable audio-only playback follows **Audio-only delivery checks**). Do not conflate optional polish, deliberately sparse or silent art, or lack of CTA/mood with a missing requirement.
 **Predicted performance is never a QA pass/fail criterion** — guessed CTR, thumbstop, hold rate,
 virality forecasts, or ad-tier rankings neither pass nor fail an asset; judge only brief promise,
 brand, technical, and provenance standards.
@@ -446,11 +447,26 @@ as Improvement, and any open Blocker means `status: "fail"`.
 - broken visual hierarchy, distracting text collisions or awkward line breaks, incoherent
   storytelling or sequence, or unfinished layout and craft that make a technically valid asset look
   amateur and unshippable;
+- concrete execution failures violating publish-readiness craft (never banning a layout or container technique itself):
+  opaque boxes/pills colliding with focal subjects or degrading photography/3D as a lazy contrast band-aid;
+  broken-template or copy-paste defects across slides (such as unchanged placeholder art or unaligned template cloning that contradicts or obscures slide content; stylistic monotony alone stays `Improvement`);
+  unintended floating 3D floor edges, horizon void seams, detached shadows, or unlit plastic defaults;
+  duplicate stacked caption strips or 3-line subtitle overflows;
+  third-party stock logos/watermarks left in plates;
+  crude coordinate-stamp raster strokes;
+  broken arrows or unlabeled stray geometric artifacts;
 - essential content, narrative context, causal action, requested speech, instructional step, or resolution is missing such that the requested meaning/function is not intelligible or is materially misleading (cite actual requirement and observed artifact; not an arbitrary structural preference).
+
+**Publish-Readiness Craft Bar (always active in §3):**
+
+1. **Focal & tonal clarity at target viewing size:** the primary subject and figure-ground tonal separation read clearly at thumbnail and feed size (3-value grouping where modeled depth is intended; crisp figure-ground contrast for flat, duotone, or monochrome styles).
+2. **Intentional execution:** zero accidental cutout halos, crude geometric clipart substitutes, broken perspective/mockup/3D seams, leftover watermarks, or unmotivated overlays colliding with the subject.
+3. **Typography & spacing discipline:** clean hierarchy, balanced margins, intentional tracking/leading, readable caption line counts, and verified target-script glyphs.
+4. **Cohesive visual system:** consistent palette, light/grade, and Style Lock across slides, scenes, or companion deliverables, with purposeful editorial variety where sequence rhythm calls for it.
 
 Every such finding must cite both the brief requirement and concrete visible evidence (path +
 frame/page + observation), or audible evidence with source path, timecode and observed defect. Never block deliberate minimalism, flat color, few elements, a purposeful
-still hold or fixed camera (a chess board, a clean product cutout, a technical repair), or personal
+still hold or fixed camera (a chess board, a clean product cutout, a technical repair), deliberate split grids, solid graphic cards/plates, deliberate brief-aligned aesthetic styles (whether user-specified or art-directed—such as bold, playful, brutalist, maximalist, retro, monochrome, lo-fi, or stark treatments) when intentionally crafted and cohesive, or personal
 aesthetic taste. Typography-led work, logos, diagrams and finished illustration are likewise exempt
 when they are deliberate and polished. Per output type, see
 [`references/craft-blockers.md`](references/craft-blockers.md).
@@ -483,7 +499,7 @@ Record `owner` and `master` on every structured finding so the routing survives 
 the fix, re-export and recheck only the derivatives that master feeds.
 
 When revisions return, re-check the reported findings first, then re-inspect the entire changed
-deliverable and scan for regressions (shifted safe zones, new type overflow, changed contrast). New
+deliverable and scan for regressions (shifted safe zones, new type overflow, changed contrast). **Anti-Aesthetic-Regression Gate:** if a numeric contrast or technical fix introduces visual damage (for example slapping an intrusive opaque box over focal art, breaking hierarchy, or crushing copy), it MUST receive a new **Blocker** (`status: "fail"`). New
 blockers may always be raised; no assignment wording narrows that. A later cross-deliverable pass in
 the same session inspects only what consistency requires. Record the final `status`
 (`"pass" | "fail" | "incomplete"`, optional `notes`). Continue while each re-check closes a blocker

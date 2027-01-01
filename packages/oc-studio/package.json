@@ -47,6 +47,7 @@
   },
   "files": [
     "dist",
+    "assets",
     "mcps",
     "prompts",
     "skills",

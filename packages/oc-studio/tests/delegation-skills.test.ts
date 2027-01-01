@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
 import { createDefaultConfig } from "../src/config.js";
+import { taskReferenceLine } from "../src/delegation-skills.js";
 import type { OcStudioConfig } from "../src/config.js";
 import { createBeforeExecuteHook, OC_DELEGATE_INPUT_SCHEMA } from "../src/delegation.js";
 import type { BeforeExecuteEventLike, BeforeExecuteHookOptions } from "../src/delegation.js";
@@ -20,6 +25,8 @@ interface Setup {
   /** `null` leaves the caller unnamed. */
   caller?: string | null;
   catalog?: Array<{ providerID: string; id: string }>;
+  /** Enables the `[Skill references]` line. */
+  packageRoot?: string;
 }
 
 async function delegate(input: Record<string, unknown>, setup: Setup = {}) {
@@ -30,6 +37,7 @@ async function delegate(input: Record<string, unknown>, setup: Setup = {}) {
     effortState,
     getModelCatalog: async () => setup.catalog ?? [],
     getCouncilModels: () => ["a/x", "b/y"],
+    ...(setup.packageRoot ? { packageRoot: setup.packageRoot } : {}),
     ...(setup.state
       ? { getChildReuseState: () => ({ interrupted: false, deleted: false, active: false, ...setup.state }) }
       : {}),
@@ -322,6 +330,97 @@ describe("core discipline skill on a direct subagent call", () => {
       { ...native, ctx: childCtx("copywriter"), state: { active: true } },
     );
     expect(rewritten.prompt).toBe(PROMPT);
+  });
+});
+
+describe("skill reference discovery", () => {
+  const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const ART = "oc-art-direction-design";
+  const slash = (path: string) => path.replace(/\\/g, "/");
+  const markdownIn = (...parts: string[]) =>
+    readdirSync(join(packageRoot, ...parts)).filter((name) => name.endsWith(".md")).sort()
+      .map((name) => slash(join(packageRoot, ...parts, name)));
+  const artRefs = markdownIn("skills", ART, "references");
+  const linesOf = (prompt: unknown) =>
+    String(prompt).split("\n").filter((line) => line.startsWith("[Skill references]"));
+
+  const tempRoots: string[] = [];
+  afterEach(() => {
+    for (const dir of tempRoots.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  function fakePackage(skills: Record<string, string[]>): string {
+    const root = mkdtempSync(join(tmpdir(), "oc-refs-"));
+    tempRoots.push(root);
+    for (const [dir, files] of Object.entries(skills)) {
+      mkdirSync(join(root, dir, "references"), { recursive: true });
+      writeFileSync(join(root, dir, "SKILL.md"), "---\nname: " + dir.split("/").at(-1) + "\n---\n", "utf8");
+      for (const file of files) writeFileSync(join(root, dir, "references", file), "x", "utf8");
+    }
+    return root;
+  }
+
+  it("lists every reference of every active skill, uncapped, sorted and readable", () => {
+    const root = fakePackage({
+      [`skills/${ART}`]: ["e.md", "d.md", "c.md", "b.md", "a.md", "notes.txt"],
+      "skills/no-refs": [],
+      "mcps/oc-inkscape/skills/oc-inkscape-core": ["z.md"],
+    });
+    const line = taskReferenceLine({
+      agent: "art-director", explicitSkills: ["studio:OC-Inkscape-Core", "no-refs", "unknown", ART], packageRoot: root,
+    });
+    const core = ["a", "b", "c", "d", "e"].map((name) => slash(join(root, "skills", ART, "references", `${name}.md`)));
+    const mcp = slash(join(root, "mcps", "oc-inkscape", "skills", "oc-inkscape-core", "references", "z.md"));
+    expect(line).toBe(
+      "[Skill references] Available guides for your active skills (read only what fits this brief; skip guides " +
+        `that do not apply): ${ART}: ${core.join(", ")}; oc-inkscape-core: ${mcp}\n\n`,
+    );
+  });
+
+  it("skips a reference the assignment already names, by whole filename only", () => {
+    const root = fakePackage({ [`skills/${ART}`]: ["craft.md", "graphic-craft.md", "other.md"] });
+    const line = taskReferenceLine({
+      agent: "art-director", explicitSkills: [], packageRoot: root,
+      existingPrompt: "Follow references/graphic-craft.md and `other.md`.",
+    });
+    expect(line).toContain("/references/craft.md");
+    expect(line).not.toContain("graphic-craft.md");
+    expect(line).not.toContain("other.md");
+    expect(
+      taskReferenceLine({
+        agent: "art-director", explicitSkills: [], packageRoot: root, existingPrompt: "craft.md graphic-craft.md other.md",
+      }),
+    ).toBe("");
+  });
+
+  it("follows the [Task skills] line on a fresh delegation with real bundled paths", async () => {
+    expect(artRefs.length).toBeGreaterThan(3);
+    const prompt = String(await promptOf({ agent: "art-director" }, { packageRoot }));
+    expect(prompt.startsWith(`[Task skills] Call the skill tool first for: ${ART}.\n\n[Skill references] `)).toBe(true);
+    expect(prompt.endsWith(`: ${ART}: ${artRefs.join(", ")}\n\n${PROMPT}`)).toBe(true);
+  });
+
+  it("covers explicit MCP skills from the monorepo layout", async () => {
+    const [line] = linesOf(await promptOf({ agent: "art-director", skills: ["oc-inkscape-logo-brand"] }, { packageRoot }));
+    const path = slash(join(packageRoot, "..", "..", "mcps", "oc-inkscape", "skills", "oc-inkscape-logo-brand", "references", "construction.md"));
+    expect(line).toContain(`; oc-inkscape-logo-brand: ${path}`);
+    expect(existsSync(path)).toBe(true);
+  });
+
+  it("is added when the reuse gate replaces the child", async () => {
+    const prompt = await promptOf({ sessionID: "child-1" }, { ctx: childCtx("art-director"), packageRoot });
+    expect(linesOf(prompt)).toHaveLength(1);
+  });
+
+  it("is absent on a reused child, a council seat, an opted-out core skill and a direct subagent call", async () => {
+    const catalog = [{ providerID: "a", id: "x" }, { providerID: "b", id: "y" }];
+    const prompts = [
+      await promptOf({ sessionID: "child-1" }, { ctx: childCtx("copywriter"), packageRoot }),
+      await promptOf({ agent: "creative-lab-seat", seatRound: "ideation", seatModel: "a/x" }, { catalog, packageRoot }),
+      await promptOf({ agent: "art-director" }, { config: withRole("art-director", []), packageRoot }),
+      await promptOf({ agent: "art-director" }, { tool: "subagent", packageRoot }),
+    ];
+    for (const prompt of prompts) expect(linesOf(prompt)).toEqual([]);
   });
 });
 

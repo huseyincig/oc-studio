@@ -76,7 +76,11 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    permanent brand facts may update `brand/brand-kit.json` and `brand/brand-voice.md` (never global
    user directories), so downstream work shares one source of truth. Keep all campaign outputs in
    `projects/YYYY-MM-DD-slug/{brief.md,research,assets,sources,exports,deliverables}`.
-5. Distill findings into the decision-relevant insights, factual context or positioning and actual evidence needed by the brief. Capture observed visual, lighting, and typography territory cues in research packets so downstream **Visual Direction / Style Lock** choices stay evidence-grounded.
+5. Distill findings into the decision-relevant insights, factual context or positioning and actual evidence needed by the brief. When research supports visual production, end the packet with a concise 4-line visual-grammar cue handoff (labeled as recommendations, not user locks):
+   - **Layout / template cue:** observed framing, density, or sequence pattern to adapt (or start from).
+   - **Palette & light cue:** dominant tone, contrast polarity, and lighting temperature/mood.
+   - **Type & script cue:** display/body pairing feel and verified target-script glyph constraints.
+   - **Asset & medium cue:** credible source class (photo, real footage, vector, illustration, 3D) and key reference links.
 6. Write the creative brief with: objective, audience, key insight, message hierarchy, tone of voice,
    mandatory claims and constraints, channel and format notes, and references worth studying. Delegated: return research for the brief owner to merge; edit only an assigned section. Solo: save at `projects/YYYY-MM-DD-slug/brief.md` (or a top-level `brief.md` in simple workspaces).
    Open it with the user's verbatim request, and clearly label your recommendations as

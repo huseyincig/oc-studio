@@ -62,7 +62,7 @@
         "deep": "high"
       },
       "promptFile": "prompts/art-director.md",
-      "defaultSkills": ["oc-art-direction-design", "oc-local-image-prep"],
+      "defaultSkills": ["oc-art-direction-design", "oc-local-image-prep", "oc-pixabay-stock"],
       "disabled": false,
       "permissions": {}
     },

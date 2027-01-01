@@ -12,7 +12,7 @@ import {
 import type { OcStudioConfig } from "../src/config.js";
 import { loadRolePrompts, registerRoles } from "../src/roles.js";
 import type { AgentEditorLike, AgentInfoLike } from "../src/roles.js";
-import { loadBundledSkills, registerBundledSkills } from "../src/skills.js";
+import { loadAllBundledSkills, loadBundledSkills, registerBundledSkills } from "../src/skills.js";
 import type { SkillEditorLike, SkillInfoLike } from "../src/skills.js";
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -95,7 +95,7 @@ const EXPECTED_ROLES = {
   "art-director": {
     mode: "subagent",
     effort: "balanced",
-    skills: ["oc-art-direction-design", "oc-local-image-prep"],
+    skills: ["oc-art-direction-design", "oc-local-image-prep", "oc-pixabay-stock"],
   },
   "motion-designer": {
     mode: "subagent",
@@ -542,15 +542,24 @@ describe("reserved seat role id", () => {
 
 /** Skills loaded only by council seats; no production role lists them. */
 const SEAT_SKILLS = ["oc-creative-critique", "oc-creative-ideation"];
+/** Role defaults that ship with a bundled MCP server instead of `skills/`. */
+const MCP_ROLE_SKILLS = ["oc-pixabay-stock"];
 
 describe("bundled skills", () => {
+  it("ships every role default, including the bundled MCP ones", () => {
+    const ids = new Set(loadAllBundledSkills(packageRoot).map((skill) => skill.id));
+    for (const role of Object.values(createDefaultConfig().roles)) {
+      for (const id of role.defaultSkills ?? []) expect(ids, id).toContain(id);
+    }
+  });
+
   it("loads all fourteen bundled skills with frontmatter name and description", () => {
     const skills = loadBundledSkills(packageRoot);
     expect(skills.map((skill) => skill.name).sort()).toEqual(
       // oc-creative-lab is the chair's on-demand skill, so no role loads it by default.
       [...new Set([
         ...Object.values(EXPECTED_ROLES).flatMap((role) => [...role.skills]), ...SEAT_SKILLS, "oc-creative-lab",
-      ])].sort(),
+      ])].filter((id) => !MCP_ROLE_SKILLS.includes(id)).sort(),
     );
     for (const skill of skills) {
       expect(skill.description?.length).toBeGreaterThan(10);

@@ -160,12 +160,16 @@ merge the two standards.
   scripts never garble in FFmpeg/libass. Name an installed font with verified coverage of the real
   caption copy (for example via `oc_fonts { action: "list", checkText: "<real copy>" }`).
 - **Density:** 2-4 words per beat, maximum 2 lines. Break at phrase boundaries, not inside words
-  or articles. For long German compounds, re-break at phrase or compound boundaries.
+  or articles, and avoid awkward orphan trailing words (re-balance the line break). For long German
+  compounds, re-break at phrase or compound boundaries.
 - **Timing:** set starts and ends to spoken word boundaries; enforce **<= 20 characters/second**
   (roughly 1.0 s minimum for 1-2 short words, scaling up for longer beats), leave a small gap
   between beats, and never end mid-word.
-- **Typography:** high-contrast bold sans-serif with a solid outline or box; white fill, dark
-  outline, and a single accent color for the optional active word (`\k`/`\kf` in `.ass`).
+- **Typography:** high-contrast bold sans-serif defaulting to clean **`BorderStyle=1`** crisp
+  outline + soft drop shadow (white fill, dark outline, subtle shadow depth, optional single accent
+  color for the active word via `\k`/`\kf` in `.ass`). Intentional styled graphic subtitle
+  bars/cards remain valid when part of the art direction; avoid clunky default opaque boxes and
+  duplicate stacked caption/title strips (single caption channel).
 
 **Unified timing for both engines** (and for recorded audio): transcribe locally with the central
 `whisper-cli` and cache the word timestamps. Use the single shared `ggml-small.bin` from

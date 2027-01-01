@@ -196,3 +196,89 @@ describe("illustrated form craft", () => {
     expect(flat("skills/oc-brand-guardian-qa/references/craft-blockers.md")).toContain("malformed required silhouette");
   });
 });
+
+describe("bundled starter templates", () => {
+  const STARTERS = [
+    "README.md",
+    "hyperframes/editorial-reel-starter.html",
+    "openpencil/editorial-carousel-blueprint.jsx",
+    "threejs/studio-stage-starter.html",
+    "typst/editorial-catalog.typ",
+  ];
+  const read = (name: string) => readFileSync(resolve(PACKAGE_ROOT, "assets/templates", name), "utf8");
+
+  it("ships every starter in the published package", () => {
+    const manifest = JSON.parse(readFileSync(resolve(PACKAGE_ROOT, "package.json"), "utf8")) as { files: string[] };
+    expect(manifest.files).toContain("assets");
+    for (const name of STARTERS) expect(read(name).length, name).toBeGreaterThan(0);
+  });
+
+  it.each(STARTERS)("%s stays offline and uses approved terminology", (name) => {
+    const text = read(name);
+    expect(text).not.toContain("@preview");
+    expect(text).not.toMatch(/<script\b[^>]*\bsrc\s*=\s*["']?(?:https?:)?\/\//i);
+    expect(text).not.toMatch(/(?:https?:)?\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+/i);
+    expect(text).not.toMatch(new RegExp(["yar", "at"].join(""), "i"));
+  });
+});
+
+describe("publish-readiness without technique bans", () => {
+  it("hoists the craft bar and the anti-regression gate into the guardian skill", () => {
+    const blockers = between(QA_SKILL, "**Craft/Meaning Blocker.**", "## 4.");
+    expect(blockers).toContain("**Publish-Readiness Craft Bar (always active in §3):**");
+    for (const criterion of [
+      "Focal & tonal clarity", "Intentional execution", "Typography & spacing discipline", "Cohesive visual system",
+    ]) expect(blockers).toContain(criterion);
+    expect(flat(QA_SKILL)).toContain("**Anti-Aesthetic-Regression Gate:**");
+    expect(flat(QA_SKILL)).toContain("it MUST receive a new **Blocker**");
+  });
+
+  it("protects deliberate minimalism, split grids and solid plates", () => {
+    const blockers = between(QA_SKILL, "**Craft/Meaning Blocker.**", "## 4.");
+    expect(blockers).toContain("never banning a layout or container technique itself");
+    expect(blockers).toMatch(/Never block deliberate minimalism,[^.]*deliberate split grids, solid graphic cards\/plates/);
+    expect(flat("skills/oc-brand-guardian-qa/references/craft-blockers.md"))
+      .toContain("no layout or container technique (such as 50/50 split grids or opaque boxes/pills) is banned");
+  });
+});
+
+describe("curated free asset catalog", () => {
+  it.each([
+    "poly.pizza", "quaternius.com", "kenney.nl", "naturalearthdata.com", "freesound.org", "mixkit.co", "pexels.com",
+  ])("lists %s in Tier A with its licence check", (domain) => {
+    const tierA = readFileSync(resolve(PACKAGE_ROOT, SOURCING), "utf8")
+      .split("### Tier A")[1]!.split("### Tier B")[0]!;
+    const row = tierA.split("\n").find((line) => line.startsWith("|") && line.includes(domain));
+    expect(row?.split("|")[4]?.trim(), domain).toBeTruthy();
+  });
+
+  it("keeps Tier B manual and screens plates for third-party marks", () => {
+    expect(flat(SOURCING)).toContain("### Tier B — Manual / Auth-Gated / Study-Only (NEVER blind `curl`)");
+    expect(flat(SOURCING)).toContain("**Clean plate / no third-party logo:**");
+  });
+});
+
+describe("situational 3D lookdev and Krita medium pivot", () => {
+  it("offers SwiftShader-safe lookdev as options, not mandates", () => {
+    const lookdev = between(
+      "skills/oc-motion-video-production/references/threejs-3d-production.md",
+      "## SwiftShader-Safe 3D Lookdev & Staging Options", "## Acceptance",
+    );
+    for (const option of ["ACESFilmicToneMapping", "FogExp2", "HDRI", "PMREMGenerator"]) {
+      expect(lookdev).toContain(option);
+    }
+    expect(lookdev).toContain("creative craft options and situational tools");
+    expect(lookdev).toContain("never a mandatory 4-slot setup or fixed lens formula");
+    expect(lookdev).toContain("Atmospheric depth (optional)");
+  });
+
+  it.each([ART_SKILL, "../../mcps/oc-krita/skills/oc-krita-illustration-painting/SKILL.md"])(
+    "%s gates coordinate-stroke work behind a medium decision",
+    (path) => {
+      const text = flat(path);
+      expect(text).toContain("Medium-Pivot Gate");
+      expect(text).toContain("Krita Hybrid Construction Path");
+      expect(text).toContain("user-locked");
+    },
+  );
+});

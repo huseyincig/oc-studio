@@ -607,12 +607,14 @@ export default Plugin.define({
       });
       const onWorkerChange = runtime.onWorkerChange;
       const delegationOptions = {
-        ctx, config, getConfig, effortState, getModelCatalog, cooldowns, hardware, onWorkerChange,
+        ctx, config, getConfig, effortState, getModelCatalog, cooldowns, hardware, onWorkerChange, packageRoot,
         getChildReuseState: (id: string) => watchdog?.getChildReuseState(id),
         getCouncilModels: seats.councilModels,
         scratch,
       };
-      const contextHook = withSharedLibraryHint(hardware.withDirectorHint(createContextHook(getConfig)), getConfig);
+      const contextHook = withSharedLibraryHint(
+        hardware.withDirectorHint(createContextHook(getConfig)), getConfig, { workspaceDir, packageRoot },
+      );
       if (typeof ctx.websearch?.transform === "function") {
         // Read-only: the user's provider choice is observed, never set.
         handles.push(await ctx.websearch.transform((editor) => {

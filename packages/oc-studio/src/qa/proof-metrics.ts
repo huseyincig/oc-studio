@@ -18,6 +18,10 @@ function luminanceOf(data: Buffer, at: number): number {
   return 0.2126 * over(data[at]!) + 0.7152 * over(data[at + 1]!) + 0.0722 * over(data[at + 2]!);
 }
 
+/** sRGB transfer curve: linear luminance back to gamma-encoded 0..1. */
+const encode = (value: number): number =>
+  value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055;
+
 const percentile = (sorted: ArrayLike<number>, share: number): number =>
   sorted[Math.min(sorted.length - 1, Math.floor(share * sorted.length))]!;
 
@@ -30,8 +34,7 @@ export function valueProof(source: Raster): Sheet {
     const value = luminanceOf(source.data, index * 4);
     values[index] = value;
     sum += value;
-    const encoded = value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055;
-    const gray = Math.min(255, Math.max(0, Math.round(encoded * 255)));
+    const gray = Math.min(255, Math.max(0, Math.round(encode(value) * 255)));
     image.data.set([gray, gray, gray, 255], index * 4);
   }
   values.sort();
@@ -49,7 +52,7 @@ export function valueProof(source: Raster): Sheet {
 
 const ratio = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
-/** Otsu's threshold over 256 luminance bins. */
+/** Otsu's threshold over 256 bins of gamma-encoded luminance, which keeps dark tones apart. */
 function threshold(values: Float32Array): number {
   const bins = new Array<number>(256).fill(0);
   for (const value of values) bins[Math.round(value * 255)]! += 1;
@@ -72,6 +75,32 @@ function threshold(values: Float32Array): number {
   return (cut + 0.5) / 255;
 }
 
+const RIM = 2;
+const RING_END = 8;
+const FAR = RING_END + 1;
+
+/** Chebyshev distance to the nearest text pixel, capped just past the ring. */
+function textDistance(isText: (index: number) => boolean, width: number, height: number): Uint8Array {
+  const distance = new Uint8Array(width * height);
+  for (let index = 0; index < distance.length; index += 1) distance[index] = isText(index) ? 0 : FAR;
+  const sweep = (step: 1 | -1): void => {
+    for (let i = 0; i < distance.length; i += 1) {
+      const index = step === 1 ? i : distance.length - 1 - i;
+      const col = index % width;
+      const row = (index - col) / width;
+      for (const [dx, dy] of [[-1, 0], [-1, -1], [0, -1], [1, -1]] as const) {
+        const cx = col + dx * step;
+        const cy = row + dy * step;
+        if (cx < 0 || cy < 0 || cx >= width || cy >= height) continue;
+        distance[index] = Math.min(distance[index]!, distance[cy * width + cx]! + 1);
+      }
+    }
+  };
+  sweep(1);
+  sweep(-1);
+  return distance;
+}
+
 function measure(source: Raster, region: Region): Record<string, unknown> {
   const { x, y, width, height } = region;
   const values = new Float32Array(width * height);
@@ -80,47 +109,52 @@ function measure(source: Raster, region: Region): Record<string, unknown> {
       values[row * width + col] = luminanceOf(source.data, ((y + row) * source.width + x + col) * 4);
     }
   }
-  const cut = threshold(values);
+  const encoded = values.map(encode);
+  const cut = threshold(encoded);
   let brighter = 0;
-  for (const value of values) if (value > cut) brighter += 1;
+  for (const value of encoded) if (value > cut) brighter += 1;
   const base = { ...(region.label ? { label: region.label } : {}), x, y, width, height };
-  const verdictFree = (worst: number, p10: number, typical: number, flat: boolean): Record<string, unknown> => ({
+  const verdictFree = (
+    worst: number, p10: number, typical: number, flat: boolean, ring = p10, spread = 0,
+  ): Record<string, unknown> => ({
     ...base, worstRatio: round(worst, 2), p10Ratio: round(p10, 2), medianRatio: round(typical, 2),
     passesAA: p10 >= 4.5, passesAALarge: p10 >= 3, flat,
+    localRingP25Ratio: round(ring, 2), backgroundSpread: round(spread),
   });
   if (brighter === 0 || brighter === values.length) return verdictFree(1, 1, 1, true);
   // The smaller class is taken as the lettering, the larger as what sits behind it.
   const textIsBright = brighter <= values.length / 2;
-  const isText = (index: number): boolean => (values[index]! > cut) === textIsBright;
-  const nearText = (col: number, row: number): boolean => {
-    for (let dy = -2; dy <= 2; dy += 1) {
-      for (let dx = -2; dx <= 2; dx += 1) {
-        const cx = col + dx;
-        const cy = row + dy;
-        if (cx >= 0 && cy >= 0 && cx < width && cy < height && isText(cy * width + cx)) return true;
-      }
-    }
-    return false;
-  };
+  const isText = (index: number): boolean => (encoded[index]! > cut) === textIsBright;
+  const distance = textDistance(isText, width, height);
   const text: number[] = [];
   const clear: number[] = [];
   const behind: number[] = [];
-  for (let row = 0; row < height; row += 1) {
-    for (let col = 0; col < width; col += 1) {
-      const index = row * width + col;
-      if (isText(index)) text.push(values[index]!);
-      else {
-        behind.push(values[index]!);
-        if (!nearText(col, row)) clear.push(values[index]!);
-      }
+  const ring: number[] = [];
+  for (let index = 0; index < values.length; index += 1) {
+    const value = values[index]!;
+    if (isText(index)) {
+      text.push(value);
+      continue;
     }
+    behind.push(value);
+    if (distance[index]! <= RIM) continue;
+    clear.push(value);
+    if (distance[index]! <= RING_END) ring.push(value);
   }
   text.sort((a, b) => a - b);
   const foreground = percentile(text, 0.5);
   // Anti-aliased rims are skipped when enough clear background remains.
   const background = clear.length >= 16 ? clear : behind;
-  const ratios = background.map((value) => ratio(foreground, value)).sort((a, b) => a - b);
-  return verdictFree(ratios[0]!, percentile(ratios, 0.1), percentile(ratios, 0.5), false);
+  const against = (samples: number[]): number[] =>
+    samples.map((value) => ratio(foreground, value)).sort((a, b) => a - b);
+  const ratios = against(background);
+  const p10 = percentile(ratios, 0.1);
+  background.sort((a, b) => a - b);
+  return verdictFree(
+    ratios[0]!, p10, percentile(ratios, 0.5), false,
+    ring.length >= 16 ? percentile(against(ring), 0.25) : p10,
+    percentile(background, 0.9) - percentile(background, 0.1),
+  );
 }
 
 const MAX_REGION_AREA = 4_000_000;
@@ -142,6 +176,9 @@ export function regionContrast(source: Raster, regions: Region[]): Record<string
       return measure(source, region);
     }),
     method: "Otsu split per box; the smaller class is the foreground. Ratios compare its median with each background "
-      + "pixel more than 2 px away. passesAA (4.5) and passesAALarge (3) read p10Ratio. Verify the split visually.",
+      + "pixel more than 2 px away. WCAG thresholds govern legibility: passesAA (4.5) and passesAALarge (3) read "
+      + "p10Ratio. localRingP25Ratio reads only the ground 3-8 px around the foreground. On textured or gradient "
+      + "grounds (backgroundSpread > 0.08) pair it and medianRatio with a visual check at delivery and 240 px size "
+      + "before putting an opaque box over focal imagery. Verify the split visually.",
   };
 }

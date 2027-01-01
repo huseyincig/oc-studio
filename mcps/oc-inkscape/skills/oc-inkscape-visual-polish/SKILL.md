@@ -185,8 +185,8 @@ Execute the applicable items on **every** `doc_render_preview` pass and record c
 5. Re-render and re-check; repeat until no checklist item fails. Avoid stacking effects.
 6. Set `display: none` on guide groups, then `doc_save` (repeat saves to the session-owned
    `savedPath` need no `overwrite: true`; other existing files require `overwrite: true`), compare
-   with `doc_history`, and call `doc_export` with the appropriate profile (`social_png_2x`,
-   `web_svg`, `print_pdf_text_to_paths`, `icon_pack`, `layers_png`) or explicit `format`/`textToPath`,
+   with `doc_history`, and call `doc_export` with any of the six profiles (`social_png_2x`,
+   `web_svg`, `print_pdf_text_to_paths`, `icon_pack`, `layers_png`, `pages_png`) or explicit `format`/`textToPath`,
    and verify the exported files. For campaign work, save editable SVG masters under
    `projects/YYYY-MM-DD-slug/sources/`, drafts and layer exports under
    `projects/YYYY-MM-DD-slug/exports/`, and approved finals under
@@ -208,7 +208,7 @@ changing the document. `create_gradient` also takes `spreadMethod: "pad" | "refl
 | Muddy gray gradient midpoint | Complementary stops interpolated directly | Add a hue-consistent intermediate stop or narrow the hue span |
 | Shadow or glow cut off | Default filter region too small | Expand filter `x/y/width/height` in `<defs>` |
 | Plain SVG loses gradients | Standard SVG gradients survive `format: "plain-svg"` with `pruneDefs: true` (or `profile: "web_svg"`); only Inkscape editor metadata, unused defs and live LPEs are stripped | Use `web_svg` for clean web graphics; keep the Inkscape SVG master when live LPEs must stay editable; verify via `doc_render_preview` |
-| Text illegible over texture | Low contrast, busy tile, or half-faded mask | Add scrim/quiet zone, lower tile contrast, adjust mask gradient |
+| Text illegible over texture | Low contrast, busy tile, or half-faded mask | Choose an intentional text-on-image treatment: move type to a natural quiet zone, lower tile contrast, use a soft feathered shadow-tinted vignette, subtle local separation, an intentional solid graphic plate/card, or an editorial split grid (avoid lazy opaque pills colliding with focal subjects or added just to force contrast) |
 | Element looks centered but isn't | Mathematical vs optical centering | Nudge optically using `grid: true` preview and `doc_align_distribute` with explicit `mode`, `relativeTo`, and `targetIds` |
 
 ## Non-negotiable rules

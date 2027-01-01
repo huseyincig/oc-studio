@@ -49,7 +49,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
        Python/PIL scripts, and never rebuild a full multi-cut edit from scratch in FFmpeg when
        MakeMyClip fits.
      - 3D product/spatial motion -> `three` + `gltf-transform` inside HyperFrames, seek-driven
-       (`threejs-3d-production.md`); custom CPU procedural SFX -> `earshot`
+       (`threejs-3d-production.md`; treat camera motion, fixed holds, staging, and lighting rigs as situational creative options matched to the scene, not rigid rules); custom CPU procedural SFX -> `earshot`
        (`earshot-sfx-production.md`).
      - Noisy raw speech -> `deepfilternet` (never clean TTS); 2D mascot lip sync -> `rhubarb`
        (`audio-cleanup-lipsync-guide.md`). Charts/formulas/diagrams -> `echarts`/`katex`/`viz`; render
@@ -92,12 +92,9 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      upload); place SFX as `<audio>` elements in the composition HTML
      (`audio --place-at` only analyzes at an offset); `hyperframes normalize-audio --target
      <audio-element-id> --write` for one clip's volume (dry run without `--write`);
-     `hyperframes catalog` / `add` (452 registry items: 213 blocks, 239 components), `media-treatment`, `check`,
+     `hyperframes catalog` / `add` (live discovery; no static catalog counts), `media-treatment`, `check`,
      `compare`, `grade-compare`, `keyframes`, `snapshot`, `measure`, `diff`, `audio --export-mix`,
-     and `capture <url> --skip-vision`. **Registry-first within HyperFrames work:** check
-     `hyperframes-registry`, then
-     `references/shotcraft-motion-recipes.md` inside `oc-motion-video-production` (read from that skill's base directory, never as a workspace path); hand-code GSAP only for
-     what neither covers. Consume `brief.md` **Visual Direction / Style Lock** + `assets/MANIFEST.md` (when present) + HyperFrames `look.md` (`LOOK` line) / `assets/frame-presets/`, plus MakeMyClip `short --layout <crop|blur|split>` and `frame` (single-recipe command is `recipe <name>`, never plural `timeline recipes`). Follow `oc-motion-video-production` for upstream skills, loading only
+     and `capture <url> --skip-vision`. **Optional starters & registry within HyperFrames work:** when a reusable block or starter fits the concept, check `[Studio templates]`, `hyperframes-registry`, upstream HyperFrames `assets/frame-presets/`, and `oc-motion-video-production`'s `references/shotcraft-motion-recipes.md` (read from that skill's base directory, never as a workspace path) before rebuilding identical primitives; author bespoke compositions/GSAP directly whenever the brief calls for original motion. Consume `brief.md` **Visual Direction / Style Lock** + `assets/MANIFEST.md` (when present) + HyperFrames `look.md` (`LOOK` line), plus MakeMyClip `short --layout <crop|blur|split>` and `frame` (single-recipe command is `recipe <name>`, never plural `timeline recipes`), and translate relevant craft principles into brief-aligned composition decisions rather than passive reads or literal copies. Follow `oc-motion-video-production` for upstream skills, loading only
       what this build needs: `hyperframes-registry` when a reusable block or layout may fit,
       `hyperframes-cli` when running CLI render/check/measure/beats/capture/compare, and `media-use` for
       local bundled SFX or `--local-only`-first logo resolution; load
@@ -113,7 +110,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      (use `oc-inkscape` for editable SVG). Setup is the doctor target `antv-infographic`;
      DSL rules are in the `oc-art-direction-design` reference `infographic-design-guide.md`
      (see also `static-design-recipes.md` and `carousel-design-recipes.md`).
-   - **Krita 5+ (`oc-krita`, `oc-krita-core`, `oc-krita-animation-color`):** hand-drawn frame-by-frame animation at
+   - **Krita 5/6 (native preset strokes disabled by default) (`oc-krita`, `oc-krita-core`, `oc-krita-animation-color`):** hand-drawn frame-by-frame animation at
      12 fps using `doc_animation_ops` (`configure_timeline`, `set_current_frame`,
      `export_frame_sequence`; `add_keyframe`, `duplicate_keyframe`, `remove_keyframe`, and `toggle_onion_skin` require an active live Krita view and fail closed with `KEYFRAME_OP_UNSUPPORTED` in the headless viewless bridge), keeping the `.kra` master in
      `projects/YYYY-MM-DD-slug/sources/` and passing numbered PNG frames to FFmpeg for final

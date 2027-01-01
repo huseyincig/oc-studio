@@ -42,8 +42,10 @@ coherent style (flat, hard-shadow, collage, surreal scale) is judged against its
 
 - Name the invariants (grid, type, color, lockup, page marker, image treatment) and check each one
   across the whole ordered set.
-- Name the deliberate variations. Unintended drift is a finding; identical layouts with swapped words
-  are monotony (Improvement).
+- Name the deliberate variations. Unintended drift is a finding; stylistic monotony alone is an
+  `Improvement`, while broken-template or copy-paste defects (unchanged placeholder art or unaligned
+  template cloning that contradicts or obscures slide content) are a Craft/Meaning Blocker per §3
+  (a consistent repeated layout is valid when intentional—comparisons, catalogs, photo essays, quote series).
 
 ## Print and restoration realism
 
@@ -65,9 +67,9 @@ Within the existing bounded video pass, check the deliverable frames (and audio 
 
 ## Publish-Readiness Craft Bar
 
-Four observable criteria that operationalize §3's "unfinished amateur craft" Blocker. Personal taste alone is never a Blocker — cite both the brief requirement and concrete visible evidence:
+Operationalized directly in `oc-brand-guardian-qa` §3 (`Craft/Meaning Blocker`) so all four criteria are active in every QA session. Personal taste alone is never a Blocker, and deliberate split grids, solid graphic cards/plates, minimalism, purposeful fixed cameras, and deliberate brief-aligned aesthetic styles (whether user-specified or art-directed—such as bold, playful, brutalist, maximalist, retro, monochrome, lo-fi, or stark treatments) when intentionally crafted and cohesive stay protected — cite both the requirement/standard and concrete visible evidence:
 
-1. **Focal & value clarity at target viewing size:** the primary subject and 3-value separation read clearly at thumbnail and feed size.
-2. **Intentional execution:** zero accidental cutout halos, crude geometric clipart substitutes, broken perspective or mockup seams, or unmotivated overlays.
-3. **Typography & spacing discipline:** clean hierarchy, balanced margins, intentional tracking/leading, and verified target-script glyphs.
-4. **Cohesive visual system:** consistent palette, light/grade, and Style Lock across slides, scenes, or companion deliverables.
+1. **Focal & tonal clarity at target viewing size:** the primary subject and figure-ground tonal separation read clearly at thumbnail and feed size (3-value grouping where modeled depth is intended; crisp figure-ground contrast for flat, duotone, or monochrome styles).
+2. **Intentional execution:** zero accidental cutout halos, crude geometric clipart or coordinate-stamp raster substitutes, broken perspective/mockup/3D seams (unintended floating floor edges, horizon void seams, detached shadows, or unintended unlit plastic defaults on lit/realistic 3D), leftover third-party stock logos/watermarks, broken arrows/unlabeled stray geometry, or unmotivated opaque overlays colliding with the focal subject.
+3. **Typography & spacing discipline:** clean hierarchy, balanced margins, intentional tracking/leading, no duplicate stacked caption strips or 3-line subtitle overflows, and verified target-script glyphs.
+4. **Cohesive visual system:** consistent palette, light/grade, and Style Lock across slides, scenes, or companion deliverables, with purposeful editorial variety where sequence rhythm calls for it.
