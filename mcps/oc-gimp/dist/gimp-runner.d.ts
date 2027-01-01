@@ -61,7 +61,21 @@ export declare class GimpRunnerError extends Error {
 export declare const SECRET_ENV_KEY: RegExp;
 export declare function buildGimpEnv(platform: NodeJS.Platform, baseEnv?: NodeJS.ProcessEnv, extraEnv?: NodeJS.ProcessEnv): NodeJS.ProcessEnv;
 export declare function resolveTaskkillPath(env?: NodeJS.ProcessEnv): string;
-export declare function buildGimpBatchArgs(binary: GimpBinary): string[];
+/**
+ * GIMP 3.2 HSL/LCh operations allocate about 288 MiB per GEGL thread, which gets compact hosts OOM-killed.
+ * GIMP ignores GEGL_THREADS and takes the thread count from gimprc, so each batch run supplies its own.
+ */
+export declare function resolveGimpProcessorCount(opts?: {
+    totalMemBytes?: number;
+    freeMemBytes?: number;
+    cpuCount?: number;
+    env?: NodeJS.ProcessEnv;
+    platform?: NodeJS.Platform;
+}): number;
+export declare function buildGimpBatchRcContent(numProcessors: number): string;
+export declare function buildGimpBatchArgs(binary: GimpBinary, options?: {
+    gimprcPath?: string;
+}): string[];
 export declare const buildGimpCommandArgs: typeof buildGimpBatchArgs;
 export declare function verifyFreshOutput(outputPath: string, beforeMtimeMs: number | null, startedAtMs: number): Promise<number>;
 export declare function parseGimpJobResult(raw: string, stdout?: string, stderr?: string): GimpJobResult;

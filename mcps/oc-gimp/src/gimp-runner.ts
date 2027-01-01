@@ -31,6 +31,7 @@ export class GimpRunnerError extends Error {
 }
 export const SECRET_ENV_KEY = /(?:TOKEN|SECRET|API_?KEY|PASS(?:WORD|WD)?|_PWD\b|PRIVATE_KEY|CREDENTIAL|AUTH|ACCESS_?KEY|SESSION|COOKIE|DATABASE_URL|REDIS_URL)/i;
 const MAX_OUTPUT_BYTES = 1024 * 1024;
+const GIB = 1024 ** 3;
 const BATCH_ARGS = ["-i", "--quit", "--batch-interpreter=python-fu-eval", "-b", "-"];
 const ACTION_NAMES = new Set(["create", "open", "inspect", "edit_batch", "mask_ops", "selection_ops", "color_grade", "filter_ops", "filter_list", "export_mask", "render_preview", "export"]);
 
@@ -153,13 +154,36 @@ function defaultExecutor(inv: GimpCommandInvocation): Promise<GimpCommandResult>
   });
 }
 
-export function buildGimpBatchArgs(binary: GimpBinary): string[] {
+/**
+ * GIMP 3.2 HSL/LCh operations allocate about 288 MiB per GEGL thread, which gets compact hosts OOM-killed.
+ * GIMP ignores GEGL_THREADS and takes the thread count from gimprc, so each batch run supplies its own.
+ */
+export function resolveGimpProcessorCount(
+  opts: { totalMemBytes?: number; freeMemBytes?: number; cpuCount?: number; env?: NodeJS.ProcessEnv; platform?: NodeJS.Platform } = {},
+): number {
+  const override = (opts.env ?? process.env).OC_GIMP_NUM_PROCESSORS?.trim() ?? "";
+  if (/^\d+$/.test(override) && Number(override) > 0) return Math.min(Number(override), 16);
+  const total = opts.totalMemBytes ?? os.totalmem(), cpus = opts.cpuCount ?? os.availableParallelism();
+  // darwin's freemem excludes reclaimable page cache, so it reads low even on roomy Macs.
+  const free = (opts.platform ?? process.platform) === "darwin" ? Number.MAX_SAFE_INTEGER : opts.freeMemBytes ?? os.freemem();
+  if (![total, free, cpus].every(Number.isFinite)) return 1;
+  if (total <= 6 * GIB || free < 2.5 * GIB) return 1;
+  const cap = total <= 12 * GIB || free < 4 * GIB ? 2 : 4;
+  return Math.max(1, Math.min(cpus, cap));
+}
+export function buildGimpBatchRcContent(numProcessors: number): string {
+  return `(num-processors ${numProcessors})\n(use-opencl no)\n`;
+}
+
+export function buildGimpBatchArgs(binary: GimpBinary, options: { gimprcPath?: string } = {}): string[] {
+  const batchArgs = [...BATCH_ARGS];
+  if (options.gimprcPath) batchArgs.splice(batchArgs.indexOf("-b"), 0, "-g", assertSafeFilePath(options.gimprcPath, "gimprcPath"));
   if (binary.source === "flatpak") {
-    if (binary.flatpakPrefix && binary.flatpakPrefix.length > 0) return [...binary.flatpakPrefix, ...BATCH_ARGS];
+    if (binary.flatpakPrefix && binary.flatpakPrefix.length > 0) return [...binary.flatpakPrefix, ...batchArgs];
     const major = binary.versionParts?.major ?? 3, minor = binary.versionParts?.minor ?? 0;
-    return ["run", `--command=gimp-console-${major}.${minor}`, "org.gimp.GIMP", ...BATCH_ARGS];
+    return ["run", `--command=gimp-console-${major}.${minor}`, "org.gimp.GIMP", ...batchArgs];
   }
-  return [...BATCH_ARGS];
+  return batchArgs;
 }
 export const buildGimpCommandArgs = buildGimpBatchArgs;
 
@@ -229,8 +253,10 @@ export async function runGimpJob(binary: GimpBinary, job: GimpBatchJob, options:
       OC_GIMP_JOB_FILE: jobFile, OC_GIMP_RESULT_FILE: resultFile,
     });
     const script = options.script ?? buildGimpPythonScript();
+    const gimprcPath = path.join(tempDir, "gimprc");
+    await writeFile(gimprcPath, buildGimpBatchRcContent(resolveGimpProcessorCount({ env })), { encoding: "utf8", mode: 0o600 });
     const invocation: GimpCommandInvocation = {
-      command: binary.cliPath, args: buildGimpBatchArgs(binary), ...(options.cwd ? { cwd: options.cwd } : {}),
+      command: binary.cliPath, args: buildGimpBatchArgs(binary, { gimprcPath }), ...(options.cwd ? { cwd: options.cwd } : {}),
       env, timeoutMs: options.timeoutMs ?? 120000, shell: false, windowsHide: true, platform,
       stdin: script, input: script, ...(options.signal ? { signal: options.signal } : {}),
     };
@@ -250,7 +276,8 @@ export async function runGimpJob(binary: GimpBinary, job: GimpBatchJob, options:
       await verifyFreshOutput(resultFile, null, startedAt);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      throw new GimpRunnerError(`GIMP did not produce a fresh result file: ${message}${execution.exitCode !== 0 ? ` (exit code ${execution.exitCode ?? "null"}: ${(execution.stderr || execution.stdout).trim()})` : ""}`, {
+      const signalNote = execution.exitCode === null && execution.signal ? `, signal ${execution.signal}` : "";
+      throw new GimpRunnerError(`GIMP did not produce a fresh result file: ${message}${execution.exitCode !== 0 ? ` (exit code ${execution.exitCode ?? "null"}${signalNote}: ${(execution.stderr || execution.stdout).trim()})` : ""}`, {
         exitCode: execution.exitCode, stdout: execution.stdout, stderr: execution.stderr, timedOut: execution.timedOut, resultPath: resultFile,
       });
     }

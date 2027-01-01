@@ -308,7 +308,7 @@ describe("gimp-runner", () => {
     expect(result).toMatchObject({ ok: true, data: { width: 10, height: 20 }, stdout: "ok", stderr: "" });
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({
-      command: winBinary.cliPath, args: buildGimpBatchArgs(winBinary), cwd: root, timeoutMs: 4321,
+      command: winBinary.cliPath, args: buildGimpBatchArgs(winBinary, { gimprcPath: path.join(path.dirname(String(calls[0].env.OC_GIMP_JOB_FILE)), "gimprc") }), cwd: root, timeoutMs: 4321,
       platform: "win32", shell: false, windowsHide: true,
     });
     expect(calls[0].env.CUSTOM_FLAG).toBe("1"); expect(calls[0].env.LANG).toBeUndefined();
