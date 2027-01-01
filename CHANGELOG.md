@@ -6,6 +6,39 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.10] - 2027-01-01
+
+Thirteenth npm release of OC-Studio as a single package (`oc-studio@0.2.10`, npm-only; no GitHub Release) for OpenCode `>=2.6.0 <3` (host baseline `v2.7.0`) with Rune Desktop GUI contract `1.23`, with **6,952 passed / 3 skipped / 0 failed automated tests across all 5 workspaces** (`oc-studio` 5,988; `oc-inkscape` 413; `oc-gimp` 279; `oc-krita` 224; `oc-pixabay` 48). `npm run release:check` passed: 25 package-verification targets with 0 errors, 0 `check:secrets` findings, 0 `check:repo` errors, and a clean `npm pack --dry-run`.
+
+A targeted live headless check on Ubuntu, macOS, and Windows (vector cutaway, QA receipt, and `compare_sheet`) passed on `f3ad6f1`. Still `NOT_RUN` for `0.2.10`: live Desktop GUI, a full live 3-OS production campaign, live OpenCode catalog `modelProfile` apply, and human audio listening (`Listening check: NOT_RUN`).
+
+Inventory: 10 built-in plugin tools, 4 bundled local MCP servers (53 tools: 17 Inkscape, 14 GIMP, 14 Krita, 8 Pixabay), and 30 bundled skills (14 agency + 16 MCP).
+
+### Added
+
+- `oc-inkscape` `doc_trace_silhouette`: a single-contour silhouette guide traced from alpha or the corner background, automatically stripped from exports.
+- `oc-inkscape` `doc_render_preview` inputs `referenceRegion` and `referenceCrop`.
+- `oc-inkscape` SVG export audits measured with real Inkscape bounding boxes, saved as SHA-256 receipts (`.oc-inkscape/export-audits/<sha256>.json`). They report `text_leader_overlap` (aware of paint order, pill covers, and underlines), `text_container_overflow`, and callout-focused `leader_leader_crossing` issues within bounded work budgets.
+- `oc_qa_proof`, a visual evidence tool with contact sheets, aspect-preserving letterboxed `compare_sheet` output reporting `fittedCoverage`, detail crops, alpha matte, safe-zone overlay, and SVG audit modes.
+- OpenPencil master lineage checks for `.fig` / `.pen` sources and their exports.
+- `graphic-design-craft.md` and `illustration-and-form-craft.md` craft references.
+
+### Changed
+
+- PNG exports embed an sRGB chunk (`oc-inkscape`, `oc-krita`), and the `oc-gimp` / `oc-krita` graphics tools are upgraded, including 16-bit PNG inspection in `oc-krita`.
+- `oc_qa_check` reads the `oc-inkscape` export-audit receipt that matches a file's SHA-256: audit errors become blockers, and unreadable or incomplete receipts yield `incomplete`.
+- `oc_delegate` tracks project-scoped production reference images (including spaced Turkish and Windows paths, with lexical containment checked before `statSync`) and forwards them to `brand-guardian`; `oc_qa_check` fills `references[]` in `qa-report.json`.
+- Reference-led QA requires a `compare_sheet` or an explicit `referenceCompareReason` (8+ characters). When a deliverable changes, stale comparison proofs and reasons move to `previousProofs` / `previousVerdict`.
+- Refined `adaptive-production-routes.md`, and hardened the `creative-director`, `art-director`, and `brand-guardian` prompts: reference lock, user spelling precedence, full-image re-check authority, and a non-embedded guide workflow.
+- Distilled video, cinematic, research, and Earshot craft guidance.
+- The Inspector shows loaded skills in one unified display.
+- Hardened the `yt-dlp` doctor floor (EJS / Node.js runtime and security requirements) and Resource Gate coverage.
+- Updated upstream component pins in `upstream-manifest.json`, including `hyperframes` `0.10.84` and `katex` `0.19.6`.
+
+### Fixed
+
+- `oc-krita` PyKrita bridge: `QUuid` values serialize correctly under PyQt6.
+
 ## [0.2.9] - 2026-12-30
 
 Twelfth npm release of OC-Studio as a single package (`oc-studio@0.2.9`, npm-only; no GitHub Release) for OpenCode `>=2.6.0 <3` (verified for `v2.7.0`) with Rune Desktop GUI contract `1.23`, with **5,991 passed / 3 skipped / 0 failed automated tests across 235 files in 5 workspaces** (`oc-studio` 189 files / 5,423 passed; `oc-gimp` 11 files / 151 passed, 1 skipped; `oc-inkscape` 15 files / 211 passed, 1 skipped; `oc-krita` 16 files / 158 passed, 1 skipped; `oc-pixabay` 4 files / 48 passed) and **25 / 25 package-verification targets passing** (`scripts/check-package.mjs`), EN/TR locale parity at **706 keys**, 0 `check:secrets` findings, and 0 `check:repo` errors.
@@ -375,6 +408,7 @@ First npm release of OC-Studio as a single package (`oc-studio@0.1.0`, npm-only;
 - Fail-closed classification: authentication, quota, payment and permission errors never trigger model fallback, silent downgrade or unapproved installs; doctor installs require explicit `confirm: true`.
 
 [Unreleased]: https://github.com/huseyincig/oc-studio/commits/main
+[0.2.10]: https://www.npmjs.com/package/oc-studio/v/0.2.10
 [0.2.9]: https://www.npmjs.com/package/oc-studio/v/0.2.9
 [0.2.8]: https://www.npmjs.com/package/oc-studio/v/0.2.8
 [0.2.7]: https://www.npmjs.com/package/oc-studio/v/0.2.7

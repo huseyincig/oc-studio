@@ -4,7 +4,7 @@ import { McpServer } from "./mcp-stdio.js";
 import { type LaunchGuiOutcome, type OcGimpRuntime } from "./tools-doc.js";
 import type { GimpBinary, ToolDefinition } from "./types.js";
 export declare const SERVER_NAME = "oc-gimp";
-export declare const SERVER_VERSION = "0.2.9";
+export declare const SERVER_VERSION = "0.2.10";
 export declare const SERVER_INSTRUCTIONS: string;
 export interface OcGimpServerOptions {
     workspaceRoot?: string;

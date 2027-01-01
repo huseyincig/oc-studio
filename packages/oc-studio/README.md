@@ -3,15 +3,15 @@
 Pure OpenCode V2 AI creative agency orchestration plugin, Rune Desktop Studio, and bundled local
 media MCP servers.
 
-Current npm release: **`0.2.9`** (`oc-studio@0.2.9`, npm-only — no GitHub Release), for OpenCode
-`>=2.6.0 <3` (verified for `v2.7.0`) with Rune Desktop GUI contract `1.23`. Release history and the
+Current npm release: **[`0.2.10`](https://www.npmjs.com/package/oc-studio/v/0.2.10)** (`oc-studio@0.2.10`, npm-only — no GitHub Release), for OpenCode
+`>=2.6.0 <3` (host baseline `v2.7.0`) with Rune Desktop GUI contract `1.23`. Release history and the
 verification scope, including what was not run, are kept in the root
 [CHANGELOG.md](https://github.com/huseyincig/oc-studio/blob/main/CHANGELOG.md).
 
 ## Quick start (single npm package)
 
 Install from npm with `opencode plugin add oc-studio`, or add bare `"oc-studio"` (latest) or pinned
-`"oc-studio@0.2.9"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
+`"oc-studio@0.2.10"` to `plugins` as shown below. The four bundled MCP servers run via `node`, so
 **Node.js `>=20` on `PATH` is a runtime prerequisite** for npm installs (not only for building).
 
 Add the plugin to a project's `.opencode/opencode.json` or global
@@ -264,7 +264,11 @@ capabilities:
   HyperFrames/Browser (visible to `creative-director`, `art-director`, and `motion-designer`).
 - `oc_qa_check`: automated technical QA on finished files (streams, black/frozen/silent ranges,
   expected dimensions/duration) with SHA-256 proofs in `qa-report.json`; it does not judge content
-  quality (director and Brand Guardian only).
+  quality (director and Brand Guardian only). It applies the `oc-inkscape` export-audit receipt
+  matching a file's SHA-256 (audit errors block; unreadable or incomplete receipts give
+  `incomplete`) and fills `references[]` from tracked production reference images, which
+  `oc_delegate` also forwards to `brand-guardian`. Reference-led work needs a `compare_sheet` or a
+  `referenceCompareReason` of 8+ characters.
 - `oc_qa_proof`: direct visual evidence tool for the director and Brand Guardian (contact sheets,
   reference comparison, detail, alpha, value, contrast and zone proofs, print metadata and SVG
   audit). It does not make a verdict or write `qa-report.json`; follow the QA skill for its modes.
