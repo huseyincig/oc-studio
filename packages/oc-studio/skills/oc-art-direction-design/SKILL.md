@@ -101,7 +101,9 @@ and task, never all of them:
   Typst CLI with a reproducible `.typ` master
   ([`references/static-design-recipes.md`](references/static-design-recipes.md), Typst section).
   PDF/A and PDF/UA are not CMYK or PDF/X press proofs.
-- Lit/layered motion or rich editorial frames: HyperFrames HTML/CSS + web fonts.
+- Lit/layered motion or rich editorial frames: HyperFrames HTML/CSS + web fonts. Check
+  `hyperframes catalog` / `hyperframes-registry` + `hyperframes add` when reusable HTML, map, or
+  template blocks fit.
 
 When a deliverable needs more than one tool, read
 [`references/cross-tool-handoffs.md`](references/cross-tool-handoffs.md) for ownership and handoffs.
@@ -116,7 +118,10 @@ geometric shapes standing in for the hero subject the brief demands.
 
 **Stop discipline:** once the required checks pass, another edit or re-export needs a named,
 concrete defect (location plus visible or measured issue). Optional polish gets at most one focused
-pass. Overwrite trial files instead of numbering new ones; keep them only in the exact `.oc-work/call-<id>/` path in the current assignment's `[oc-studio]` line (the latest one), or OS temp when the current assignment gives none, and never invent or create `.oc-work/call-*` or placeholder folders. If a defect survives one
+pass. For substantive draft proofs before handoff, load
+[`references/visual-iteration-craft.md`](references/visual-iteration-craft.md): fixing named draft
+taxonomy defects is concrete defect remediation, while optional polish after checks pass remains
+capped at one pass. Overwrite trial files instead of numbering new ones; keep them only in the exact `.oc-work/call-<id>/` path in the current assignment's `[oc-studio]` line (the latest one), or OS temp when the current assignment gives none, and never invent or create `.oc-work/call-*` or placeholder folders. If a defect survives one
 changed approach, stop and report the trade-off. This never cuts short a healthy heavy export or
 deep reasoning turn, and never skips the required final export and verification.
 
@@ -178,6 +183,9 @@ test small size and monochrome; for data, verify scale, denominator and labels. 
 type, contrast, whitespace and optical alignment; decoration must not hide necessary information.
 
 - [`references/illustration-and-form-craft.md`](references/illustration-and-form-craft.md): **stage gate for substantive constructed imagery** (including reference redraws, products, characters, cutaways and scene assets). Establish recognition-bearing source landmarks and inspect a representative rendered form before multiplying it across layouts or shots; this is not a requirement for tiny icons or mechanical edits.
+- [`references/visual-iteration-craft.md`](references/visual-iteration-craft.md): Artistic Defect
+  Taxonomy (10 nameable defects) and bounded 2-Beat self-critique for substantive draft proof
+  diagnosis before handoff.
 - [`references/static-design-recipes.md`](references/static-design-recipes.md): ad and social sizes,
   poster and banner archetypes, device mockups, YouTube thumbnails.
 - [`references/carousel-design-recipes.md`](references/carousel-design-recipes.md): angle briefing,

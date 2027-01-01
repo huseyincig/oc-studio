@@ -1,5 +1,9 @@
 import { isChannelSegment, isWorkPath, parseProjectId, parseProjectPath } from "./asset-priority.js";
-const OPENPENCIL_MASTER_EXTENSIONS = new Set(["fig", "pen"]);
+/** OpenPencil design files that are opened and saved on as `.fig`. */
+const OPENPENCIL_INPUT_EXTENSIONS = new Set(["pen", "sketch", "deck"]);
+const OPENPENCIL_MASTER_EXTENSIONS = new Set(["fig", ...OPENPENCIL_INPUT_EXTENSIONS]);
+/** Fonts, HDRIs and textures are inputs to a render, never its master, even under `sources/`. */
+const NON_MASTER_EXTENSIONS = new Set(["ttf", "otf", "woff", "woff2", "hdr", "exr", "ktx2"]);
 /** Masters whose renders carry slide/page numbers and may be exported as SVG pages. */
 const NUMBERED_RENDER_MASTER_EXTENSIONS = new Set([...OPENPENCIL_MASTER_EXTENSIONS, "typ"]);
 const IMAGE_MASTER_EXTENSIONS = new Set(["svg", "xcf", "kra", "typ", ...OPENPENCIL_MASTER_EXTENSIONS]);
@@ -103,11 +107,11 @@ export function isLineageMasterPath(filePath) {
     return IMAGE_MASTER_EXTENSIONS.has(extension) || TIMELINE_MASTER_EXTENSIONS.has(extension);
 }
 /**
- * `.pen` masters superseded by a same-project, same-stem `.fig` master. A final
- * (non-work) `.pen` is only superseded by a final `.fig`, so a work copy of the
- * `.fig` never displaces the final `.pen`.
+ * OpenPencil input masters superseded by a same-project, same-stem `.fig`
+ * master. A final (non-work) input is only superseded by a final `.fig`, so a
+ * work copy of the `.fig` never displaces the final input.
  */
-function supersededPenMasters(masters) {
+function supersededInputMasters(masters) {
     const figByKey = new Map();
     for (const master of masters) {
         if (extensionOf(master.path) !== "fig")
@@ -122,7 +126,7 @@ function supersededPenMasters(masters) {
     }
     const superseded = new Set();
     for (const master of masters) {
-        if (extensionOf(master.path) !== "pen")
+        if (!OPENPENCIL_INPUT_EXTENSIONS.has(extensionOf(master.path)))
             continue;
         const entry = figByKey.get(`${master.project ?? ""}\0${stemOf(master.path)}`);
         if (!entry)
@@ -137,9 +141,9 @@ function pairMastersWithExports(assets, bySlot) {
         .filter((asset) => asset.assetRole === "master" && asset.kind !== "audio")
         .sort((a, b) => Number(isWorkPath(a.path)) - Number(isWorkPath(b.path)) || a.path.localeCompare(b.path));
     const claimed = new Set();
-    const supersededPens = supersededPenMasters(masters);
+    const supersededInputs = supersededInputMasters(masters);
     for (const master of masters) {
-        if (supersededPens.has(master))
+        if (supersededInputs.has(master))
             continue;
         const stem = stemOf(master.path);
         const exportPriority = isVideoMaster(master) ? VIDEO_EXPORT_PRIORITY
@@ -198,7 +202,9 @@ function describeAsset(asset) {
         if (isLineageMasterPath(asset.path))
             asset.assetRole = "master";
     }
-    else if (project !== undefined && inProjectSources(asset.path, project)) {
+    else if (project !== undefined &&
+        inProjectSources(asset.path, project) &&
+        !NON_MASTER_EXTENSIONS.has(extensionOf(asset.path))) {
         asset.assetRole = "master";
     }
     else if (isLineageMasterPath(asset.path) &&
@@ -213,9 +219,9 @@ function describeAsset(asset) {
 function linkDerivatives(assets, masters) {
     const byStem = new Map();
     const eligibleMasters = masters.filter((master) => master.assetRole === "master" && isLineageMasterPath(master.path));
-    const supersededPens = supersededPenMasters(eligibleMasters);
+    const supersededInputs = supersededInputMasters(eligibleMasters);
     for (const master of eligibleMasters) {
-        if (supersededPens.has(master))
+        if (supersededInputs.has(master))
             continue;
         const key = `${master.project ?? ""}\0${stemOf(master.path)}`;
         const list = byStem.get(key) ?? [];

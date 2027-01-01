@@ -437,7 +437,7 @@ export async function planInstallTarget(
             commandStep("npx", ["--yes", spec, "browser", "ensure"], STEP_TIMEOUT_MS, tmpdir(), { env }),
           ];
     } else {
-      steps = [commandStep("npx", ["--yes", installSpec("hyperframes"), "skills", "update"], STEP_TIMEOUT_MS, tmpdir())];
+      steps = [commandStep("npx", ["--yes", installSpec("hyperframes"), "skills", "update"], STEP_TIMEOUT_MS, tmpdir(), { env: { HYPERFRAMES_NO_TELEMETRY: "1" } })];
     }
     const resolvedSteps = await resolveWindowsExecutables(deps, steps);
     return { target, kind: "command", steps: resolvedSteps, manualCommand: manual(steps) };

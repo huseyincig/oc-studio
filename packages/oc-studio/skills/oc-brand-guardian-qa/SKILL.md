@@ -156,9 +156,11 @@ approval (unavailable audio-only playback follows **Audio-only delivery checks**
 inspected, unless one named defect needs a single batched source comparison.
 
 **Senior art direction pass (always on for visual work):** during that same look, judge light and
-grounding, final-composite edges, typography craft, the named 1st/2nd/3rd read, perspective and
-series cohesion with [senior critique](references/senior-critique.md), applying only what the
-deliverable has. Taste alone is never a Blocker.
+grounding, final-composite edges, typography craft, the named 1st/2nd/3rd read, perspective,
+series cohesion, motion/video craft, and the Publish-Readiness Craft Bar with
+[senior critique](references/senior-critique.md) (stills, series, and motion/video), verifying
+consistency against `brief.md` **Visual Direction / Style Lock** when present and applying only
+what the deliverable has. Taste alone is never a Blocker.
 
 ### Visual evidence and still checks
 

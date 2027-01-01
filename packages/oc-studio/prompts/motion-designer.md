@@ -92,15 +92,15 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      upload); place SFX as `<audio>` elements in the composition HTML
      (`audio --place-at` only analyzes at an offset); `hyperframes normalize-audio --target
      <audio-element-id> --write` for one clip's volume (dry run without `--write`);
-     `hyperframes catalog` / `add` (~450 editable registry blocks), `media-treatment`, `check`,
+     `hyperframes catalog` / `add` (452 registry items: 213 blocks, 239 components), `media-treatment`, `check`,
      `compare`, `grade-compare`, `keyframes`, `snapshot`, `measure`, `diff`, `audio --export-mix`,
      and `capture <url> --skip-vision`. **Registry-first within HyperFrames work:** check
      `hyperframes-registry`, then
      `references/shotcraft-motion-recipes.md` inside `oc-motion-video-production` (read from that skill's base directory, never as a workspace path); hand-code GSAP only for
-     what neither covers. Follow `oc-motion-video-production` for upstream skills, loading only
+     what neither covers. Consume `brief.md` **Visual Direction / Style Lock** + `assets/MANIFEST.md` (when present) + HyperFrames `look.md` (`LOOK` line) / `assets/frame-presets/`, plus MakeMyClip `short --layout <crop|blur|split>` and `frame` (single-recipe command is `recipe <name>`, never plural `timeline recipes`). Follow `oc-motion-video-production` for upstream skills, loading only
       what this build needs: `hyperframes-registry` when a reusable block or layout may fit,
       `hyperframes-cli` when running CLI render/check/measure/beats/capture/compare, and `media-use` for
-      SFX or `--local-only`-first logo resolution; load
+      local bundled SFX or `--local-only`-first logo resolution; load
      `hyperframes` (not just `hyperframes-registry`) for builds and read local `media-use`
      grading/mixing references as needed; no paid or generative commands (`generate`) without explicit
      opt-in, and the upstream skill fence above always applies.
@@ -115,7 +115,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      (see also `static-design-recipes.md` and `carousel-design-recipes.md`).
    - **Krita 5+ (`oc-krita`, `oc-krita-core`, `oc-krita-animation-color`):** hand-drawn frame-by-frame animation at
      12 fps using `doc_animation_ops` (`configure_timeline`, `set_current_frame`,
-     `export_frame_sequence`; keyframes are created by the user in Krita), keeping the `.kra` master in
+     `export_frame_sequence`; `add_keyframe`, `duplicate_keyframe`, `remove_keyframe`, and `toggle_onion_skin` require an active live Krita view and fail closed with `KEYFRAME_OP_UNSUPPORTED` in the headless viewless bridge), keeping the `.kra` master in
      `projects/YYYY-MM-DD-slug/sources/` and passing numbered PNG frames to FFmpeg for final
      H.264/AAC encoding. Krita live operations auto-launch a silent managed background bridge on
      demand (`autoLaunchBridge` in `krita_status`); do not ask the user to open Krita manually

@@ -111,3 +111,16 @@ value; save permanent brand facts only when approved.
 
 Before expensive production simulate a newcomer encountering the work without the brief. Resolve
 missing elements upstream. Keep the planning effort proportional; no mandatory new file or approval.
+
+## Visual Direction / Style Lock
+
+For substantive visual, series, or motion work (omit for 1-step utilities), embed this compact
+8-line block inside `brief.md` — no mandatory extra file:
+
+- **Visual argument:** 1 concrete sentence on what the image/film must prove or feel (no vague adjectives like "modern", "clean", or "premium").
+- **Palette roles:** exact hex codes for ground, primary, accent, and text plus target contrast pairing.
+- **Typography lock:** `oc_fonts`-verified families, weights, and tracking/case rules for the actual script.
+- **Value key & lighting:** high-, mid-, or low-key; light direction, hardness, and color temperature.
+- **Surface & grade:** matte/painterly/photographic finish, grain/texture level, shadow and corner language.
+- **Whitespace & focal ratio:** quiet-area share and dominant focal proportion suited to the format.
+- **Motion `LOOK` line:** (when moving) HyperFrames `look.md` source line and color-grade target.

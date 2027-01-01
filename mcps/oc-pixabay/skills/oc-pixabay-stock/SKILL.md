@@ -82,6 +82,12 @@ Start narrow, shortlist from slim hits, and spend detail calls only on candidate
 4. Need more options? Call `pixabay_paginate { result_id, full_tags? }` on the same cached search:
    it serves 12 hits at a time **free from the cached 50-hit window** and fetches the next API
    page **only when that window is exhausted**. If no suitable hit remains, make one materially changed query (synonym/language, relax optional filters or croppable dimensions) before using the sourcing fallback; do not repeat the cached query.
+   - **Visual-term query reformulation + English fallback:** replace abstract marketing nouns
+     (`"innovation"`, `"quality"`, `"success"`) with visible concrete subjects plus lighting and
+     angle terms (for example, `"ceramic pour-over coffee morning window light overhead"`). When
+     Turkish or German queries return sparse or generic hits, fall back to `lang: "en"` (never
+     translate approved deliverable copy). Relax `colors` and `category` filters before moving to
+     keyless Openverse or Wikimedia Commons.
 5. Call `pixabay_get_detail` only for the shortlisted few. Confirm dimensions, license/attribution
    fields, and suitability before any download.
 

@@ -84,3 +84,14 @@ pixels. Use short strokes across a plane boundary; keep focal edges hard.
   lineart and flat art styles. Hard edges alone are not a mistake.
 - Matte: broad soft gradient, no sharp highlight. Gloss: small hard highlight plus reflected colour.
   Metal: high-contrast bands following the form. Cloth: folds radiate from tension points.
+
+### Painterly material & edge control
+
+- **Hard vs soft vs lost edges:** keep edges sharp/hard at focal points and cast-shadow bases, soft
+  across turning forms, and lost where shadow values merge into receding atmosphere.
+- **Hue-shifted light and shadow:** use warm-light / cool-shadow (or cool-light / warm-shadow) shifts
+  rather than muddy black or chalky white value shading.
+- **Atmospheric depth planes:** separate foreground, midground, and background with lower contrast,
+  softer edges, and cooler or ambient-tinted values on receding planes.
+- **Reference study without copying:** load real proportion, pose, or lighting references with
+  `import_reference_layer` to study structure and light — never paste, trace, or copy protected art.

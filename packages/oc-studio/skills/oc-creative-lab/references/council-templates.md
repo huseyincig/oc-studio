@@ -166,6 +166,7 @@ Do not turn a simple still or mechanical job into a mandatory storyboard.
 
 ## Local Tool Handoff
 - Hero subject: <what must be recognized> | Composition / framing: <focal placement, crop, ratio>
+- Style Lock: <palette hexes, type mood, value key & lighting, grade/texture>
 - Primary medium & tool: <what the viewer must recognize or feel; lock only a user-approved or concept-essential medium, otherwise open — production owner decides with Art Direction Decision in `oc-art-direction-design`>
 - Must-keep mechanism: <the trick> | Must-avoid craft failure: <concrete defect> | Production owner: <specialist function>
 - Sources: `projects/YYYY-MM-DD-slug/sources/` | Drafts: `exports/` | Finals: `deliverables/`

@@ -72,6 +72,18 @@ export const ASSET_EXTENSIONS = {
     vtt: "document",
     json: "document",
     xml: "document",
+    // Binary 3D, HDRI, design and font files must not be "image": the Desktop preview cannot decode them.
+    glb: "document",
+    gltf: "document",
+    hdr: "document",
+    exr: "document",
+    ktx2: "document",
+    sketch: "document",
+    deck: "document",
+    ttf: "document",
+    otf: "document",
+    woff: "document",
+    woff2: "document",
 };
 const TOOL_SCRATCH_DIR = /^(?:\.oc-work|crop_test.*)$/i;
 const CAPTURE_DIR = /^(?:qc|snap)-/i;

@@ -56,7 +56,9 @@ composition is good. Producer self-check is not independent QA.
   inherited review gate. Do not treat a generated preview as an observed one.
 
 Fix the observed defect in the chosen master, then proceed under the parent stop discipline.
-No additional full polish cycle merely because another aesthetic is possible.
+For draft proof diagnosis — the Artistic Defect Taxonomy and bounded 2-Beat self-critique — load
+[`visual-iteration-craft.md`](visual-iteration-craft.md). No additional full polish cycle merely
+because another aesthetic is possible.
 
 ## 3. Typography, color and surface
 
@@ -77,6 +79,23 @@ legibility. Use non-color distinctions (labels, shape or pattern) when color con
 Check tonal separation without color when it matters. Gradients, shadows and grain must
 describe light, material, mood or depth, not merely decorate empty cards. A fixed color count,
 golden ratio or fixed headline/body ratio is a starting hypothesis, not a quality gate.
+
+### Visual approach parameter matrix (starting hypotheses)
+
+Use these concrete starting parameters instead of vague adjectives ("premium", "cinematic") when
+drafting `brief.md` **Visual Direction / Style Lock** (schema defined in
+`oc-creative-direction/references/editorial-direction.md`) or brief rules. Every row is
+a **starting hypothesis** to adapt to the subject, brand, and copy — never a rigid universal ratio.
+
+| Visual approach | Value key | Saturation | Lighting hardness | Surface texture | Whitespace |
+| --- | --- | --- | --- | --- | --- |
+| **Photo-led / cinematic** | Low-to-mid key with controlled shadow falloff | Restrained natural chroma, one warm/cool anchor | Directional soft-to-medium key with rim separation | Authentic photographic grain, natural material imperfections | Generous quiet zone around focal subject and copy |
+| **Original illustration / character-led** | Clear 3-value grouping (dark/mid/light) | Focused cohesive palette with accent on focal action | Consistent directional shading, soft turning forms | Deliberate paper, brush, or clean matte vector finish | Balanced breathing room around silhouette/gesture |
+| **Typography-led / minimalist** | High contrast (bright ground or deep dark ground) | Low saturation; neutrals carry most of the canvas | Flat or subtle directional elevation only when functional | Crisp matte plane or fine uncoated paper feel | Expansive active negative space framing the type |
+| **Editorial / collage / photo + illustration hybrid** | Structured mid-key unifying mixed media | Harmonized shared tint/grade across disparate sources | Matched key direction across cutouts and drawn layers | Tactile grain, halftone, or paper edge bridging layers | Clear gutters/margins preventing layered clutter |
+| **Retro / vintage / geometric / abstract** | Punchy tonal blocks or muted archival key | Curated period-faithful or bold flat swatches | Graphic hard-edge shadows or flat planes | Subtle print grain, ink bleed, or crisp geometric flats | Rhythmic modular spacing tied to the grid |
+| **Data visualization** | Light neutral or quiet dark ground for legibility | Low-chroma context; high-chroma reserved for signal | Flat, shadow-free analytical planes | Clean smooth vector/canvas surfaces | Generous padding for axes, labels, and annotations |
+| **2.5D / layered** | Stepped value separation from back plane to hero | Cooler/desaturated far planes, richer near focal plane | Crisp directional key + grounded contact/drop shadows | Subtle sheen/blur differentiation between depth planes | Open margins protecting parallax/depth overlaps |
 
 ## 4. Choose composition by the visual problem
 

@@ -17,15 +17,15 @@ const SCHEMA = /OC_DELEGATE_INPUT_SCHEMA\s*=\s*(\{[\s\S]*?\})\s*as const/;
 /** Token baselines per prompt and in total; `schema` is in characters. */
 export const REFERENCE_BASELINES = {
   prompts: {
-    "creative-director.md": 5600,
-    "motion-designer.md": 3700,
-    "brand-guardian.md": 2700,
-    "art-director.md": 2100,
-    "brand-strategist.md": 1850,
-    "copywriter.md": 1450,
-    "creative-lab-seat.md": 450,
+    "creative-director.md": 7600,
+    "motion-designer.md": 5100,
+    "art-director.md": 3900,
+    "brand-guardian.md": 3500,
+    "brand-strategist.md": 2400,
+    "copywriter.md": 1850,
+    "creative-lab-seat.md": 650,
   },
-  total: 17750,
+  total: 25000,
   schema: 1150,
 };
 

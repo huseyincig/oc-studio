@@ -63,7 +63,7 @@ product. Never substitute a generic 3D car, sofa or device for it; without a cor
 product photography or a 2.5D treatment. Record the model's source and license with the project
 attribution.
 
-CC0 HDRIs, PBR textures and generic environment props from Poly Haven may be downloaded through the browser, with no extra API or MCP integration; client products still require verified exact models or real photography.
+CC0 HDRIs, PBR textures (`diffuse/albedo`, `nor_gl`, `rough`, optional `metal`/`arm`), and generic environment props from Poly Haven follow the keyless download and licensing workflow in [real visual sourcing](../../oc-art-direction-design/references/real-visual-sourcing.md) (`dl.polyhaven.org`, HTTPS only, source and license recorded in `ATTRIBUTION.md`, no extra API or MCP integration). Cap downloaded textures at `<= 1K–2K` for the 4 GB VRAM budget (1024 px default, 2048 px only where the shot requires it), and match the HDRI sun direction and color temperature to the scene key light and `brief.md` **Visual Direction / Style Lock**. Client products still require verified exact models or real photography.
 
 ## Acceptance
 

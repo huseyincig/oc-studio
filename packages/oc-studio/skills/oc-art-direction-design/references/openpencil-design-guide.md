@@ -47,13 +47,25 @@ compatible, else update it via `/oc-doctor`.
 | `openpencil --help` | Confirm available commands and flags |
 | `openpencil tree` | Inspect the page, artboard and layer structure |
 | `openpencil find` | Locate layers to revise |
-| `openpencil lint` | Check the document for design issues before export |
+| `openpencil lint` | Check the document for design issues before export (`lint_fix` repairs supported issues) |
 | `openpencil eval <file> -c "..."` | Run a script against the document with the Figma Plugin API `figma` global and the `openpencil` global |
-| `openpencil import <in.html> -o <out.fig>` | Import HTML into editable layers |
-| `openpencil export <in.fig> -o <out.png>` | Export; formats include `png`, `jpg`, `webp`, `svg`, `pdf`, `pptx`, `fig` and `html` |
-| `openpencil tool list` / `tool describe <name>` / `tool call <name> <in.fig> ...` | Find and run single document tools |
+| `openpencil import <in.html> -o <out.fig>` | Import HTML into editable layers (Tier 3 fallback) |
+| `openpencil export <in.fig> -o <out.png>` | Export; formats include `png`, `jpg`, `webp`, `svg`, `pdf`, `pptx`, `fig` and `html` (including `.deck` slides) |
+| `openpencil tool list` / `tool describe <name>` / `tool call <name> <in.fig> ...` | Discover and run **122 tools** (key tools highlighted below) |
 | `openpencil fonts <in.fig>` | List the fonts the document uses |
 | `openpencil analyze overlaps <in.fig>` | Find overlapping layers |
+
+**Key tools among the 122 listed by `openpencil tool list`** (verify exact args with `tool describe <name>`):
+
+- `render`: native Design JSX authoring with `defineVars` / `defineMode` tokens, `mesh()`,
+  `shader()`, `backgroundBlur()`, `Icon`, `Vector`, and surgical updates via `replace_id` /
+  `keepChildren`.
+- `arrange`: lay out frames, pages, and multi-artboard sets cleanly.
+- `diff_pixels`: visually diff rendered outputs across revisions.
+- `lint` / `lint_fix`: detect and auto-repair supported layout/hygiene issues.
+- `import_mermaid`: turn Mermaid diagrams into editable canvas layers.
+- `create_spec`: generate structured design-spec sheets.
+- `.deck` slides: author and export presentation slide decks.
 
 - Pass the file and options each command's `--help` shows.
 - **Edits are not saved by default:** an `eval` or `tool call` that changes the document needs
@@ -63,7 +75,31 @@ compatible, else update it via `/oc-doctor`.
 
 ## Worked headless pipeline
 
-Run from the project folder.
+Follow this **3-Tier Authoring Ladder** from the project folder, picking the highest tier that fits:
+
+### Tier 1 — Reuse an existing master or template first
+
+1. Check `projects/.../sources/*.fig`, client `assets/templates/*.fig`, or
+   `sharedLibraryDir/templates/`.
+2. Copy the chosen template into `projects/<slug>/sources/` before editing; **never mutate shared
+   originals**.
+3. Inspect with `openpencil tree sources/<name>.fig --json`, update variables or instance overrides,
+   persist with `-w` / `-o`, and export.
+
+### Tier 2 — Native Design JSX (`render`) + 122 CLI tools (primary authoring route)
+
+1. Load the doctor-managed `open-pencil` skill's `references/design-authoring.md` before writing
+   JSX.
+2. Author design tokens with `defineVars` / `defineMode`, depth and atmosphere with `mesh()`,
+   `shader()`, and `backgroundBlur()`, and marks with `Icon` / `Vector`.
+3. Use `replace_id` / `keepChildren` for surgical revisions without rebuilding accepted siblings.
+4. Keep documents clean with `arrange` and `lint_fix`, check visual regressions with `diff_pixels`,
+   and use `import_mermaid`, `create_spec`, and `.deck` slides for diagrams, specs, and decks.
+5. Persist every mutating call with `-w` or `-o <new.fig>`, then verify and export below.
+
+### Tier 3 — HTML `import` -> `eval` fallback
+
+Use when porting existing HTML/CSS or when structured HTML flow is genuinely cleaner:
 
 1. **Seed:** write `sources/page.html` with local CSS, fonts and images: one fixed-pixel root per
    slide, shared values as CSS custom properties, repeated parts with the same structure and classes.
@@ -73,9 +109,12 @@ Run from the project folder.
    `openpencil tool call <tool> sources/<name>.fig ... -w`.
 4. **Read node ids:** `openpencil tree sources/<name>.fig --json`. Check which components and
    variables the import really created instead of assuming.
-5. **Export each slide:**
+
+### Export and verify (all tiers)
+
+1. **Export each slide:**
    `openpencil export sources/<name>.fig --node <id> --font-policy strict -o exports/<name>-01.png`
-6. **Verify:** `openpencil fonts`, `openpencil lint` and `openpencil analyze overlaps` on the master,
+2. **Verify:** `openpencil fonts`, `openpencil lint` and `openpencil analyze overlaps` on the master,
    then look at every exported PNG. When delivery expects sRGB, confirm each exported PNG actually
    carries an sRGB chunk or embedded sRGB ICC profile with `oc_qa_proof` mode `print_meta`
    (`colorProfile`/`profileDescription`) instead of assuming the export tagged it; an untagged PNG

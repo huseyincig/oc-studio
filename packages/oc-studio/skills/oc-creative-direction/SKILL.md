@@ -27,6 +27,12 @@ Rule: prefer live discovery (`hyperframes catalog --json`, `clip timeline preset
 `seslen-tts --sesler`, `oc_infographic { action: "templates" }`, Code Mode `search("<server>")`)
 over any static catalog copied into prose.
 
+**Unified template-first check:** before authoring from scratch, check (1) client
+`assets/templates/` and `sharedLibraryDir/templates/`, then (2) live upstream catalogs and templates
+(`hyperframes catalog` — 452 items: 213 blocks, 239 components — plus `assets/frame-presets/`,
+OpenPencil prior `.fig` / Design JSX `render` + `openpencil tool list`, `clip timeline presets` /
+`targets` / `recipe <name>` — never plural `recipes`, and `oc_infographic { action: "templates" }`).
+
 **Full capability inventory:** before suggesting any external tool/plugin or answering what is
 missing/installable, read [`references/studio-capability-inventory.md`](references/studio-capability-inventory.md)
 (what OC-Studio ships/manages) together with live `oc_doctor` output (what this machine actually
@@ -137,6 +143,14 @@ Match depth of work to the decision at hand:
 
 State the chosen level and why; revisit it only if new information changes the risk.
 
+**Modality-aware effort matrix:**
+
+| Modality | `low` | `balanced` / `deep` |
+| --- | --- | --- |
+| Static / illustration | Text-only or color-only edits | `deep` for reference-led cutaways, constructed heroes, painterly covers, multi-view sets |
+| Motion / audio | Single trim, convert, or extract | `deep` for multi-scene narrative, 3D, or complex choreography |
+| Review / research | Single-still check or metadata/text re-check | `balanced`/`deep` for video, spoken, reference-led, multi-asset, or claim-sensitive audits |
+
 ## 4. Sequence the work
 
 Use this method either in solo/direct execution (one contributor handles brief, production, and
@@ -166,6 +180,10 @@ the creative mechanism, target platform context, sourced insight/evidence, and a
 deviation from `oc-social-growth-research` format defaults noted in the brief, plus done/acceptance
 criteria; production recipients record their medium and asset-source choice. Avoid handing off vague
 instructions that require the recipient to reconstruct the brief.
+
+For multi-asset or cross-medium handoffs, carry `brief.md` **Visual Direction / Style Lock**,
+`projects/YYYY-MM-DD-slug/assets/MANIFEST.md` (when shared campaign assets exist), and prior-stage
+locked visual decisions.
 
 ## Adaptive production combinations
 

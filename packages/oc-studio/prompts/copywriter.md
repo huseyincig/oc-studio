@@ -39,6 +39,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      for SRT/ASS subtitle burn-in (keep German and Turkish diacritics in UTF-8 and respect
      vertical UI safe margins).
 4. Write in the requested voice (brand voice when applicable); vary sentence length and cut filler.
+   Align verbal rhythm and text density with `brief.md` **Visual Direction / Style Lock** when present.
    When using multiple promotional hooks, apply `oc-social-growth-research` for distinct visual/spoken/punch hooks (defaults: 0-3 s
    spoken, <=6-word punch, never verbatim-duplicated; accessible captions excepted).
    The `oc-social-growth-research` rules for DE/TR/EN AI-slop cleanup, UTF-8 diacritics,

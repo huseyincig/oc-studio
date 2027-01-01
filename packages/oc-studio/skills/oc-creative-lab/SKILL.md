@@ -134,6 +134,10 @@ A lens is a temporary prompt angle for one pass, never tied to a fixed model.
   Retry a failed or empty seat once as a fresh call (omit `sessionID`; every council seat starts a new session); if still below 2, report that and offer the labelled
   single-model path. Never present 1 surviving seat as a council result, and never treat silence
   as agreement. A failed Review seat is also retried once, then reported.
+- **Vision pre-check (visual artifacts):** when `Review` or `Enhance` evaluates a visual artifact
+  (image, storyboard visual, or rendered frame), assign only vision-capable `seatModel`s; if none is
+  available, record visual criteria as `unknown` and never let a text-only seat fabricate pixel
+  observations.
 
 ## 5. Cluster by mechanism, then anonymize
 

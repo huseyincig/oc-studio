@@ -60,6 +60,7 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
    `--tessdata-dir` that `oc_doctor` reports) as an advisory check that never replaces
    visual inspection; follow `oc-brand-guardian-qa` for its use and the `qa/*.json` reports.
    For multi-slide series, reference-faithful work and composite/print QA, use `oc_qa_proof` contact, compare or detail-crop sheets.
+   Load `references/senior-critique.md` (covering stills, series, and motion/video senior critique plus the Publish-Readiness Craft Bar) and check `brief.md` **Visual Direction / Style Lock** consistency when present.
    Reference-led visuals: inspect the supplied or auto-forwarded reference images, run `compare_sheet` and record `references` (`oc_qa_check` auto-fills tracked production references) and `checks.referenceCompare`; without the comparison, or with `not_applicable` on non-empty `references` and no `referenceCompareReason` (string, 8+ characters, top-level or in a `files[]` entry, next to `checks`, not inside it), a `pass` becomes `incomplete`.
 4. Check safe zones and cropping: key text, faces, logos, and CTAs must stay clear of platform UI
    overlays and vertical crop boundaries. Decode any QR code or barcode on the final render with

@@ -36,6 +36,21 @@ actually calls for that degree of abstraction.
 
 Do not let a box, circle, stock icon or automated trace define geometry just because it is easy to author. A primitive is correct when its shape fits the subject or the chosen visual language. An organic or asymmetric feature needs purposeful contours; a real symmetrical mechanism needs deliberate alignment. Model the main silhouettes first, then internal masses/holes and only then local detail.
 
+### Proactive visual reference study
+
+When no user reference is supplied for a complex organic subject, character, architectural space,
+or painterly cover/illustration, fetch 1–2 real-world lighting, material, or anatomy references via
+`oc-pixabay` or keyless CC0 ([`real-visual-sourcing.md`](real-visual-sourcing.md)) into
+`assets/refs/` marked **`reference-only — never pasted or traced/copied as protected art`**.
+Before drawing, write a compact 4-line **Material & Lighting Breakdown** in working notes:
+
+- **Silhouette/pose cues:** outer envelope, gesture line, and identifying asymmetry.
+- **Key/fill/rim light behavior:** key direction, shadow softness, and ambient bounce tint.
+- **Material response:** specular vs matte planes and edge hardness across surfaces.
+- **3-value grouping:** dark, mid, and light mass distribution before local color or texture.
+
+Keep this lightweight in existing notes: **No mandatory extra file, schema, tool, or new planning role.**
+
 ## 3. Construct the image in the selected tool
 
 ### Vector / Inkscape

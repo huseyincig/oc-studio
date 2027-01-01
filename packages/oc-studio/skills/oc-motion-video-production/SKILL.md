@@ -66,6 +66,14 @@ material comes from its
 For substantive constructed illustration or character/prop assets, the actual asset author reads
 [illustration and form craft](../oc-art-direction-design/references/illustration-and-form-craft.md) before authoring. Reuse an accepted rendered form and its editable parts for repeated shots; verify identity, joins and interaction in the final motion rather than regenerating the object each scene.
 
+### Visual & LOOK Direction
+
+Bridge `brief.md`'s **Visual Direction / Style Lock** and shared `assets/MANIFEST.md` (when present) into the composition before authoring motion or grading:
+
+- Derive the `LOOK` line following `hyperframes/references/look.md`'s hierarchy: `design spec -> brand capture -> reference film/image -> subject's own world`.
+- Use `assets/frame-presets/` only for slide decks or explicitly named preset requests.
+- Apply `media-use` local grading for look consistency, and verify color continuity with companion static campaign assets using `hyperframes grade-compare --for <target>` (SDR whole-media only; prove grades with before/after contact sheets).
+
 ## 2. Design for the viewing environment
 
 Most short-form video is watched on a phone, often without sound:
@@ -116,10 +124,7 @@ renderer framework required):
   the right creative choice when it serves story and rhythm.
 - **Readability:** animate type in, settle, and hold long enough to be absorbed; use transitions
   sparingly and consistently; design the final frame deliberately, especially when the clip loops.
-- **First-choice motion workflow (before hand-coding):** 1) inspect `hyperframes catalog` and
-  `hyperframes add` via `hyperframes-registry` for matching blocks; 2) for motion/camera gaps not
-  in the catalog, read and adapt `references/shotcraft-motion-recipes.md`; 3) hand-code custom
-  GSAP transitions/camera moves only when neither covers the shot.
+- **First-choice motion workflow (before hand-coding):** 1) inspect `hyperframes catalog --type block|component --tag <tag> --json` (**452 items: 213 blocks + 239 components**) and `hyperframes add` via `hyperframes-registry` for matching blocks; 2) for motion/camera gaps not in the catalog, read and adapt `references/shotcraft-motion-recipes.md`; 3) hand-code custom GSAP transitions/camera moves only when neither covers the shot.
 
 ### Sound design craft
 
@@ -166,11 +171,10 @@ copying static block/effect lists into briefs.
 1. **100% offline (`--local-only` / local CLI):** `beats`, `audio --quality=local --json`,
    `audio --export-mix`, `measure` (`probe`, `cuts`, `events --map`, `frames`, `extract`, `curve`,
    `energy`, `look`, `face`, `hands`, `sync`), `diff`, `check`, `media-treatment`,
-   `normalize-audio --target --write`, the 19 bundled SFX, local grades/LUTs, and local `catalog`
-   search.
+   `normalize-audio --target --write`, the 19 local bundled `media-use` SFX assets (read from disk
+   as `<audio>` elements, alongside workspace/shared or synthesized SFX), local grades/LUTs, and
+   local `catalog` search.
 2. **Free online (no sign-in, no credits):**
-   - Bundled local SFX files used directly as `<audio>` elements (or workspace/shared or
-     synthesized SFX) — no `media-use` SFX resolve.
    - `media-use resolve --type logo` (explicit official brand-logo need only; `--local-only`
      cache check first, then free online if uncached): `theSVG`, GitHub org avatar, favicon.
    - `hyperframes capture <url> --skip-vision` (`--local-file` for local HTML; URL mode rejects
@@ -178,8 +182,8 @@ copying static block/effect lists into briefs.
      or OpenRouter keys found in `.env` can be billed.
    - `oc_icons` (Lucide SVGs), `oc_fonts`, and `oc-pixabay` (user key or built-in demo key).
 3. **Paid / sign-in (explicit user opt-in only):** HeyGen catalog (`bgm`/`image`/`icon`),
-   `media-use generate`, `reverse-any-video` and `style-sampling` (HyperFrames Pro), and `capture`
-   AI vision captioning.
+   `media-use generate`, cloud/online `media-use` SFX resolve, `reverse-any-video` and
+   `style-sampling` (HyperFrames Pro), and `capture` AI vision captioning.
 
 | Command | Purpose |
 | --- | --- |
@@ -187,7 +191,7 @@ copying static block/effect lists into briefs.
 | `hyperframes audio <file> --only beats,downbeats,bpm,sections,onsets,loudness,silence --quality=local --json` | 100% local beat, energy/drop, loudness, and silence analysis; **always `--quality=local`**, never cloud/HeyGen upload; no Librosa needed |
 | `hyperframes audio <file> --place-at <timestamp>` | Analyze audio as if placed at that offset; does **not** add it to a composition |
 | `hyperframes normalize-audio --target <audio-element-id> --write` | Adjust one audio clip's volume inside a composition (dry run without `--write`); not final-mix loudness |
-| `hyperframes catalog --type block\|component --tag <tag> --json` / `hyperframes add` | Discover (~452 searchable moves) and add editable registry blocks before hand-building a scene from scratch (first choice; see §3); never paste a static catalog into the brief |
+| `hyperframes catalog --type block\|component --tag <tag> --json` / `hyperframes add` | Discover 452 items (213 blocks + 239 components) and add editable registry blocks before hand-building a scene from scratch (first choice; see §3); never paste a static catalog into the brief |
 | `hyperframes media-treatment --capabilities --json` / `--capability <name>` / `--analyze` / `--apply` | Discover capabilities, inspect one treatment, analyze a media file, then apply it locally (SDR whole-media only; prove grades with before/after contact sheets) |
 | `hyperframes check` | Structural/technical verification of a HyperFrames composition |
 | `hyperframes audio --export-mix review.m4a` | Export the composition mix for audio-only review |
@@ -222,7 +226,7 @@ billing approval.
 - `hyperframes-registry`: before hand-coding GSAP, when a reusable motion block or layout fits.
 - `hyperframes-cli`: when running HyperFrames CLI render, check, measure, beats, capture or compare
   commands.
-- `media-use`: for local grading, audio mixing, SFX or logo resolution (`--local-only` first).
+- `media-use`: for local grading, audio mixing, local bundled SFX, or logo resolution (`--local-only` first).
 
 Loading a skill does not opt in to its paid or cloud commands (below).
 
@@ -235,6 +239,8 @@ Loading a skill does not opt in to its paid or cloud commands (below).
 | Local SDR grading, treatment recipes, local mixing | `media-use` `references/{grading,media-treatment-recipes,media-treatments,mixing}.md` |
 | Actual footage/speech editing (not pure animation) | MakeMyClip `editor` `SKILL.md` + `references/{effects,captions,presets,delivery}.md` |
 
+In `hyperframes`, `references/look.md` defines the `LOOK` line hierarchy (`design spec -> brand capture -> reference film/image -> subject's own world`), and `assets/frame-presets/` supplies layout presets for slide decks or explicitly named preset requests; both are free local reads.
+
 **Paid, Pro, cloud, and telemetry workflows need an explicit recorded user opt-in** (plus keys or
 credits), whatever an upstream skill header invites:
 
@@ -242,7 +248,7 @@ credits), whatever an upstream skill header invites:
 - HeyGen catalog, sign-in, or billing, including `HEYGEN_API_BASE` host billing and silent cloud
   fallback cascades (ElevenLabs, Lyria, mflux, codex, LTX).
 - `media-use generate` or any other `generate` command, and fresh network `voice`, `video`, `bgm`,
-  or `image` resolve.
+  `sfx`, or `image` resolve.
 - `hyperframes events`, `hyperframes feedback`, `hyperframes auth login`; say no to usage-note and
   telemetry prompts.
 - `--quality best` (uploads audio to HeyGen; `audio` defaults to free `--quality local`) and
@@ -304,7 +310,7 @@ Pick exactly one primary production path per job, then verify with the owning QA
 | Talking-head and multi-source editing, transcript edits, silence/retake removal, J/L-cuts, word-highlighted captions, 9:16/1:1/4:5 reframe, -14 LUFS loudness, NLE XML | **MakeMyClip Editor** (upstream `editor` skill / `makemyclip-editor` MCP, `@makemyclip/editor`, Node >= 24) — interactive browser timeline via `clip ui` (previewable in the OpenCode Desktop right Browser pane) or the `clip timeline` CLI (see below); DaVinci Resolve / Premiere Pro / Final Cut Pro XML export | Timelines and NLE XML in `sources/`, drafts in `exports/`, approved finals in `deliverables/` |
 | HTML/CSS/SVG-composed motion graphics (real assets included), product commercials, kinetic typography, local beat/audio analysis, registry blocks | **HyperFrames** (upstream CLI + upstream skills, never forked) — commands in §4; inspect live HTML previews in the side Browser | Projects in `sources/`, renders in `exports/`, approved finals in `deliverables/` |
 | Ready-made data, process, or comparison infographics (still, or timed HyperFrames composition holding a static frame) | **`oc_infographic`** (AntV, offline), rendered by HyperFrames; any GSAP motion timeline is authored separately in HyperFrames Studio | Compositions in `sources/`, renders in `exports/`, approved finals in `deliverables/` |
-| Hand-drawn frame-by-frame animation (12 fps PNG sequences) | **Krita 5+ (`oc-krita`, `oc-krita-core`, `oc-krita-animation-color`)** — `configure_timeline`, `set_current_frame`, `export_frame_sequence` for existing user-provided keyframes; the bridge does not create keyframes. Otherwise animate designed poses in HyperFrames; encode actual numbered PNG frames with FFmpeg | `.kra` master in `sources/`, frame sequences/drafts in `exports/`, approved finals in `deliverables/` |
+| Hand-drawn frame-by-frame animation (12 fps PNG sequences) | **Krita 5+ (`oc-krita`, `oc-krita-core`, `oc-krita-animation-color`)** — `configure_timeline`, `set_current_frame`, `export_frame_sequence` for existing user-provided keyframes; `add_keyframe`, `duplicate_keyframe`, `remove_keyframe`, and `toggle_onion_skin` require an active live Krita desktop view and fail closed with `KEYFRAME_OP_UNSUPPORTED` in the headless viewless bridge. Keep layered poses in `.kra` for headless or HyperFrames + FFmpeg workflows, and encode actual numbered PNG frames with FFmpeg | `.kra` master in `sources/`, frame sequences/drafts in `exports/`, approved finals in `deliverables/` |
 | Standalone muxing, sidechain ducking, ASS subtitle burn-in, `blackdetect`/`freezedetect`, transcoding, `ffprobe` QC | **FFmpeg (`oc-ffmpeg-production`)** — system `ffmpeg`/`ffprobe` CLI, H.264/AAC delivery encoding, two-pass `loudnorm` only when FFmpeg owns loudness | Drafts in `exports/`, approved finals in `deliverables/` |
 
 **Shared environment reuse:** MakeMyClip must always reuse the system FFmpeg via
@@ -328,8 +334,7 @@ ONE two-pass `loudnorm` pass — never run `loudnorm` twice on the same file.
 
 ### MakeMyClip `clip timeline` CLI
 
-Use the editor MCP when exposed; otherwise resolve the Doctor-verified MakeMyClip executable (not Windows clip.exe), explicitly set its per-command MAKEMYCLIP_FFMPEG_PATH, MAKEMYCLIP_WHISPER_PATH and MAKEMYCLIP_WHISPER_MODEL from verified paths. Shell calls do not inherit MCP environment. Discover live before use — `clip timeline --help`, `clip timeline presets`, `clip timeline
-targets` — and never copy a frozen preset list into the brief:
+Use the editor MCP when exposed; otherwise resolve the Doctor-verified MakeMyClip executable (not Windows clip.exe), explicitly set its per-command MAKEMYCLIP_FFMPEG_PATH, MAKEMYCLIP_WHISPER_PATH and MAKEMYCLIP_WHISPER_MODEL from verified paths. Shell calls do not inherit MCP environment. Discover live before use — `clip timeline --help`, `clip timeline presets [<name>]`, `clip timeline targets [name]` — and never copy a frozen preset list into the brief. **`clip timeline recipes` does not exist** (plural fails with `Unknown timeline command: recipes`) — use singular `clip timeline recipe <talking-head|explainer|word-pop>` (`--help` for current options):
 
 ```bash
 clip timeline new
@@ -341,11 +346,14 @@ clip timeline cut-words
 clip timeline split-edit <L|J>
 clip timeline transition <type>
 clip timeline reframe <9:16|1:1|4:5|16:9>
-clip timeline captions --style <bold-yellow|clean-box|word-highlight|sentence-highlight|word-box|one-word>
-clip timeline preset <punch-in|push-in|pull-back|name-tag|end-card|hook-title|hook-card>
+clip timeline captions --style <style>
+clip timeline presets [<name>]
+clip timeline preset <name>
 clip timeline recipe <talking-head|explainer|word-pop>
-clip timeline target <tiktok|reels|shorts|youtube>
-clip timeline short
+clip timeline targets [name]
+clip timeline target <name>
+clip timeline short --layout <crop|blur|split>
+clip timeline frame <atSec>
 clip timeline check --sheet
 clip timeline export --format <mp4|fcpxml|xmeml>
 clip stabilize   # standalone

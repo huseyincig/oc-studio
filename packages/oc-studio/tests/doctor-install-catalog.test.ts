@@ -59,6 +59,12 @@ describe("installer catalog per OS", () => {
     });
   });
 
+  it("disables HyperFrames telemetry for the skills update step", async () => {
+    const linux = makeRepoFixture({ platform: "linux", env: {} }).deps;
+    const plan = await planInstallTarget("hyperframes-skills", linux);
+    expect(plan.steps[0]?.env).toEqual({ HYPERFRAMES_NO_TELEMETRY: "1" });
+  });
+
   it("reports actionable Homebrew install guidance when brew is missing", async () => {
     const mac = makeRepoFixture({
       platform: "darwin",

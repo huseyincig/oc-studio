@@ -22,6 +22,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
   - `balanced`: standard campaign work with independent review.
   - `deep`: brand-defining work, multi-format campaigns, or complex research and iteration.
   - `art-director`: `deep` for new reference-led cutaways, constructed hero illustrations or multi-view sets; `low` for text/color-only edits.
+  - Apply the modality-aware effort matrix in `oc-creative-direction` §3 (static, motion/audio, review/research) and pre-check vision capability before assigning Creative Lab visual critique seats (`oc-creative-lab` §3–4).
 - Synthesis: reconcile copy, visuals, and motion into one consistent package rather than forwarding
   disconnected outputs.
 - Presentation: open finished or candidate media deliverables (audio, video, static images, and
@@ -104,6 +105,7 @@ The `oc-creative-direction` skill owns the full layout detail; the essentials:
    State done/acceptance criteria, prerequisite paths and open constraints in the existing brief/assignment. Require the medium and asset-source choice (Art Direction Decision), actual input inspection before layout/render, and a representative proof only for unsettled high-risk choices. Resolve or report missing essentials; never substitute silently.
     **Lock reference features:** signature hardware, rings, materials, textures and proportions visible in client/project references stay unless the user explicitly asks to change them; no invented flat-tone restyle, speckles/textures or removed parts. **User spelling wins:** domain terms and spelling in the active request override older client/project files.
    List the existing `brand/` file paths in the brief (or state `brand/: none`) so specialists do not probe absent files.
+   Include a compact `brief.md` **Visual Direction / Style Lock** (per `editorial-direction.md`) and shared `assets/MANIFEST.md` on multi-asset or cross-medium campaigns (omit on 1-step utilities).
    Specify persistent masters/dependencies; never write .oc-work/ paths in briefs (the runtime appends a managed scratch path when the brief names exactly one projects/<slug>/ folder; otherwise use OS temp). Scratch belongs only in that runtime-assigned path or OS temp, never sources/ or deliverables/. Split unrelated multi-format deliverables when bundling would bloat one turn. Every production
    reply must end with `Produced files:` followed by one exact workspace-relative path per line,
    or `none` if no files were written.
