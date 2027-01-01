@@ -20,7 +20,7 @@ function chunk(type: string, data: Buffer): Buffer {
 }
 function png(width = 1, height = 1): Buffer {
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 6;
-  return Buffer.concat([Buffer.from([...PNG_SIGNATURE]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(Buffer.from([0, 1, 2, 3, 4]))), chunk("IEND", Buffer.alloc(0))]);
+  return Buffer.concat([Buffer.from([...PNG_SIGNATURE]), chunk("IHDR", ihdr), chunk("sRGB", Buffer.from([0])), chunk("IDAT", deflateSync(Buffer.from([0, 1, 2, 3, 4]))), chunk("IEND", Buffer.alloc(0))]);
 }
 const binary: KritaBinary = {
   executablePath: "/opt/krita/bin/krita", version: "5.2.9",

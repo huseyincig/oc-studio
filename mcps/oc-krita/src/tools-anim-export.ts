@@ -134,10 +134,12 @@ function pngChunkBytes(type: string, data: Buffer): Buffer {
   out.writeUInt32BE(pngCrc32(out.subarray(4, 8 + data.length)), 8 + data.length);
   return out;
 }
-/** QImage.save after a bridge transform can drop ICC/sRGB chunks; restore a valid sRGB chunk so QA sees colorProfile "sRGB". */
+/** Bridge transforms, older installed plugins or Krita itself can omit ICC/sRGB chunks; restore a valid sRGB chunk so QA sees colorProfile "sRGB". */
 function ensurePngSrgbChunk(filePath: string): void {
   const buffer = readFileSync(filePath);
   if (buffer.length < 33 || !PNG_SIGNATURE.every((value, index) => buffer[index] === value)) return;
+  // IHDR color types 0 and 4 are grayscale, whatever the .kra does or does not tell us.
+  if (buffer[25] === 0 || buffer[25] === 4) return;
   let offset = 8, insertAt = -1;
   while (offset + 8 <= buffer.length) {
     const length = buffer.readUInt32BE(offset), type = buffer.toString("ascii", offset + 4, offset + 8);
@@ -150,6 +152,17 @@ function ensurePngSrgbChunk(filePath: string): void {
   if (insertAt < 0) return;
   const chunk = pngChunkBytes("sRGB", Buffer.from([0]));
   writeFileSync(filePath, Buffer.concat([buffer.subarray(0, insertAt), chunk, buffer.subarray(insertAt)]));
+}
+const NON_SRGB_PROFILE_RE = /linear|g10|scrgb|rec2020|p3|adobergb|prophoto|cmyk|gray/;
+/** Krita CLI gets no export options (no forced sRGB conversion): only untagged sRGB-like RGB documents are tagged. */
+function tagCliPng(filePath: string, workingPath: string): void {
+  const info = knownKraInfo(workingPath);
+  if (!info?.colorModel.toUpperCase().startsWith("RGB")) return;
+  if (!NON_SRGB_PROFILE_RE.test(info.colorProfile.toLowerCase().replace(/[^a-z0-9]/g, ""))) ensurePngSrgbChunk(filePath);
+}
+/** The live bridge forces RGB exports to sRGB, so only a known non-RGB document stays untagged. */
+function tagBridgePng(filePath: string, info: ReturnType<typeof inspectKraFile> | undefined): void {
+  if (!info?.colorModel || info.colorModel.toUpperCase().startsWith("RGB")) ensurePngSrgbChunk(filePath);
 }
 function expectedExportDimensions(baseWidth: number, baseHeight: number, region: { x: number; y: number; width: number; height: number } | undefined, maxDimension: number | undefined, scale: number | undefined): { width: number; height: number } {
   let width = baseWidth, height = baseHeight;
@@ -227,10 +240,23 @@ function framePayload(docId: string, op: KritaAnimationOpKind, data: JsonObject,
   return jsonResult({ ok: true, docId, action: "doc_animation_ops", op, ...data, ...extra });
 }
 function escapeRegExp(value: string): string { return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+/** The bridge measures files before they are tagged, so its reported sizes must be refreshed. */
+function tagStagedPngs(data: JsonObject, stage: string, names: string[], workingPath: string): JsonObject {
+  const info = knownKraInfo(workingPath);
+  for (const name of names) if (/\.png$/i.test(name)) tagBridgePng(path.join(stage, name), info);
+  const remeasure = <T>(item: T): T => {
+    if (!isObject(item)) return item;
+    const raw = item.outputPath ?? item.path;
+    if (typeof raw !== "string") return item;
+    const name = path.basename(raw);
+    return names.includes(name) ? { ...item, sizeBytes: statSync(path.join(stage, name)).size } : item;
+  };
+  return Object.fromEntries(Object.entries(data).map(([key, value]) => [key, Array.isArray(value) ? value.map(remeasure) : value])) as JsonObject;
+}
 /** Bridge frame/layer export: the bridge writes into a staging directory that is then published. */
-async function exportThroughStage(runtime: OcKritaRuntime, plan: SequencePlan, run: (stageDir: string) => Promise<JsonObject>): Promise<JsonObject> {
+async function exportThroughStage(runtime: OcKritaRuntime, plan: SequencePlan, workingPath: string, run: (stageDir: string) => Promise<JsonObject>): Promise<JsonObject> {
   return withStagedSequence(runtime.workspaceRoot, plan.directory, async (staged) => {
-    const data = await run(staged.stage);
+    const data = tagStagedPngs(await run(staged.stage), staged.stage, staged.names(), workingPath);
     const items: unknown[] = Array.isArray(data.frames) ? data.frames : Array.isArray(data.outputs) ? data.outputs : Array.isArray(data.files) ? data.files : [];
     assertDistinctTargets(items.flatMap((item) => {
       const raw = typeof item === "string" ? item : isObject(item) ? item.outputPath ?? item.path : undefined;
@@ -249,7 +275,12 @@ async function exportSequenceWithCli(runtime: OcKritaRuntime, plan: SequencePlan
     const result = await runCliExport(runtime, binary, workingPath, stagedTarget, { exportSequence: true, format: "png", ...(signal ? { signal } : {}) });
     const produced = staged.names();
     if (produced.length === 0) throw new Error(`Export output was not created: ${stagedTarget}`);
-    const verified = produced.map((name) => ({ name, ...verifyOutput(path.join(staged.stage, name), "png") }));
+    const verified = produced.map((name) => {
+      const file = path.join(staged.stage, name);
+      verifyOutput(file, "png");
+      tagCliPng(file, workingPath);
+      return { name, ...verifyOutput(file, "png") };
+    });
     staged.publish((file) => safeOutput(runtime, file, plan.overwrite).absolutePath, plan.overwrite);
     const frames = verified.map(({ name, ...info }) => {
       const safe = safeOutput(runtime, path.join(plan.directory, name), true);
@@ -294,7 +325,7 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
         if (bridge?.running) {
           const bridgeArgs: JsonObject = { ...args, document: session.workingPath, op: animationOp, pattern: plan.pattern };
           delete bridgeArgs.docId;
-          const data = await exportThroughStage(runtime, plan, (stageDir) => callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_animation_ops", { ...bridgeArgs, outputDir: stageDir }, context?.signal));
+          const data = await exportThroughStage(runtime, plan, session.workingPath, (stageDir) => callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_animation_ops", { ...bridgeArgs, outputDir: stageDir }, context?.signal));
           return framePayload(docId, animationOp, data, { mode: "bridge", outputDir: plan.directory, pattern: plan.pattern, workingPath: session.workingPath });
         }
         const { primary, frames, result } = await exportSequenceWithCli(runtime, plan, session.workingPath, context?.signal);
@@ -423,7 +454,7 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
       if (profileArg === "animation_frames_png") {
         const plan = planSequenceOutput(runtime, args);
         if (bridge?.running) {
-          const data = await exportThroughStage(runtime, plan, (stageDir) => callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_animation_ops", {
+          const data = await exportThroughStage(runtime, plan, session.workingPath, (stageDir) => callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_animation_ops", {
             document: session.workingPath, op: "export_frame_sequence", outputDir: stageDir, pattern: plan.pattern,
             ...(argNumber(args, "startFrame") !== undefined ? { startFrame: argNumber(args, "startFrame") } : {}),
             ...(argNumber(args, "endFrame") !== undefined ? { endFrame: argNumber(args, "endFrame") } : {}),
@@ -446,7 +477,7 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
           document: session.workingPath, mode: "export", format: "png", profile: "layers_png",
           pattern: plan.pattern, ...(quality !== undefined ? { quality } : {}),
         };
-        const data = await exportThroughStage(runtime, plan, (stageDir) => callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_render_export", { ...params, outputDir: stageDir }, context?.signal));
+        const data = await exportThroughStage(runtime, plan, session.workingPath, (stageDir) => callBridgeChecked(runtime, getRuntimeBridge(runtime), "doc_render_export", { ...params, outputDir: stageDir }, context?.signal));
         const rawOutputs: unknown[] = Array.isArray(data.outputs) ? data.outputs : Array.isArray(data.files) ? data.files : [];
         const entries: Record<string, unknown>[] = [];
         for (const item of rawOutputs) {
@@ -502,8 +533,11 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
           } else throw new Error(`${bridgeWarning ?? "Krita live bridge is not running"} Format "${format}" requires the live bridge or an available Krita 5/6 CLI export.`);
         }
         const verifiedNow = verifyOutput(staged, format);
-        const transformRequested = effectiveScale !== undefined || region !== undefined || maxDimension !== undefined;
-        if (source === "bridge" && format === "png" && transformRequested) {
+        if (source === "krita-cli" && format === "png") {
+          tagCliPng(staged, session.workingPath);
+          return verifyOutput(staged, format);
+        }
+        if (source === "bridge" && format === "png") {
           if (effectiveScale !== undefined && knownInfo && verifiedNow.width !== undefined && verifiedNow.height !== undefined) {
             const expected = expectedExportDimensions(knownInfo.width, knownInfo.height, region, maxDimension, effectiveScale);
             // Qt's KeepAspectRatio downscale can round a side by 1px; a pure crop+scale must match exactly.
@@ -512,8 +546,7 @@ export function createAnimExportTools(runtime: OcKritaRuntime): ToolDefinition[]
               throw new Error(`Krita bridge scaled PNG dimensions ${verifiedNow.width}x${verifiedNow.height} do not match expected ${expected.width}x${expected.height} for scale ${effectiveScale}; reinstall the bridge plugin and restart Krita.`);
             }
           }
-          const knownNonRgb = knownInfo?.colorModel ? !knownInfo.colorModel.toUpperCase().startsWith("RGB") : false;
-          if (!knownNonRgb) ensurePngSrgbChunk(staged);
+          tagBridgePng(staged, knownInfo);
           return verifyOutput(staged, format);
         }
         return verifiedNow;

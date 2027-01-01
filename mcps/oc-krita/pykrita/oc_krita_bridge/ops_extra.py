@@ -181,7 +181,8 @@ def _export_config(doc, args, fmt):
     quality = core._arg(args, "quality", "compression")
     rgb = _is_rgb_document(doc)
     if normalized == "png":
-        config = {"alpha": alpha, "storeColorSpaceInfo": True}
+        # Without saveSRGBProfile Krita leaves sRGB PNGs untagged; it embeds the written pixels' profile.
+        config = {"alpha": alpha, "saveSRGBProfile": True}
         if rgb: config["forceSRGB"] = True
         return config
     if normalized == "jpg":

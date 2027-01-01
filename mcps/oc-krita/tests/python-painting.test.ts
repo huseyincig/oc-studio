@@ -369,8 +369,30 @@ assert result["scale"] == 2 and result["format"] == "png", result
 assert image_header(os.path.join(root, "out.png"))[:2] == [32, 32], image_header(os.path.join(root, "out.png"))
 assert (doc.w, doc.h) == (16, 16)
 props = doc.exports_info[-1]["props"]
-assert props.get("storeColorSpaceInfo") is True and props.get("forceSRGB") is True and props.get("alpha") is True, props
-assert "quality" not in props and "saveSRGBProfile" not in props, props
+assert props.get("saveSRGBProfile") is True and props.get("forceSRGB") is True and props.get("alpha") is True, props
+assert "quality" not in props and "storeColorSpaceInfo" not in props, props
+`],
+  ["embeds the sRGB profile in layers_png and frame sequence PNG exports", String.raw`
+import tempfile
+root = os.path.realpath(tempfile.mkdtemp())
+doc, node = setup(16, 16)
+ops.dispatch_op("doc_render_export", {"outputDir": "layers", "profile": "layers_png", "format": "png"}, root)
+layers = len(doc.exports_info)
+assert layers >= 1, doc.exports_info
+ops.dispatch_op("doc_animation_ops", {"op": "export_frame_sequence", "outputDir": "frames", "startFrame": 0, "endFrame": 1}, root)
+assert len(doc.exports_info) == layers + 2, doc.exports_info
+for item in doc.exports_info:
+    assert item["props"].get("saveSRGBProfile") is True and item["props"].get("forceSRGB") is True, item
+    assert "storeColorSpaceInfo" not in item["props"], item
+`],
+  ["embeds the written profile for non-RGB PNG exports without overriding forceSRGB", String.raw`
+import tempfile
+root = os.path.realpath(tempfile.mkdtemp())
+for model in ("GRAYA", "CMYKA"):
+    doc, node = setup(16, 16); doc._model = model
+    ops.dispatch_op("doc_render_export", {"outputPath": model + ".png", "format": "png"}, root)
+    props = doc.exports_info[-1]["props"]
+    assert props.get("saveSRGBProfile") is True and "forceSRGB" not in props, props
 `],
   ["exports JPEG with saveProfile/forceSRGB and quality", String.raw`
 import tempfile

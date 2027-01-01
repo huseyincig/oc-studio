@@ -54,8 +54,8 @@ function pngChunkTypes(buffer: Buffer): Array<{ type: string; data: Buffer; crcV
   }
   return out;
 }
-function makeKra(width: number, height: number): Buffer {
-  const maindoc = `<image width="${width}" height="${height}" x-res="144" y-res="144" colorspacename="RGBA" colorspacedepth="U8" profile="sRGB-elle-V2-srgbtrc.icc"><stack><layer name="Background" nodetype="paintlayer" visible="1" opacity="255" compositeop="normal"/></stack></image>`;
+function makeKra(width: number, height: number, colorSpace = "RGBA", profile = "sRGB-elle-V2-srgbtrc.icc"): Buffer {
+  const maindoc = `<image width="${width}" height="${height}" x-res="144" y-res="144" colorspacename="${colorSpace}" colorspacedepth="U8" profile="${profile}"><stack><layer name="Background" nodetype="paintlayer" visible="1" opacity="255" compositeop="normal"/></stack></image>`;
   const entries: Array<[string, string]> = [["mimetype", "application/x-krita"], ["maindoc.xml", maindoc]];
   const chunks: Buffer[] = [], centrals: Buffer[] = []; let offset = 0;
   for (const [nameText, text] of entries) {
@@ -393,6 +393,136 @@ describe("honest export profiles, dpi/scale and unsupported-option rejection (TS
       { requestId: 27 },
     )).rejects.toThrow(/dimensions|expected/);
     expect(existsSync(path.join(root, "exports", "capped.png"))).toBe(false);
+  });
+
+  function offlineCli(written: () => Buffer) {
+    const root = makeTempDir();
+    const executor: KritaCommandExecutor = (invocation) => {
+      const target = invocation.args[invocation.args.indexOf("--export-filename") + 1];
+      const sequence = invocation.args.includes("--export-sequence");
+      for (const file of sequence ? ["0000", "0001"].map((frame) => target.replace("0000", frame)) : [target]) writeFileSync(file, written());
+      return { exitCode: 0, stdout: "ok", stderr: "" };
+    };
+    const client = bridgeClient(offlineStatus, async () => ({ ok: false, code: "NO_BRIDGE", error: "offline" }));
+    const { runtime, tools } = createOcKritaServer({ workspaceRoot: root, binary, bridgeClient: client, executor });
+    const session = (colorSpace?: string, profile?: string) => runtime.store.createSession({ title: "cli", initialBuffer: makeKra(16, 16, colorSpace, profile) });
+    const tool = (name: string) => tools.find((item) => item.name === name)!;
+    return { root, session, tool };
+  }
+
+  it("tags untagged sRGB PNGs from the CLI fallback, including sequence frames", async () => {
+    const { root, session, tool } = offlineCli(() => makePng(16, 16));
+    const docId = session().id;
+    const single = await tool("doc_render_export").handler(
+      { docId, mode: "export", format: "png", outputPath: "exports/cli.png" }, { requestId: 30 });
+    await tool("doc_render_export").handler(
+      { docId, mode: "export", profile: "animation_frames_png", outputDir: "frames" }, { requestId: 31 });
+    await tool("doc_animation_ops").handler(
+      { docId, op: "export_frame_sequence", outputDir: "ops-frames" }, { requestId: 32 });
+    const files = ["exports/cli.png", "frames/frame-0000.png", "frames/frame-0001.png", "ops-frames/frame-0000.png", "ops-frames/frame-0001.png"];
+    for (const file of files) {
+      const chunks = pngChunkTypes(readFileSync(path.join(root, file)));
+      expect(chunks[1], file).toMatchObject({ type: "sRGB", crcValid: true });
+    }
+    expect(parsePayload(single)).toMatchObject({ source: "krita-cli", sizeBytes: readFileSync(path.join(root, "exports/cli.png")).length });
+  });
+
+  it("leaves CLI PNGs byte-identical when already profiled or when the document is not RGB", async () => {
+    const plain = makePng(16, 16), ihdrEnd = 8 + 12 + 13;
+    const profiled = Buffer.concat([plain.subarray(0, ihdrEnd), pngChunk("iCCP", Buffer.concat([Buffer.from("icc\0\0", "latin1"), deflateSync(Buffer.alloc(132))])), plain.subarray(ihdrEnd)]);
+    for (const [written, colorSpace] of [[profiled, "RGBA"], [plain, "CMYK"], [plain, "GRAYA"]] as const) {
+      const { root, session, tool } = offlineCli(() => written);
+      const docId = session(colorSpace).id;
+      await tool("doc_render_export").handler({ docId, mode: "export", format: "png", outputPath: "exports/cli.png" }, { requestId: 33 });
+      await tool("doc_animation_ops").handler({ docId, op: "export_frame_sequence", outputDir: "frames" }, { requestId: 34 });
+      for (const file of ["exports/cli.png", "frames/frame-0000.png"]) expect(readFileSync(path.join(root, file)), `${colorSpace} ${file}`).toEqual(written);
+    }
+  });
+
+  function liveBridge(written: () => Buffer) {
+    const root = makeTempDir();
+    const client = bridgeClient(runningStatus, (op, args) => {
+      if (args.outputDir === undefined) {
+        writeFileSync(String(args.outputPath), written());
+        return { ok: true, data: {} };
+      }
+      const items = ["0000", "0001"].map((name) => {
+        const file = path.join(String(args.outputDir), `${name}.png`);
+        writeFileSync(file, written());
+        return { outputPath: file, path: file, sizeBytes: written().length };
+      });
+      return { ok: true, data: op === "doc_animation_ops" ? { frames: items, count: 2 } : { outputs: items, files: items.map((item) => item.path), count: 2 } };
+    });
+    const { runtime, tools } = createOcKritaServer({ workspaceRoot: root, detect: async () => null, bridgeClient: client });
+    const session = (colorSpace?: string) => runtime.store.createSession({ title: "live", initialBuffer: makeKra(16, 16, colorSpace) });
+    const tool = (name: string) => tools.find((item) => item.name === name)!;
+    const exportAll = async (docId: string) => ({
+      single: parsePayload(await tool("doc_render_export").handler({ docId, mode: "export", format: "png", outputPath: "exports/live.png" }, { requestId: 40 })),
+      layers: parsePayload(await tool("doc_render_export").handler({ docId, mode: "export", profile: "layers_png", outputDir: "layers" }, { requestId: 41 })),
+      frames: parsePayload(await tool("doc_render_export").handler({ docId, mode: "export", profile: "animation_frames_png", outputDir: "frames" }, { requestId: 42 })),
+      ops: parsePayload(await tool("doc_animation_ops").handler({ docId, op: "export_frame_sequence", outputDir: "ops-frames" }, { requestId: 43 })),
+    });
+    const files = ["exports/live.png", ...["layers", "frames", "ops-frames"].flatMap((dir) => [`${dir}/0000.png`, `${dir}/0001.png`])];
+    return { root, runtime, session, exportAll, files };
+  }
+
+  type Sized = { outputPath: string; sizeBytes: number };
+
+  it("tags untagged RGB PNGs from the live bridge and reports the published sizes", async () => {
+    const { root, session, exportAll, files } = liveBridge(() => makePng(16, 16));
+    const { single, layers, frames, ops } = await exportAll(session().id);
+    for (const file of files) {
+      expect(pngChunkTypes(readFileSync(path.join(root, file)))[1], file).toMatchObject({ type: "sRGB", crcValid: true });
+    }
+    const reported = [single, ...(layers.outputs as Sized[]), ...(frames.frames as Sized[]), ...(ops.frames as Sized[])] as Sized[];
+    expect(reported).toHaveLength(files.length);
+    for (const item of reported) expect(item.sizeBytes, item.outputPath).toBe(readFileSync(item.outputPath).length);
+  });
+
+  it("leaves bridge PNGs byte-identical when already profiled or when the document is not RGB", async () => {
+    const plain = makePng(16, 16), ihdrEnd = 8 + 12 + 13;
+    const profiled = Buffer.concat([plain.subarray(0, ihdrEnd), pngChunk("iCCP", Buffer.concat([Buffer.from("icc\0\0", "latin1"), deflateSync(Buffer.alloc(132))])), plain.subarray(ihdrEnd)]);
+    for (const [written, colorSpace] of [[profiled, "RGBA"], [makePngWithSrgb(16, 16), "RGBA"], [plain, "CMYKA"], [plain, "GRAYA"]] as const) {
+      const { root, session, exportAll, files } = liveBridge(() => written);
+      await exportAll(session(colorSpace).id);
+      for (const file of files) expect(readFileSync(path.join(root, file)), `${colorSpace} ${file}`).toEqual(written);
+    }
+  });
+
+  it("never tags a grayscale PNG as sRGB, even when the .kra is unreadable", async () => {
+    for (const colorType of [0, 4]) {
+      const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(1, 0); ihdr.writeUInt32BE(1, 4); ihdr[8] = 8; ihdr[9] = colorType;
+      const gray = Buffer.concat([Buffer.from([...PNG_SIGNATURE]), pngChunk("IHDR", ihdr), pngChunk("IDAT", deflateSync(Buffer.alloc(colorType === 4 ? 3 : 2))), pngChunk("IEND", Buffer.alloc(0))]);
+      const { root, runtime, exportAll, files } = liveBridge(() => gray);
+      await exportAll(runtime.store.createSession({ title: "unreadable", initialBuffer: Buffer.from("KRA") }).id);
+      for (const file of files) expect(readFileSync(path.join(root, file)), `${colorType} ${file}`).toEqual(gray);
+    }
+  });
+
+  it("does not tag CLI PNGs from a linear or wide-gamut RGB document as sRGB", async () => {
+    for (const profile of ["sRGB-elle-V2-g10.icc", "Rec2020-elle-V4-g10.icc", "Adobe RGB (1998)"]) {
+      const plain = makePng(16, 16);
+      const { root, session, tool } = offlineCli(() => plain);
+      const docId = session("RGBA", profile).id;
+      await tool("doc_render_export").handler({ docId, mode: "export", format: "png", outputPath: "exports/cli.png" }, { requestId: 44 });
+      await tool("doc_animation_ops").handler({ docId, op: "export_frame_sequence", outputDir: "frames" }, { requestId: 45 });
+      for (const file of ["exports/cli.png", "frames/frame-0000.png"]) expect(readFileSync(path.join(root, file)), `${profile} ${file}`).toEqual(plain);
+    }
+  });
+
+  it("refreshes sizeBytes for the bridge frame shape that only carries `path`", async () => {
+    const root = makeTempDir(), plain = makePng(16, 16);
+    const client = bridgeClient(runningStatus, (_op, args) => {
+      const file = path.join(String(args.outputDir), "frame-0000.png");
+      writeFileSync(file, plain);
+      return { ok: true, data: { frames: [{ frame: 0, path: file, sizeBytes: plain.length }], count: 1 } };
+    });
+    const { runtime, tools } = createOcKritaServer({ workspaceRoot: root, detect: async () => null, bridgeClient: client });
+    const docId = runtime.store.createSession({ title: "frames", initialBuffer: makeKra(16, 16) }).id;
+    const result = await tools.find((item) => item.name === "doc_animation_ops")!.handler({ docId, op: "export_frame_sequence", outputDir: "frames" }, { requestId: 46 });
+    const published = path.join(root, "frames", "frame-0000.png"), size = readFileSync(published).length;
+    expect(size).toBeGreaterThan(plain.length);
+    expect(parsePayload(result).frames).toEqual([{ frame: 0, path: published, sizeBytes: size }]);
   });
 
   it("rejects a scaled export exceeding the canvas limits before calling the bridge when size is known", async () => {

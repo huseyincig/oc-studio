@@ -141,6 +141,11 @@ describe("print expectations", () => {
     }
   });
 
+  it("accepts Krita's PNG profile: iCCP named \"icc\" with an sRGB-elle description", async () => {
+    const krita = describedIccp("icc", "sRGB-elle-V2-srgbtrc.icc");
+    expect((await check(png(true, [krita]), { colorProfile: "sRGB" })).status).toBe("pass");
+  });
+
   it("gives a PNG sRGB chunk precedence over an iCCP chunk in either order", async () => {
     const foreign = iccp("Display P3");
     for (const extra of [[srgb, foreign], [foreign, srgb]]) {
