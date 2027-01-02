@@ -4,12 +4,13 @@ import { missingItem } from "./doctor-probe-helper.js";
 import { doctorTargetTitle } from "./doctor-types.js";
 import { installSpec } from "./upstream-manifest.js";
 import { brokenSkillSummary, scanSkillRoots, upstreamSkillRoots, WORKSPACE_OVERRIDE_NOTE } from "./upstream-skill-readiness.js";
-/** Core skills always refreshed by `hyperframes skills update`; Pro skills are never required or inspected. */
+/** Installed by `hyperframes skills update slideshow` (core set plus slideshow); Pro skills are never required. */
 const HYPERFRAMES_REQUIRED_CORE_SKILLS = [
     "hyperframes",
     "hyperframes-cli",
     "hyperframes-registry",
     "media-use",
+    "slideshow",
 ];
 const REQUIRED_SET = new Set(HYPERFRAMES_REQUIRED_CORE_SKILLS);
 /** Returns deduplicated OpenCode/agents skill root directories inspected for HyperFrames skills. */
@@ -22,7 +23,7 @@ export async function probeHyperframesSkills(deps) {
     const found = new Set(copies.map((copy) => copy.name));
     const missingCore = HYPERFRAMES_REQUIRED_CORE_SKILLS.filter((name) => !found.has(name));
     const broken = copies.find((copy) => REQUIRED_SET.has(copy.name) && copy.brokenPath);
-    const update = `Run npx --yes ${installSpec("hyperframes")} skills update with oc_doctor_apply (targets: ["hyperframes-skills"])`;
+    const update = `Run npx --yes ${installSpec("hyperframes")} skills update slideshow with oc_doctor_apply (targets: ["hyperframes-skills"])`;
     const base = {
         id: "hyperframes-skills",
         target: "hyperframes-skills",

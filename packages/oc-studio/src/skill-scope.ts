@@ -84,6 +84,12 @@ function assertLabSkillOwnership(
   }
 }
 
+/** A namespaced wildcard keeps its namespace; dropping it would widen the match to every namespace. */
+function canonicalPattern(pattern: string): string {
+  const canonical = canonicalSkillId(pattern);
+  return canonical.endsWith("*") && pattern.includes(":") ? pattern.trim().toLowerCase() : canonical;
+}
+
 export function assertSkillScope(
   event: { tool: string; input?: unknown },
   config: OcStudioConfig | undefined,
@@ -99,8 +105,10 @@ export function assertSkillScope(
       ...STUDIO_SKILL_PATTERNS,
       ...(config.roles[role]?.defaultSkills ?? []),
       ...(scope.extraAllowed ?? []),
-    ];
-    if (!matchesStudioPattern(id, allowed)) {
+    ].map(canonicalPattern);
+    const namespaced = allowed.filter((pattern) => pattern.includes(":"));
+    const bare = allowed.filter((pattern) => !pattern.includes(":"));
+    if (!matchesStudioPattern(canonicalSkillId(id), bare) && !matchesStudioPattern(id.trim().toLowerCase(), namespaced)) {
       throw new Error(`Skill "${id}" is outside the studio skill scope for ${role} (skillScope.extraAllowed can add it).`);
     }
   };

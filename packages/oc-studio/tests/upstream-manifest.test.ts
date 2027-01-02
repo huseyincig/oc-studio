@@ -366,7 +366,7 @@ describe("HyperFrames version policy", () => {
       ]);
     }
     expect((await planInstallTarget("hyperframes-skills", older.deps)).steps[0]?.args)
-      .toEqual(["--yes", `hyperframes@${HF_PIN}`, "skills", "update"]);
+      .toEqual(["--yes", `hyperframes@${HF_PIN}`, "skills", "update", "slideshow"]);
   });
 
   it("upgrades an older CLI through \"all\"", async () => {

@@ -60,6 +60,11 @@ function assertLabSkillOwnership(event, config, agent) {
         }
     }
 }
+/** A namespaced wildcard keeps its namespace; dropping it would widen the match to every namespace. */
+function canonicalPattern(pattern) {
+    const canonical = canonicalSkillId(pattern);
+    return canonical.endsWith("*") && pattern.includes(":") ? pattern.trim().toLowerCase() : canonical;
+}
 export function assertSkillScope(event, config, agent) {
     // Delegation is judged by its target, so an unnamed caller is still checked.
     assertLabSkillOwnership(event, config, agent ?? "");
@@ -72,8 +77,10 @@ export function assertSkillScope(event, config, agent) {
             ...STUDIO_SKILL_PATTERNS,
             ...(config.roles[role]?.defaultSkills ?? []),
             ...(scope.extraAllowed ?? []),
-        ];
-        if (!matchesStudioPattern(id, allowed)) {
+        ].map(canonicalPattern);
+        const namespaced = allowed.filter((pattern) => pattern.includes(":"));
+        const bare = allowed.filter((pattern) => !pattern.includes(":"));
+        if (!matchesStudioPattern(canonicalSkillId(id), bare) && !matchesStudioPattern(id.trim().toLowerCase(), namespaced)) {
             throw new Error(`Skill "${id}" is outside the studio skill scope for ${role} (skillScope.extraAllowed can add it).`);
         }
     };

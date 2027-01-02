@@ -9,19 +9,23 @@ Values are starting points that have not been render-tested here; verify each sh
 
 These recipes are for shots/effects that serve the chosen editorial sequence. Use vector-carry, impact spacing, beat residual and brand holds only when relevant to that motion/placement. A motivated hard cut, fixed camera, long action hold, dialogue pause, no music or deliberately different direction can be correct; do not apply a music-driven measurement to quiet editorial work.
 
-- One paused GSAP timeline per composition, registered last.
+- One paused GSAP timeline per composition, registered last. (For interactive HTML slide decks instead of video timelines, use `slideshow` per `oc-motion-video-production` §4.)
 - Motion depends only on timeline time: no `requestAnimationFrame`, `setTimeout`, or `setInterval`.
 - Pure HTML/CSS/GSAP: never Remotion or React, and never port third-party TSX demos; write from the
   card.
 - Measure layout once, before building tweens. Seed any randomness.
 - Use the project's own brand and content; never copy source-film branding.
 
-## Check the registry first
+## Optional registry check before hand-building
 
-Run `hyperframes catalog` before hand-building. Reuse these existing blocks instead of a recipe:
+Optionally load `hyperframes-registry` and run `hyperframes catalog --query "<English>" --json`
+(local offline index; no download). These blocks overlap recipes here when reachable:
 `exploded-stack` (exploded view), `light-leak`, `beat-freeze-cut` (freeze/annotate, also
-`freeze-frame-dressing`), `camera-dolly-zoom`, `iris-reveal`, and the registry's whip pan. The
-overlap check covered registry names and selected descriptions, not all block source.
+`freeze-frame-dressing`), `camera-dolly-zoom`, `iris-reveal`, and the registry's whip pan. Fetch a
+chosen slug with `hyperframes add <slug> --dir <project> --no-clipboard --json` (HTTPS on demand;
+not pre-installed — fall back to a card below when offline or CDN-bound, and scrub external CDN
+links). Custom GSAP stays first-class whenever original motion serves the shot better. The overlap
+check covered registry names and selected descriptions, not all block source.
 
 ## R1 — Surface fly-over (4-5 s)
 

@@ -4,7 +4,12 @@ Use for meaningful moving-image sequences in any format. This reference owns edi
 decisions, not renderer APIs. Read the actual upstream HyperFrames story, film, motion, character,
 data, vertical or review reference for the chosen work; MakeMyClip editor references for footage
 and captions; Krita concept/animation skills for drawn sequences. Use existing shotcraft-motion-
-recipes.md when an effect/transition is needed, not as an obligatory catalogue of movements.
+recipes.md when an effect/transition is needed, not as an obligatory catalogue of movements. When a
+reusable transition, overlay, chart, or map primitive fits, optionally check `hyperframes-registry`
+(`hyperframes catalog --query "<English>" --json` offline + on-demand `add --no-clipboard --json`,
+falling back cleanly when offline or CDN-bound); bespoke motion stays first-class. For interactive
+HTML slide decks rather than timed video, use `slideshow` (self-contained offline HTML +
+`hyperframes check --json` + `snapshot --at`; never `render` to MP4 or run background `present`).
 
 ## Turn the sequence into shots
 

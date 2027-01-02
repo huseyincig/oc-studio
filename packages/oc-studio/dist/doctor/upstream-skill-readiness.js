@@ -7,6 +7,7 @@ import { getEnvValue } from "./doctor-proc.js";
 const CRITICAL_REFERENCES = {
     hyperframes: ["look.md", "film.md", "motion.md", "review.md"],
     "media-use": ["grading.md", "media-treatment-recipes.md", "mixing.md"],
+    slideshow: ["standalone-harness.md"],
     editor: ["effects.md", "captions.md", "presets.md", "delivery.md"],
 };
 /** Deduplicated OpenCode/agents skill roots, highest override first. */

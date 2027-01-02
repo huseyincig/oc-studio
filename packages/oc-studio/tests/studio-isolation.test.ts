@@ -24,12 +24,13 @@ describe("studio allowlist", () => {
     const skills = [
       "oc-inkscape-core", "hyperframes", "hyperframes-cli", "media-use", "reverse-any-video",
       "style-sampling", "remotion-to-hyperframes", "makemyclip", "editor", "browser", "browse", "open-pencil",
+      "slideshow",
     ];
     for (const id of skills) expect(matchesStudioPattern(id, STUDIO_SKILL_PATTERNS)).toBe(true);
     for (const id of ["oc-gimp", "makemyclip-editor", "browse"]) {
       expect(matchesStudioPattern(id, STUDIO_MCP_PATTERNS)).toBe(true);
     }
-    for (const id of ["ae-sqlite-durability", "editor-pro", "xoc-gimp", "browser-use", "browse-extra", "open-pencil-x"]) {
+    for (const id of ["ae-sqlite-durability", "editor-pro", "xoc-gimp", "browser-use", "browse-extra", "open-pencil-x", "slideshow-evil", "figma"]) {
       expect(matchesStudioPattern(id, STUDIO_SKILL_PATTERNS)).toBe(false);
     }
   });
@@ -144,6 +145,32 @@ describe("skill scope", () => {
     }
     await expect(run(studio, "copywriter", "skill", { id: "foreign" })).rejects.toThrow(/foreign/);
     await expect(run(studio, "copywriter", "skill", {})).rejects.toThrow(/skill/);
+  });
+
+  it("judges a skill by its canonical id", async () => {
+    for (const id of ["slideshow", "SlideShow", "hyperframes:slideshow", " a:b:Slideshow "]) {
+      await expect(run(studio, "motion-designer", "skill", { id })).resolves.toBeUndefined();
+    }
+    for (const id of ["slideshow-evil", "figma", "ns:figma", "oc-x:figma", "team-x:foreign"]) {
+      await expect(run(studio, "motion-designer", "skill", { id })).rejects.toThrow(id);
+    }
+  });
+
+  it("canonicalizes extraAllowed without widening a namespace wildcard", async () => {
+    const extras = (extraAllowed: string[]) => ({ mode: "studio", extraAllowed });
+    await expect(run(extras(["Acme:Tone"]), "copywriter", "skill", { id: "tone" })).resolves.toBeUndefined();
+    await expect(run(extras(["acme:*"]), "copywriter", "skill", { id: "Acme:tone" })).resolves.toBeUndefined();
+    for (const id of ["foreign", "other:foreign"]) {
+      await expect(run(extras(["acme:*"]), "copywriter", "skill", { id })).rejects.toThrow(id);
+    }
+  });
+
+  it("keeps the namespace of every namespaced wildcard", async () => {
+    const scope = { mode: "studio", extraAllowed: ["Acme:team-*"] };
+    await expect(run(scope, "copywriter", "skill", { id: "acme:team-a" })).resolves.toBeUndefined();
+    for (const id of ["foreign:team-evil", "team-evil", "acme:other"]) {
+      await expect(run(scope, "copywriter", "skill", { id })).rejects.toThrow(id);
+    }
   });
 
   it("never restricts build, plan, or other agents", async () => {

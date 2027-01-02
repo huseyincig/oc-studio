@@ -55,7 +55,7 @@ describe("installer catalog per OS", () => {
     });
     expect((await planInstallTarget("hyperframes-skills", mac)).steps[0]).toMatchObject({
       file: "npx",
-      args: ["--yes", "hyperframes@0.10.85", "skills", "update"],
+      args: ["--yes", "hyperframes@0.10.85", "skills", "update", "slideshow"],
     });
   });
 

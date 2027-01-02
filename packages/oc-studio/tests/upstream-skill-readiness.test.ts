@@ -15,8 +15,9 @@ const SKILL_FILES: Record<string, string[]> = {
   "hyperframes-registry": ["SKILL.md"],
   "media-use": ["SKILL.md", "references/grading.md", "references/media-treatment-recipes.md", "references/mixing.md"],
   editor: ["SKILL.md", "references/effects.md", "references/captions.md", "references/presets.md", "references/delivery.md"],
+  slideshow: ["SKILL.md", "references/standalone-harness.md"],
 };
-const HF = ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use"];
+const HF = ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use", "slideshow"];
 
 function install(root: string, ...names: string[]): void {
   for (const name of names) {
@@ -79,6 +80,7 @@ describe("upstream skill readiness", () => {
     ["hyperframes", "references/look.md"],
     ["media-use", "references/grading.md"],
     ["editor", "references/captions.md"],
+    ["slideshow", "references/standalone-harness.md"],
   ])("cites the missing %s %s", async (name, reference) => {
     const fx = fixture();
     install(fx.agents, ...HF, "editor");
@@ -92,7 +94,7 @@ describe("upstream skill readiness", () => {
     if (process.platform === "win32") return;
     const fx = fixture();
     const external = join(fx.root, "dotfiles");
-    install(fx.agents, "hyperframes-cli", "hyperframes-registry", "media-use");
+    install(fx.agents, "hyperframes-cli", "hyperframes-registry", "media-use", "slideshow");
     symlinkSync(join(external, "hyperframes"), join(fx.agents, "hyperframes"), "dir");
     symlinkSync(join(external, "editor"), join(fx.agents, "editor"), "dir");
     expect((await probeHyperframesSkills(fx.deps)).status).toBe("warning");

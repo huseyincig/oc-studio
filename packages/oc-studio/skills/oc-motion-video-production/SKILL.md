@@ -132,7 +132,7 @@ renderer framework required):
   the right creative choice when it serves story and rhythm.
 - **Readability:** animate type in, settle, and hold long enough to be absorbed; use transitions
   sparingly and consistently; design the final frame deliberately, especially when the clip loops.
-- **First-choice motion workflow (before hand-coding):** 1) inspect `hyperframes catalog --type block|component --tag <tag> --json` (live inventory — do not rely on frozen counts) and `hyperframes add` via `hyperframes-registry` for matching blocks; 2) for motion/camera gaps not in the catalog, read and adapt `references/shotcraft-motion-recipes.md`; 3) hand-code custom GSAP transitions/camera moves only when neither covers the shot.
+- **Optional registry check (before hand-coding matching primitives):** 1) when a reusable transition, overlay, chart, kinetic-type block, or map may fit, load `hyperframes-registry` and run `hyperframes catalog --query "<English>" --json` (local offline catalog index of the manifest-pinned `hyperframes` CLI — never freeze the list into briefs); if one matches, fetch it with `hyperframes add <slug> --dir <project> --no-clipboard --json` (HTTPS on demand into `compositions/` + `hyperframes.lock.json`, not pre-installed; if offline or CDN-bound, fall back cleanly to local authoring) and scrub external CDN links (§4); 2) for motion/camera gaps not in the catalog, read and adapt `references/shotcraft-motion-recipes.md`; 3) bespoke HTML/CSS/GSAP stays first-class whenever original motion fits better — registry use is never mandatory.
 
 ### Sound design craft
 
@@ -183,6 +183,10 @@ copying static block/effect lists into briefs.
    as `<audio>` elements, alongside workspace/shared or synthesized SFX), local grades/LUTs, and
    local `catalog` search.
 2. **Free online (no sign-in, no credits):**
+   - `hyperframes add <slug> --dir <project> --no-clipboard --json` (on-demand HTTPS fetch of a
+     catalog item's editable source from `heygen-com/hyperframes` into `compositions/` +
+     `hyperframes.lock.json`; not pre-installed — fall back cleanly to local authoring when offline
+     or CDN-bound, and scrub external CDN links).
    - `media-use resolve --type logo` (explicit official brand-logo need only; `--local-only`
      cache check first, then free online if uncached): `theSVG`, GitHub org avatar, favicon.
    - `hyperframes capture <url> --skip-vision` (`--local-file` for local HTML; URL mode rejects
@@ -199,7 +203,7 @@ copying static block/effect lists into briefs.
 | `hyperframes audio <file> --only beats,downbeats,bpm,sections,onsets,loudness,silence --quality=local --json` | 100% local beat, energy/drop, loudness, and silence analysis; **always `--quality=local`**, never cloud/HeyGen upload; no Librosa needed |
 | `hyperframes audio <file> --place-at <timestamp>` | Analyze audio as if placed at that offset; does **not** add it to a composition |
 | `hyperframes normalize-audio --target <audio-element-id> --write` | Adjust one audio clip's volume inside a composition (dry run without `--write`); not final-mix loudness |
-| `hyperframes catalog --type block\|component --tag <tag> --json` / `hyperframes add` | Discover live catalog blocks and components and add editable registry blocks before hand-building a scene from scratch (first choice; see §3); never paste a static catalog or frozen count into the brief |
+| `hyperframes catalog --query "<English>" --json` / `hyperframes add <slug> --dir <project> --no-clipboard --json` | Offline local search across the manifest-pinned `hyperframes` CLI's local offline catalog index; `add` fetches editable HTML/CSS/JS over HTTPS into `compositions/` + `hyperframes.lock.json` (not pre-installed — fall back offline and scrub CDN links); never paste a frozen list into briefs |
 | `hyperframes media-treatment --capabilities --json` / `--capability <name>` / `--analyze` / `--apply` | Discover capabilities, inspect one treatment, analyze a media file, then apply it locally (SDR whole-media only; prove grades with before/after contact sheets) |
 | `hyperframes check` | Structural/technical verification of a HyperFrames composition |
 | `hyperframes audio --export-mix review.m4a` | Export the composition mix for audio-only review |
@@ -220,6 +224,24 @@ it uses. Replace external CDN scripts and Google Fonts links with local TTF/OTF 
 protocol-relative `//` asset references, including `@import` and `url()`. The render must succeed
 with zero network access; if a dependency has no local equivalent, replace the block or report it.
 
+### Interactive slideshows (`slideshow`)
+
+For interactive browser-navigable HTML slide decks (distinct from static PDF/FIG/PPTX decks), use the
+local upstream `slideshow` skill (installed via `hyperframes skills update slideshow` with the
+manifest-pinned `hyperframes` CLI — `SKILL.md` + `references/standalone-harness.md`; zero Pro, HeyGen,
+or Figma):
+
+- **Structure:** top-level scenes with a `<script type="application/hyperframes-slideshow+json">`
+  data island and `<hyperframes-slideshow>` element; follow `references/standalone-harness.md` for
+  self-contained offline opening with zero external CDN scripts or remote fonts.
+- **Verify:** run `hyperframes check --json` and `hyperframes snapshot --at <sec>` stills (inspect
+  visually).
+- **No MP4 render:** never run `hyperframes render` to turn a slideshow deck into MP4 unless the user
+  separately commissions a video.
+- **No unmanaged background `present`:** never leave `hyperframes present` running inside an agent
+  shell call; print the exact `hyperframes present <dir>` command for the user to launch locally
+  when live presenter mode is wanted.
+
 ### Upstream skills: local reading vs paid workflows
 
 This section is the single authority for local-vs-paid policy. Choose the 1-2 actual installed craft references that match the source and treatment; use renderer/CLI contracts as written, but do not restart an approved brief, force alternative storylines, or override the selected editorial plan because an upstream example does so. Keep upstream skills intact (never fork or delete them), so
@@ -231,10 +253,14 @@ billing approval.
 
 **Load upstream skills by stage**, only those this build needs, never all at once:
 
-- `hyperframes-registry`: before hand-coding GSAP, when a reusable motion block or layout fits.
+- `hyperframes-registry`: before hand-coding GSAP, when a reusable motion block or layout fits
+  (optional; local `catalog --query "<English>" --json` search, on-demand HTTPS `add --no-clipboard
+  --json` with offline fallback).
 - `hyperframes-cli`: when running HyperFrames CLI render, check, measure, beats, capture or compare
   commands.
 - `media-use`: for local grading, audio mixing, local bundled SFX, or logo resolution (`--local-only` first).
+- `slideshow`: when building an interactive browser-navigable HTML slide deck (strictly local; zero
+  Pro, HeyGen, or Figma).
 
 Loading a skill does not opt in to its paid or cloud commands (below).
 
@@ -252,12 +278,14 @@ In `hyperframes`, `references/look.md` defines the `LOOK` line hierarchy (`desig
 **Paid, Pro, cloud, and telemetry workflows need an explicit recorded user opt-in** (plus keys or
 credits), whatever an upstream skill header invites:
 
-- `style-sampling` and `reverse-any-video` (HyperFrames Pro).
+- `style-sampling` and `reverse-any-video` (HyperFrames Pro); `figma` is likewise excluded from studio routing.
 - HeyGen catalog, sign-in, or billing, including `HEYGEN_API_BASE` host billing and silent cloud
   fallback cascades (ElevenLabs, Lyria, mflux, codex, LTX).
 - `media-use generate` or any other `generate` command, and fresh network `voice`, `video`, `bgm`,
   `sfx`, or `image` resolve.
-- `hyperframes events`, `hyperframes feedback`, `hyperframes auth login`; say no to usage-note and
+- `hyperframes events`, `hyperframes feedback`, `hyperframes auth login` (and `auth`),
+  `hyperframes billing`, `hyperframes reverse`, `hyperframes templates`, `--on-device`, and
+  unmanaged background `hyperframes present` inside agent shell calls; say no to usage-note and
   telemetry prompts.
 - `--quality best` (uploads audio to HeyGen; `audio` defaults to free `--quality local`) and
   `snapshot --describe` (calls the Gemini API).
@@ -454,8 +482,8 @@ previous cut so reviewers can judge pacing and legibility directly.
 - Speech, ambience, music and/or SFX fit the brief; preserve intentional silence and duck any bed.
 - For requested or planned speech, execute voice → caption alignment → editorial timing → appropriate mix → `ffprobe` QC. Visual-only work does not acquire a speech requirement.
 - Only local HyperFrames commands used (no unapproved paid cloud generation calls); zero-telemetry
-  guard honored (no events/feedback/auth/generate, local-only resolve defaults, SDR-only grading
-  claims proven with contact sheets).
+  guard honored (no events/feedback/auth/billing/reverse/templates/--on-device or unmanaged
+  background present, local-only resolve defaults, SDR-only grading claims proven with contact sheets).
 - MakeMyClip boundaries verified: reframes checked with `timeline frame` (contact sheet is source
   frames only), XML losses checked in the target editor, pinned doctor runtime only, captions
   re-run after cuts.

@@ -45,6 +45,7 @@ afterEach(cleanupTempDirs);
 const SKILL_REFERENCES: Record<string, string[]> = {
   hyperframes: ["look", "film", "motion", "review"],
   "media-use": ["grading", "media-treatment-recipes", "mixing"],
+  slideshow: ["standalone-harness"],
 };
 
 function writeSkill(root: string, name: string): void {
@@ -266,9 +267,11 @@ describe("application probes", () => {
       "hyperframes-cli",
       "hyperframes-registry",
       "media-use",
+      "slideshow",
       "reverse-any-video",
       "style-sampling",
     ]);
+    expect(HYPERFRAMES_ALLOWED_SKILLS).not.toContain("figma");
     expect(HYPERFRAMES_ALLOWED_SKILLS).toEqual([
       ...HYPERFRAMES_CORE_SKILLS,
       "remotion-to-hyperframes",
@@ -283,7 +286,7 @@ describe("application probes", () => {
     expect((await probeHyperframesSkills(textOnly.deps)).status).toBe("missing");
 
     const fx = makeRepoFixture();
-    for (const name of ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use", "reverse-any-video", "style-sampling"]) {
+    for (const name of ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use", "slideshow", "reverse-any-video", "style-sampling"]) {
       writeSkill(join(fx.homeDir, ".agents", "skills"), name);
     }
     const found = await probeHyperframesSkills(fx.deps);
@@ -314,7 +317,7 @@ describe("application probes", () => {
     if (process.platform === "win32") return;
     const fx = makeRepoFixture();
     const external = join(fx.root, "external-skills");
-    for (const name of ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use"]) {
+    for (const name of ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use", "slideshow"]) {
       writeSkill(external, name);
     }
     mkdirSync(join(fx.workspaceDir, ".opencode"), { recursive: true });
@@ -329,12 +332,12 @@ describe("application probes", () => {
     symlinkSync(join(fx.root, "nowhere"), join(fx.workspaceDir, ".opencode", "skills"), "dir");
     expect((await probeHyperframesSkills(fx.deps)).status).toBe("missing");
     const external = join(fx.root, "dotfiles-agents");
-    for (const name of ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use"]) {
+    for (const name of ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use", "slideshow"]) {
       mkdirSync(join(external, "skills", name), { recursive: true });
     }
     symlinkSync(external, join(fx.homeDir, ".agents"), "dir");
     expect((await probeHyperframesSkills(fx.deps)).status).toBe("warning");
-    for (const name of ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use"]) {
+    for (const name of ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use", "slideshow"]) {
       writeSkill(join(external, "skills"), name);
     }
     expect((await probeHyperframesSkills(fx.deps)).status).toBe("ok");

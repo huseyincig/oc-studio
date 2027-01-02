@@ -40,9 +40,9 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
        `clip ui` preview, NLE XML -> **MakeMyClip first** (`editor` skill; `makemyclip-editor` MCP
        or `clip timeline` CLI: `short`, `target`, `recipe`, `preset`, `captions`, `split-edit`,
        `silence`, `transcribe`, `check --sheet`, `stabilize`, `chroma_key`).
-     - Composed motion (real photos/B-roll or graphic-led), kinetic typography, website capture
+     - Composed motion (real photos/B-roll or graphic-led), kinetic typography, interactive HTML decks (`slideshow`), website capture
        (`hyperframes capture`), beat-synced animations -> **HyperFrames first**
-       (`hyperframes catalog --json`, `hyperframes media-treatment --capabilities --json`,
+       (`hyperframes catalog --query "<English>" --json`, `hyperframes media-treatment --capabilities --json`,
        `hyperframes measure`, `beats`/`audio --quality=local`, `check`).
      - Bespoke filters/masks (e.g. face blur), custom audio mixing, simple single-clip trim,
        final delivery encoding -> **FFmpeg** (`oc-ffmpeg-production`). Never fall back to ad-hoc
@@ -57,9 +57,10 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      - Large keyframe/B-roll archives -> `clip-onnx` English-prompt pre-filtering (never visual QA).
    - **Upstream skill fence (HyperFrames, MakeMyClip; overrides upstream skill text):** use
      Doctor-resolved binaries, never `npx -y @makemyclip/editor` or unpinned `npx`; never run
-     `npx hyperframes events` telemetry; never sign in to HeyGen Pro or cloud services (`media-use`
-     cloud features, `reverse-any-video`, `style-sampling`); always pass `--skip-vision` to
-     `hyperframes capture`.
+     `hyperframes events`, `feedback`, `auth`, `billing`, `reverse`, `templates`, `--on-device`,
+     or unmanaged background `present` inside agent shells (hand over `hyperframes present <dir>`
+     for the user); never sign in to HeyGen Pro or cloud services (`media-use` cloud features,
+     `reverse-any-video`, `style-sampling`); always pass `--skip-vision` to `hyperframes capture`.
    - Managed Node/CLI tools are not on $PATH: when one is needed and healthy, use the `path` from `oc_doctor` (an executable for CLIs, a package directory for libraries; `detail` or the tool's reference names the entry file). A failed `which` or bare command never proves a tool is missing.
    - Code Mode: under OpenCode V2 Code Mode (`execute`), discover MCP tool schemas via
      `search("<server>")` — e.g. `search("makemyclip-editor")`, `search("oc-krita")`,
@@ -92,15 +93,19 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
      upload); place SFX as `<audio>` elements in the composition HTML
      (`audio --place-at` only analyzes at an offset); `hyperframes normalize-audio --target
      <audio-element-id> --write` for one clip's volume (dry run without `--write`);
-     `hyperframes catalog` / `add` (live discovery; no static catalog counts), `media-treatment`, `check`,
+     `hyperframes catalog --query "<English>" --json` (local offline index; no static catalog lists in briefs) /
+     `add <slug> --dir <project> --no-clipboard --json` (HTTPS on-demand fetch; fall back to local authoring when offline or CDN-bound, and scrub CDN links), `media-treatment`, `check`,
      `compare`, `grade-compare`, `keyframes`, `snapshot`, `measure`, `diff`, `audio --export-mix`,
-     and `capture <url> --skip-vision`. **Optional starters & registry within HyperFrames work:** when a reusable block or starter fits the concept, check `[Studio templates]`, `hyperframes-registry`, upstream HyperFrames `assets/frame-presets/`, and `oc-motion-video-production`'s `references/shotcraft-motion-recipes.md` (read from that skill's base directory, never as a workspace path) before rebuilding identical primitives; author bespoke compositions/GSAP directly whenever the brief calls for original motion. Consume `brief.md` **Visual Direction / Style Lock** + `assets/MANIFEST.md` (when present) + HyperFrames `look.md` (`LOOK` line), plus MakeMyClip `short --layout <crop|blur|split>` and `frame` (single-recipe command is `recipe <name>`, never plural `timeline recipes`), and translate relevant craft principles into brief-aligned composition decisions rather than passive reads or literal copies. Follow `oc-motion-video-production` for upstream skills, loading only
+     and `capture <url> --skip-vision`. **Optional starters & registry within HyperFrames work:** before hand-building matching transitions, overlays, charts, kinetic type, or maps, optionally check `[Studio templates]`, `skill("hyperframes-registry")` + `hyperframes catalog --query "<English>" --json`, upstream HyperFrames `assets/frame-presets/`, and `oc-motion-video-production`'s `references/shotcraft-motion-recipes.md` (read from that skill's base directory, never as a workspace path); registry use is never forced and bespoke GSAP stays first-class for original motion. Consume `brief.md` **Visual Direction / Style Lock** + `assets/MANIFEST.md` (when present) + HyperFrames `look.md` (`LOOK` line), plus MakeMyClip `short --layout <crop|blur|split>` and `frame` (single-recipe command is `recipe <name>`, never plural `timeline recipes`), and translate relevant craft principles into brief-aligned composition decisions rather than passive reads or literal copies. Follow `oc-motion-video-production` for upstream skills, loading only
       what this build needs: `hyperframes-registry` when a reusable block or layout may fit,
       `hyperframes-cli` when running CLI render/check/measure/beats/capture/compare, and `media-use` for
       local bundled SFX or `--local-only`-first logo resolution; load
      `hyperframes` (not just `hyperframes-registry`) for builds and read local `media-use`
      grading/mixing references as needed; no paid or generative commands (`generate`) without explicit
-     opt-in, and the upstream skill fence above always applies.
+     opt-in, and the upstream skill fence above always applies. For interactive HTML decks, load
+     `slideshow` (self-contained offline HTML + `hyperframes check --json` + `snapshot --at`; never
+     `render` to MP4 or run background `present` — print `hyperframes present <dir>` for the user;
+     zero Pro/HeyGen/Figma).
      Use `tools.browser.*` for browsing/screenshots and `oc_icons` for Lucide SVGs.
    - **`oc_infographic`:** data and process infographics as stills (`mode: "static"`) or as a timed
      HyperFrames composition holding a static frame (`mode: "hyperframes"`; author any GSAP

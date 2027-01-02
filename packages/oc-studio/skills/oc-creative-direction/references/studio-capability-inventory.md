@@ -136,13 +136,28 @@ Version floors/policy (host contract `@opencode/plugin >=2.6.0 <3`, Rune GUI con
 `oc-pixabay-stock`.
 
 **Upstream, doctor-managed (not part of the 30):** HyperFrames core skills
-`hyperframes`, `hyperframes-cli`, `hyperframes-registry`, `media-use`,
-`reverse-any-video`, `style-sampling` (plus allowed optional `remotion-to-hyperframes`
-when present), and the MakeMyClip `editor` skill via `makemyclip-skills` /
+`hyperframes`, `hyperframes-cli`, `hyperframes-registry`, `media-use`, `slideshow`,
+`reverse-any-video`, `style-sampling` (installed by `hyperframes-skills`, with `slideshow` via
+`hyperframes skills update slideshow`; plus allowed optional `remotion-to-hyperframes` when
+present), and the MakeMyClip `editor` skill via `makemyclip-skills` /
 `makemyclip-editor` MCP, and the OpenPencil `open-pencil` skill via `openpencil-skills`. Keep upstream skills intact. Their free local grading/mixing references
 (`media-use`) and craft references are readable; `style-sampling` and `reverse-any-video` are
 HyperFrames Pro, and like all paid/cloud/telemetry workflows need explicit opt-in. Policy owner:
 `oc-motion-video-production`.
+
+- **`hyperframes-registry` (manifest-pinned `hyperframes` CLI):** `hyperframes catalog --query "<English>" --json`
+  searches **locally** across the local offline catalog index (no download). `hyperframes add <slug> --dir <project-dir> --no-clipboard --json`
+  fetches editable HTML/CSS/JS source on demand from `heygen-com/hyperframes` over HTTPS into
+  `compositions/` + `hyperframes.lock.json` — it is not pre-installed on disk, so fall back cleanly to
+  local authoring when offline or CDN-bound, and scrub external CDN links. Never copy a frozen
+  block list into briefs.
+- **`slideshow` (core `hyperframes-skills`):** strictly local interactive HTML slide deck
+  (`SKILL.md` + `references/standalone-harness.md`, `<script type="application/hyperframes-slideshow+json">`
+  + `<hyperframes-slideshow>`, `hyperframes check --json`, `hyperframes snapshot --at`). Never
+  `render` to MP4 and never run unmanaged background `hyperframes present` in agent shells — print
+  the command for the user. Zero Pro, HeyGen, or Figma.
+- **Intentionally excluded from studio routing:** `style-sampling`, `reverse-any-video`, and `figma`
+  (no new studio template/asset library).
 
 ## Host and workspace surface
 

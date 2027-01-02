@@ -19,6 +19,7 @@ afterEach(cleanupTempDirs);
 const SKILL_REFERENCES: Record<string, string[]> = {
   hyperframes: ["look", "film", "motion", "review"],
   "media-use": ["grading", "media-treatment-recipes", "mixing"],
+  slideshow: ["standalone-harness"],
   editor: ["effects", "captions", "presets", "delivery"],
 };
 
@@ -44,7 +45,7 @@ function setupApplyWorld(options: { nodeVersion?: string } = {}): {
   writeFileSync(join(bridge.pluginDir, "bridge_server.py"), "# server\n");
   mkdirSync(dirname(bridge.kritaRcPath), { recursive: true });
   writeFileSync(bridge.kritaRcPath, "[python]\nenable_oc_krita_bridge=true\n");
-  for (const name of ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use", "reverse-any-video", "style-sampling", "editor"]) {
+  for (const name of ["hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use", "slideshow", "reverse-any-video", "style-sampling", "editor"]) {
     writeSkill(join(fx.homeDir, ".agents", "skills"), name);
   }
   for (const name of [
@@ -470,12 +471,13 @@ describe("oc_doctor_apply orchestration", () => {
         if (basename(file) === "node" && args[0] === "--version") {
           return execResult(file, args, { stdout: "v24.0.0" });
         }
-        if (file === "npx" && args.includes("skills") && args.includes("update")) {
+        if (file === "npx" && args.slice(-3).join(" ") === "skills update slideshow") {
           updateCalls += 1;
           for (const name of [
             "hyperframes-cli",
             "hyperframes-registry",
             "media-use",
+            "slideshow",
             "reverse-any-video",
             "style-sampling",
           ]) {

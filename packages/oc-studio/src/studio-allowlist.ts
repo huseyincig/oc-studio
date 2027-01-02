@@ -6,6 +6,7 @@ export const HYPERFRAMES_CORE_SKILLS = [
   "hyperframes-cli",
   "hyperframes-registry",
   "media-use",
+  "slideshow",
   "reverse-any-video",
   "style-sampling",
 ] as const;
@@ -27,6 +28,7 @@ export const STUDIO_SKILL_PATTERNS: readonly string[] = [
   "oc-*",
   "hyperframes*",
   "media-use",
+  "slideshow",
   "reverse-any-video",
   "style-sampling",
   "remotion-to-hyperframes",

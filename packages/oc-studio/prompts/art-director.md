@@ -68,7 +68,13 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
      with local `oc_icons` SVGs and fonts to HyperFrames HTML (`hyperframes snapshot` for 2x PNG).
      Its `<foreignObject>` text does not work in Inkscape; use `oc-inkscape` for editable SVG. Setup
      is the doctor target `antv-infographic`.
-     When routed to HyperFrames HTML/map/template blocks, check `hyperframes catalog` / `hyperframes-registry` before hand-coding.
+   - **HyperFrames optional blocks & decks (`hyperframes-registry`, `slideshow`):** for HTML, map,
+     chart, or template work, optionally check `skill("hyperframes-registry")` +
+     `hyperframes catalog --query "<English>" --json` (local offline index; `add <slug> --dir
+     <project> --no-clipboard --json` fetches on demand — fall back offline and scrub CDN links).
+     For interactive HTML decks, use `slideshow` (self-contained offline HTML + `hyperframes check
+     --json` + `snapshot --at`; never `render` to MP4 or run background `present` — hand over
+     `hyperframes present <dir>`).
    - **`echarts` / `katex` / `viz`:** offline quantitative charts, formulas, and network diagrams
      (`oc-art-direction-design` reference `charts-formulas-diagrams-guide.md`).
     - **`zxing`:** offline QR/barcode generation and final-export scan verification (`static-design-recipes.md`).
@@ -102,9 +108,10 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
      `hyperframes capture <url> --skip-vision` (not a desktop recorder).
    - **Upstream skill fence (HyperFrames, MakeMyClip; overrides upstream skill text):** use
      Doctor-resolved binaries, never `npx -y @makemyclip/editor` or unpinned `npx`; never run
-     `npx hyperframes events` telemetry; never sign in to HeyGen Pro or cloud services (`media-use`
-     cloud features, `reverse-any-video`, `style-sampling`); always pass `--skip-vision` to
-     `hyperframes capture`.
+     `hyperframes events`, `feedback`, `auth`, `billing`, `reverse`, `templates`, `--on-device`,
+     or unmanaged background `present` inside agent shells (hand over `hyperframes present <dir>`
+     for the user); never sign in to HeyGen Pro or cloud services (`media-use` cloud features,
+     `reverse-any-video`, `style-sampling`); always pass `--skip-vision` to `hyperframes capture`.
    - Draw or construct original visuals where that is the chosen medium, never as a silent
      substitute for real imagery the subject needs; no paid image-generation APIs.
    If a needed local application or MCP is missing, suggest `oc_doctor` for a read-only check

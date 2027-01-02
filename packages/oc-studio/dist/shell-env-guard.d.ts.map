@@ -1,1 +1,1 @@
-{"version":3,"file":"shell-env-guard.d.ts","sources":["../src/shell-env-guard.ts"],"names":[],"mappings":"AAcA,wBAAgB,mBAAmB,IAAI,CAAC,KAAK,EAAE;IAAE,GAAG,EAAE,MAAM,CAAC,MAAM,EAAE,MAAM,GAAG,SAAS,CAAC,CAAA;CAAE,KAAK,IAAI,CAkBlG"}
+{"version":3,"file":"shell-env-guard.d.ts","sources":["../src/shell-env-guard.ts"],"names":[],"mappings":"AAcA,wBAAgB,mBAAmB,IAAI,CAAC,KAAK,EAAE;IAAE,GAAG,EAAE,MAAM,CAAC,MAAM,EAAE,MAAM,GAAG,SAAS,CAAC,CAAA;CAAE,KAAK,IAAI,CA2BlG"}

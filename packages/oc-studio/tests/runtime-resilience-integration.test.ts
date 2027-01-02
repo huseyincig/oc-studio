@@ -495,9 +495,9 @@ describe("runtime resilience wiring", () => {
     expect(env.host.promptCalls).toEqual([]);
     expect(env.host.syntheticCalls).toEqual([]);
 
-    const spawn = { command: "env", env: { OPENAI_API_KEY: "x", PATH: "/bin" } as Record<string, string | undefined> };
+    const spawn = { command: "env", env: { OPENAI_API_KEY: "x", PATH: "/bin", DO_NOT_TRACK: undefined } as Record<string, string | undefined> };
     env.shellHooks.get("create.before")!(spawn);
-    expect(spawn.env).toEqual({ OPENAI_API_KEY: undefined, PATH: "/bin" });
+    expect(spawn.env).toEqual({ OPENAI_API_KEY: undefined, PATH: "/bin", HYPERFRAMES_NO_TELEMETRY: "1", DO_NOT_TRACK: "1" });
     expect(spawn.command).toBe("env");
   });
 

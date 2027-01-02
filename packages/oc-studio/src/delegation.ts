@@ -49,6 +49,8 @@ import { attachClaimReceipt, isUnfinished, resultTextOf } from "./delegation-rec
 import { resultExcerptOf } from "./result-excerpt.js";
 import { DEFAULT_ROLES } from "./default-roles.js";
 import { assertSkillScope } from "./skill-scope.js";
+import { hyperframesRefusal } from "./hyperframes-shell-guard.js";
+import { shellCommandOf } from "./resource-gate-classify.js";
 import { readTaskSkills, taskReferenceLine, taskSkillLine } from "./delegation-skills.js";
 import { prepareReferences, recordReferences, referencesOf } from "./delegation-references.js";
 
@@ -334,6 +336,16 @@ export function createBeforeExecuteHook(
     const callerRole = callerRoleOf(event, effortState);
     const effectiveRole = callerRole ?? studioSubagentSessions.get(event.sessionID);
     assertSkillScope(event, config, effectiveRole);
+    if (event.tool === "shell" || event.tool === "bash") {
+      const refusal = hyperframesRefusal(shellCommandOf(event.input) ?? "");
+      if (!refusal) return;
+      const caller = effectiveRole ?? stringValue(event.agent) ?? (await sessionAgentOf(ctx, event.sessionID));
+      const studio = caller
+        ? caller === directorIdOf(config) || isStudioSubagent(config, caller)
+        : isChildTracked(effortState, event.sessionID);
+      if (studio) throw new Error(refusal);
+      return;
+    }
     // Hiding the tool is only visibility shaping; refuse the write here too.
     if (event.tool === OC_DOCTOR_APPLY_TOOL_NAME || event.tool === OC_CLIENT_INIT_TOOL_NAME) {
       const caller = effectiveRole ?? stringValue(event.agent) ?? (await sessionAgentOf(ctx, event.sessionID));

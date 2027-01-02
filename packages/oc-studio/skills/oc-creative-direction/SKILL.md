@@ -17,23 +17,25 @@ copying frozen lists into briefs:
 | Category | Meaning | Discover live (examples) |
 | --- | --- | --- |
 | Executable tools | CLIs, MCP tools, and shell commands that produce or transform files | `ffmpeg`/`ffprobe`, `scenedetect`, `yt-dlp`, central `whisper-cli`, `clip timeline`, HyperFrames CLI |
-| Editable templates | Reusable authored documents/projects modified per campaign | `hyperframes catalog` + `hyperframes add`, `oc_infographic` templates |
+| Editable templates | Reusable authored documents/projects modified per campaign | `hyperframes-registry` (`hyperframes catalog --query "<English>" --json` local search + on-demand `add`, offline fallback), `slideshow` (interactive HTML decks), `oc_infographic` templates |
 | Presets / effects | Parameterized looks and moves applied to existing media | `clip timeline presets` / `targets`, `hyperframes media-treatment --capabilities --json` |
 | Technique skills | Role-agnostic methods (this skill set) | brief framing, beat-locked editing, caption design, scene analysis, QA |
 | Original design | New artwork authored for the client | vector, raster, illustration, and motion masters in the design/video tools |
 | Reference-only sources | Material studied for structure and principles, never copied | competitor videos/ads, supplied references, upstream skill examples |
 
-Rule: prefer live discovery (`hyperframes catalog --json`, `clip timeline presets` / `targets`,
+Rule: prefer live discovery (`hyperframes-registry` / `hyperframes catalog --query "<English>" --json` local index, `clip timeline presets` / `targets`,
 `seslen-tts --sesler`, `oc_infographic { action: "templates" }`, Code Mode `search("<server>")`)
 over any static catalog copied into prose.
 
-**Unified template-first check:** before authoring from scratch, check (1) `[Studio templates]` (the
+**Optional starter & catalog check:** templates, starters, and live upstream catalogs are optional accelerators — never forced when original bespoke authoring fits the brief better. When a reusable starting point may help, check (1) `[Studio templates]` (the
 runtime-injected path covering workspace `assets/templates/`, `sharedLibraryDir/templates/`, and
 bundled starters such as `typst/editorial-catalog.typ`,
 `openpencil/editorial-carousel-blueprint.jsx`, `threejs/studio-stage-starter.html`,
-`hyperframes/editorial-reel-starter.html`), then (2) live upstream catalogs and presets (HyperFrames
-live `hyperframes catalog` plus upstream HyperFrames `assets/frame-presets/`,
-OpenPencil prior `.fig` / Design JSX `render` + `openpencil tool list`, `clip timeline presets` /
+`hyperframes/editorial-reel-starter.html`), then (2) live upstream catalogs and presets (`hyperframes-registry`
+local `hyperframes catalog --query "<English>" --json` + on-demand `hyperframes add <slug> --dir <project> --no-clipboard --json`
+with offline fallback, plus upstream HyperFrames `assets/frame-presets/`, `slideshow` for interactive
+HTML presentations — offline self-contained HTML + `hyperframes check`, handing over `hyperframes present <dir>`
+to the user — OpenPencil prior `.fig` / Design JSX `render` + `openpencil tool list`, `clip timeline presets` /
 `targets` / `recipe <name>` — never plural `recipes`, and `oc_infographic { action: "templates" }`).
 Keep studio `assets/templates/` distinct from upstream HyperFrames `assets/frame-presets/`.
 

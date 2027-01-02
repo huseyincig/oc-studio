@@ -1,7 +1,7 @@
 /**
  * Keeps secrets and code-injection variables out of model-spawned shells, for
- * `ctx.shell.hook("create.before")`. It only edits that spawn's environment: it
- * never blocks a command (Guardian owns preflight denial), and MCP servers,
+ * `ctx.shell.hook("create.before")`, and opts those shells out of HyperFrames
+ * telemetry. It only edits that spawn's environment: it never blocks a command (Guardian owns preflight denial), and MCP servers,
  * Pixabay's included, are separate processes that never pass through this hook.
  */
 import { scrubInstallerEnv, scrubSecretEnv } from "./doctor/doctor-proc.js";
@@ -23,6 +23,16 @@ export function createShellEnvGuard() {
                 if (INJECTION_ENV.test(key) || (!(key in safe) && !NOT_SECRET_ENV.test(key))) {
                     delete event.env[key];
                 }
+            }
+            // Windows env names are case-insensitive, so a differently cased copy could win over ours.
+            const keys = Object.keys(event.env);
+            for (const key of keys) {
+                if (/^hyperframes_no_telemetry$/i.test(key))
+                    delete event.env[key];
+            }
+            event.env.HYPERFRAMES_NO_TELEMETRY = "1";
+            if (!keys.some((key) => /^do_not_track$/i.test(key) && event.env[key] !== undefined)) {
+                event.env.DO_NOT_TRACK = "1";
             }
         }
         catch (error) {

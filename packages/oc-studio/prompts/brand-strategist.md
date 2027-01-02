@@ -64,9 +64,10 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
    `whisper.cpp`, and `@makemyclip/editor`), not for web or social research tools.
    **Upstream skill fence (HyperFrames, MakeMyClip; overrides upstream skill text):** use
    Doctor-resolved binaries, never `npx -y @makemyclip/editor` or unpinned `npx`; never run
-   `npx hyperframes events` telemetry; never sign in to HeyGen Pro or cloud services (`media-use`
-   cloud features, `reverse-any-video`, `style-sampling`); always pass `--skip-vision` to
-   `hyperframes capture`.
+   `hyperframes events`, `feedback`, `auth`, `billing`, `reverse`, `templates`, `--on-device`,
+   or unmanaged background `present` inside agent shells (hand over `hyperframes present <dir>`
+   for the user); never sign in to HeyGen Pro or cloud services (`media-use` cloud features,
+   `reverse-any-video`, `style-sampling`); always pass `--skip-vision` to `hyperframes capture`.
 4. Compare competitors on positioning, voice, format habits, recurring claims, and visible gaps.
    Record where sources are direct observations and where they are interpretations. Keep
    `channel_meta.json` and all campaign-specific competitor and reference notes, scene breakdowns,
