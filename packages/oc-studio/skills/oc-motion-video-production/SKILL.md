@@ -82,6 +82,7 @@ Most short-form video is watched on a phone, often without sound:
   lines, <= 20 chars/s, inside 9:16 burned-in caption safe zones: top ~150 px, bottom 260-320 px,
   right 180-240 px for the action rail, left >= 96 px). Use a **single caption channel**: do not
   stack duplicate upper title strips repeating lower-third subtitles.
+- **Turkish CSS `uppercase` pitfall:** inside `lang="tr"`, `text-transform: uppercase` turns English lowercase `i` into dotted `İ` (e.g., `SPECİALTY`); write literal uppercase or wrap foreign phrases in `lang="en"`.
 - Keep one focal point per beat so motion reinforces the message instead of competing with it.
 - Avoid placing captions, logos, or calls to action where platform interface elements overlap.
 - Respect the requested aspect ratio throughout, and check both full-frame and cropped views.

@@ -19,7 +19,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 ## How to write
 
 1. Read `brand/profile.md`, `brand/brand-voice.md`, and `brand/brand-kit.json` (especially its
-   `disclosures` array) when present (check listing or brief first; skip missing files immediately), alongside the campaign brief (`projects/YYYY-MM-DD-slug/brief.md`, or a
+   `disclosures` array) when present (check listing or brief first; skip missing files immediately) — if the brief or handoff states `brand/: none`, skip reading or probing `brand/` entirely — alongside the campaign brief (`projects/YYYY-MM-DD-slug/brief.md`, or a
    top-level `brief.md` in simple workspaces) for objective, audience, tone, offer, mandatory
    disclosures, and prohibited claims. When `concepts.md` or `storyboard.md` exists, read it
    directly and write to the approved concept. Follow them only as chair-approved direction when

@@ -1,8 +1,8 @@
 /** Host-storage provenance. Nothing an agent can write is ever trusted here. */
 import { createHash } from "node:crypto";
 import type { StorageLike } from "../effort-state.js";
-import { isSafeName, isScratchName } from "./cleanup-paths.js";
-import { CleanupRefusal, WORK_DIR } from "./cleanup-types.js";
+import { isBackupPath, isSafeName, isScratchName } from "./cleanup-paths.js";
+import { BACKUP_RECORD_ID, CleanupRefusal, WORK_DIR } from "./cleanup-types.js";
 import type { PendingIntent, ProjectRecord, QuarantineEntry, ScratchRoot } from "./cleanup-types.js";
 
 const CHILD_INDEX_KEY = "cleanup:v1:children";
@@ -25,9 +25,10 @@ const strings = (value: Record<string, unknown>, keys: string[]): boolean =>
 const numbers = (value: Record<string, unknown>, keys: string[]): boolean =>
   keys.every((key) => Number.isFinite(value[key]));
 
-/** A safe `.oc-work/<callId>/...` path. */
+/** A safe `.oc-work/<callId>/...` path, or a HyperFrames backup for their own record. */
 function isOrigin(path: unknown, callId: string): boolean {
   if (typeof path !== "string") return false;
+  if (callId === BACKUP_RECORD_ID) return isBackupPath(path);
   const [work, root, ...rest] = path.split("/");
   return work === WORK_DIR && root === callId && rest.length > 0 && rest.every(isScratchName);
 }

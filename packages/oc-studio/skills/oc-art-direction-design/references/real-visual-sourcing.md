@@ -13,13 +13,12 @@ flat vector SVG shapes merely because a photo was missing or hard to source.
    screens): copy into the project's `assets/`, never hotlink.
 2. **`oc-pixabay`:** `pixabay_library_list` first (local downloads), then search and download. It
    works out of the box with a user key or its built-in demo key (`oc-pixabay-stock` owns key modes
-   and limits). Images and video only, no audio. For wide multi-slide panoramas or large canvases
-   (> 2500 px wide, e.g. `7560×1350`), verify `available_sizes` and actual downloaded pixel
-   dimensions rather than trusting search-hit `width` alone: standard Pixabay API keys may expose
-   only the `large` tier (~1280 px wide) even when search metadata reports a larger original width.
-   Prefer natively high-resolution open-license sources (e.g. Wikimedia Commons, Pexels, Openverse;
-   see step 3 and Tier A below) rather than downloading a 1280 px image and attempting 5×–6×
-   upscaling.
+   and limits). Images and video only, no audio. For wide seamless single-frame panoramas
+   (`>= 3000 px` wide, e.g., 6–7 slide panoramas like `7560×1350`), check natively high-resolution
+   open archives (e.g., Wikimedia Commons; see step 3 and Tier A below) **first** — Pixabay's
+   standard API tier caps downloads around `1280 px` even when search metadata reports a larger
+   original width (`available_sizes` confirms actual tiers), so downloading it risks spending a full
+   production pass upscaling 4×–5× only to fail QA.
 3. **Keyless open-licensed sources**, through tools already permitted in the session: for the API
    lookup, Code Mode `fetch()` inside `execute` (or `webfetch` on OpenCode `<2.7.0`; both under the
    `webfetch` permission), on known official `https://` URLs only, never `opencode:///`, and its

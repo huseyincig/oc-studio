@@ -103,6 +103,8 @@ Targeted condition, never a default stage: `tesseract` may help recover wording 
 
 Single ad / poster: the tool follows the chosen approach (photo composite, original artwork, or type/shape-led and print work) per the Art Direction Decision in `oc-art-direction-design`; pick the matching row below.
 
+Editable graphic masters: when a static social or print request asks for an editable design source file (without requesting HTML/web), prefer graphics-editor formats (`.fig`, `.svg`, `.xcf`, `.kra`) as the primary master; if HTML-to-PNG is deliberately chosen for editorial typography, disclose that in delivery notes.
+
 | Need / condition | Eligible chain | Owner / keys | Export owner / handoff |
 | --- | --- | --- | --- |
 | One photo-led Instagram/Facebook/X/Pinterest/LinkedIn post | supplied or STOCK photo → GIMP for actual photo compositing; place ready photo directly in a compatible existing/reusable OpenPencil, Inkscape or HTML layout when appropriate | A / STATIC, PHOTO/PENCIL/VECTOR/HF as applicable (+ STOCK if used) | selected single layout owner; editable master + requested still |

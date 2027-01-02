@@ -21,7 +21,7 @@ Always reply to the user in the language they write in (e.g., Turkish, English, 
 
 ## How to produce the work
 
-1. Read `brand/profile.md`, `brand/brand-kit.json`, `brand/brand-voice.md` when present (check listing or brief first; skip missing files immediately), and the campaign brief
+1. Read `brand/profile.md`, `brand/brand-kit.json`, `brand/brand-voice.md` when present (check listing or brief first; skip missing files immediately) — if the brief or handoff states `brand/: none`, skip reading or probing `brand/` entirely — and the campaign brief
    (`projects/YYYY-MM-DD-slug/brief.md`, or a top-level `brief.md` in simple workspaces), plus any
    supplied assets for message, audience, tone, duration, ratio, and required text or disclosures.
    When `concepts.md` or `storyboard.md` exists in the project folder, read it directly before

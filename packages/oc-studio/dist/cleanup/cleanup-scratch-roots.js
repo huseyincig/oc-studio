@@ -4,7 +4,7 @@ import { mkdirSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
 import { realpathOrUndefined } from "../path-containment.js";
 import { ensureDirChain, lstatBig, resolveProjectTarget } from "./cleanup-paths.js";
-import { CLEANUP_LIMITS, CleanupRefusal, WORK_DIR } from "./cleanup-types.js";
+import { BACKUP_RECORD_ID, CLEANUP_LIMITS, CleanupRefusal, WORK_DIR } from "./cleanup-types.js";
 export function planScratchRoot(project) {
     const callId = `call-${randomBytes(8).toString("hex")}`;
     return {
@@ -53,6 +53,8 @@ function prune(roots, projectRoot) {
     return roots.filter((root) => {
         if (root.state === "active" || root.quarantineEntries.length > 0 || root.pendingIntent)
             return true;
+        if (root.callId === BACKUP_RECORD_ID)
+            return false;
         const path = join(projectRoot, WORK_DIR, root.callId);
         try {
             if (lstatBig(path))

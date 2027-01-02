@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { realpathOrUndefined } from "../path-containment.js";
 import { ensureDirChain, lstatBig, resolveProjectTarget } from "./cleanup-paths.js";
 import type { ProvenanceStore } from "./cleanup-provenance.js";
-import { CLEANUP_LIMITS, CleanupRefusal, WORK_DIR } from "./cleanup-types.js";
+import { BACKUP_RECORD_ID, CLEANUP_LIMITS, CleanupRefusal, WORK_DIR } from "./cleanup-types.js";
 import type { CreatedScratch, ProjectTarget, ScratchPlan, ScratchRoot } from "./cleanup-types.js";
 
 export function planScratchRoot(project: ProjectTarget): ScratchPlan {
@@ -55,6 +55,7 @@ export function createScratchFolder(plan: ScratchPlan): CreatedScratch | undefin
 function prune(roots: ScratchRoot[], projectRoot: string): ScratchRoot[] {
   return roots.filter((root) => {
     if (root.state === "active" || root.quarantineEntries.length > 0 || root.pendingIntent) return true;
+    if (root.callId === BACKUP_RECORD_ID) return false;
     const path = join(projectRoot, WORK_DIR, root.callId);
     try {
       if (lstatBig(path)) rmdirSync(path);

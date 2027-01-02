@@ -8,7 +8,9 @@ import { dirname, join } from "node:path";
 import { hashFileAsync, readIdentity, sameContent, unchanged } from "./cleanup-hash.js";
 import { chainIntact, ensureDirChain, exclusiveRestore, lstatBig, realDirectory } from "./cleanup-paths.js";
 import type { ProvenanceStore } from "./cleanup-provenance.js";
-import { CLEANUP_LIMITS, MAX_RESTORED_PATHS, QUARANTINE_DIR, WORK_DIR } from "./cleanup-types.js";
+import {
+  BACKUP_RECORD_ID, CLEANUP_LIMITS, MAX_RESTORED_PATHS, QUARANTINE_DIR, WORK_DIR,
+} from "./cleanup-types.js";
 import type {
   CleanupCandidate, FileIdentity, PendingIntent, ProjectTarget, QuarantineEntry, ScratchRoot,
 } from "./cleanup-types.js";
@@ -75,8 +77,17 @@ export async function quarantineFile(
   mkdirSync(folder);
   const target = join(folder, name);
   let journalled = false;
-  await changeRoot(store, project, callId, (root) => {
-    if (root.quarantineEntries.length >= CLEANUP_LIMITS.maxQuarantineEntries || root.pendingIntent) return;
+  await store.update(project.root, (record) => {
+    let root = record.roots.find((item) => item.callId === callId);
+    if (!root && callId === BACKUP_RECORD_ID) {
+      // It has no scratch folder, so its folder identity matches nothing.
+      root = {
+        callId, projectId: project.projectId, canonicalProjectRoot: project.root, rootDev: "0", rootIno: "0",
+        createdAt: Date.now(), state: "terminal", quarantineEntries: [],
+      };
+      record.roots.push(root);
+    }
+    if (!root || root.quarantineEntries.length >= CLEANUP_LIMITS.maxQuarantineEntries || root.pendingIntent) return;
     root.pendingIntent = intentOf("quarantine", entry);
     journalled = true;
   });
@@ -148,12 +159,13 @@ export async function restoreEntry(
   const verified = await verifiedSource(project, entry);
   if (!verified) return skip("the quarantined file no longer matches its record", true);
   const { source, identity } = verified;
-  const rootDir = join(project.root, WORK_DIR, root.callId);
-  const existed = lstatBig(rootDir) !== undefined;
+  // The backup record has no scratch folder to adopt.
+  const rootDir = root.callId === BACKUP_RECORD_ID ? undefined : join(project.root, WORK_DIR, root.callId);
+  const existed = rootDir !== undefined && lstatBig(rootDir) !== undefined;
   const parts = entry.originRel.split("/");
   const parent = ensureDirChain(project.root, parts.slice(0, -1));
   // Only a folder made here is adopted; one somebody else made stays report-only.
-  const made = existed ? undefined : lstatBig(rootDir)!;
+  const made = rootDir === undefined || existed ? undefined : lstatBig(rootDir)!;
   await changeRoot(store, project, root.callId, (current) => {
     if (made) {
       current.rootDev = String(made.dev);

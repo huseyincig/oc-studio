@@ -5,8 +5,10 @@ import { join } from "node:path";
 import { collectEvidence, normalizeEvidencePath } from "./cleanup-evidence.js";
 import type { Evidence } from "./cleanup-evidence.js";
 import { readIdentity } from "./cleanup-hash.js";
-import { isInside, isScratchName, lstatBig, realDirectory } from "./cleanup-paths.js";
-import { CLEANUP_LIMITS, endedUnsuccessfully, LOCK_NAME, QUARANTINE_DIR, WORK_DIR } from "./cleanup-types.js";
+import { isBackupPath, isInside, isScratchName, lstatBig, realDirectory } from "./cleanup-paths.js";
+import {
+  BACKUP_RECORD_ID, CLEANUP_LIMITS, endedUnsuccessfully, LOCK_NAME, QUARANTINE_DIR, WORK_DIR,
+} from "./cleanup-types.js";
 import type { CleanupCandidate, ProjectRecord, ProjectTarget } from "./cleanup-types.js";
 import { walk } from "./cleanup-walk.js";
 import type { Walked } from "./cleanup-walk.js";
@@ -55,7 +57,9 @@ export async function scanProject(
   const classify = async ({ rel, link }: Walked): Promise<CleanupCandidate | undefined> => {
     const parts = rel.split("/");
     const scratch = parts[0] === WORK_DIR;
-    if (!scratch && !LEGACY_AREAS.has(parts[0]!.toLowerCase()) && parts[0]!.toLowerCase() !== WORK_DIR) return undefined;
+    const backup = isBackupPath(rel);
+    const area = parts[0]!.toLowerCase();
+    if (!backup && !LEGACY_AREAS.has(area) && area !== WORK_DIR) return undefined;
     if (rel === `${WORK_DIR}/${LOCK_NAME}` || rel.startsWith(`${WORK_DIR}/${LOCK_NAME}.stale-`)) return undefined;
     const path = join(project.root, ...parts);
     const stat = lstatBig(path);
@@ -66,17 +70,23 @@ export async function scanProject(
       || evidence.paths.has(normalizeEvidencePath(`${project.relative}/${rel}`))) {
       return candidate("PROTECT", "QA evidence");
     }
-    if (!scratch) return candidate("REVIEW", "existing project folder; never cleaned");
-    const root = parts.length > 2 ? record?.roots.find((item) => item.callId === parts[1]) : undefined;
-    if (!root) return candidate("REVIEW", "no host provenance");
-    if (root.state === "orphaned") return candidate("REVIEW", "no confirmed owner");
-    if (endedUnsuccessfully(root)) return candidate("REVIEW", "its worker failed or was interrupted");
-    const directory = realDirectory(project.root, [WORK_DIR, root.callId]);
-    const rootStat = directory ? lstatBig(directory) : undefined;
-    if (!rootStat || String(rootStat.dev) !== root.rootDev || String(rootStat.ino) !== root.rootIno) {
-      return candidate("REVIEW", "scratch folder does not match its provenance");
+    if (!scratch && !backup) return candidate("REVIEW", "existing project folder; never cleaned");
+    let callId = BACKUP_RECORD_ID;
+    if (scratch) {
+      const root = parts.length > 2
+        ? record?.roots.find((item) => item.callId === parts[1] && item.callId !== BACKUP_RECORD_ID)
+        : undefined;
+      if (!root) return candidate("REVIEW", "no host provenance");
+      if (root.state === "orphaned") return candidate("REVIEW", "no confirmed owner");
+      if (endedUnsuccessfully(root)) return candidate("REVIEW", "its worker failed or was interrupted");
+      const directory = realDirectory(project.root, [WORK_DIR, root.callId]);
+      const rootStat = directory ? lstatBig(directory) : undefined;
+      if (!rootStat || String(rootStat.dev) !== root.rootDev || String(rootStat.ino) !== root.rootIno) {
+        return candidate("REVIEW", "scratch folder does not match its provenance");
+      }
+      if (!parts.slice(2).every(isScratchName)) return candidate("REVIEW", "unsafe file name");
+      callId = root.callId;
     }
-    if (!parts.slice(2).every(isScratchName)) return candidate("REVIEW", "unsafe file name");
     if (stat.nlink !== 1n) return candidate("REVIEW", "hard link");
     if (!isInside(project.root, path)) return candidate("REVIEW", "resolves outside the project");
     // Filesystem clocks can run slightly ahead, so zero switches the age rule off.
@@ -88,7 +98,8 @@ export async function scanProject(
     hashed += size;
     const identity = hashed <= CLEANUP_LIMITS.maxHashBytes ? await readIdentity(path) : undefined;
     if (!identity) return candidate("REVIEW", "too large or unreadable");
-    return { ...candidate("QUARANTINE", "temporary file of a finished delegation"), callId: root.callId, identity };
+    const reason = backup ? "HyperFrames internal backup" : "temporary file of a finished delegation";
+    return { ...candidate("QUARANTINE", reason), callId, identity };
   };
 
   const candidates: CleanupCandidate[] = [];

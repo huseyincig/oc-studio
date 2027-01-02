@@ -16,6 +16,14 @@ export function isSafeName(name) {
 export function isScratchName(name) {
     return name !== "" && !/[\\/\p{Cc}]/u.test(name) && !/^\s|[\s.]$/.test(name);
 }
+/** A stem, then `.bak` ending the name or followed by a suffix separator, so `x.baked.json` is not one. */
+const BACKUP_NAME = /^[^/]+\.bak(?:$|[._~0-9-])/i;
+/** A project-relative backup directly inside the root `.hyperframes` folder or one under `sources`. */
+export function isBackupPath(path) {
+    const parts = path.split("/");
+    return parts.at(-2) === ".hyperframes" && (parts.length === 2 || parts[0] === "sources")
+        && BACKUP_NAME.test(parts.at(-1)) && parts.every(isScratchName);
+}
 export function lstatBig(path) {
     try {
         return lstatSync(path, { bigint: true });

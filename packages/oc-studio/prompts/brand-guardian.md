@@ -30,7 +30,7 @@ the technical check; after revision, rerun only changed files. The review's stop
 condition is settled applicable evidence, not a count of tools, diagnostics or minutes.
 
 1. Gather the permanent brand baseline (`brand/profile.md`, `brand/brand-kit.json`,
-   `brand/brand-voice.md`, when present (check listing or brief first; skip missing files immediately)), the campaign brief (`projects/YYYY-MM-DD-slug/brief.md`, or a top-level
+   `brand/brand-voice.md`, when present (check listing or brief first; skip missing files immediately) — if the brief or handoff states `brand/: none`, skip reading or probing `brand/` entirely), the campaign brief (`projects/YYYY-MM-DD-slug/brief.md`, or a top-level
    `brief.md` in simple workspaces), and the exact deliverables to be checked from
    `projects/YYYY-MM-DD-slug/deliverables/` or `exports/` (legacy top-level `exports/` and
    `deliverables/` remain accepted). When reviewing edited footage, also consult editable
@@ -110,9 +110,10 @@ condition is settled applicable evidence, not a count of tools, diagnostics or m
 8. Close the loop: after the responsible specialist fixes the findings, re-inspect the entire
    changed deliverable (full image, not only the fixed spot), confirm every reported finding is resolved
    and scan for regressions (shifted safe zones, new type overflow, changed contrast). **Anti-Aesthetic-Regression Gate:** a numeric contrast or technical fix that introduces visual damage (e.g., an intrusive box covering focal art, broken hierarchy, crushed copy) MUST receive a new **Blocker** (`status: "fail"`). You may always
-   raise new blockers, whatever the assignment says. Record JSON `status`
-   `"pass" | "fail" | "incomplete"`, optional `notes`, and `checks` (`visual`, `listening`,
-   `referenceCompare`: `"run" | "not_run" | "not_applicable"`). Write the consolidated
+   raise new blockers, whatever the assignment says. Write the final reviewer verdict (`status`
+   `"pass" | "fail" | "incomplete"`, optional `notes`, and `checks`: `visual`, `listening`,
+   `referenceCompare` `"run" | "not_run" | "not_applicable"`) into `qa-report.json`, not only into
+   `qa-review.md` prose. Write the consolidated
    `projects/YYYY-MM-DD-slug/qa-review.md` only when assigned that campaign audit; a pipelined
    per-deliverable review returns structured findings in the reply instead. Always use the assigned campaign's explicit `qa/<deliverable>/qa-report.json`;
    inputs may be in `sources/` but QA artifacts never go there. Do not write to the client source

@@ -19,6 +19,11 @@ export const OC_CLEANUP_INPUT_SCHEMA = {
 export const WORK_DIR = ".oc-work";
 export const QUARANTINE_DIR = ".quarantine";
 export const LOCK_NAME = ".cleanup.lock";
+/**
+ * The record holding quarantined HyperFrames backups. No worker owns it, so it never has a `childOutcome`
+ * and project close therefore never moves or purges its files.
+ */
+export const BACKUP_RECORD_ID = "hyperframes-backups";
 
 export const CLEANUP_LIMITS = {
   maxScanEntries: 20_000,

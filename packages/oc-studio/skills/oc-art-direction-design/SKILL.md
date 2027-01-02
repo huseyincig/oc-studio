@@ -145,6 +145,7 @@ Before making individual assets, define a small visual system:
   Install only the 1–2 needed families and required weights (default `[400, 700]`, never bulk-download)
   via `oc_fonts { action: "install", family, weights, checkText }` so Inkscape, GIMP, Krita, FFmpeg,
   and HyperFrames share the verified local TTF/OTF files across every language and script.
+- **Turkish CSS `uppercase` pitfall:** inside `lang="tr"`, `text-transform: uppercase` turns English lowercase `i` into dotted `İ` (e.g., `SPECİALTY`); write literal uppercase or wrap foreign phrases in `lang="en"`.
 - **Icons and brand marks:** use `oc_icons` for keyless, on-demand Lucide SVGs
   (`{ action: "search", query }`, then `{ action: "install", names }`; cached in
   `assets/icons/lucide/` and `shared-assets/icons/lucide/`, `stroke="currentColor"`). For official third-party logos use
@@ -281,6 +282,7 @@ folders within the `[Hardware]` static limit; Krita's single managed bridge: ser
   `campaign_v01.<ext>` or `campaign_v01-1080x1920.<ext>` (also `@2x`, `@3x`, `-web`, `-print`).
 - Keep editable structure where possible in `projects/YYYY-MM-DD-slug/sources/` (or top-level
   `sources/`) so revisions are quick and consistent.
+- When a static social or print request asks for an editable design source (without requesting HTML/web), prefer graphics-editor formats (`.fig`, `.svg`, `.xcf`, `.kra`) as the primary master; if HTML-to-PNG is deliberately chosen for editorial typography, disclose that in delivery notes.
 - Verify exports after writing: dimensions, cropping, clipped text, color shifts, and readable type.
 - Show candidates for review in a preview that reflects the intended viewing size and ratio.
 

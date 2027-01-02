@@ -45,7 +45,8 @@ function parseInput(input) {
 export function registerCleanupTool(editor, options) {
     editor.add({
         name: OC_CLEANUP_TOOL_NAME,
-        description: "Tidy the temporary .oc-work files of finished delegations in one project. plan is a dry run; apply(planId) " +
+        description: "Tidy one project: temporary .oc-work files of finished delegations and internal .hyperframes/*.bak* backups. " +
+            "plan is a dry run; apply(planId) " +
             "moves eligible files to quarantine (frees no space); restore(quarantineId) puts one back without overwriting; " +
             "purge(planId) permanently deletes quarantined files past their 7-day retention. " +
             "Everything else is only reported. Director only.",

@@ -69,7 +69,7 @@ Use only the archetypes the argument needs.
 | TikTok photo | 9:16 | `1080×1920` |
 | Widescreen / deck | 16:9 | `1920×1080` |
 
-On 9:16, keep content clear of platform UI bands. Confirm each platform's current upload rules.
+On 9:16 Stories, top/bottom safe zones (~250 px / ~320 px) protect **essential text, badges, and interactive cues** — let background photography, atmospheric texture, or balanced composition flow through the full vertical frame rather than cramping all content into the upper-middle band and leaving an empty bottom third. Treat this as craft balance guidance, not a rigid template; confirm each platform's current upload rules.
 
 ## 5. Production
 

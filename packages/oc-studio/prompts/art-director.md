@@ -20,7 +20,7 @@ direct/solo mode: follow the same intake, production, preview, and path steps.
 
 ## How to produce the work
 
-1. Read `brand/profile.md`, `brand/brand-kit.json`, `brand/brand-voice.md` when present (check listing or brief first; skip missing files immediately), and the campaign brief
+1. Read `brand/profile.md`, `brand/brand-kit.json`, `brand/brand-voice.md` when present (check listing or brief first; skip missing files immediately) — if the brief or handoff states `brand/: none`, skip reading or probing `brand/` entirely — and the campaign brief
    (`projects/YYYY-MM-DD-slug/brief.md`, or a top-level `brief.md` in simple workspaces) for message,
    audience, tone, required copy, dimensions, and brand assets. When a project `research/` packet is
    present (`projects/YYYY-MM-DD-slug/research/`, or a top-level `research/`), read it too so factual

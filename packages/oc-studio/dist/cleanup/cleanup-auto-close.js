@@ -145,6 +145,12 @@ export async function autoCloseProject(deps, workspaceRoot, projectId, options =
             result.blockers.push(`${WORK_DIR} is not a real folder.`);
             return result;
         }
+        // Only recorded scratch is reclaimed, so without a usable record not even the lock file is written.
+        const { status } = await deps.store.read(project.root);
+        if (status !== "ok") {
+            result.blockers.push(`the host provenance record is ${status}.`);
+            return result;
+        }
         await withProjectLock(project, () => reclaim(deps, project, options, result));
         if (result.ran) {
             removeEmptyDir(join(work, QUARANTINE_DIR));

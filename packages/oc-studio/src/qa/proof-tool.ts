@@ -110,7 +110,9 @@ function parseInput(input: unknown): ProofRequest {
   if (!PROOF_MODES.includes(mode)) return invalid(`mode must be one of ${PROOF_MODES.join(", ")}.`);
   const allowed = ["mode", "deliverable", "projectDir", ...PARAMETERS[mode]];
   const unknown = Object.keys(input).find((key) => !allowed.includes(key));
-  if (unknown) invalid(`${mode} does not accept "${unknown}".`);
+  const hint = mode === "region_contrast" && unknown === "crops"
+    ? ' Use "regions" instead of "crops" for region_contrast.' : "";
+  if (unknown) invalid(`${mode} does not accept "${unknown}".${hint}`);
   const { deliverable, projectDir, files, preset, margins, feedStrip } = input;
   if (typeof deliverable !== "string" || !DELIVERABLE.test(deliverable)) invalid("deliverable must be a single folder name.");
   if (projectDir !== undefined && !isPath(projectDir)) invalid("projectDir must be a path.");

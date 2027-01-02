@@ -166,6 +166,7 @@ export function registerQaTool(editor, deps) {
                 ...result.findings.slice(0, MAX_CONTENT_FINDINGS).map((entry) => `- [${entry.severity}] ${entry.asset}: ${entry.message}${entry.location ? ` (${entry.location})` : ""}`),
                 ...(result.findings.length > MAX_CONTENT_FINDINGS ? [`- +${result.findings.length - MAX_CONTENT_FINDINGS} more in the report.`] : []),
                 ...(demotedVerdict ? ["The recorded verdict no longer applies; it moved to previousVerdict. Review again."] : []),
+                `Technical status is not approval: the reviewer writes the final top-level \`status\` (pass, fail or incomplete) into ${reportPath}.`,
             ].join("\n");
             // Full spans live in the report; returning them would flood the model context.
             const findings = result.findings.map(({ spans: _spans, ...entry }) => entry);

@@ -4,7 +4,7 @@ Apply the Craft/Meaning Blocker rule and the **Publish-Readiness Craft Bar** fro
 
 On **every** output type these also block: crude vector primitives, generic silhouettes, crude coordinate-stamp raster strokes, or clipart standing in for a subject that needs real or finished imagery; third-party stock logos/watermarks left in plates; broken arrows or unlabeled stray geometric artifacts; opaque boxes/pills colliding with focal subjects or degrading photography/3D as a lazy contrast band-aid; a missing requested brand name/mark or core message without user opt-out; broken hierarchy, text collisions, awkward line breaks, incoherent sequence, or unfinished amateur craft.
 
-Severity on rendered text: visible unintended contact that distracts or hurts legibility, duplicate stacked caption strips, 3-line subtitle overflows, and misspelled or wrong on-canvas domain terminology are **Blocker**; a barely perceptible near-touch that does not impair legibility is **Improvement**.
+Severity on rendered text: visible unintended contact that distracts or hurts legibility, duplicate stacked caption strips, 3-line subtitle overflows, and misspelled or wrong on-canvas domain terminology are **Blocker**; a barely perceptible near-touch that does not impair legibility is **Improvement**. When thin or light serif strokes sit over bright or busy photography (foliage, water foam, bright sky), evaluate contrast against local bright pixels (`p10`) and actual stroke legibility, not only average area luminance.
 
 Producer labels and missing-photo excuses grant no exemption (see the skill).
 

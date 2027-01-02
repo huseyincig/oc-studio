@@ -7,9 +7,9 @@ import { sameContent } from "./cleanup-hash.js";
 import { reconcileJournal } from "./cleanup-journal.js";
 import { withProjectLock } from "./cleanup-lock.js";
 import { purgeEntry, quarantineFile, removeEmptyDir, restoreEntry } from "./cleanup-moves.js";
-import { lstatBig, resolveProjectTarget } from "./cleanup-paths.js";
+import { isBackupPath, lstatBig, resolveProjectTarget } from "./cleanup-paths.js";
 import { demote, scanProject } from "./cleanup-scan.js";
-import { CLEANUP_LIMITS, CleanupRefusal, endedUnsuccessfully, EXTERNAL_WRITER_NOTE, QUARANTINE_DIR, WORK_DIR, } from "./cleanup-types.js";
+import { BACKUP_RECORD_ID, CLEANUP_LIMITS, CleanupRefusal, endedUnsuccessfully, EXTERNAL_WRITER_NOTE, QUARANTINE_DIR, WORK_DIR, } from "./cleanup-types.js";
 const entriesOf = (record) => record?.roots.flatMap((root) => root.quarantineEntries.map((entry) => ({ root, entry }))) ?? [];
 export function createCleanupEngine(options) {
     const { store } = options;
@@ -25,7 +25,8 @@ export function createCleanupEngine(options) {
             return "the activity state is unknown.";
         }
     };
-    const inspect = async (project, anomalies = [], youngest = minAgeMs) => {
+    /** `plannedBackups` is passed by manual plan and apply only, the one flow that may run without a record. */
+    const inspect = async (project, anomalies = [], youngest = minAgeMs, plannedBackups) => {
         // A failure leaves the roots active, which keeps the project read-only.
         if (!activity(project))
             await options.settleStale?.(project.root).catch(() => undefined);
@@ -33,8 +34,12 @@ export function createCleanupEngine(options) {
         const record = read.status === "ok" ? read.record : undefined;
         const scan = await scanProject(project, record, { minAgeMs: youngest, now: now() });
         const busy = activity(project);
+        // HyperFrames backups need no record; anything in `.oc-work` still does.
+        const unrecorded = read.status === "missing" && plannedBackups !== undefined
+            && (plannedBackups || scan.candidates.some((item) => isBackupPath(item.path)))
+            && !scan.candidates.some((item) => item.path.startsWith(`${WORK_DIR}/`));
         const blockers = [
-            ...(read.status === "ok" ? [] : [`the host provenance record is ${read.status}.`]),
+            ...(read.status === "ok" || unrecorded ? [] : [`the host provenance record is ${read.status}.`]),
             ...scan.blockers,
             ...(busy ? [busy] : []),
             ...anomalies,
@@ -62,14 +67,20 @@ export function createCleanupEngine(options) {
     };
     /** Removes emptied plugin folders and forgets finished roots that hold nothing. */
     const tidy = async (project, emptied = [], owned = () => true) => {
-        for (const path of emptied) {
+        // Only scratch folders are plugin-made; emptied project folders stay.
+        for (const path of emptied.filter((item) => item.startsWith(`${WORK_DIR}/`))) {
             const parts = path.split("/");
             for (let length = parts.length - 1; length > 2; length -= 1) {
                 removeEmptyDir(join(project.root, ...parts.slice(0, length)));
             }
         }
+        // An update would create a record for a project that has none.
+        if ((await store.read(project.root)).status !== "ok")
+            return;
         await store.update(project.root, (record) => {
             record.roots = record.roots.filter((root) => {
+                if (root.callId === BACKUP_RECORD_ID)
+                    return root.quarantineEntries.length > 0 || !!root.pendingIntent;
                 if (root.state !== "terminal" || endedUnsuccessfully(root) || root.pendingIntent || !owned(root))
                     return true;
                 const path = join(project.root, WORK_DIR, root.callId);
@@ -97,7 +108,7 @@ export function createCleanupEngine(options) {
                     ? ["an interrupted operation is waiting for the project to be idle."]
                     : await withProjectLock(project, () => reconcileJournal(store, project));
             }
-            const { record, candidates, blockers } = await inspect(project, anomalies);
+            const { record, candidates, blockers } = await inspect(project, anomalies, minAgeMs, false);
             const quarantine = entriesOf(record).map(({ entry }) => ({
                 quarantineId: entry.id, path: entry.originRel, bytes: entry.size,
                 expired: now() - entry.quarantinedAt >= retentionMs,
@@ -129,7 +140,8 @@ export function createCleanupEngine(options) {
             const project = resolveProjectTarget(workspaceRoot, projectId);
             const plan = planFor(project, planId);
             return withProjectLock(project, async () => {
-                const { candidates, blockers } = await inspect(project);
+                const plannedBackups = plan.candidates.some((item) => isBackupPath(item.path));
+                const { candidates, blockers } = await inspect(project, [], minAgeMs, plannedBackups);
                 readOnly(blockers);
                 plans.delete(planId);
                 const current = new Map(candidates.map((item) => [item.path, item]));
