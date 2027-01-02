@@ -14,29 +14,29 @@ disclosure rules in [`../SKILL.md`](../SKILL.md) apply unchanged.
 
 ## Casting
 
-16 voices. Both guidance columns are audition starting points guessed from the voice name, not
-verified traits. List the live voices with `--sesler` and each voice's tones with `s.tonlar(voice)`,
-then cast by ear on a real sample. When the brief requires a gender or age, state that it is unverified
-until someone has listened.
+16 voices from live `seslen-tts --sesler` (`0.3.20`). Voice selection (`-s`) is **not** automatic —
+the CLI defaults to `nehir` — so pick the voice matching the brief from `--sesler` rather than
+assigning child or elderly voices to adult narration. Confirm live voices and per-voice tones with
+`--sesler` and `s.tonlar(voice)` when the installed version differs, and audition a real sample.
 
-| Voice | Gender / register (by name) | Audition first for |
+| Voice | Traits (live `--sesler`, `0.3.20`) | Best cast for |
 | --- | --- | --- |
-| `nehir` (default) | female, neutral | General narration, explainers, brand reads |
-| `ege` | male, neutral (unisex name) | General narration, product walkthroughs |
-| `ayse` | female, informative | Informative and service messages |
-| `serdar` | male, formal | Corporate and news-like reads |
-| `zeynep` | female, lively | Commercials, lifestyle |
-| `emre` | male, lively | Commercials, tech intros |
-| `selin` | female, casual | Conversational social shorts |
-| `fatma` | female, warm | Stories, warm guidance |
-| `hasan` | male, measured | Documentary, measured narration |
-| `elif` | female, clear | Education, tutorials |
-| `can` | male, casual | Casual dialogue |
-| `ece` | female, light | Light promotional reads |
-| `pitircik` | character, small and high | Children's content, small characters |
-| `koca` | character, big and low | Large or weighty characters |
-| `firfir` | character, playful | Playful characters |
-| `kara` | character, dark | Darker or dramatic characters |
+| `nehir` (default) | young female, clear & lively | General narration, explainers, brand reads |
+| `ege` | young male, deep & warm | General narration, explainers, product walkthroughs |
+| `ayse` | mature female (~45), mid-deep, trustworthy | Informative, corporate, service messages |
+| `serdar` | mature male (~45), deep, authoritative yet friendly | Corporate, news, documentary |
+| `zeynep` | teen girl (~17), light, lively | Youth commercials, upbeat lifestyle |
+| `emre` | young male (~18), mid, energetic | Energetic shorts, tech intros, commercials |
+| `selin` | young female, soft | Gentle narration, calm/lifestyle pieces (soft register, not punchy/high-energy) |
+| `fatma` (Fatma nine) | elderly village grandmother (~78), low, raspy, warm/affectionate | Folktales, grandmother character |
+| `hasan` (Hasan dede) | elderly male (~70), baritone, wise grandfather | Storytelling, grandfather character |
+| `elif` | girl child (~8) | Child character, kids' content |
+| `can` | boy child (~9) | Child character, kids' content |
+| `ece` | little girl, very high/thin | Young child character |
+| `pitircik` | tiny cute creature, very high/chirpy | Fantasy/kids character |
+| `koca` | big deep giant, booming yet friendly | Fantasy/kids character |
+| `firfir` | sly fox, nasal, playful | Fantasy/kids character |
+| `kara` | villain/sorcerer, raspy, dramatic | Dark/dramatic character |
 
 For dialogue, give each speaker a distinct voice and keep it for the whole project.
 
@@ -47,30 +47,39 @@ For dialogue, give each speaker a distinct voice and keep it for the whole proje
 - **Styles (`-u`), 8:** `otomatik` (default), `haber`, `bilgi`, `talimat`, `deneme`, `anlati`,
   `masal`, `sohbet`.
 
-Initial direction by content type (starting points; adjust after listening, and never compensate
-with speed):
+Unlike `-s`, both tone and style have built-in automatic selection: `-t otomatik` (`turkce-duygu`)
+and `-u otomatik` (`turkce-uslup`) are active by default when omitted. **Default to `-t otomatik -u
+otomatik` (or omit `-t`/`-u`)** so `turkce-uslup` selects document-mode styles
+(`haber`/`bilgi`/`deneme`/`talimat`) naturally when appropriate and keeps pacing even.
+
+- **Avoid forcing `-u sohbet` on narration:** it disables document-mode pacing and lets
+  per-sentence tone shifts change the natural syllable rate (`dogal_hiz`), causing abrupt fast/slow
+  swings across sentences.
+- **Synthesize a single-speaker script in one continuous pass:** do not loop dozens of per-sentence
+  CLI calls, which destroys paragraph prosody and amplifies tempo jumps. Split only for genuine
+  multi-speaker dialogue or targeted pronunciation repair.
+
+Override `-t`/`-u` only when a specific read calls for it (starting points below; adjust after
+listening, and never compensate with speed):
 
 | Content | Tone | Style |
 | --- | --- | --- |
-| Commercial | `neseli` or `heyecan` | `sohbet` |
+| Commercial | `otomatik` (or `neseli`/`heyecan`) | `otomatik` (or `sohbet`) |
 | Corporate | `notr` | `bilgi` |
 | Educational explainer | `merak` or `notr` | `anlati` |
 | Safety instruction | `uyari` | `talimat` |
 | News | `notr` | `haber` |
 | Documentary | `notr` | `anlati` |
 | Children's story | `otomatik` or `neseli` | `masal` |
-| Conversational short | `otomatik` | `sohbet` |
+| Conversational short | `otomatik` | `otomatik` (or `sohbet`) |
 | Apology / service notice | `ozur` | `bilgi` |
-
-Vary tone per sentence or section only when the script calls for it; `otomatik` is a valid choice for
-mixed material.
 
 ## CLI
 
 ```bash
 "<seslen-tts path from oc_doctor>" --sesler
 "<seslen-tts path from oc_doctor>" --help   # confirm flags on the installed build
-"<seslen-tts path from oc_doctor>" -d vo.tts.txt -s nehir -t notr -u anlati -o vo_raw.wav
+"<seslen-tts path from oc_doctor>" -d vo.tts.txt -s nehir -t otomatik -u otomatik -o vo_raw.wav
 ```
 
 | Flag | Meaning |
@@ -108,9 +117,11 @@ help(wav_yaz)
 
 ## Offline control
 
-Once the doctor reports the voice weights cached, set `SESLEN_TTS_INDIRME=0` on each synthesis
-command to block downloads. Set it per command, never globally: a global value would break the
-doctor's pre-warm. `SESLEN_TTS_MODEL` is a user override for the model location; respect it.
+Once the doctor reports the voice weights cached, pass both `HF_HUB_OFFLINE=1` and
+`SESLEN_TTS_INDIRME=0` on each synthesis command to block network checks and downloads — live
+Linux/macOS runs showed `SESLEN_TTS_INDIRME=0` alone can still trigger HuggingFace Hub checks. Set
+them per command, never globally: a global value would break the doctor's pre-warm.
+`SESLEN_TTS_MODEL` is a user override for the model location; respect it.
 
 ## Pronunciation repair
 

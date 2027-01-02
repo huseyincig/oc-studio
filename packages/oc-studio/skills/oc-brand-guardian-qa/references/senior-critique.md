@@ -40,12 +40,17 @@ coherent style (flat, hard-shadow, collage, surreal scale) is judged against its
 
 ## Series and campaign cohesion
 
-- Name the invariants (grid, type, color, lockup, page marker, image treatment) and check each one
-  across the whole ordered set.
+- Inspect the full series side-by-side (contact sheet or stitched panorama) for carousels and
+  multi-page deliverables. Name the invariants (grid margins, container width/height discipline, top
+  baseline alignment, heading-to-container alignment axis, type, color, lockup, page marker, image
+  treatment) and check each one across the whole ordered set.
 - Name the deliberate variations. Unintended drift is a finding; stylistic monotony alone is an
-  `Improvement`, while broken-template or copy-paste defects (unchanged placeholder art or unaligned
-  template cloning that contradicts or obscures slide content) are a Craft/Meaning Blocker per §3
-  (a consistent repeated layout is valid when intentional—comparisons, catalogs, photo essays, quote series).
+  `Improvement`. Flag ad-hoc per-slide box warping or contradictory heading/container alignment axes
+  as concrete craft defects (`Blocker` when it breaks series coherence or legibility, otherwise
+  `Improvement`), alongside broken-template or copy-paste defects (unchanged placeholder art or
+  unaligned template cloning that contradicts or obscures slide content) per §3 — while preserving
+  intentional, cohesive design systems and repeated layouts (comparisons, catalogs, photo essays,
+  quote series).
 
 ## Print and restoration realism
 

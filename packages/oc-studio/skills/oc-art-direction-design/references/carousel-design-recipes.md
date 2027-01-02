@@ -47,6 +47,16 @@ Use only the archetypes the argument needs.
 - Compose the style on three axes, **font × color × purpose** (for example editorial serif × warm
   neutral × customer proof), and hold it across the set.
 - Keep margins, page marker, and brand position stable while layouts vary.
+- **Series-wide grid, alignment, and copy-density discipline:** keep slide body copy scannable for
+  mobile viewing instead of packing dense encyclopedia paragraphs onto every slide (trim or split
+  editable copy — or flag length conflicts on locked supplied copy — rather than shrinking containers
+  around collisions). When varying layout rhythm or clearing focal landmarks (such as bridge towers
+  in a seamless panorama), stay on a shared column grid, consistent top baseline/margin, and coherent
+  heading-to-body alignment axis — do not warp box widths/heights ad-hoc slide-by-slide or mix
+  unaligned left/center/right heading axes against mismatched containers. Where photography already
+  provides a calm sky or negative-space band, prefer clean typography over a subtle continuous
+  gradient scrim rather than stamping heavy opaque boxes over the image (intentional graphic plates
+  remain valid when the design calls for them).
 
 ## 4. Format presets
 

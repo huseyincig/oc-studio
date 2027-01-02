@@ -1,7 +1,11 @@
 # Real Visual Sourcing Chain
 
 Where to get real imagery, and what to do when it cannot be got. Which medium a subject needs is
-decided first, by the Art Direction Decision in the parent skill.
+decided first, by the Art Direction Decision in the parent skill. When portraying real-world
+landmarks, historic places, cities, or real architecture realistically — unless the brief or a
+deliberate, recorded art-directed concept calls for finished illustration or stylized art — anchor
+on licensed real photography or verified archive photography; never silently fall back to crude or
+flat vector SVG shapes merely because a photo was missing or hard to source.
 
 ## Acquisition order
 
@@ -9,7 +13,13 @@ decided first, by the Art Direction Decision in the parent skill.
    screens): copy into the project's `assets/`, never hotlink.
 2. **`oc-pixabay`:** `pixabay_library_list` first (local downloads), then search and download. It
    works out of the box with a user key or its built-in demo key (`oc-pixabay-stock` owns key modes
-   and limits). Images and video only, no audio.
+   and limits). Images and video only, no audio. For wide multi-slide panoramas or large canvases
+   (> 2500 px wide, e.g. `7560×1350`), verify `available_sizes` and actual downloaded pixel
+   dimensions rather than trusting search-hit `width` alone: standard Pixabay API keys may expose
+   only the `large` tier (~1280 px wide) even when search metadata reports a larger original width.
+   Prefer natively high-resolution open-license sources (e.g. Wikimedia Commons, Pexels, Openverse;
+   see step 3 and Tier A below) rather than downloading a 1280 px image and attempting 5×–6×
+   upscaling.
 3. **Keyless open-licensed sources**, through tools already permitted in the session: for the API
    lookup, Code Mode `fetch()` inside `execute` (or `webfetch` on OpenCode `<2.7.0`; both under the
    `webfetch` permission), on known official `https://` URLs only, never `opencode:///`, and its

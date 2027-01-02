@@ -64,8 +64,12 @@ runs, compare labels and fine detail against the original and discard the upscal
 
 Use the Vulkan NCNN binary; it is local, zero-API-key, and needs no PyTorch. Before the first
 upscale, call `oc_doctor` once with `{ section: "hardware" }` and pass its `realesrganTileSize`
-as `-t`, reusing the result for the session; without a profile, use `-t 128`. The examples below
-show the concrete low-VRAM `-t 128` form.
+as `-t`, reusing the result for the session; without a profile, use `-t 128`. If no Vulkan GPU is
+available — or if a single attempt fails with `vkCreateInstance` or an invalid GPU device — do not
+retry `realesrgan-ncnn-vulkan` in a loop: either source a natively higher-resolution asset first
+(preferred) or fall back once to GIMP 3 `LoHalo`/`NoHalo` interpolation (Section 3) — or FFmpeg
+`-vf scale=<w>:<h>:flags=lanczos` if a CLI resize is used — with honest disclosure. The examples
+below show the concrete low-VRAM `-t 128` form.
 
 ```bash
 # Photos: 4x reconstruction
@@ -90,10 +94,12 @@ realesrgan-ncnn-vulkan \
 | `-t 64` | Retry after an OOM at `-t 128` |
 | `-s` | Scale factor (default 4); reduce when 4x overshoots the target canvas |
 
-On OOM, retry at `-t 128`, then `-t 64`. If Vulkan is unavailable or the GPU still throws an OOM
-error at `-t 64`, retry on a smaller input crop, or fall back to GIMP 3 high-quality interpolation
-(`LoHalo` or `NoHalo` in the Scale Image dialog; see Section 3). Keep the upscaled intermediate in
-`projects/YYYY-MM-DD-slug/assets/work/` so the original
+On OOM (when Vulkan itself is healthy), retry at `-t 128`, then `-t 64`. If the GPU still throws
+an OOM error at `-t 64`, retry on a smaller input crop or fall back once to GIMP 3 `LoHalo`/`NoHalo`
+interpolation (Section 3) — or FFmpeg `-vf scale=<w>:<h>:flags=lanczos` if a CLI resize is used —
+with honest disclosure. On missing Vulkan, `vkCreateInstance`, or invalid GPU device errors, do
+not retry — switch straight to a higher-resolution source or that single fallback. Keep the upscaled
+intermediate in `projects/YYYY-MM-DD-slug/assets/work/` so the original
 `projects/YYYY-MM-DD-slug/assets/raw/` file remains untouched.
 
 ### Step 3: Remove background with `rembg`
@@ -178,11 +184,14 @@ any UAC prompt or PATH refresh, then re-check with `oc_doctor` before starting t
 If `realesrgan-ncnn-vulkan` or `rembg` is missing or fails:
 
 1. Run `/oc-doctor` or `oc_doctor` (read-only check) and follow the report's directive
-   (applying is coordinator/primary session only); a subagent reports back instead.
-2. If the tool remains unavailable, fall back cleanly to **GIMP 3 (`oc-gimp`)**
-   for manual foreground-select / path masks and edge feathering, plus high-quality interpolation
-   for enlargement: in GIMP 3's Scale Image dialog choose **LoHalo** or **NoHalo** interpolation
-   (do not conflate these with Lanczos; Lanczos is not a GIMP 3 interpolation option here).
+   (applying is coordinator/primary session only); a subagent reports back instead. On missing
+   Vulkan, `vkCreateInstance`, or invalid GPU device errors, do not retry `realesrgan-ncnn-vulkan`
+   in a loop.
+2. When upscaling fails or is unavailable, prefer sourcing a natively higher-resolution asset
+   first; otherwise fall back once to **GIMP 3 (`oc-gimp`)** (`LoHalo` or `NoHalo` in the Scale
+   Image dialog; do not conflate these with Lanczos — Lanczos is not a GIMP 3 interpolation option
+   here) or, if a CLI resize is used, FFmpeg `-vf scale=<w>:<h>:flags=lanczos`. For missing `rembg`,
+   fall back to GIMP 3 manual foreground-select / path masks and edge feathering.
 3. State clearly which fallback was used and that edge quality may be lower than the preferred
    pipeline; never claim the neural upscaler or segmentation model ran.
 
@@ -216,8 +225,9 @@ unreadable prices, names or contacts.
 - Source inspected for dimensions, compression artifacts, and target canvas before processing.
 - Upscaling ran only for a below-target, soft, or compressed source and was skipped for sharp or
   fine-detail sources. When run: photo `x4plus`, flat art `x4plus-anime`, `-t` from
-  `realesrganTileSize` via `oc_doctor { section: "hardware" }`, else `-t 128`; OOM retries at
-  `-t 128`, then `-t 64`.
+  `realesrganTileSize` via `oc_doctor { section: "hardware" }`, else `-t 128`; OOM retries (healthy
+  Vulkan only) at `-t 128`, then `-t 64`. On missing Vulkan, `vkCreateInstance`, or invalid GPU
+  device errors, no retry loop — higher-resolution source first, else one fallback.
 - Background removal used `rembg` (`isnet-general-use`, `-a` for difficult edges, `u2net` fallback)
   after any upscale, **never** before it.
 - Alpha, halos, and sRGB PNG output verified over light and dark backgrounds.
@@ -226,5 +236,6 @@ unreadable prices, names or contacts.
   for reusable brand assets, not migrated).
 - `rembg` installed only in an isolated environment (`uv tool`, `pipx`, or managed venv), never in
   system or app-embedded Python.
-- Missing tools reported via `oc_doctor` or cleanly fallen back to GIMP masks and GIMP 3 LoHalo /
-  NoHalo interpolation.
+- Missing or failed tools reported via `oc_doctor` (higher-res source first for failed upscaling)
+  or cleanly fallen back once to GIMP masks, GIMP 3 `LoHalo`/`NoHalo` interpolation, or FFmpeg
+  `-vf scale=<w>:<h>:flags=lanczos` with honest disclosure.
